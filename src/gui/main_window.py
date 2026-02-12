@@ -272,7 +272,8 @@ class MainWindow(QMainWindow):
     def _new_project(self):
         """Yeni proje olustur."""
         wizard = ProjectWizard(
-            self._surahs_config, self._tefsirs_config, self
+            self._surahs_config, self._tefsirs_config,
+            self._download_manager, self
         )
 
         if wizard.exec() == ProjectWizard.DialogCode.Accepted:

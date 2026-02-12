@@ -16,6 +16,7 @@ from PyQt6.QtGui import QPixmap
 from src.i18n import tr
 from src.utils.file_utils import get_default_project_dir, get_resource_path
 from src.utils.cover_generator import generate_cover
+from src.gui.download_dialog import DownloadWorker
 
 
 class SettingsPage(QWizardPage):
@@ -453,17 +454,19 @@ class TafsirSelectionPage(QWizardPage):
 class DownloadPage(QWizardPage):
     """Adim 4: Indirme."""
 
-    download_requested = pyqtSignal(list, list)
-
-    def __init__(self, parent=None):
+    def __init__(self, download_manager, tefsirs_config: dict,
+                 parent=None):
         super().__init__(parent)
         self.setTitle(tr.WIZARD_STEP_DOWNLOAD)
         self._is_complete = False
+        self._download_manager = download_manager
+        self._tefsirs_config = tefsirs_config
+        self._worker = None
 
         layout = QVBoxLayout(self)
 
         # Bilgi
-        self.info_label = QLabel(tr.DOWNLOAD_PROGRESS.format("", "", ""))
+        self.info_label = QLabel("")
         layout.addWidget(self.info_label)
 
         # Progress bar
@@ -479,36 +482,71 @@ class DownloadPage(QWizardPage):
         self.download_list = QListWidget()
         layout.addWidget(self.download_list)
 
-    def start_download(self, total: int):
-        """Indirmeyi baslat."""
-        self.progress_bar.setMaximum(total)
+    def initializePage(self):
+        """Sayfa gosterildiginde indirmeyi otomatik baslat."""
+        wizard = self.wizard()
+        ayahs = wizard.ayah_page.get_selected_ayahs()
+        tafsirs = wizard.tafsir_page.get_selected_tafsirs()
+
+        items = self._download_manager.prepare_download_list(
+            ayahs, tafsirs, self._tefsirs_config
+        )
+
+        if not items:
+            self.status_label.setText(tr.DOWNLOAD_COMPLETE)
+            self._is_complete = True
+            self.completeChanged.emit()
+            return
+
+        self.progress_bar.setMaximum(len(items))
         self.progress_bar.setValue(0)
+        self.info_label.setText(
+            f"{tr.DOWNLOAD_CACHED.format(0)} / "
+            f"{tr.DOWNLOAD_DOWNLOADED.format(0)} / "
+            f"{tr.DOWNLOAD_REMAINING.format(len(items))}"
+        )
 
-    def update_progress(self, cached: int, downloaded: int,
-                        remaining: int, current_item: dict = None):
+        self._worker = DownloadWorker(self._download_manager, items)
+        self._worker.progress.connect(self._on_progress)
+        self._worker.finished.connect(self._on_finished)
+        self._worker.start()
+
+    def _on_progress(self, cached, downloaded, remaining, item):
         """Ilerlemeyi guncelle."""
-        total = cached + downloaded + remaining
         self.progress_bar.setValue(cached + downloaded)
-
         self.info_label.setText(
             f"{tr.DOWNLOAD_CACHED.format(cached)} / "
             f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
             f"{tr.DOWNLOAD_REMAINING.format(remaining)}"
         )
 
-        if current_item:
+        if item:
             self.download_list.addItem(
-                f"  {current_item.get('tafsir_name', '')} - "
-                f"Sure {current_item.get('surah', '')}, "
-                f"Ayet {current_item.get('ayah', '')}"
+                f"  {item.get('tafsir_name', '')} - "
+                f"Sure {item.get('surah', '')}, "
+                f"Ayet {item.get('ayah', '')}"
             )
             self.download_list.scrollToBottom()
 
-    def finish_download(self):
+    def _on_finished(self, stats):
         """Indirme tamamlandi."""
         self.status_label.setText(tr.DOWNLOAD_COMPLETE)
         self._is_complete = True
         self.completeChanged.emit()
+        # Indirme bitince sihirbazi otomatik kapat
+        QTimer.singleShot(500, self.wizard().accept)
+
+    def cleanupPage(self):
+        """Sayfa terk edilirken worker'i durdur."""
+        if self._worker and self._worker.isRunning():
+            self._worker.cancel()
+            self._worker.wait()
+        self._worker = None
+        self._is_complete = False
+        self.download_list.clear()
+        self.progress_bar.setValue(0)
+        self.info_label.setText("")
+        self.status_label.setText("")
 
     def isComplete(self) -> bool:
         return self._is_complete
@@ -520,7 +558,7 @@ class ProjectWizard(QWizard):
     project_created = pyqtSignal(str)  # TDP dosya yolu
 
     def __init__(self, surahs_config: list, tefsirs_config: dict,
-                 parent=None):
+                 download_manager=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr.WIZARD_TITLE)
         self.setMinimumSize(800, 600)
@@ -532,7 +570,9 @@ class ProjectWizard(QWizard):
         self.settings_page = SettingsPage(surahs_config)
         self.ayah_page = AyahSelectionPage(surahs_config)
         self.tafsir_page = TafsirSelectionPage(tefsirs_config)
-        self.download_page = DownloadPage()
+        self.download_page = DownloadPage(
+            download_manager, tefsirs_config
+        )
 
         self.addPage(self.settings_page)
         self.addPage(self.ayah_page)
