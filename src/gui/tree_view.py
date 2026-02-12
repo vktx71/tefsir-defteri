@@ -1,6 +1,6 @@
 """Sol panel: Treeview ve toolbar."""
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, QSize, pyqtSignal
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QTreeWidget, QTreeWidgetItem,
     QToolBar, QMenu
@@ -37,7 +37,7 @@ class TreeViewPanel(QWidget):
 
         # Toolbar
         self._toolbar = QToolBar()
-        self._toolbar.setIconSize(Qt.QSize(20, 20) if hasattr(Qt, 'QSize') else None)
+        self._toolbar.setIconSize(QSize(20, 20))
         self._toolbar.setMovable(False)
 
         self._action_grouping = QAction(tr.TREE_GROUPING_TOGGLE, self)
