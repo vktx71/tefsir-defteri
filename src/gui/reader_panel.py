@@ -1,5 +1,11 @@
 """Sekmeli, bolunebilir okuma paneli."""
 
+import base64
+import io
+from pathlib import Path
+
+from PIL import Image
+
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QSplitter, QPushButton, QHBoxLayout
@@ -43,9 +49,36 @@ class WebReaderWidget(QWidget):
 
         self._web_view.setHtml(full_html)
 
-    def set_welcome(self, project_name: str = "", theme: str = "dark"):
+    def set_welcome(self, project_name: str = "",
+                    cover_path: str = "", theme: str = "dark"):
         """Karsilama mesajini goster."""
         css = get_webview_css(theme)
+
+        cover_html = ""
+        if cover_path and Path(cover_path).exists():
+            try:
+                img = Image.open(cover_path)
+                # Minimal ama anlasilir thumbnail olustur
+                max_h = 240
+                if img.height > max_h:
+                    ratio = max_h / img.height
+                    new_w = int(img.width * ratio)
+                    img = img.resize((new_w, max_h), Image.LANCZOS)
+                buf = io.BytesIO()
+                img.save(buf, format="JPEG", quality=85)
+                b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+                cover_html = (
+                    f'<img src="data:image/jpeg;base64,{b64}" '
+                    f'style="max-height: 200px; border-radius: 4px; '
+                    f'box-shadow: 0 2px 8px rgba(0,0,0,0.3); '
+                    f'margin-bottom: 0.8em;" />'
+                )
+            except Exception:
+                pass
+
+        name_html = ""
+        if project_name:
+            name_html = f"<h2>{project_name}</h2>"
 
         full_html = f"""<!DOCTYPE html>
 <html lang="tr">
@@ -61,12 +94,13 @@ body {{
     min-height: 80vh;
     text-align: center;
 }}
-h1 {{ font-size: 1.5em; margin-bottom: 0.5em; }}
-p {{ opacity: 0.7; }}
+h2 {{ font-size: 1.3em; margin-bottom: 0.4em; }}
+p {{ opacity: 0.7; font-size: 0.95em; }}
 </style>
 </head>
 <body>
-<h1>{tr.READER_WELCOME}</h1>
+{cover_html}
+{name_html}
 <p>{tr.READER_WELCOME_MSG}</p>
 </body>
 </html>"""
@@ -124,10 +158,11 @@ class ReaderPanel(QWidget):
 
         self._tab_widget.add_reader_tab(reader, title)
 
-    def show_welcome(self, project_name: str = ""):
+    def show_welcome(self, project_name: str = "",
+                     cover_path: str = ""):
         """Karsilama mesajini goster."""
         reader = WebReaderWidget()
-        reader.set_welcome(project_name, self._theme)
+        reader.set_welcome(project_name, cover_path, self._theme)
         self._tab_widget.add_reader_tab(reader, tr.READER_WELCOME)
 
     def set_theme(self, theme: str):
@@ -242,10 +277,11 @@ class SplittableReaderArea(QWidget):
         for panel in self._panels:
             panel.set_theme(theme)
 
-    def show_welcome(self, project_name: str = ""):
+    def show_welcome(self, project_name: str = "",
+                     cover_path: str = ""):
         """Karsilama mesajini goster."""
         panel = self.get_active_panel()
-        panel.show_welcome(project_name)
+        panel.show_welcome(project_name, cover_path)
 
     def get_all_panel_states(self) -> list:
         """Tum panel durumlarini getir."""

@@ -291,13 +291,20 @@ class MainWindow(QMainWindow):
 
             # Kapak olustur
             if settings["cover_type"] == "auto":
-                cover_template = get_resource_path("resources/cover.png")
-                auto_cover = self._project.project_dir / "auto_cover.png"
-                generate_cover(
-                    cover_template, auto_cover,
-                    settings["name"], settings["description"],
-                    self._project.project_dir
-                )
+                try:
+                    cover_template = get_resource_path(
+                        "resources/cover.png"
+                    )
+                    auto_cover = (
+                        self._project.project_dir / "auto_cover.png"
+                    )
+                    generate_cover(
+                        cover_template, auto_cover,
+                        settings["name"], settings["description"],
+                        self._project.project_dir
+                    )
+                except Exception:
+                    pass
 
             # Son projelere ekle
             add_recent_project(settings["name"], str(tdp_path))
@@ -305,7 +312,8 @@ class MainWindow(QMainWindow):
 
             # Agaci guncelle
             self._tree_panel.update_tree(self._project.data)
-            self._reader_area.show_welcome(settings["name"])
+            cover_path = self._get_cover_path()
+            self._reader_area.show_welcome(settings["name"], cover_path)
 
             self.setWindowTitle(
                 f"{tr.APP_NAME} - {settings['name']}"
@@ -329,7 +337,9 @@ class MainWindow(QMainWindow):
             add_recent_project(self._project.name, path)
             self._update_recent_menu()
             self._tree_panel.update_tree(self._project.data)
-            self._reader_area.show_welcome(self._project.name)
+            self._ensure_cover_exists()
+            cover_path = self._get_cover_path()
+            self._reader_area.show_welcome(self._project.name, cover_path)
             self.setWindowTitle(
                 f"{tr.APP_NAME} - {self._project.name}"
             )
@@ -443,12 +453,30 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
             return
 
-        dialog = ProjectSettingsDialog(self._project.data, self)
+        dialog = ProjectSettingsDialog(
+            self._project.data, self._project.project_dir, self
+        )
 
         if dialog.exec() == ProjectSettingsDialog.DialogCode.Accepted:
             new_data = dialog.get_data()
             self._project.data.update(new_data)
             self._project.modified = True
+
+            # Kapak degistiyse yeniden olustur
+            if (dialog.cover_changed
+                    and new_data.get("cover_settings", {}).get("type")
+                    == "auto"):
+                cover_template = get_resource_path("resources/cover.png")
+                auto_cover = (
+                    self._project.project_dir / "auto_cover.png"
+                )
+                generate_cover(
+                    cover_template, auto_cover,
+                    new_data["name"],
+                    new_data.get("description", ""),
+                    self._project.project_dir
+                )
+
             self._tree_panel.update_tree(self._project.data)
             self.setWindowTitle(
                 f"{tr.APP_NAME} - {self._project.name}"
@@ -488,6 +516,60 @@ class MainWindow(QMainWindow):
         if self._project.is_open:
             self._project.set_ignore(tafsir_id, surah, ayahs=[ayah])
             self._tree_panel.update_tree(self._project.data)
+
+    def _ensure_cover_exists(self):
+        """Kapak dosyasi yoksa otomatik olustur."""
+        if not self._project.is_open or not self._project.project_dir:
+            return
+
+        cover_settings = self._project.data.get("cover_settings", {})
+        cover_type = cover_settings.get("type", "auto")
+
+        if cover_type == "custom":
+            custom_path = cover_settings.get("custom_path")
+            if custom_path:
+                cp = self._project.project_dir / custom_path
+                if cp.exists():
+                    return
+
+        auto_cover = self._project.project_dir / "auto_cover.png"
+        if not auto_cover.exists():
+            try:
+                cover_template = get_resource_path("resources/cover.png")
+                generate_cover(
+                    cover_template, auto_cover,
+                    self._project.name,
+                    self._project.data.get("description", ""),
+                    self._project.project_dir
+                )
+            except Exception:
+                pass
+
+    def _get_cover_path(self) -> str:
+        """Projenin kapak resim yolunu dondur."""
+        if not self._project.is_open or not self._project.project_dir:
+            return ""
+
+        cover_settings = self._project.data.get("cover_settings", {})
+        cover_type = cover_settings.get("type", "auto")
+
+        if cover_type == "custom":
+            custom_path = cover_settings.get("custom_path")
+            if custom_path:
+                cp = self._project.project_dir / custom_path
+                if cp.exists():
+                    return str(cp)
+
+        auto_cover = self._project.project_dir / "auto_cover.png"
+        if auto_cover.exists():
+            return str(auto_cover)
+
+        # Fallback: sablon kapak
+        template = get_resource_path("resources/cover.png")
+        if template.exists():
+            return str(template)
+
+        return ""
 
     # --- Cache ve export ---
 

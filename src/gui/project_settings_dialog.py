@@ -1,25 +1,40 @@
 """Proje ayarlari dialogu (Dosya > Proje Ayarlari)."""
 
-from PyQt6.QtCore import Qt
+import tempfile
+from pathlib import Path
+
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
     QWidget, QLabel, QLineEdit, QTextEdit,
     QRadioButton, QGroupBox, QButtonGroup,
     QPushButton, QCheckBox, QSpinBox
 )
+from PyQt6.QtGui import QPixmap
 
 from src.i18n import tr
+from src.utils.file_utils import get_resource_path
+from src.utils.cover_generator import generate_cover
 
 
 class ProjectSettingsDialog(QDialog):
     """Proje ayarlari dialogu - sekmeli."""
 
-    def __init__(self, project_data: dict, parent=None):
+    def __init__(self, project_data: dict, project_dir: Path = None,
+                 parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr.PROJECT_SETTINGS_TITLE)
-        self.setMinimumSize(600, 500)
+        self.setMinimumSize(700, 550)
 
         self._data = dict(project_data)
+        self._project_dir = project_dir
+        self._cover_changed = False
+
+        # Kapak onizleme zamanlayicisi
+        self._cover_timer = QTimer()
+        self._cover_timer.setSingleShot(True)
+        self._cover_timer.setInterval(3000)
+        self._cover_timer.timeout.connect(self._generate_cover_preview)
 
         layout = QVBoxLayout(self)
 
@@ -46,21 +61,27 @@ class ProjectSettingsDialog(QDialog):
         layout.addLayout(btn_layout)
 
     def _create_general_tab(self) -> QWidget:
-        """Genel sekmesi."""
+        """Genel sekmesi - sihirbazin ilk adimi gibi."""
         widget = QWidget()
-        layout = QVBoxLayout(widget)
+        layout = QHBoxLayout(widget)
+
+        # Sol: Form alanlari
+        form_widget = QWidget()
+        form_layout = QVBoxLayout(form_widget)
 
         # Proje adi
-        layout.addWidget(QLabel(tr.WIZARD_PROJECT_NAME))
+        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_NAME))
         self.name_edit = QLineEdit(self._data.get("name", ""))
-        layout.addWidget(self.name_edit)
+        self.name_edit.textChanged.connect(self._on_text_changed)
+        form_layout.addWidget(self.name_edit)
 
         # Aciklama
-        layout.addWidget(QLabel(tr.WIZARD_PROJECT_DESC))
+        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_DESC))
         self.desc_edit = QTextEdit()
         self.desc_edit.setPlainText(self._data.get("description", ""))
         self.desc_edit.setMaximumHeight(80)
-        layout.addWidget(self.desc_edit)
+        self.desc_edit.textChanged.connect(self._on_text_changed)
+        form_layout.addWidget(self.desc_edit)
 
         # Gruplama modu
         grouping_group = QGroupBox(tr.WIZARD_GROUPING_MODE)
@@ -80,7 +101,7 @@ class ProjectSettingsDialog(QDialog):
         grouping_layout.addWidget(self.radio_tafsir)
         grouping_layout.addWidget(self.radio_ayah)
         grouping_group.setLayout(grouping_layout)
-        layout.addWidget(grouping_group)
+        form_layout.addWidget(grouping_group)
 
         # Kapak
         cover_group = QGroupBox(tr.WIZARD_COVER_SETTING)
@@ -101,10 +122,75 @@ class ProjectSettingsDialog(QDialog):
         cover_layout.addWidget(self.radio_auto)
         cover_layout.addWidget(self.radio_custom)
         cover_group.setLayout(cover_layout)
-        layout.addWidget(cover_group)
+        form_layout.addWidget(cover_group)
 
-        layout.addStretch()
+        form_layout.addStretch()
+        layout.addWidget(form_widget, 2)
+
+        # Sag: Kapak onizleme
+        preview_widget = QWidget()
+        preview_layout = QVBoxLayout(preview_widget)
+        preview_layout.addWidget(QLabel("Kapak Onizleme:"))
+        self.cover_label = QLabel()
+        self.cover_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.cover_label.setScaledContents(True)
+        preview_w = 220
+        preview_h = int(preview_w / 0.671)
+        self.cover_label.setFixedSize(preview_w, preview_h)
+        preview_layout.addWidget(self.cover_label)
+        preview_layout.addStretch()
+        layout.addWidget(preview_widget, 1)
+
+        # Mevcut kapagi goster
+        self._show_current_cover()
+
         return widget
+
+    def _show_current_cover(self):
+        """Mevcut kapak resmini goster."""
+        if self._project_dir:
+            auto_cover = self._project_dir / "auto_cover.png"
+            if auto_cover.exists():
+                pixmap = QPixmap(str(auto_cover))
+                self.cover_label.setPixmap(pixmap)
+                return
+
+        # Kapak yoksa bos sablonu goster
+        template_path = get_resource_path("resources/cover.png")
+        if template_path.exists():
+            pixmap = QPixmap(str(template_path))
+            self.cover_label.setPixmap(pixmap)
+
+    def _on_text_changed(self):
+        """Metin degistiginde kapak onizleme zamanlayicisini baslat."""
+        if self.radio_auto.isChecked():
+            self._cover_timer.start()
+
+    def _generate_cover_preview(self):
+        """Kapak onizlemesi olustur."""
+        name = self.name_edit.text().strip()
+        if not name:
+            self._show_current_cover()
+            return
+
+        description = self.desc_edit.toPlainText().strip()
+        template_path = get_resource_path("resources/cover.png")
+
+        temp_dir = Path(tempfile.gettempdir()) / "tefsir-dizini-preview"
+        temp_dir.mkdir(parents=True, exist_ok=True)
+        preview_path = temp_dir / "settings_preview.png"
+
+        try:
+            generate_cover(
+                template_path, preview_path,
+                name, description, self._project_dir
+            )
+            if preview_path.exists():
+                pixmap = QPixmap(str(preview_path))
+                self.cover_label.setPixmap(pixmap)
+                self._cover_changed = True
+        except Exception:
+            pass
 
     def _create_pdf_tab(self) -> QWidget:
         """PDF sekmesi."""
@@ -188,6 +274,10 @@ class ProjectSettingsDialog(QDialog):
         }
 
         self.accept()
+
+    @property
+    def cover_changed(self) -> bool:
+        return self._cover_changed
 
     def get_data(self) -> dict:
         return self._data
