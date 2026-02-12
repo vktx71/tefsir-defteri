@@ -3,87 +3,87 @@
 # "x" işareti kaldırılmış görevleri belirtir
 
 ## AŞAMA 1: Geliştirme Ortamı ve Proje Yapısı
-- [ ] Docker Compose ile geliştirme ortamı hazırla
-- [ ] VS Code devcontainer.json yapılandırması
-- [ ] Git deposu oluştur (main branch, gpg imzalı commit)
-- [ ] Proje dizin yapısını oluştur
-- [ ] pyproject.toml ve bağımlılıklar
-- [ ] environment.yml (conda ortamı)
-- [ ] .gitignore dosyası
-- [ ] LICENSE (GPL-3.0)
+- [>] Docker Compose ile geliştirme ortamı hazırla
+- [>] VS Code devcontainer.json yapılandırması
+- [>] Git deposu oluştur (main branch, gpg imzasız commit)
+- [>] Proje dizin yapısını oluştur
+- [>] pyproject.toml ve bağımlılıklar
+- [>] environment.yml (conda ortamı)
+- [>] .gitignore dosyası
+- [>] LICENSE (GPL-3.0)
 
 ## AŞAMA 2: Yapılandırma Dosyaları
-- [ ] config/kaynaklar.json
-- [ ] config/tefsirler.json
-- [ ] config/sureler.json (114 sure)
-- [ ] i18n/tr.py (Türkçe string'ler)
+- [>] config/kaynaklar.json
+- [>] config/tefsirler.json
+- [>] config/sureler.json (114 sure)
+- [>] i18n/tr.py (Türkçe string'ler)
 
 ## AŞAMA 3: Temel Modüller (Core)
-- [ ] src/__init__.py
-- [ ] src/core/__init__.py
-- [ ] src/core/project.py (Proje yönetimi - oluştur, aç, kaydet)
-- [ ] src/core/cache.py (Önbellek yönetimi)
-- [ ] src/core/downloader.py (İndirme yöneticisi)
-- [ ] src/core/exporter.py (Export yöneticisi abstract)
+- [>] src/__init__.py
+- [>] src/core/__init__.py
+- [>] src/core/project.py (Proje yönetimi - oluştur, aç, kaydet)
+- [>] src/core/cache.py (Önbellek yönetimi)
+- [>] src/core/downloader.py (İndirme yöneticisi)
+- [>] src/core/exporter.py (Export yöneticisi abstract)
 
 ## AŞAMA 4: Kaynak Modülleri (Sources)
-- [ ] src/sources/__init__.py
-- [ ] src/sources/base.py (Abstract base class)
-- [ ] src/sources/tefsirsitesi.py (tefsirsitesi.com kaynağı)
+- [>] src/sources/__init__.py
+- [>] src/sources/base.py (Abstract base class)
+- [>] src/sources/tefsirsitesi.py (tefsirsitesi.com kaynağı)
 
 ## AŞAMA 5: Export Modülleri
-- [ ] src/exporters/__init__.py
-- [ ] src/exporters/base.py (Abstract base class)
-- [ ] src/exporters/epub_exporter.py
-- [ ] src/exporters/pdf_exporter.py (WeasyPrint)
-- [ ] src/exporters/html_exporter.py
+- [>] src/exporters/__init__.py
+- [>] src/exporters/base.py (Abstract base class)
+- [>] src/exporters/epub_exporter.py
+- [>] src/exporters/pdf_exporter.py (WeasyPrint)
+- [>] src/exporters/html_exporter.py
 
 ## AŞAMA 6: Yardımcı Modüller (Utils)
-- [ ] src/utils/__init__.py
-- [ ] src/utils/html_processor.py (HTML temizleme, Arapça etiketleme)
-- [ ] src/utils/cover_generator.py (Kapak oluşturma - Pillow)
-- [ ] src/utils/text_utils.py
-- [ ] src/utils/file_utils.py
+- [>] src/utils/__init__.py
+- [>] src/utils/html_processor.py (HTML temizleme, Arapça etiketleme)
+- [>] src/utils/cover_generator.py (Kapak oluşturma - Pillow)
+- [>] src/utils/text_utils.py
+- [>] src/utils/file_utils.py
 
 ## AŞAMA 7: GUI - Temel Bileşenler
-- [ ] src/gui/__init__.py
-- [ ] src/gui/themes.py (Açık/Koyu tema)
-- [ ] src/gui/main_window.py (Ana pencere)
-- [ ] src/gui/widgets/__init__.py
-- [ ] src/gui/widgets/tab_widget.py (Sekme yönetimi)
+- [>] src/gui/__init__.py
+- [>] src/gui/themes.py (Açık/Koyu tema)
+- [>] src/gui/main_window.py (Ana pencere)
+- [>] src/gui/widgets/__init__.py
+- [>] src/gui/widgets/tab_widget.py (Sekme yönetimi)
 
 ## AŞAMA 8: GUI - Paneller
-- [ ] src/gui/tree_view.py (Sol panel + toolbar)
-- [ ] src/gui/reader_panel.py (Sekmeli, bölünebilir okuma paneli)
+- [>] src/gui/tree_view.py (Sol panel + toolbar)
+- [>] src/gui/reader_panel.py (Sekmeli, bölünebilir okuma paneli)
 
 ## AŞAMA 9: GUI - Dialoglar
-- [ ] src/gui/project_wizard.py (Proje oluşturma sihirbazı - 4 adım)
-- [ ] src/gui/settings_dialog.py (Uygulama ayarları)
-- [ ] src/gui/project_settings_dialog.py (Proje ayarları)
-- [ ] src/gui/download_dialog.py (İndirme dialogu)
-- [ ] src/gui/export_dialog.py (Export dialogu)
-- [ ] src/gui/tafsir_manager_dialog.py (Tefsir ekle/çıkar)
-- [ ] src/gui/ayah_manager_dialog.py (Ayet ekle/çıkar)
+- [>] src/gui/project_wizard.py (Proje oluşturma sihirbazı - 4 adım)
+- [>] src/gui/settings_dialog.py (Uygulama ayarları)
+- [>] src/gui/project_settings_dialog.py (Proje ayarları)
+- [>] src/gui/download_dialog.py (İndirme dialogu)
+- [>] src/gui/export_dialog.py (Export dialogu)
+- [>] src/gui/tafsir_manager_dialog.py (Tefsir ekle/çıkar)
+- [>] src/gui/ayah_manager_dialog.py (Ayet ekle/çıkar)
 
 ## AŞAMA 10: CLI Arayüzü
-- [ ] src/cli.py (CLI arayüzü)
-- [ ] src/main.py (Uygulama giriş noktası)
+- [>] src/cli.py (CLI arayüzü)
+- [>] src/main.py (Uygulama giriş noktası)
 
 ## AŞAMA 11: Kaynaklar (Resources)
-- [ ] resources/icons/ dizini
-- [ ] resources/styles/ dizini
+- [>] resources/icons/ dizini
+- [>] resources/styles/ dizini
 - [ ] resources/cover.png (Kapak şablonu)
 
 ## AŞAMA 12: Testler
-- [ ] tests/__init__.py
+- [>] tests/__init__.py
 - [ ] tests/test_html_processor.py
 - [ ] tests/test_project.py
 - [ ] tests/test_exporter.py
 - [ ] tests/test_cli.py
 
 ## AŞAMA 13: Paketleme
-- [ ] packaging/ dizini
-- [ ] setup.py
+- [>] packaging/ dizini
+- [>] setup.py
 - [ ] README.md
 
 ## AŞAMA 14: Final
