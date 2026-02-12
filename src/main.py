@@ -1,0 +1,45 @@
+"""Uygulama giris noktasi."""
+
+import sys
+
+from src.cli import create_parser, run_cli
+
+
+def main():
+    """Ana giris noktasi."""
+    parser = create_parser()
+    args, remaining = parser.parse_known_args()
+
+    # CLI modu veya alt komut varsa CLI calistir
+    if args.cli or args.command:
+        run_cli()
+        return
+
+    # GUI modu
+    try:
+        from PyQt6.QtWidgets import QApplication
+        from src.gui.main_window import MainWindow
+        from src.gui.themes import get_theme_stylesheet
+        from src.utils.file_utils import load_settings
+
+        app = QApplication(sys.argv)
+        app.setApplicationName("Tefsir Dizini")
+
+        # Tema
+        settings = load_settings()
+        theme = settings.get("theme", "dark")
+        app.setStyleSheet(get_theme_stylesheet(theme))
+
+        window = MainWindow()
+        window.show()
+
+        sys.exit(app.exec())
+
+    except ImportError as e:
+        print(f"GUI baslatilirken hata: {e}")
+        print("PyQt6 yuklu olmayabilir. --cli parametresiyle CLI modunu deneyin.")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

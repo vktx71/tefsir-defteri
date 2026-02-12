@@ -1,0 +1,124 @@
+"""Dosya islemleri yardimci fonksiyonlari."""
+
+import json
+import platform
+import subprocess
+from pathlib import Path
+from typing import Optional
+
+
+def load_json(file_path: Path) -> dict:
+    """JSON dosyasi yukle."""
+    with open(file_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_json(file_path: Path, data, indent: int = 2):
+    """JSON dosyasi kaydet."""
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(file_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=indent)
+
+
+def get_config_dir() -> Path:
+    """Uygulama ayar dizinini getir."""
+    config_dir = Path.home() / ".config" / "tefsir-dizini"
+    config_dir.mkdir(parents=True, exist_ok=True)
+    return config_dir
+
+
+def get_default_project_dir() -> Path:
+    """Varsayilan proje dizinini getir."""
+    docs_dir = Path.home() / "Belgeler" / "Tefsir Dizini Projeleri"
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    return docs_dir
+
+
+def load_settings() -> dict:
+    """Uygulama ayarlarini yukle."""
+    settings_path = get_config_dir() / "settings.json"
+    if settings_path.exists():
+        return load_json(settings_path)
+
+    return {
+        "theme": "dark",
+        "language": "tr",
+        "default_project_dir": str(get_default_project_dir()),
+        "cache_dir": str(Path.home() / ".cache" / "tefsir-dizini"),
+        "window_geometry": {
+            "x": 100, "y": 100,
+            "width": 1200, "height": 800,
+            "maximized": False
+        }
+    }
+
+
+def save_settings(settings: dict):
+    """Uygulama ayarlarini kaydet."""
+    settings_path = get_config_dir() / "settings.json"
+    save_json(settings_path, settings)
+
+
+def load_recent_projects() -> dict:
+    """Son projeleri yukle."""
+    recent_path = get_config_dir() / "recent_projects.json"
+    if recent_path.exists():
+        return load_json(recent_path)
+
+    return {"projects": [], "max_recent": 10}
+
+
+def save_recent_projects(data: dict):
+    """Son projeleri kaydet."""
+    recent_path = get_config_dir() / "recent_projects.json"
+    save_json(recent_path, data)
+
+
+def add_recent_project(name: str, path: str):
+    """Son projeler listesine ekle."""
+    from datetime import datetime, timezone
+
+    data = load_recent_projects()
+    max_recent = data.get("max_recent", 10)
+
+    # Ayni yolu cikar
+    data["projects"] = [
+        p for p in data["projects"] if p["path"] != path
+    ]
+
+    # Basa ekle
+    data["projects"].insert(0, {
+        "path": path,
+        "name": name,
+        "last_opened": datetime.now(timezone.utc).isoformat()
+    })
+
+    # Siniri asanlari cikar
+    data["projects"] = data["projects"][:max_recent]
+
+    save_recent_projects(data)
+
+
+def open_file_manager(path: Path):
+    """Dosya gezginini ac."""
+    system = platform.system()
+    path = Path(path)
+
+    if path.is_file():
+        path = path.parent
+
+    try:
+        if system == "Linux":
+            subprocess.Popen(["xdg-open", str(path)])
+        elif system == "Windows":
+            subprocess.Popen(["explorer", str(path)])
+        elif system == "Darwin":
+            subprocess.Popen(["open", str(path)])
+    except OSError:
+        pass
+
+
+def get_resource_path(relative_path: str) -> Path:
+    """Kaynak dosya yolunu getir."""
+    base_path = Path(__file__).parent.parent.parent
+    return base_path / relative_path

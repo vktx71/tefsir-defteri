@@ -1,0 +1,502 @@
+"""Proje olusturma sihirbazi - 4 adim."""
+
+from pathlib import Path
+from typing import Optional
+
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtWidgets import (
+    QWizard, QWizardPage, QVBoxLayout, QHBoxLayout,
+    QLabel, QLineEdit, QTextEdit, QPushButton, QRadioButton,
+    QGroupBox, QComboBox, QCheckBox, QListWidget, QListWidgetItem,
+    QFileDialog, QProgressBar, QButtonGroup, QScrollArea, QWidget
+)
+from PyQt6.QtGui import QPixmap
+
+from src.i18n import tr
+from src.utils.file_utils import get_default_project_dir
+
+
+class SettingsPage(QWizardPage):
+    """Adim 1: Proje ayarlari."""
+
+    def __init__(self, surahs_config: list, parent=None):
+        super().__init__(parent)
+        self.setTitle(tr.WIZARD_STEP_SETTINGS)
+
+        self._cover_timer = QTimer()
+        self._cover_timer.setSingleShot(True)
+        self._cover_timer.setInterval(3000)
+
+        layout = QHBoxLayout(self)
+
+        # Sol: Form alanlari
+        form_widget = QWidget()
+        form_layout = QVBoxLayout(form_widget)
+
+        # Proje adi
+        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_NAME))
+        self.name_edit = QLineEdit()
+        self.name_edit.textChanged.connect(self._on_text_changed)
+        form_layout.addWidget(self.name_edit)
+
+        # Proje aciklamasi
+        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_DESC))
+        self.desc_edit = QTextEdit()
+        self.desc_edit.setMaximumHeight(80)
+        self.desc_edit.textChanged.connect(self._on_text_changed)
+        form_layout.addWidget(self.desc_edit)
+
+        # Proje yolu
+        path_layout = QHBoxLayout()
+        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_PATH))
+        self.path_edit = QLineEdit(str(get_default_project_dir()))
+        path_layout.addWidget(self.path_edit)
+        browse_btn = QPushButton(tr.BTN_BROWSE)
+        browse_btn.clicked.connect(self._browse_path)
+        path_layout.addWidget(browse_btn)
+        form_layout.addLayout(path_layout)
+
+        # Gruplama modu
+        grouping_group = QGroupBox(tr.WIZARD_GROUPING_MODE)
+        grouping_layout = QVBoxLayout()
+
+        self._grouping_buttons = QButtonGroup(self)
+        self.radio_tafsir = QRadioButton(tr.WIZARD_GROUPING_TAFSIR)
+        self.radio_tafsir.setChecked(True)
+        tafsir_desc = QLabel(tr.WIZARD_GROUPING_TAFSIR_DESC)
+        tafsir_desc.setStyleSheet("color: gray; font-size: 11px;")
+
+        self.radio_ayah = QRadioButton(tr.WIZARD_GROUPING_AYAH)
+        ayah_desc = QLabel(tr.WIZARD_GROUPING_AYAH_DESC)
+        ayah_desc.setStyleSheet("color: gray; font-size: 11px;")
+
+        self._grouping_buttons.addButton(self.radio_tafsir)
+        self._grouping_buttons.addButton(self.radio_ayah)
+
+        grouping_layout.addWidget(self.radio_tafsir)
+        grouping_layout.addWidget(tafsir_desc)
+        grouping_layout.addWidget(self.radio_ayah)
+        grouping_layout.addWidget(ayah_desc)
+        grouping_group.setLayout(grouping_layout)
+        form_layout.addWidget(grouping_group)
+
+        # Kapak ayari
+        cover_group = QGroupBox(tr.WIZARD_COVER_SETTING)
+        cover_layout = QVBoxLayout()
+
+        self._cover_buttons = QButtonGroup(self)
+        self.radio_auto = QRadioButton(tr.WIZARD_COVER_AUTO)
+        self.radio_auto.setChecked(True)
+        self.radio_custom = QRadioButton(tr.WIZARD_COVER_CUSTOM)
+
+        self._cover_buttons.addButton(self.radio_auto)
+        self._cover_buttons.addButton(self.radio_custom)
+
+        cover_layout.addWidget(self.radio_auto)
+        cover_layout.addWidget(self.radio_custom)
+        cover_group.setLayout(cover_layout)
+        form_layout.addWidget(cover_group)
+
+        form_layout.addStretch()
+        layout.addWidget(form_widget, 2)
+
+        # Sag: Kapak onizleme
+        preview_widget = QWidget()
+        preview_layout = QVBoxLayout(preview_widget)
+        preview_layout.addWidget(QLabel("Kapak Onizleme:"))
+        self.cover_label = QLabel()
+        self.cover_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.cover_label.setMinimumSize(200, 300)
+        self.cover_label.setStyleSheet(
+            "border: 1px solid gray; background: #f0f0f0;"
+        )
+        preview_layout.addWidget(self.cover_label)
+        preview_layout.addStretch()
+        layout.addWidget(preview_widget, 1)
+
+        self.registerField("project_name*", self.name_edit)
+
+    def _browse_path(self):
+        """Dizin secici ac."""
+        path = QFileDialog.getExistingDirectory(
+            self, tr.WIZARD_PROJECT_PATH,
+            self.path_edit.text()
+        )
+        if path:
+            self.path_edit.setText(path)
+
+    def _on_text_changed(self):
+        """Metin degistiginde kapak onizleme zamanlayicisini baslat."""
+        self._cover_timer.start()
+
+    def get_settings(self) -> dict:
+        """Ayarlari dondur."""
+        return {
+            "name": self.name_edit.text(),
+            "description": self.desc_edit.toPlainText(),
+            "path": self.path_edit.text(),
+            "grouping_mode": (
+                "tafsir_based"
+                if self.radio_tafsir.isChecked()
+                else "ayah_based"
+            ),
+            "cover_type": (
+                "auto" if self.radio_auto.isChecked() else "custom"
+            )
+        }
+
+
+class AyahSelectionPage(QWizardPage):
+    """Adim 2: Ayet secimi."""
+
+    def __init__(self, surahs_config: list, parent=None):
+        super().__init__(parent)
+        self.setTitle(tr.WIZARD_STEP_AYAHS)
+        self._surahs = surahs_config
+        self._selected_ayahs = []
+
+        layout = QVBoxLayout(self)
+
+        # Sure secimi
+        surah_layout = QHBoxLayout()
+        surah_layout.addWidget(QLabel(tr.WIZARD_SELECT_SURAH))
+        self.surah_combo = QComboBox()
+        self.surah_combo.addItem(tr.WIZARD_ALL_SURAHS, None)
+        for s in surahs_config:
+            self.surah_combo.addItem(
+                f"{s['no']}. {s['name']}", s
+            )
+        self.surah_combo.currentIndexChanged.connect(self._on_surah_changed)
+        surah_layout.addWidget(self.surah_combo, 1)
+        layout.addLayout(surah_layout)
+
+        # Ayet listesi
+        ayah_layout = QHBoxLayout()
+
+        # Sol: Mevcut ayetler
+        left_widget = QWidget()
+        left_layout = QVBoxLayout(left_widget)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+
+        btn_layout = QHBoxLayout()
+        select_all_btn = QPushButton(tr.WIZARD_SELECT_ALL)
+        select_all_btn.clicked.connect(self._select_all)
+        deselect_all_btn = QPushButton(tr.WIZARD_DESELECT_ALL)
+        deselect_all_btn.clicked.connect(self._deselect_all)
+        btn_layout.addWidget(select_all_btn)
+        btn_layout.addWidget(deselect_all_btn)
+        left_layout.addLayout(btn_layout)
+
+        self.ayah_list = QListWidget()
+        left_layout.addWidget(self.ayah_list)
+        ayah_layout.addWidget(left_widget)
+
+        # Sag: Secili ayetler
+        right_widget = QWidget()
+        right_layout = QVBoxLayout(right_widget)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.addWidget(QLabel("Secilen Ayetler:"))
+
+        self.selected_list = QListWidget()
+        right_layout.addWidget(self.selected_list)
+
+        remove_btn = QPushButton("Secimi Kaldir")
+        remove_btn.clicked.connect(self._remove_selected)
+        right_layout.addWidget(remove_btn)
+
+        ayah_layout.addWidget(right_widget)
+        layout.addLayout(ayah_layout)
+
+    def _on_surah_changed(self, index: int):
+        """Sure degistiginde ayet listesini guncelle."""
+        self.ayah_list.clear()
+
+        data = self.surah_combo.currentData()
+        if data is None:
+            # Tumu secildi
+            return
+
+        ayah_count = data["ayah_count"]
+        for i in range(1, ayah_count + 1):
+            item = QListWidgetItem(f"Ayet {i}")
+            item.setCheckState(Qt.CheckState.Unchecked)
+            item.setData(Qt.ItemDataRole.UserRole, {
+                "surah": data["no"], "ayah": i
+            })
+
+            # Zaten secili mi?
+            if any(
+                a["surah"] == data["no"] and a["ayah"] == i
+                for a in self._selected_ayahs
+            ):
+                item.setCheckState(Qt.CheckState.Checked)
+
+            self.ayah_list.addItem(item)
+
+    def _select_all(self):
+        """Tum ayetleri sec."""
+        data = self.surah_combo.currentData()
+
+        if data is None:
+            # Tum surelerin tum ayetleri
+            self._selected_ayahs.clear()
+            for s in self._surahs:
+                for i in range(1, s["ayah_count"] + 1):
+                    self._selected_ayahs.append({
+                        "surah": s["no"], "ayah": i
+                    })
+        else:
+            for i in range(self.ayah_list.count()):
+                item = self.ayah_list.item(i)
+                item.setCheckState(Qt.CheckState.Checked)
+                ayah_data = item.data(Qt.ItemDataRole.UserRole)
+                if ayah_data and ayah_data not in self._selected_ayahs:
+                    if not any(
+                        a["surah"] == ayah_data["surah"]
+                        and a["ayah"] == ayah_data["ayah"]
+                        for a in self._selected_ayahs
+                    ):
+                        self._selected_ayahs.append(ayah_data)
+
+        self._update_selected_list()
+
+    def _deselect_all(self):
+        """Tum secimleri kaldir."""
+        data = self.surah_combo.currentData()
+
+        if data is None:
+            self._selected_ayahs.clear()
+        else:
+            surah_no = data["no"]
+            self._selected_ayahs = [
+                a for a in self._selected_ayahs
+                if a["surah"] != surah_no
+            ]
+            for i in range(self.ayah_list.count()):
+                self.ayah_list.item(i).setCheckState(
+                    Qt.CheckState.Unchecked
+                )
+
+        self._update_selected_list()
+
+    def _remove_selected(self):
+        """Secili ayeti kaldir."""
+        current = self.selected_list.currentRow()
+        if current >= 0 and current < len(self._selected_ayahs):
+            self._selected_ayahs.pop(current)
+            self._update_selected_list()
+
+    def _update_selected_list(self):
+        """Secili ayet listesini guncelle."""
+        self.selected_list.clear()
+        self._selected_ayahs.sort(
+            key=lambda a: (a["surah"], a["ayah"])
+        )
+        for s in self._surahs:
+            surah_ayahs = [
+                a for a in self._selected_ayahs
+                if a["surah"] == s["no"]
+            ]
+            if surah_ayahs:
+                for a in surah_ayahs:
+                    self.selected_list.addItem(
+                        f"{s['name']} - Ayet {a['ayah']}"
+                    )
+
+    def get_selected_ayahs(self) -> list:
+        """Secili ayetleri dondur."""
+        # Checkbox'lardan da kontrol et
+        data = self.surah_combo.currentData()
+        if data:
+            for i in range(self.ayah_list.count()):
+                item = self.ayah_list.item(i)
+                ayah_data = item.data(Qt.ItemDataRole.UserRole)
+                if item.checkState() == Qt.CheckState.Checked:
+                    if not any(
+                        a["surah"] == ayah_data["surah"]
+                        and a["ayah"] == ayah_data["ayah"]
+                        for a in self._selected_ayahs
+                    ):
+                        self._selected_ayahs.append(ayah_data)
+                elif item.checkState() == Qt.CheckState.Unchecked:
+                    self._selected_ayahs = [
+                        a for a in self._selected_ayahs
+                        if not (
+                            a["surah"] == ayah_data["surah"]
+                            and a["ayah"] == ayah_data["ayah"]
+                        )
+                    ]
+
+        return self._selected_ayahs
+
+
+class TafsirSelectionPage(QWizardPage):
+    """Adim 3: Tefsir secimi."""
+
+    def __init__(self, tefsirs_config: dict, parent=None):
+        super().__init__(parent)
+        self.setTitle(tr.WIZARD_STEP_TAFSIRS)
+        self._tefsirs = tefsirs_config
+
+        layout = QVBoxLayout(self)
+
+        # Butonlar
+        btn_layout = QHBoxLayout()
+        select_all_btn = QPushButton(tr.WIZARD_SELECT_ALL)
+        select_all_btn.clicked.connect(self._select_all)
+        deselect_all_btn = QPushButton(tr.WIZARD_DESELECT_ALL)
+        deselect_all_btn.clicked.connect(self._deselect_all)
+        btn_layout.addWidget(select_all_btn)
+        btn_layout.addWidget(deselect_all_btn)
+        btn_layout.addStretch()
+        layout.addLayout(btn_layout)
+
+        # Tefsir listesi
+        self.tafsir_list = QListWidget()
+        for tid, info in sorted(tefsirs_config.items()):
+            item = QListWidgetItem(
+                f"{info['name']} ({info.get('author', '')})"
+            )
+            item.setCheckState(Qt.CheckState.Checked)
+            item.setData(Qt.ItemDataRole.UserRole, tid)
+            self.tafsir_list.addItem(item)
+        layout.addWidget(self.tafsir_list)
+
+        # Siralama butonlari
+        order_layout = QHBoxLayout()
+        up_btn = QPushButton(tr.BTN_UP)
+        up_btn.clicked.connect(self._move_up)
+        down_btn = QPushButton(tr.BTN_DOWN)
+        down_btn.clicked.connect(self._move_down)
+        order_layout.addStretch()
+        order_layout.addWidget(up_btn)
+        order_layout.addWidget(down_btn)
+        layout.addLayout(order_layout)
+
+    def _select_all(self):
+        for i in range(self.tafsir_list.count()):
+            self.tafsir_list.item(i).setCheckState(Qt.CheckState.Checked)
+
+    def _deselect_all(self):
+        for i in range(self.tafsir_list.count()):
+            self.tafsir_list.item(i).setCheckState(Qt.CheckState.Unchecked)
+
+    def _move_up(self):
+        row = self.tafsir_list.currentRow()
+        if row > 0:
+            item = self.tafsir_list.takeItem(row)
+            self.tafsir_list.insertItem(row - 1, item)
+            self.tafsir_list.setCurrentRow(row - 1)
+
+    def _move_down(self):
+        row = self.tafsir_list.currentRow()
+        if row < self.tafsir_list.count() - 1:
+            item = self.tafsir_list.takeItem(row)
+            self.tafsir_list.insertItem(row + 1, item)
+            self.tafsir_list.setCurrentRow(row + 1)
+
+    def get_selected_tafsirs(self) -> list:
+        """Secili tefsirleri sirasiyla dondur."""
+        result = []
+        for i in range(self.tafsir_list.count()):
+            item = self.tafsir_list.item(i)
+            if item.checkState() == Qt.CheckState.Checked:
+                result.append(item.data(Qt.ItemDataRole.UserRole))
+        return result
+
+
+class DownloadPage(QWizardPage):
+    """Adim 4: Indirme."""
+
+    download_requested = pyqtSignal(list, list)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTitle(tr.WIZARD_STEP_DOWNLOAD)
+        self._is_complete = False
+
+        layout = QVBoxLayout(self)
+
+        # Bilgi
+        self.info_label = QLabel(tr.DOWNLOAD_PROGRESS.format("", "", ""))
+        layout.addWidget(self.info_label)
+
+        # Progress bar
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setMinimum(0)
+        layout.addWidget(self.progress_bar)
+
+        # Durum
+        self.status_label = QLabel("")
+        layout.addWidget(self.status_label)
+
+        # Indirme listesi
+        self.download_list = QListWidget()
+        layout.addWidget(self.download_list)
+
+    def start_download(self, total: int):
+        """Indirmeyi baslat."""
+        self.progress_bar.setMaximum(total)
+        self.progress_bar.setValue(0)
+
+    def update_progress(self, cached: int, downloaded: int,
+                        remaining: int, current_item: dict = None):
+        """Ilerlemeyi guncelle."""
+        total = cached + downloaded + remaining
+        self.progress_bar.setValue(cached + downloaded)
+
+        self.info_label.setText(
+            f"{tr.DOWNLOAD_CACHED.format(cached)} / "
+            f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
+            f"{tr.DOWNLOAD_REMAINING.format(remaining)}"
+        )
+
+        if current_item:
+            self.download_list.addItem(
+                f"  {current_item.get('tafsir_name', '')} - "
+                f"Sure {current_item.get('surah', '')}, "
+                f"Ayet {current_item.get('ayah', '')}"
+            )
+            self.download_list.scrollToBottom()
+
+    def finish_download(self):
+        """Indirme tamamlandi."""
+        self.status_label.setText(tr.DOWNLOAD_COMPLETE)
+        self._is_complete = True
+        self.completeChanged.emit()
+
+    def isComplete(self) -> bool:
+        return self._is_complete
+
+
+class ProjectWizard(QWizard):
+    """Proje olusturma sihirbazi."""
+
+    project_created = pyqtSignal(str)  # TDP dosya yolu
+
+    def __init__(self, surahs_config: list, tefsirs_config: dict,
+                 parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr.WIZARD_TITLE)
+        self.setMinimumSize(800, 600)
+
+        self._surahs = surahs_config
+        self._tefsirs = tefsirs_config
+
+        # Sayfalar
+        self.settings_page = SettingsPage(surahs_config)
+        self.ayah_page = AyahSelectionPage(surahs_config)
+        self.tafsir_page = TafsirSelectionPage(tefsirs_config)
+        self.download_page = DownloadPage()
+
+        self.addPage(self.settings_page)
+        self.addPage(self.ayah_page)
+        self.addPage(self.tafsir_page)
+        self.addPage(self.download_page)
+
+    def get_project_settings(self) -> dict:
+        """Sihirbaz ayarlarini dondur."""
+        settings = self.settings_page.get_settings()
+        settings["ayahs"] = self.ayah_page.get_selected_ayahs()
+        settings["tafsirs"] = self.tafsir_page.get_selected_tafsirs()
+        return settings

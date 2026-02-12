@@ -1,0 +1,149 @@
+"""HTML export modulu."""
+
+from pathlib import Path
+
+from src.exporters.base import BaseExporter
+from src.i18n import tr
+
+
+class HtmlExporter(BaseExporter):
+    """Tek HTML dosyasi olarak disa aktarma."""
+
+    @property
+    def format_name(self) -> str:
+        return "html"
+
+    @property
+    def file_extension(self) -> str:
+        return ".html"
+
+    def export(self, project, output_path: Path,
+               content_list: list = None,
+               **options) -> bool:
+        """Projeyi HTML formatinda disa aktar."""
+        if not project.is_open:
+            return False
+
+        html_settings = project.get_export_settings("html")
+        include_toc = html_settings.get("include_toc", True)
+
+        parts = []
+        parts.append(self._get_html_header(project.name))
+
+        # Icerik ve TOC verisi
+        toc_entries = []
+
+        if content_list:
+            for idx, item in enumerate(content_list):
+                surah_name = item.get("surah_name", "")
+                ayah = item["ayah"]
+                tafsir_name = item.get("tafsir_name", "")
+                content = item.get("content", "")
+
+                title = f"{surah_name} - Ayet {ayah} - {tafsir_name}"
+                anchor = f"section_{idx}"
+
+                if not content:
+                    content = f"<p>{tr.READER_NO_CONTENT}</p>"
+
+                toc_entries.append((title, anchor))
+
+                parts.append(
+                    f'<div class="section" id="{anchor}">'
+                    f'<h2>{title}</h2>'
+                    f'{content}'
+                    f'</div>\n'
+                )
+
+        # TOC ekle (icerik oncesine)
+        if include_toc and toc_entries:
+            toc_html = self._build_toc(toc_entries)
+            parts.insert(1, toc_html)
+
+        parts.append("</body>\n</html>")
+
+        # Yaz
+        output_path = Path(output_path)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write("\n".join(parts))
+
+        return True
+
+    def _get_html_header(self, title: str) -> str:
+        """HTML baslik."""
+        return f"""<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{title}</title>
+<style>
+body {{
+    font-family: Georgia, serif;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2em;
+    line-height: 1.8;
+    color: #333;
+    background: #fafafa;
+}}
+h1 {{
+    text-align: center;
+    border-bottom: 2px solid #666;
+    padding-bottom: 0.5em;
+}}
+h2 {{
+    font-size: 1.2em;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 0.3em;
+    margin-top: 2em;
+}}
+.section {{
+    margin-bottom: 2em;
+}}
+.toc {{
+    background: #f0f0f0;
+    padding: 1em 2em;
+    border-radius: 5px;
+    margin-bottom: 2em;
+}}
+.toc ul {{
+    list-style: none;
+    padding: 0;
+}}
+.toc li {{
+    margin: 0.3em 0;
+}}
+.toc a {{
+    color: #2563eb;
+    text-decoration: none;
+}}
+.toc a:hover {{
+    text-decoration: underline;
+}}
+[lang="ar"], [dir="rtl"] {{
+    direction: rtl;
+    text-align: right;
+    font-family: "Amiri", "Traditional Arabic", serif;
+    font-size: 1.2em;
+    line-height: 2;
+}}
+</style>
+</head>
+<body>
+<h1>{title}</h1>"""
+
+    def _build_toc(self, entries: list) -> str:
+        """Icindekiler HTML'i."""
+        items = ""
+        for title, anchor in entries:
+            items += f'<li><a href="#{anchor}">{title}</a></li>\n'
+
+        return f"""<div class="toc">
+<h2>Icindekiler</h2>
+<ul>
+{items}
+</ul>
+</div>"""
