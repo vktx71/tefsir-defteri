@@ -86,7 +86,13 @@
 - [>] setup.py
 - [ ] README.md
 
-## AŞAMA 14: Final
+## AŞAMA 14: Karsilama Ekrani
+- [>] src/gui/welcome_widget.py (Karsilama ekrani - son projeler, butonlar)
+- [>] src/gui/main_window.py QStackedWidget ile yeniden yapilandirildi
+- [>] src/i18n/tr.py karsilama ekrani stringleri eklendi
+- [>] Menu gizleme/gosterme (proje acikken/kapaliyken)
+
+## AŞAMA 15: Final
 - [ ] Tüm testlerin geçmesi
 - [ ] epubcheck ile EPUB validasyonu
 - [ ] Kod review ve düzenleme

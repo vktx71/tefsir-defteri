@@ -81,6 +81,15 @@ DOWNLOAD_PROGRESS = "Indiriliyor: {} - Sure {}, Ayet {}"
 DOWNLOAD_COMPLETE = "Indirme tamamlandi."
 DOWNLOAD_ERROR = "Indirme hatasi: {}"
 
+# Karsilama Ekrani
+WELCOME_TITLE = "Tefsir Dizini"
+WELCOME_SUBTITLE = "Kur'an tefsirlerinizi duzenleyin ve e-kitap olarak disa aktarin"
+WELCOME_RECENT_PROJECTS = "Son Projeler"
+WELCOME_NO_RECENT = "Henuz acilmis proje yok."
+WELCOME_NEW_PROJECT = "Yeni Proje Olustur"
+WELCOME_OPEN_PROJECT = "Proje Ac"
+WELCOME_LAST_OPENED = "Son acilma: {}"
+
 # Okuma Paneli
 READER_WELCOME = "Hosgeldiniz"
 READER_WELCOME_MSG = "Sol panelden bir ayet secin veya yeni proje olusturun."

@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtWidgets import (
     QMainWindow, QSplitter, QMenuBar, QMenu,
-    QStatusBar, QFileDialog, QMessageBox
+    QStatusBar, QFileDialog, QMessageBox, QStackedWidget
 )
 from PyQt6.QtGui import QAction, QKeySequence
 
@@ -19,6 +19,7 @@ from src.exporters.epub_exporter import EpubExporter
 from src.exporters.pdf_exporter import PdfExporter
 from src.exporters.html_exporter import HtmlExporter
 from src.gui.themes import get_theme_stylesheet
+from src.gui.welcome_widget import WelcomeWidget
 from src.gui.tree_view import TreeViewPanel
 from src.gui.reader_panel import SplittableReaderArea
 from src.gui.project_wizard import ProjectWizard
@@ -75,8 +76,8 @@ class MainWindow(QMainWindow):
         self._setup_menus()
         self._apply_theme()
 
-        # Durum cubugu
-        self.statusBar().showMessage(tr.STATUS_READY)
+        # Karsilama ekraniyla basla
+        self._show_welcome_screen()
 
     def _load_configs(self):
         """Yapilandirma dosyalarini yukle."""
@@ -97,9 +98,30 @@ class MainWindow(QMainWindow):
 
     def _setup_ui(self):
         """Arayuz bilesenleri."""
-        # Ana splitter
-        self._splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.setCentralWidget(self._splitter)
+        # QStackedWidget: Sayfa 0 = Karsilama, Sayfa 1 = Proje
+        self._stacked = QStackedWidget()
+        self.setCentralWidget(self._stacked)
+
+        # Sayfa 0: Karsilama ekrani
+        self._welcome_widget = WelcomeWidget(self._theme)
+        self._welcome_widget.new_project_requested.connect(
+            self._new_project
+        )
+        self._welcome_widget.open_project_requested.connect(
+            self._open_project
+        )
+        self._welcome_widget.recent_project_selected.connect(
+            self._open_project_file
+        )
+        self._stacked.addWidget(self._welcome_widget)
+
+        # Sayfa 1: Proje calisma alani
+        self._workspace = self._create_project_workspace()
+        self._stacked.addWidget(self._workspace)
+
+    def _create_project_workspace(self) -> QSplitter:
+        """Proje calisma alanini olustur (agac + okuma paneli)."""
+        splitter = QSplitter(Qt.Orientation.Horizontal)
 
         # Sol panel: Treeview
         self._tree_panel = TreeViewPanel()
@@ -128,20 +150,19 @@ class MainWindow(QMainWindow):
             self._ignore_ayah
         )
 
-        self._splitter.addWidget(self._tree_panel)
+        splitter.addWidget(self._tree_panel)
 
         # Sag panel: Okuma alani
         self._reader_area = SplittableReaderArea(self._theme)
         self._reader_area.panel_state_changed.connect(
             self._save_ui_state
         )
-        self._splitter.addWidget(self._reader_area)
+        splitter.addWidget(self._reader_area)
 
         # Splitter oranlari
-        self._splitter.setSizes([250, 950])
+        splitter.setSizes([250, 950])
 
-        # Karsilama ekrani
-        self._reader_area.show_welcome()
+        return splitter
 
     def _setup_menus(self):
         """Menu yapisi."""
@@ -163,85 +184,121 @@ class MainWindow(QMainWindow):
 
         file_menu.addSeparator()
 
-        save_action = file_menu.addAction(tr.MENU_SAVE)
-        save_action.setShortcut(QKeySequence.StandardKey.Save)
-        save_action.triggered.connect(self._save_project)
+        # Proje gerektiren aksiyonlar (gizlenebilir)
+        self._save_action = file_menu.addAction(tr.MENU_SAVE)
+        self._save_action.setShortcut(QKeySequence.StandardKey.Save)
+        self._save_action.triggered.connect(self._save_project)
 
         file_menu.addSeparator()
 
-        project_settings_action = file_menu.addAction(
+        self._project_settings_action = file_menu.addAction(
             tr.MENU_PROJECT_SETTINGS
         )
-        project_settings_action.triggered.connect(
+        self._project_settings_action.triggered.connect(
             self._show_project_settings
         )
 
         file_menu.addSeparator()
 
-        close_action = file_menu.addAction(tr.MENU_CLOSE)
-        close_action.triggered.connect(self._close_project)
+        self._close_action = file_menu.addAction(tr.MENU_CLOSE)
+        self._close_action.triggered.connect(self._close_project)
 
         exit_action = file_menu.addAction(tr.MENU_EXIT)
         exit_action.setShortcut(QKeySequence("Ctrl+Q"))
         exit_action.triggered.connect(self.close)
 
-        # Duzenle menusu
-        edit_menu = menubar.addMenu(tr.MENU_EDIT)
+        # Duzenle menusu (proje gerektiren)
+        self._edit_menu = menubar.addMenu(tr.MENU_EDIT)
 
-        ayah_action = edit_menu.addAction(tr.MENU_ADD_REMOVE_AYAH)
+        ayah_action = self._edit_menu.addAction(tr.MENU_ADD_REMOVE_AYAH)
         ayah_action.triggered.connect(self._show_ayah_manager)
 
-        tafsir_action = edit_menu.addAction(tr.MENU_ADD_REMOVE_TAFSIR)
+        tafsir_action = self._edit_menu.addAction(
+            tr.MENU_ADD_REMOVE_TAFSIR
+        )
         tafsir_action.triggered.connect(self._show_tafsir_manager)
 
-        # Gorunum menusu
-        view_menu = menubar.addMenu(tr.MENU_VIEW)
+        # Gorunum menusu (proje gerektiren)
+        self._view_menu = menubar.addMenu(tr.MENU_VIEW)
 
-        split_menu = view_menu.addMenu(tr.MENU_SPLIT_PANEL)
+        split_menu = self._view_menu.addMenu(tr.MENU_SPLIT_PANEL)
         h_split = split_menu.addAction(tr.MENU_SPLIT_HORIZONTAL)
         h_split.triggered.connect(self._reader_area.split_horizontal)
         v_split = split_menu.addAction(tr.MENU_SPLIT_VERTICAL)
         v_split.triggered.connect(self._reader_area.split_vertical)
 
-        close_panel = view_menu.addAction(tr.MENU_CLOSE_PANEL)
+        close_panel = self._view_menu.addAction(tr.MENU_CLOSE_PANEL)
         close_panel.triggered.connect(
             self._reader_area.close_active_panel
         )
 
-        view_menu.addSeparator()
+        self._view_menu.addSeparator()
 
-        theme_menu = view_menu.addMenu(tr.MENU_THEME)
+        theme_menu = self._view_menu.addMenu(tr.MENU_THEME)
         light_theme = theme_menu.addAction(tr.MENU_THEME_LIGHT)
         light_theme.triggered.connect(lambda: self._set_theme("light"))
         dark_theme = theme_menu.addAction(tr.MENU_THEME_DARK)
         dark_theme.triggered.connect(lambda: self._set_theme("dark"))
 
-        # Araclar menusu
-        tools_menu = menubar.addMenu(tr.MENU_TOOLS)
+        # Araclar menusu (proje gerektiren)
+        self._tools_menu = menubar.addMenu(tr.MENU_TOOLS)
 
-        cache_action = tools_menu.addAction(tr.MENU_CACHE_TAFSIRS)
+        cache_action = self._tools_menu.addAction(tr.MENU_CACHE_TAFSIRS)
         cache_action.triggered.connect(self._cache_tafsirs)
 
-        tools_menu.addSeparator()
+        self._tools_menu.addSeparator()
 
-        epub_action = tools_menu.addAction(tr.MENU_EXPORT_EPUB)
+        epub_action = self._tools_menu.addAction(tr.MENU_EXPORT_EPUB)
         epub_action.triggered.connect(lambda: self._export("epub"))
 
-        pdf_action = tools_menu.addAction(tr.MENU_EXPORT_PDF)
+        pdf_action = self._tools_menu.addAction(tr.MENU_EXPORT_PDF)
         pdf_action.triggered.connect(lambda: self._export("pdf"))
 
-        html_action = tools_menu.addAction(tr.MENU_EXPORT_HTML)
+        html_action = self._tools_menu.addAction(tr.MENU_EXPORT_HTML)
         html_action.triggered.connect(lambda: self._export("html"))
 
-        tools_menu.addSeparator()
+        self._tools_menu.addSeparator()
 
-        app_settings = tools_menu.addAction(tr.MENU_APP_SETTINGS)
+        app_settings = self._tools_menu.addAction(tr.MENU_APP_SETTINGS)
         app_settings.triggered.connect(self._show_settings)
 
         # Yardim menusu
         help_menu = menubar.addMenu(tr.MENU_HELP)
         about_action = help_menu.addAction(tr.MENU_ABOUT)
         about_action.triggered.connect(self._show_about)
+
+    # --- Ekran gecisleri ---
+
+    def _show_welcome_screen(self):
+        """Karsilama ekranina gec."""
+        self._stacked.setCurrentIndex(0)
+        self._welcome_widget.refresh_recent_projects()
+        self._hide_project_menus()
+        self.setWindowTitle(tr.APP_NAME)
+        self.statusBar().showMessage(tr.STATUS_READY)
+
+    def _show_project_workspace(self):
+        """Proje calisma alanina gec."""
+        self._stacked.setCurrentIndex(1)
+        self._show_project_menus()
+
+    def _hide_project_menus(self):
+        """Proje gerektiren menuleri gizle."""
+        self._save_action.setVisible(False)
+        self._project_settings_action.setVisible(False)
+        self._close_action.setVisible(False)
+        self._edit_menu.menuAction().setVisible(False)
+        self._view_menu.menuAction().setVisible(False)
+        self._tools_menu.menuAction().setVisible(False)
+
+    def _show_project_menus(self):
+        """Proje menulerini goster."""
+        self._save_action.setVisible(True)
+        self._project_settings_action.setVisible(True)
+        self._close_action.setVisible(True)
+        self._edit_menu.menuAction().setVisible(True)
+        self._view_menu.menuAction().setVisible(True)
+        self._tools_menu.menuAction().setVisible(True)
 
     def _apply_theme(self):
         """Temayi uygula."""
@@ -251,6 +308,7 @@ class MainWindow(QMainWindow):
         """Temayi degistir."""
         self._theme = theme
         self._apply_theme()
+        self._welcome_widget.set_theme(theme)
         self._reader_area.set_theme(theme)
         self._settings["theme"] = theme
         save_settings(self._settings)
@@ -310,10 +368,11 @@ class MainWindow(QMainWindow):
             add_recent_project(settings["name"], str(tdp_path))
             self._update_recent_menu()
 
-            # Agaci guncelle
+            # Proje calisma alanina gec
             self._tree_panel.update_tree(self._project.data)
             cover_path = self._get_cover_path()
             self._reader_area.show_welcome(settings["name"], cover_path)
+            self._show_project_workspace()
 
             self.setWindowTitle(
                 f"{tr.APP_NAME} - {settings['name']}"
@@ -340,6 +399,7 @@ class MainWindow(QMainWindow):
             self._ensure_cover_exists()
             cover_path = self._get_cover_path()
             self._reader_area.show_welcome(self._project.name, cover_path)
+            self._show_project_workspace()
             self.setWindowTitle(
                 f"{tr.APP_NAME} - {self._project.name}"
             )
@@ -363,8 +423,7 @@ class MainWindow(QMainWindow):
             self._project.save()
         self._project.close()
         self._tree_panel.update_tree({})
-        self._reader_area.show_welcome()
-        self.setWindowTitle(tr.APP_NAME)
+        self._show_welcome_screen()
 
     # --- Icerik islemleri ---
 

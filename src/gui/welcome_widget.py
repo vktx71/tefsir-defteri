@@ -1,0 +1,347 @@
+"""Karsilama ekrani - uygulama acildiginda gosterilir."""
+
+import json
+from datetime import datetime
+from pathlib import Path
+
+from PyQt6.QtCore import Qt, pyqtSignal, QSize
+from PyQt6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+    QPushButton, QScrollArea, QFrame
+)
+from PyQt6.QtGui import QPixmap, QFont
+
+from src.i18n import tr
+from src.utils.file_utils import (
+    load_recent_projects, get_resource_path
+)
+
+
+# Tema renkleri
+_THEME_COLORS = {
+    "dark": {
+        "card_bg": "#181825",
+        "card_border": "#313244",
+        "card_hover_bg": "#28283d",
+        "card_hover_border": "#45475a",
+        "text": "#cdd6f4",
+        "muted": "#a6adc8",
+        "accent": "#89b4fa",
+        "btn_primary_bg": "#89b4fa",
+        "btn_primary_text": "#1e1e2e",
+    },
+    "light": {
+        "card_bg": "#e6e9ef",
+        "card_border": "#ccd0da",
+        "card_hover_bg": "#dce0e8",
+        "card_hover_border": "#bcc0cc",
+        "text": "#4c4f69",
+        "muted": "#6c6f85",
+        "accent": "#1e66f5",
+        "btn_primary_bg": "#1e66f5",
+        "btn_primary_text": "#eff1f5",
+    },
+}
+
+# Kapak thumbnail boyutu
+THUMB_W = 80
+THUMB_H = 120
+
+
+class ProjectCard(QFrame):
+    """Son proje karti."""
+
+    clicked = pyqtSignal(str)
+
+    def __init__(self, project_info: dict, theme: str = "dark",
+                 parent=None):
+        super().__init__(parent)
+        self._path = project_info["path"]
+        self._theme = theme
+
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(THUMB_H + 24)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(16)
+
+        # Kapak thumbnail
+        self._cover_label = QLabel()
+        self._cover_label.setFixedSize(THUMB_W, THUMB_H)
+        self._cover_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._cover_label.setScaledContents(True)
+        self._load_cover(project_info["path"])
+        layout.addWidget(self._cover_label)
+
+        # Bilgi alani
+        info_layout = QVBoxLayout()
+        info_layout.setSpacing(4)
+
+        name_label = QLabel(project_info["name"])
+        name_font = QFont()
+        name_font.setPointSize(14)
+        name_font.setBold(True)
+        name_label.setFont(name_font)
+        info_layout.addWidget(name_label)
+
+        # Son acilma tarihi
+        last_opened = project_info.get("last_opened", "")
+        if last_opened:
+            try:
+                dt = datetime.fromisoformat(last_opened)
+                date_str = dt.strftime("%d.%m.%Y %H:%M")
+            except (ValueError, TypeError):
+                date_str = last_opened
+            date_label = QLabel(tr.WELCOME_LAST_OPENED.format(date_str))
+            date_label.setObjectName("muted_label")
+            info_layout.addWidget(date_label)
+
+        info_layout.addStretch()
+        layout.addLayout(info_layout, 1)
+
+        self._apply_style()
+
+    def _load_cover(self, project_path: str):
+        """Proje kapak resmini yukle."""
+        pixmap = None
+
+        try:
+            tdp_path = Path(project_path)
+            if tdp_path.exists():
+                project_dir = tdp_path.parent
+
+                # TDP'den cover_settings oku
+                with open(tdp_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+
+                cover_settings = data.get("cover_settings", {})
+                cover_type = cover_settings.get("type", "auto")
+
+                if cover_type == "custom":
+                    custom_path = cover_settings.get("custom_path")
+                    if custom_path:
+                        cp = project_dir / custom_path
+                        if cp.exists():
+                            pixmap = QPixmap(str(cp))
+
+                if pixmap is None:
+                    auto_cover = project_dir / "auto_cover.png"
+                    if auto_cover.exists():
+                        pixmap = QPixmap(str(auto_cover))
+        except Exception:
+            pass
+
+        # Fallback: sablon kapak
+        if pixmap is None or pixmap.isNull():
+            template = get_resource_path("resources/cover.png")
+            if template.exists():
+                pixmap = QPixmap(str(template))
+
+        if pixmap and not pixmap.isNull():
+            scaled = pixmap.scaled(
+                QSize(THUMB_W, THUMB_H),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            )
+            self._cover_label.setPixmap(scaled)
+
+    def _apply_style(self):
+        """Tema stilini uygula."""
+        c = _THEME_COLORS.get(self._theme, _THEME_COLORS["dark"])
+        self.setStyleSheet(f"""
+            ProjectCard {{
+                background-color: {c["card_bg"]};
+                border: 1px solid {c["card_border"]};
+                border-radius: 8px;
+            }}
+            ProjectCard:hover {{
+                background-color: {c["card_hover_bg"]};
+                border: 1px solid {c["card_hover_border"]};
+            }}
+            QLabel {{
+                color: {c["text"]};
+                background: transparent;
+                border: none;
+            }}
+            QLabel#muted_label {{
+                color: {c["muted"]};
+                font-size: 12px;
+            }}
+        """)
+
+    def set_theme(self, theme: str):
+        """Temayi degistir."""
+        self._theme = theme
+        self._apply_style()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self._path)
+        super().mousePressEvent(event)
+
+
+class WelcomeWidget(QWidget):
+    """Uygulama karsilama ekrani."""
+
+    new_project_requested = pyqtSignal()
+    open_project_requested = pyqtSignal()
+    recent_project_selected = pyqtSignal(str)
+
+    def __init__(self, theme: str = "dark", parent=None):
+        super().__init__(parent)
+        self._theme = theme
+        self._cards = []
+
+        self._setup_ui()
+        self.refresh_recent_projects()
+
+    def _setup_ui(self):
+        """Arayuzu olustur."""
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+
+        # Icerik ortalamak icin ic widget
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(60, 40, 60, 40)
+        content_layout.setSpacing(8)
+
+        # Baslik
+        title_label = QLabel(tr.WELCOME_TITLE)
+        title_font = QFont()
+        title_font.setPointSize(22)
+        title_font.setBold(True)
+        title_label.setFont(title_font)
+        content_layout.addWidget(title_label)
+
+        # Alt baslik
+        subtitle_label = QLabel(tr.WELCOME_SUBTITLE)
+        subtitle_label.setObjectName("subtitle")
+        content_layout.addWidget(subtitle_label)
+
+        content_layout.addSpacing(20)
+
+        # Butonlar
+        btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(12)
+
+        self._new_btn = QPushButton(tr.WELCOME_NEW_PROJECT)
+        self._new_btn.setObjectName("primary_btn")
+        self._new_btn.setMinimumHeight(44)
+        self._new_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._new_btn.clicked.connect(self.new_project_requested.emit)
+        btn_layout.addWidget(self._new_btn)
+
+        self._open_btn = QPushButton(tr.WELCOME_OPEN_PROJECT)
+        self._open_btn.setMinimumHeight(44)
+        self._open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._open_btn.clicked.connect(self.open_project_requested.emit)
+        btn_layout.addWidget(self._open_btn)
+
+        btn_layout.addStretch()
+        content_layout.addLayout(btn_layout)
+
+        content_layout.addSpacing(24)
+
+        # Son projeler basligi
+        recent_label = QLabel(tr.WELCOME_RECENT_PROJECTS)
+        recent_font = QFont()
+        recent_font.setPointSize(14)
+        recent_font.setBold(True)
+        recent_label.setFont(recent_font)
+        content_layout.addWidget(recent_label)
+
+        content_layout.addSpacing(8)
+
+        # Son projeler scroll alani
+        self._scroll_area = QScrollArea()
+        self._scroll_area.setWidgetResizable(True)
+        self._scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll_area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+
+        self._scroll_content = QWidget()
+        self._scroll_layout = QVBoxLayout(self._scroll_content)
+        self._scroll_layout.setContentsMargins(0, 0, 0, 0)
+        self._scroll_layout.setSpacing(8)
+        self._scroll_layout.addStretch()
+
+        self._scroll_area.setWidget(self._scroll_content)
+        content_layout.addWidget(self._scroll_area, 1)
+
+        # Bos durum mesaji
+        self._empty_label = QLabel(tr.WELCOME_NO_RECENT)
+        self._empty_label.setObjectName("subtitle")
+        self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        content_layout.addWidget(self._empty_label)
+
+        outer_layout.addWidget(content)
+
+        self._apply_style()
+
+    def refresh_recent_projects(self):
+        """Son projeler listesini guncelle."""
+        # Eski kartlari temizle
+        for card in self._cards:
+            self._scroll_layout.removeWidget(card)
+            card.deleteLater()
+        self._cards.clear()
+
+        recent = load_recent_projects()
+        projects = recent.get("projects", [])
+
+        if not projects:
+            self._empty_label.setVisible(True)
+            self._scroll_area.setVisible(False)
+            return
+
+        self._empty_label.setVisible(False)
+        self._scroll_area.setVisible(True)
+
+        # Stretch'i kaldir, kartlari ekle, sonra stretch ekle
+        stretch_item = self._scroll_layout.takeAt(
+            self._scroll_layout.count() - 1
+        )
+
+        for proj in projects:
+            card = ProjectCard(proj, self._theme)
+            card.clicked.connect(self.recent_project_selected.emit)
+            self._scroll_layout.addWidget(card)
+            self._cards.append(card)
+
+        self._scroll_layout.addStretch()
+
+    def set_theme(self, theme: str):
+        """Temayi degistir."""
+        self._theme = theme
+        for card in self._cards:
+            card.set_theme(theme)
+        self._apply_style()
+
+    def _apply_style(self):
+        """Tema stilini uygula."""
+        c = _THEME_COLORS.get(self._theme, _THEME_COLORS["dark"])
+        self.setStyleSheet(f"""
+            QLabel#subtitle {{
+                color: {c["muted"]};
+                font-size: 13px;
+            }}
+            QPushButton#primary_btn {{
+                background-color: {c["btn_primary_bg"]};
+                color: {c["btn_primary_text"]};
+                border: none;
+                padding: 8px 24px;
+                border-radius: 6px;
+                font-size: 14px;
+                font-weight: bold;
+            }}
+            QPushButton#primary_btn:hover {{
+                opacity: 0.9;
+            }}
+            QScrollArea {{
+                background: transparent;
+                border: none;
+            }}
+        """)
