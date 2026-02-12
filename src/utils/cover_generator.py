@@ -1,0 +1,196 @@
+"""Kapak olusturma modulu (Pillow tabanli)."""
+
+import textwrap
+from pathlib import Path
+from typing import Optional, Tuple
+
+from PIL import Image, ImageDraw, ImageFont
+
+
+# Yazi rengi: Koyu sepya/kahve (murekkep etkisi)
+TEXT_COLOR = (62, 39, 35)
+
+# ROI (Yazi Alani) oransal koordinatlari
+ROI_LEFT = 0.30
+ROI_RIGHT = 0.70
+ROI_TOP = 0.30
+ROI_BOTTOM = 0.68
+
+# Font arama sirasi
+FONT_SEARCH_ORDER = [
+    "font.ttf",  # Proje dizininde
+    "Amiri-Regular.ttf",
+    "Amiri",
+    "CrimsonText-Regular.ttf",
+    "Crimson Text",
+    "DejaVuSerif.ttf",
+    "DejaVu Serif",
+    "LiberationSerif-Regular.ttf",
+    "Liberation Serif",
+]
+
+# Sistem font dizinleri
+FONT_DIRS = [
+    Path("/usr/share/fonts"),
+    Path("/usr/local/share/fonts"),
+    Path.home() / ".fonts",
+    Path.home() / ".local/share/fonts",
+]
+
+
+def find_font(project_dir: Path = None) -> Optional[str]:
+    """Uygun fontu bul.
+
+    Arama sirasi:
+    1. Proje dizininde font.ttf
+    2. Sistemde Amiri
+    3. Sistemde Crimson Text
+    4. DejaVu Serif / Liberation Serif (fallback)
+    """
+    # Proje dizininde font.ttf
+    if project_dir:
+        local_font = project_dir / "font.ttf"
+        if local_font.exists():
+            return str(local_font)
+
+    # Sistem fontlari
+    for font_name in FONT_SEARCH_ORDER[1:]:
+        # PIL font adlariyla dene
+        try:
+            ImageFont.truetype(font_name, 12)
+            return font_name
+        except (OSError, IOError):
+            pass
+
+        # Dizinlerde ara
+        for font_dir in FONT_DIRS:
+            if not font_dir.exists():
+                continue
+            for font_file in font_dir.rglob("*"):
+                if font_file.name.lower() == font_name.lower():
+                    return str(font_file)
+                if font_file.stem.lower() == font_name.lower():
+                    return str(font_file)
+
+    return None
+
+
+def calculate_font_size(draw: ImageDraw.Draw, text: str,
+                        font_path: str,
+                        max_width: int, max_height: int,
+                        min_size: int = 16,
+                        max_size: int = 72) -> Tuple[ImageFont.FreeTypeFont, list]:
+    """Metin alana sigacak en buyuk font boyutunu hesapla."""
+    best_font = None
+    best_lines = []
+
+    for size in range(max_size, min_size - 1, -1):
+        try:
+            font = ImageFont.truetype(font_path, size)
+        except (OSError, IOError):
+            font = ImageFont.load_default()
+
+        # Satir kaydirma
+        wrapped = textwrap.wrap(text, width=max(10, max_width // (size // 2)))
+        if not wrapped:
+            wrapped = [text]
+
+        # Toplam yukseklik hesapla
+        total_height = 0
+        fits = True
+        for line in wrapped:
+            bbox = draw.textbbox((0, 0), line, font=font)
+            line_width = bbox[2] - bbox[0]
+            line_height = bbox[3] - bbox[1]
+            total_height += line_height + 4
+
+            if line_width > max_width:
+                fits = False
+                break
+
+        if fits and total_height <= max_height:
+            best_font = font
+            best_lines = wrapped
+            break
+
+    if best_font is None:
+        try:
+            best_font = ImageFont.truetype(font_path, min_size)
+        except (OSError, IOError):
+            best_font = ImageFont.load_default()
+        best_lines = textwrap.wrap(text, width=30) or [text]
+
+    return best_font, best_lines
+
+
+def generate_cover(template_path: Path, output_path: Path,
+                   title: str, description: str = "",
+                   project_dir: Path = None) -> bool:
+    """Kapak resmi olustur.
+
+    template_path: Sablon resim yolu (resources/cover.png)
+    output_path: Cikti dosya yolu
+    title: Proje adi
+    description: Proje aciklamasi
+    project_dir: Proje dizini (font aramasi icin)
+    """
+    try:
+        img = Image.open(template_path)
+    except (OSError, IOError):
+        # Sablon yoksa bos bir kapak olustur
+        img = Image.new("RGB", (600, 900), color=(245, 235, 220))
+
+    draw = ImageDraw.Draw(img)
+    width, height = img.size
+
+    # ROI hesapla
+    roi_left = int(width * ROI_LEFT)
+    roi_right = int(width * ROI_RIGHT)
+    roi_top = int(height * ROI_TOP)
+    roi_bottom = int(height * ROI_BOTTOM)
+
+    max_width = roi_right - roi_left
+    max_height = roi_bottom - roi_top
+
+    # Font bul
+    font_path = find_font(project_dir)
+
+    # Metin hazirla
+    text = title
+    if description:
+        text = f"{title}\n\n{description}"
+
+    if font_path:
+        font, lines = calculate_font_size(
+            draw, text, font_path, max_width, max_height
+        )
+    else:
+        font = ImageFont.load_default()
+        lines = textwrap.wrap(text, width=30) or [text]
+
+    # Toplam yukseklik hesapla (dikey ortalama icin)
+    total_height = 0
+    line_heights = []
+    for line in lines:
+        bbox = draw.textbbox((0, 0), line, font=font)
+        h = bbox[3] - bbox[1]
+        line_heights.append(h)
+        total_height += h + 4
+
+    # Dikey ortalama
+    y = roi_top + (max_height - total_height) // 2
+
+    # Ciz
+    for i, line in enumerate(lines):
+        bbox = draw.textbbox((0, 0), line, font=font)
+        line_width = bbox[2] - bbox[0]
+        x = roi_left + (max_width - line_width) // 2
+        draw.text((x, y), line, fill=TEXT_COLOR, font=font)
+        y += line_heights[i] + 4
+
+    # Kaydet
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(str(output_path), "PNG")
+
+    return True

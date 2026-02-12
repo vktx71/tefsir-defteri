@@ -1,0 +1,164 @@
+"""PDF export modulu (WeasyPrint tabanli)."""
+
+from pathlib import Path
+
+from src.exporters.base import BaseExporter
+from src.i18n import tr
+from src.utils.html_processor import sanitize_html_for_epub
+
+
+class PdfExporter(BaseExporter):
+    """PDF formatinda disa aktarma."""
+
+    @property
+    def format_name(self) -> str:
+        return "pdf"
+
+    @property
+    def file_extension(self) -> str:
+        return ".pdf"
+
+    def export(self, project, output_path: Path,
+               content_list: list = None,
+               cover_path: Path = None,
+               **options) -> bool:
+        """Projeyi PDF formatinda disa aktar."""
+        from weasyprint import HTML
+
+        if not project.is_open:
+            return False
+
+        pdf_settings = project.get_export_settings("pdf")
+        include_cover = pdf_settings.get("include_cover", True)
+        include_toc = pdf_settings.get("include_toc", True)
+        font_size = pdf_settings.get("font_size", 12)
+
+        html_parts = []
+        html_parts.append(self._get_html_header(project.name, font_size))
+
+        # Kapak
+        if include_cover and cover_path and Path(cover_path).exists():
+            html_parts.append(self._build_cover_page(
+                project.name, project.data.get("description", "")
+            ))
+
+        # Icindekiler
+        toc_entries = []
+
+        # Icerik
+        if content_list:
+            for idx, item in enumerate(content_list):
+                surah_name = item.get("surah_name", "")
+                ayah = item["ayah"]
+                tafsir_name = item.get("tafsir_name", "")
+                content = item.get("content", "")
+
+                title = f"{surah_name} - Ayet {ayah} - {tafsir_name}"
+                anchor = f"section_{idx}"
+
+                if not content:
+                    content = f"<p>{tr.READER_NO_CONTENT}</p>"
+
+                toc_entries.append((title, anchor))
+
+                html_parts.append(
+                    f'<div class="section" id="{anchor}">'
+                    f'<h2>{title}</h2>'
+                    f'{content}'
+                    f'</div>'
+                )
+
+        # TOC ekle
+        if include_toc and toc_entries:
+            toc_html = self._build_toc(toc_entries)
+            html_parts.insert(2 if include_cover else 1, toc_html)
+
+        html_parts.append("</body></html>")
+        full_html = "\n".join(html_parts)
+
+        # PDF olustur
+        output_path = Path(output_path)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        html_doc = HTML(string=full_html)
+        html_doc.write_pdf(str(output_path))
+
+        return True
+
+    def _get_html_header(self, title: str, font_size: int) -> str:
+        """PDF icin HTML baslik."""
+        return f"""<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<style>
+body {{
+    font-family: serif;
+    font-size: {font_size}pt;
+    line-height: 1.6;
+    margin: 2cm;
+}}
+h2 {{
+    font-size: 1.3em;
+    page-break-after: avoid;
+    border-bottom: 1px solid #999;
+    padding-bottom: 0.3em;
+}}
+.section {{
+    page-break-before: auto;
+    margin-bottom: 2em;
+}}
+.cover-page {{
+    page-break-after: always;
+    text-align: center;
+    padding-top: 30%;
+}}
+.cover-page h1 {{
+    font-size: 2em;
+}}
+.toc {{
+    page-break-after: always;
+}}
+.toc h2 {{
+    border: none;
+}}
+.toc ul {{
+    list-style: none;
+    padding: 0;
+}}
+.toc li {{
+    margin: 0.3em 0;
+}}
+[lang="ar"], [dir="rtl"] {{
+    direction: rtl;
+    text-align: right;
+    font-family: "Amiri", "Traditional Arabic", serif;
+    font-size: 1.2em;
+    line-height: 2;
+}}
+</style>
+</head>
+<body>"""
+
+    def _build_cover_page(self, title: str, description: str) -> str:
+        """Kapak sayfasi HTML'i."""
+        return f"""
+<div class="cover-page">
+    <h1>{title}</h1>
+    <p>{description}</p>
+</div>"""
+
+    def _build_toc(self, entries: list) -> str:
+        """Icindekiler HTML'i."""
+        items = ""
+        for title, anchor in entries:
+            items += f'<li><a href="#{anchor}">{title}</a></li>\n'
+
+        return f"""
+<div class="toc">
+    <h2>Icindekiler</h2>
+    <ul>
+        {items}
+    </ul>
+</div>"""
