@@ -1,5 +1,6 @@
 """Proje olusturma sihirbazi - 4 adim."""
 
+import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -13,7 +14,8 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QPixmap
 
 from src.i18n import tr
-from src.utils.file_utils import get_default_project_dir
+from src.utils.file_utils import get_default_project_dir, get_resource_path
+from src.utils.cover_generator import generate_cover
 
 
 class SettingsPage(QWizardPage):
@@ -26,6 +28,8 @@ class SettingsPage(QWizardPage):
         self._cover_timer = QTimer()
         self._cover_timer.setSingleShot(True)
         self._cover_timer.setInterval(3000)
+        self._cover_timer.timeout.connect(self._generate_cover_preview)
+        self._temp_cover_path = None
 
         layout = QHBoxLayout(self)
 
@@ -106,15 +110,19 @@ class SettingsPage(QWizardPage):
         preview_layout.addWidget(QLabel("Kapak Onizleme:"))
         self.cover_label = QLabel()
         self.cover_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.cover_label.setMinimumSize(200, 300)
-        self.cover_label.setStyleSheet(
-            "border: 1px solid gray; background: #f0f0f0;"
-        )
+        self.cover_label.setScaledContents(True)
+        # Kapak en/boy oranina uygun sabit boyut
+        preview_w = 220
+        preview_h = int(preview_w / 0.671)  # kapak oranina gore
+        self.cover_label.setFixedSize(preview_w, preview_h)
         preview_layout.addWidget(self.cover_label)
         preview_layout.addStretch()
         layout.addWidget(preview_widget, 1)
 
         self.registerField("project_name*", self.name_edit)
+
+        # Basta bos sablonu goster
+        self._show_blank_template()
 
     def _browse_path(self):
         """Dizin secici ac."""
@@ -125,9 +133,46 @@ class SettingsPage(QWizardPage):
         if path:
             self.path_edit.setText(path)
 
+    def _show_blank_template(self):
+        """Bos sablon kapagi goster."""
+        template_path = get_resource_path("resources/cover.png")
+        if template_path.exists():
+            pixmap = QPixmap(str(template_path))
+            self.cover_label.setPixmap(pixmap)
+
     def _on_text_changed(self):
         """Metin degistiginde kapak onizleme zamanlayicisini baslat."""
-        self._cover_timer.start()
+        if self.radio_auto.isChecked():
+            self._cover_timer.start()
+
+    def _generate_cover_preview(self):
+        """Kapak onizlemesi olustur ve goster."""
+        name = self.name_edit.text().strip()
+        if not name:
+            self._show_blank_template()
+            return
+
+        description = self.desc_edit.toPlainText().strip()
+
+        # Gecici dosyaya olustur
+        temp_dir = Path(tempfile.gettempdir()) / "tefsir-dizini-preview"
+        temp_dir.mkdir(parents=True, exist_ok=True)
+        preview_path = temp_dir / "preview_cover.png"
+
+        template_path = get_resource_path("resources/cover.png")
+
+        try:
+            generate_cover(
+                template_path, preview_path,
+                name, description
+            )
+
+            if preview_path.exists():
+                pixmap = QPixmap(str(preview_path))
+                self.cover_label.setPixmap(pixmap)
+                self._temp_cover_path = preview_path
+        except Exception:
+            pass
 
     def get_settings(self) -> dict:
         """Ayarlari dondur."""
