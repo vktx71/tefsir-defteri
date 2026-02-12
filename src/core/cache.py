@@ -1,0 +1,93 @@
+"""Onbellek yonetimi."""
+
+from pathlib import Path
+from typing import Optional
+
+
+DEFAULT_CACHE_DIR = Path.home() / ".cache" / "tefsir-dizini"
+
+
+class CacheManager:
+    """Indirilmis tefsir dosyalarinin onbellek yonetimi."""
+
+    def __init__(self, cache_dir: Path = None):
+        self.cache_dir = Path(cache_dir) if cache_dir else DEFAULT_CACHE_DIR
+        self._ensure_dirs()
+
+    def _ensure_dirs(self):
+        """Onbellek dizin yapisini olustur."""
+        sources_dir = self.cache_dir / "sources"
+        sources_dir.mkdir(parents=True, exist_ok=True)
+
+    def get_cache_path(self, source_id: str, surah: int,
+                       tefsir_id: str, ayah: int) -> Path:
+        """Onbellek dosya yolunu olustur."""
+        return (
+            self.cache_dir / "sources" / source_id / "tefsirs"
+            / f"{surah:03d}" / f"{tefsir_id}" / f"{ayah:03d}.html"
+        )
+
+    def is_cached(self, source_id: str, surah: int,
+                  tefsir_id: str, ayah: int) -> bool:
+        """Dosyanin onbellekte olup olmadigini kontrol et."""
+        path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
+        if path.exists():
+            return True
+
+        # .htm uzantisini da dene
+        htm_path = path.with_suffix(".htm")
+        return htm_path.exists()
+
+    def get_cached_content(self, source_id: str, surah: int,
+                           tefsir_id: str, ayah: int) -> Optional[str]:
+        """Onbellekteki dosya icerigini oku."""
+        path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
+
+        if not path.exists():
+            path = path.with_suffix(".htm")
+
+        if not path.exists():
+            return None
+
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read()
+
+    def save_to_cache(self, source_id: str, surah: int,
+                      tefsir_id: str, ayah: int, content: str):
+        """Icerigi onbellege kaydet."""
+        path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+
+    def get_cache_size(self) -> int:
+        """Onbellek boyutunu byte olarak hesapla."""
+        total = 0
+        for f in self.cache_dir.rglob("*"):
+            if f.is_file():
+                total += f.stat().st_size
+        return total
+
+    def get_cached_count(self) -> int:
+        """Onbellekteki dosya sayisini getir."""
+        count = 0
+        for f in self.cache_dir.rglob("*"):
+            if f.is_file() and f.suffix in (".html", ".htm"):
+                count += 1
+        return count
+
+    def clear_cache(self):
+        """Tum onbellegi temizle."""
+        import shutil
+        sources_dir = self.cache_dir / "sources"
+        if sources_dir.exists():
+            shutil.rmtree(sources_dir)
+        self._ensure_dirs()
+
+    def clear_source_cache(self, source_id: str):
+        """Belirli bir kaynağin onbellegini temizle."""
+        import shutil
+        source_dir = self.cache_dir / "sources" / source_id
+        if source_dir.exists():
+            shutil.rmtree(source_dir)
