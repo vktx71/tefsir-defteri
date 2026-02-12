@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tefsir-dizini"
+version = "0.1.0"
+description = "Kur'an-ı Kerim tefsirlerini indirip, düzenleyip, e-kitap olarak dışa aktaran masaüstü uygulaması"
+license = "GPL-3.0-only"
+requires-python = ">=3.11"
+authors = [
+    {name = "Veysel Karani TEKGÖZ", email = "veyselkaranitekgoz@gmail.com"}
+]
+dependencies = [
+    "PyQt6",
+    "PyQt6-WebEngine",
+    "beautifulsoup4",
+    "lxml",
+    "ebooklib",
+    "weasyprint",
+    "requests",
+    "Pillow",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-cov",
+]
+
+[project.scripts]
+tefsir-dizini = "src.main:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]

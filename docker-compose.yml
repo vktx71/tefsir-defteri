@@ -1,0 +1,13 @@
+services:
+  dev:
+    image: continuumio/miniconda3:latest
+    container_name: tefsir-dizini-dev
+    volumes:
+      - .:/tefsir-dizini
+    working_dir: /tefsir-dizini
+    command: sleep infinity
+    environment:
+      - DISPLAY=${DISPLAY:-}
+      - CONDA_PREFIX=/tefsir-dizini/venv
+    stdin_open: true
+    tty: true

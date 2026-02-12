@@ -1,0 +1,22 @@
+{
+  "name": "Tefsir Dizini Dev",
+  "dockerComposeFile": "../docker-compose.yml",
+  "service": "dev",
+  "workspaceFolder": "/tefsir-dizini",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.pylint",
+        "ms-python.debugpy"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/tefsir-dizini/venv/bin/python",
+        "python.terminal.activateEnvironment": true,
+        "editor.formatOnSave": true,
+        "editor.tabSize": 4
+      }
+    }
+  },
+  "postCreateCommand": "conda env create -f environment.yml --prefix ./venv || conda env update -f environment.yml --prefix ./venv"
+}
