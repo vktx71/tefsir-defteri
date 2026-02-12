@@ -1,0 +1,13 @@
+{
+  "001": {
+    "id": "001",
+    "name": "Tefsir Sitesi",
+    "url_pattern": "http://www.tefsirsitesi.com/Veri/Tefsir/T{tefsir_no:03d}/Turkce/{sure_no:03d}/{ayet_no:03d}.htm",
+    "language": "tr",
+    "requires_iframe_extraction": true,
+    "iframe_name": "SolTefsir",
+    "file_extensions": [".htm", ".html"],
+    "request_delay": [3, 7],
+    "enabled": true
+  }
+}
