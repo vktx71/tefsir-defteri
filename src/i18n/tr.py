@@ -1,0 +1,166 @@
+"""Tefsir Dizini - Turkce dil dosyasi."""
+
+# Uygulama genel
+APP_NAME = "Tefsir Dizini"
+APP_VERSION = "0.1.0"
+
+# Menu - Dosya
+MENU_FILE = "&Dosya"
+MENU_NEW_PROJECT = "&Yeni Proje..."
+MENU_OPEN_PROJECT = "Proje &Ac..."
+MENU_RECENT_PROJECTS = "&Son Projeler"
+MENU_SAVE = "&Kaydet"
+MENU_PROJECT_SETTINGS = "Proje &Ayarlari..."
+MENU_CLOSE = "&Kapat"
+MENU_EXIT = "&Cikis"
+
+# Menu - Duzenle
+MENU_EDIT = "&Duzenle"
+MENU_ADD_REMOVE_AYAH = "&Ayet Ekle/Cikar..."
+MENU_ADD_REMOVE_TAFSIR = "&Tefsir Ekle/Cikar..."
+MENU_EDIT_ORDER = "&Siralamayi Duzenle..."
+
+# Menu - Gorunum
+MENU_VIEW = "&Gorunum"
+MENU_SPLIT_PANEL = "Paneli &Bol"
+MENU_SPLIT_HORIZONTAL = "&Yatay"
+MENU_SPLIT_VERTICAL = "&Dikey"
+MENU_CLOSE_PANEL = "Paneli &Kapat"
+MENU_THEME = "&Tema"
+MENU_THEME_LIGHT = "&Acik"
+MENU_THEME_DARK = "&Koyu"
+
+# Menu - Araclar
+MENU_TOOLS = "A&raclar"
+MENU_CACHE_TAFSIRS = "Tefsirleri &Onbellege Al..."
+MENU_CACHE_MANAGEMENT = "Onbellek &Yonetimi..."
+MENU_EXPORT_EPUB = "&E-Kitap Olustur (EPUB)..."
+MENU_EXPORT_PDF = "&PDF Olustur..."
+MENU_EXPORT_HTML = "&HTML Olarak Disa Aktar..."
+MENU_APP_SETTINGS = "&Uygulama Ayarlari..."
+
+# Menu - Yardim
+MENU_HELP = "&Yardim"
+MENU_ABOUT = "&Hakkinda"
+
+# Proje Sihirbazi
+WIZARD_TITLE = "Yeni Proje Olustur"
+WIZARD_STEP_SETTINGS = "Proje Ayarlari"
+WIZARD_STEP_AYAHS = "Ayet Secimi"
+WIZARD_STEP_TAFSIRS = "Tefsir Secimi"
+WIZARD_STEP_DOWNLOAD = "Indirme"
+
+WIZARD_PROJECT_NAME = "Proje Adi:"
+WIZARD_PROJECT_DESC = "Proje Aciklamasi:"
+WIZARD_PROJECT_PATH = "Proje Yolu:"
+WIZARD_GROUPING_MODE = "Gruplama Modu:"
+WIZARD_GROUPING_TAFSIR = "Tefsir Bazli"
+WIZARD_GROUPING_TAFSIR_DESC = "Her tefsir altinda sureler ve ayetler listelenir."
+WIZARD_GROUPING_AYAH = "Ayet Bazli"
+WIZARD_GROUPING_AYAH_DESC = "Her ayet altinda o ayetin farkli tefsirleri listelenir."
+WIZARD_COVER_SETTING = "Kapak Ayari:"
+WIZARD_COVER_AUTO = "Otomatik Olustur"
+WIZARD_COVER_CUSTOM = "Elle Yukle"
+
+WIZARD_SELECT_ALL = "Tumunu Sec"
+WIZARD_DESELECT_ALL = "Tumunu Kaldir"
+WIZARD_SELECT_SURAH = "Sure:"
+WIZARD_ALL_SURAHS = "Tumu"
+WIZARD_ALL_AYAHS = "Tumu"
+
+WIZARD_NEXT = "Sonraki"
+WIZARD_PREVIOUS = "Onceki"
+WIZARD_FINISH = "Bitir"
+WIZARD_CANCEL = "Iptal"
+
+# Indirme
+DOWNLOAD_CACHED = "Onbellekte: {}"
+DOWNLOAD_DOWNLOADED = "Indirilen: {}"
+DOWNLOAD_REMAINING = "Kalan: {}"
+DOWNLOAD_PROGRESS = "Indiriliyor: {} - Sure {}, Ayet {}"
+DOWNLOAD_COMPLETE = "Indirme tamamlandi."
+DOWNLOAD_ERROR = "Indirme hatasi: {}"
+
+# Okuma Paneli
+READER_WELCOME = "Hosgeldiniz"
+READER_WELCOME_MSG = "Sol panelden bir ayet secin veya yeni proje olusturun."
+READER_NO_CONTENT = "Bu tefsirde ilgili ayet bulunmamaktadir."
+
+# Treeview
+TREE_GROUPING_TOGGLE = "Gruplama modunu degistir"
+TREE_ADD_TAFSIR = "Tefsir ekle/cikar"
+TREE_ADD_AYAH = "Ayet ekle/cikar"
+
+# Sag tik menuleri
+CONTEXT_REMOVE_TAFSIR = "{} tefsirini projeden cikar"
+CONTEXT_IGNORE_SURAH = "Bu sureyi {} tefsiri icin yoksay"
+CONTEXT_REMOVE_SURAH = "Bu sureyi projeden cikar"
+CONTEXT_IGNORE_AYAH = "Bu ayeti {} tefsiri icin yoksay"
+
+# Proje Ayarlari Dialogu
+PROJECT_SETTINGS_TITLE = "Proje Ayarlari"
+PROJECT_SETTINGS_GENERAL = "Genel"
+PROJECT_SETTINGS_PDF = "PDF"
+PROJECT_SETTINGS_EPUB = "EPUB"
+PROJECT_SETTINGS_HTML = "HTML"
+
+# Export ayarlari
+EXPORT_INCLUDE_COVER = "Kapak ekle"
+EXPORT_INCLUDE_TOC = "Icindekiler ekle"
+EXPORT_FONT_SIZE = "Yazi boyutu:"
+
+# Uygulama Ayarlari
+SETTINGS_TITLE = "Uygulama Ayarlari"
+SETTINGS_THEME = "Uygulama Temasi:"
+SETTINGS_THEME_LIGHT = "Acik"
+SETTINGS_THEME_DARK = "Koyu"
+SETTINGS_CACHE_DIR = "Onbellek Dizini:"
+SETTINGS_PROJECT_DIR = "Varsayilan Proje Dizini:"
+SETTINGS_DELETE_CACHE = "Indirilmis tefsirleri sil"
+SETTINGS_DOWNLOAD_ALL = "Tum tefsirleri indir"
+
+# Tefsir/Ayet yonetimi
+MANAGER_TAFSIR_TITLE = "Tefsir Ekle/Cikar"
+MANAGER_AYAH_TITLE = "Ayet Ekle/Cikar"
+MANAGER_IGNORED_AYAHS = "Yoksayilan Ayetler"
+MANAGER_RESTORE = "Geri Al"
+
+# Export
+EXPORT_TITLE = "Disa Aktar"
+EXPORT_FORMAT = "Format:"
+EXPORT_EXPORTING = "Disa aktariliyor..."
+EXPORT_COMPLETE = "Disa aktarma tamamlandi."
+EXPORT_ERROR = "Disa aktarma hatasi: {}"
+
+# Genel
+BTN_OK = "Tamam"
+BTN_CANCEL = "Iptal"
+BTN_APPLY = "Uygula"
+BTN_BROWSE = "Gozat..."
+BTN_UP = "Yukari"
+BTN_DOWN = "Asagi"
+
+# Hakkinda
+ABOUT_TITLE = "Hakkinda"
+ABOUT_TEXT = "Tefsir Dizini v{}\n\nKur'an-i Kerim tefsirlerini indirip, duzenleyip, e-kitap olarak disa aktaran masaustu uygulamasi."
+
+# Hata mesajlari
+ERR_PROJECT_NOT_FOUND = "Proje dosyasi bulunamadi: {}"
+ERR_PROJECT_LOAD = "Proje yuklenirken hata olustu: {}"
+ERR_PROJECT_SAVE = "Proje kaydedilirken hata olustu: {}"
+ERR_DOWNLOAD = "Indirme sirasinda hata olustu: {}"
+ERR_EXPORT = "Disa aktarma sirasinda hata olustu: {}"
+ERR_CACHE = "Onbellek hatasi: {}"
+ERR_NO_PROJECT = "Acik bir proje yok."
+ERR_ENCODING = "Karakter kodlama hatasi: {}"
+
+# Durum cubugu
+STATUS_READY = "Hazir"
+STATUS_LOADING = "Yukleniyor..."
+STATUS_SAVING = "Kaydediliyor..."
+STATUS_DOWNLOADING = "Indiriliyor..."
+STATUS_EXPORTING = "Disa aktariliyor..."
+
+# Font uyarilari
+FONT_WARNING_TITLE = "Eksik Font Uyarisi"
+FONT_WARNING_MSG = "Asagidaki fontlar sistemde bulunamadi:\n{}\nArapca metinler duzgun goruntulenememeyebilir."

@@ -1,0 +1,119 @@
+{
+  "001-001": {
+    "id": "001-001",
+    "source_id": "001",
+    "source_tefsir_id": "001",
+    "name": "Beydavi Tefsiri",
+    "author": "Kadi Beydavi",
+    "language": "tr",
+    "complete": true
+  },
+  "001-002": {
+    "id": "001-002",
+    "source_id": "001",
+    "source_tefsir_id": "002",
+    "name": "Celaleyn Tefsiri",
+    "author": "Celaleddin el-Mahalli, Celaleddin es-Suyuti",
+    "language": "tr",
+    "complete": true
+  },
+  "001-003": {
+    "id": "001-003",
+    "source_id": "001",
+    "source_tefsir_id": "003",
+    "name": "Ebussuud Tefsiri",
+    "author": "Ebussuud Efendi",
+    "language": "tr",
+    "complete": true
+  },
+  "001-004": {
+    "id": "001-004",
+    "source_id": "001",
+    "source_tefsir_id": "004",
+    "name": "Ed-Durru'l-Mensur",
+    "author": "Imam Suyuti",
+    "language": "tr",
+    "complete": true
+  },
+  "001-005": {
+    "id": "001-005",
+    "source_id": "001",
+    "source_tefsir_id": "005",
+    "name": "Zadu'l-Mesir",
+    "author": "Ibnu'l-Cevzi",
+    "language": "tr",
+    "complete": true
+  },
+  "001-006": {
+    "id": "001-006",
+    "source_id": "001",
+    "source_tefsir_id": "006",
+    "name": "Fahreddin Razi Tefsiri",
+    "author": "Fahreddin er-Razi",
+    "language": "tr",
+    "complete": true
+  },
+  "001-007": {
+    "id": "001-007",
+    "source_id": "001",
+    "source_tefsir_id": "007",
+    "name": "Kurtubi Tefsiri",
+    "author": "Imam Kurtubi",
+    "language": "tr",
+    "complete": true
+  },
+  "001-008": {
+    "id": "001-008",
+    "source_id": "001",
+    "source_tefsir_id": "008",
+    "name": "Medarik / Nesefi Tefsiri",
+    "author": "Nesefi",
+    "language": "tr",
+    "complete": true
+  },
+  "001-009": {
+    "id": "001-009",
+    "source_id": "001",
+    "source_tefsir_id": "009",
+    "name": "Ruhu'l-Beyan Tefsiri",
+    "author": "Ismail Hakki Bursevi",
+    "language": "tr",
+    "complete": true
+  },
+  "001-010": {
+    "id": "001-010",
+    "source_id": "001",
+    "source_tefsir_id": "010",
+    "name": "Semerkandi Tefsiri",
+    "author": "Ebu'l-Leys es-Semerkandi",
+    "language": "tr",
+    "complete": true
+  },
+  "001-011": {
+    "id": "001-011",
+    "source_id": "001",
+    "source_tefsir_id": "011",
+    "name": "Taberi Tefsiri",
+    "author": "Imam Taberi",
+    "language": "tr",
+    "complete": true
+  },
+  "001-012": {
+    "id": "001-012",
+    "source_id": "001",
+    "source_tefsir_id": "012",
+    "name": "Elmalili Tefsiri (Asil)",
+    "author": "Elmalili Muhammed Hamdi Yazir",
+    "language": "tr",
+    "complete": true
+  },
+  "001-013": {
+    "id": "001-013",
+    "source_id": "001",
+    "source_tefsir_id": "013",
+    "name": "Elmalili Tefsiri (Sadelestirismis)",
+    "author": "Elmalili Muhammed Hamdi Yazir",
+    "language": "tr",
+    "complete": true
+  }
+}
