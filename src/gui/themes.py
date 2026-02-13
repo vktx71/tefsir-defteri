@@ -18,14 +18,25 @@ QMenu {
     background-color: #1e1e2e;
     color: #cdd6f4;
     border: 1px solid #313244;
+    padding: 6px 4px;
+}
+QMenu::item {
+    padding: 8px 32px 8px 24px;
+    margin: 2px 4px;
+    border-radius: 4px;
 }
 QMenu::item:selected {
     background-color: #313244;
 }
+QMenu::indicator {
+    width: 16px;
+    height: 16px;
+    margin-left: 8px;
+}
 QMenu::separator {
     height: 1px;
     background-color: #313244;
-    margin: 4px 8px;
+    margin: 6px 12px;
 }
 QTreeWidget, QTreeView {
     background-color: #181825;
@@ -247,14 +258,25 @@ QMenu {
     background-color: #eff1f5;
     color: #4c4f69;
     border: 1px solid #ccd0da;
+    padding: 6px 4px;
+}
+QMenu::item {
+    padding: 8px 32px 8px 24px;
+    margin: 2px 4px;
+    border-radius: 4px;
 }
 QMenu::item:selected {
     background-color: #ccd0da;
 }
+QMenu::indicator {
+    width: 16px;
+    height: 16px;
+    margin-left: 8px;
+}
 QMenu::separator {
     height: 1px;
     background-color: #ccd0da;
-    margin: 4px 8px;
+    margin: 6px 12px;
 }
 QTreeWidget, QTreeView {
     background-color: #e6e9ef;

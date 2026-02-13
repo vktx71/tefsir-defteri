@@ -22,10 +22,13 @@ MENU_EDIT_ORDER = "&Siralamayi Duzenle..."
 
 # Menu - Gorunum
 MENU_VIEW = "&Gorunum"
-MENU_SPLIT_PANEL = "Paneli &Bol"
-MENU_SPLIT_HORIZONTAL = "&Yatay"
-MENU_SPLIT_VERTICAL = "&Dikey"
-MENU_CLOSE_PANEL = "Paneli &Kapat"
+MENU_PANEL_COUNT = "Panel &Sayisi"
+MENU_PANEL_COUNT_1 = "&1 Panel"
+MENU_PANEL_COUNT_2 = "&2 Panel"
+MENU_PANEL_COUNT_3 = "&3 Panel"
+MENU_PANEL_ORIENTATION = "Bolme &Yonu"
+MENU_ORIENTATION_HORIZONTAL = "&Yatay"
+MENU_ORIENTATION_VERTICAL = "&Dikey"
 MENU_THEME = "&Tema"
 MENU_THEME_LIGHT = "&Acik"
 MENU_THEME_DARK = "&Koyu"
@@ -105,6 +108,8 @@ CONTEXT_REMOVE_TAFSIR = "{} tefsirini projeden cikar"
 CONTEXT_IGNORE_SURAH = "Bu sureyi {} tefsiri icin yoksay"
 CONTEXT_REMOVE_SURAH = "Bu sureyi projeden cikar"
 CONTEXT_IGNORE_AYAH = "Bu ayeti {} tefsiri icin yoksay"
+CONTEXT_OPEN_NEW_TAB = "Yeni sekmede ac"
+CONTEXT_REMOVE_AYAH = "Bu ayeti projeden cikar"
 
 # Proje Ayarlari Dialogu
 PROJECT_SETTINGS_TITLE = "Proje Ayarlari"
@@ -127,6 +132,11 @@ SETTINGS_CACHE_DIR = "Onbellek Dizini:"
 SETTINGS_PROJECT_DIR = "Varsayilan Proje Dizini:"
 SETTINGS_DELETE_CACHE = "Indirilmis tefsirleri sil"
 SETTINGS_DOWNLOAD_ALL = "Tum tefsirleri indir"
+
+# Panel Ayarlari
+SETTINGS_PANEL_GROUP = "Panel Ayarlari"
+SETTINGS_PANEL_COUNT = "Panel Sayisi:"
+SETTINGS_PANEL_ORIENTATION = "Bolme Yonu:"
 
 # Tefsir/Ayet yonetimi
 MANAGER_TAFSIR_TITLE = "Tefsir Ekle/Cikar"

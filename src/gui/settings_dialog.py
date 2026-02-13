@@ -5,7 +5,7 @@ from pathlib import Path
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QComboBox, QFileDialog,
-    QGroupBox, QMessageBox
+    QGroupBox, QMessageBox, QSpinBox
 )
 
 from src.i18n import tr
@@ -35,6 +35,43 @@ class SettingsDialog(QDialog):
         self.theme_combo.setCurrentIndex(idx)
         theme_layout.addWidget(self.theme_combo)
         layout.addLayout(theme_layout)
+
+        # Panel Ayarlari
+        panel_group = QGroupBox(tr.SETTINGS_PANEL_GROUP)
+        panel_layout = QVBoxLayout()
+
+        # Panel sayisi
+        panel_count_layout = QHBoxLayout()
+        panel_count_layout.addWidget(QLabel(tr.SETTINGS_PANEL_COUNT))
+        self.panel_count_spin = QSpinBox()
+        self.panel_count_spin.setMinimum(1)
+        self.panel_count_spin.setMaximum(3)
+        self.panel_count_spin.setValue(
+            self._settings.get("panel_count", 1)
+        )
+        panel_count_layout.addWidget(self.panel_count_spin)
+        panel_count_layout.addStretch()
+        panel_layout.addLayout(panel_count_layout)
+
+        # Bolme yonu
+        panel_orient_layout = QHBoxLayout()
+        panel_orient_layout.addWidget(QLabel(tr.SETTINGS_PANEL_ORIENTATION))
+        self.panel_orient_combo = QComboBox()
+        self.panel_orient_combo.addItem(
+            tr.MENU_ORIENTATION_HORIZONTAL, "horizontal"
+        )
+        self.panel_orient_combo.addItem(
+            tr.MENU_ORIENTATION_VERTICAL, "vertical"
+        )
+        current_orient = self._settings.get("panel_orientation", "horizontal")
+        orient_idx = 0 if current_orient == "horizontal" else 1
+        self.panel_orient_combo.setCurrentIndex(orient_idx)
+        panel_orient_layout.addWidget(self.panel_orient_combo)
+        panel_orient_layout.addStretch()
+        panel_layout.addLayout(panel_orient_layout)
+
+        panel_group.setLayout(panel_layout)
+        layout.addWidget(panel_group)
 
         # Onbellek dizini
         cache_group = QGroupBox("Onbellek")
@@ -122,6 +159,10 @@ class SettingsDialog(QDialog):
         self._settings["cache_dir"] = self.cache_edit.text()
         self._settings["default_project_dir"] = (
             self.project_dir_edit.text()
+        )
+        self._settings["panel_count"] = self.panel_count_spin.value()
+        self._settings["panel_orientation"] = (
+            self.panel_orient_combo.currentData()
         )
         save_settings(self._settings)
         self.accept()

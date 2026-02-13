@@ -130,16 +130,57 @@ class ReaderPanel(QWidget):
         )
         layout.addWidget(self._tab_widget)
 
+    def mousePressEvent(self, event):
+        """Panele tiklandiginda aktif panel olarak ayarla."""
+        self.tab_activated.emit(self)
+        super().mousePressEvent(event)
+
+    def _remove_welcome_tabs(self):
+        """Hosgeldin sekmelerini kaldir."""
+        for i in range(self._tab_widget.count() - 1, -1, -1):
+            widget = self._tab_widget.widget(i)
+            if hasattr(widget, "tab_data") and not widget.tab_data:
+                self._tab_widget.removeTab(i)
+                widget.deleteLater()
+
     def open_content(self, surah: int, ayah: int, tafsir_id: str,
-                     title: str, html_content: str):
-        """Tefsir icerigini yeni sekmede veya mevcut sekmede ac."""
-        # Ayni icerikteki sekmeyi bul
+                     title: str, html_content: str,
+                     new_tab: bool = False):
+        """Tefsir icerigini sekmede ac.
+
+        new_tab=False ise aktif sekmenin icerigini degistirir.
+        new_tab=True ise her zaman yeni sekme olusturur.
+        """
+        # Ayni icerikteki sekme zaten varsa ona gec
         existing = self._tab_widget.find_tab_by_data(
             surah, ayah, tafsir_id
         )
         if existing >= 0:
             self._tab_widget.setCurrentIndex(existing)
             return
+
+        # Hosgeldin sekmelerini kaldir
+        self._remove_welcome_tabs()
+
+        # Aktif sekmenin icerigini degistir (new_tab degilse ve sekme varsa)
+        if not new_tab and self._tab_widget.count() > 0:
+            current_idx = self._tab_widget.currentIndex()
+            current_widget = self._tab_widget.widget(current_idx)
+
+            if current_idx >= 0 and current_widget is not None:
+                current_widget.tab_data = {
+                    "surah": surah,
+                    "ayah": ayah,
+                    "tafsir_id": tafsir_id
+                }
+                if html_content:
+                    current_widget.set_content(html_content, self._theme)
+                else:
+                    current_widget.set_content(
+                        f"<p>{tr.READER_NO_CONTENT}</p>", self._theme
+                    )
+                self._tab_widget.setTabText(current_idx, title)
+                return
 
         # Yeni sekme olustur
         reader = WebReaderWidget()
@@ -148,14 +189,12 @@ class ReaderPanel(QWidget):
             "ayah": ayah,
             "tafsir_id": tafsir_id
         }
-
         if html_content:
             reader.set_content(html_content, self._theme)
         else:
             reader.set_content(
                 f"<p>{tr.READER_NO_CONTENT}</p>", self._theme
             )
-
         self._tab_widget.add_reader_tab(reader, title)
 
     def show_welcome(self, project_name: str = "",
@@ -190,16 +229,28 @@ class SplittableReaderArea(QWidget):
 
     panel_state_changed = pyqtSignal()
 
-    def __init__(self, theme: str = "dark", parent=None):
+    def __init__(self, theme: str = "dark", parent=None,
+                 panel_count: int = 1,
+                 panel_orientation: str = "horizontal"):
         super().__init__(parent)
         self._theme = theme
         self._panels = []
         self._active_panel = None
+        self._project_name = ""
+        self._cover_path = ""
+        self._max_panels = 3
+        self._target_panel_count = min(panel_count, self._max_panels)
+        self._panel_orientation = panel_orientation
 
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
 
-        self._splitter = QSplitter(Qt.Orientation.Horizontal)
+        orientation = (
+            Qt.Orientation.Horizontal
+            if panel_orientation == "horizontal"
+            else Qt.Orientation.Vertical
+        )
+        self._splitter = QSplitter(orientation)
         self._layout.addWidget(self._splitter)
 
         # Ilk panel
@@ -213,8 +264,8 @@ class SplittableReaderArea(QWidget):
         self._panels.append(panel)
         self._splitter.addWidget(panel)
 
-        if self._active_panel is None:
-            self._active_panel = panel
+        # Yeni panel aktif panel olsun
+        self._active_panel = panel
 
         return panel
 
@@ -229,15 +280,79 @@ class SplittableReaderArea(QWidget):
 
     def split_horizontal(self):
         """Yatay bol."""
+        if len(self._panels) >= self._max_panels:
+            return
         self._splitter.setOrientation(Qt.Orientation.Horizontal)
-        self._add_panel()
+        self._panel_orientation = "horizontal"
+        panel = self._add_panel()
+        panel.show_welcome(self._project_name, self._cover_path)
         self.panel_state_changed.emit()
 
     def split_vertical(self):
         """Dikey bol."""
+        if len(self._panels) >= self._max_panels:
+            return
         self._splitter.setOrientation(Qt.Orientation.Vertical)
-        self._add_panel()
+        self._panel_orientation = "vertical"
+        panel = self._add_panel()
+        panel.show_welcome(self._project_name, self._cover_path)
         self.panel_state_changed.emit()
+
+    def set_panel_count(self, count: int):
+        """Panel sayisini ayarla (1-3 arasi)."""
+        count = max(1, min(count, self._max_panels))
+        self._target_panel_count = count
+
+        # Fazla panelleri kapat
+        while len(self._panels) > count:
+            panel = self._panels[-1]
+            self._panels.remove(panel)
+            panel.setParent(None)
+            panel.deleteLater()
+
+        # Eksik panelleri ekle
+        while len(self._panels) < count:
+            panel = self._add_panel()
+            panel.show_welcome(self._project_name, self._cover_path)
+
+        if self._panels:
+            self._active_panel = self._panels[0]
+
+        self.panel_state_changed.emit()
+
+    def set_panel_orientation(self, orientation: str):
+        """Panel bolme yonunu ayarla ('horizontal' veya 'vertical')."""
+        self._panel_orientation = orientation
+        if orientation == "horizontal":
+            self._splitter.setOrientation(Qt.Orientation.Horizontal)
+        else:
+            self._splitter.setOrientation(Qt.Orientation.Vertical)
+        self.panel_state_changed.emit()
+
+    def apply_settings(self, panel_count: int, orientation: str):
+        """Panel ayarlarini uygula."""
+        self.set_panel_orientation(orientation)
+        self.set_panel_count(panel_count)
+
+    @property
+    def panel_count(self) -> int:
+        """Mevcut panel sayisi."""
+        return len(self._panels)
+
+    @property
+    def panel_orientation(self) -> str:
+        """Mevcut panel yonu."""
+        return self._panel_orientation
+
+    def get_panel(self, index: int) -> ReaderPanel:
+        """Belirtilen indeksteki paneli getir."""
+        if 0 <= index < len(self._panels):
+            return self._panels[index]
+        return None
+
+    def get_all_panels(self) -> list:
+        """Tum panelleri getir."""
+        return self._panels.copy()
 
     def close_active_panel(self):
         """Aktif paneli kapat."""
@@ -257,8 +372,8 @@ class SplittableReaderArea(QWidget):
 
     def _on_panel_empty(self, panel):
         """Panel bos kaldiginda."""
-        # Son panel degilse kapat
         if len(self._panels) > 1:
+            # Son panel degilse kapat
             if panel in self._panels:
                 self._panels.remove(panel)
                 panel.setParent(None)
@@ -266,9 +381,12 @@ class SplittableReaderArea(QWidget):
                 if self._panels:
                     self._active_panel = self._panels[0]
                 self.panel_state_changed.emit()
+        else:
+            # Son panelde hosgeldin sekmesi goster
+            panel.show_welcome(self._project_name, self._cover_path)
 
     def _on_panel_activated(self, panel):
-        """Panel aktif olduğunda."""
+        """Panel aktif oldugunda."""
         self._active_panel = panel
 
     def set_theme(self, theme: str):
@@ -280,6 +398,8 @@ class SplittableReaderArea(QWidget):
     def show_welcome(self, project_name: str = "",
                      cover_path: str = ""):
         """Karsilama mesajini goster."""
+        self._project_name = project_name
+        self._cover_path = cover_path
         panel = self.get_active_panel()
         panel.show_welcome(project_name, cover_path)
 

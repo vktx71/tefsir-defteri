@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
     QMainWindow, QSplitter, QMenuBar, QMenu,
     QStatusBar, QFileDialog, QMessageBox, QStackedWidget
 )
-from PyQt6.QtGui import QAction, QKeySequence
+from PyQt6.QtGui import QAction, QKeySequence, QActionGroup
 
 from src.i18n import tr
 from src.core.project import Project
@@ -149,11 +149,25 @@ class MainWindow(QMainWindow):
         self._tree_panel.ignore_ayah_requested.connect(
             self._ignore_ayah
         )
+        self._tree_panel.open_in_new_tab_requested.connect(
+            self._on_open_in_new_tab
+        )
+        self._tree_panel.remove_ayah_requested.connect(
+            self._remove_ayah
+        )
 
         splitter.addWidget(self._tree_panel)
 
         # Sag panel: Okuma alani
-        self._reader_area = SplittableReaderArea(self._theme)
+        panel_count = self._settings.get("panel_count", 1)
+        panel_orientation = self._settings.get(
+            "panel_orientation", "horizontal"
+        )
+        self._reader_area = SplittableReaderArea(
+            self._theme, parent=None,
+            panel_count=panel_count,
+            panel_orientation=panel_orientation
+        )
         self._reader_area.panel_state_changed.connect(
             self._save_ui_state
         )
@@ -221,24 +235,79 @@ class MainWindow(QMainWindow):
         # Gorunum menusu (proje gerektiren)
         self._view_menu = menubar.addMenu(tr.MENU_VIEW)
 
-        split_menu = self._view_menu.addMenu(tr.MENU_SPLIT_PANEL)
-        h_split = split_menu.addAction(tr.MENU_SPLIT_HORIZONTAL)
-        h_split.triggered.connect(self._reader_area.split_horizontal)
-        v_split = split_menu.addAction(tr.MENU_SPLIT_VERTICAL)
-        v_split.triggered.connect(self._reader_area.split_vertical)
+        # Panel sayisi
+        panel_count_menu = self._view_menu.addMenu(tr.MENU_PANEL_COUNT)
+        self._panel_count_group = QActionGroup(self)
+        self._panel_count_actions = {}
 
-        close_panel = self._view_menu.addAction(tr.MENU_CLOSE_PANEL)
-        close_panel.triggered.connect(
-            self._reader_area.close_active_panel
+        for count in [1, 2, 3]:
+            label = getattr(tr, f"MENU_PANEL_COUNT_{count}")
+            action = panel_count_menu.addAction(label)
+            action.setCheckable(True)
+            action.triggered.connect(
+                lambda checked, c=count: self._set_panel_count(c)
+            )
+            self._panel_count_group.addAction(action)
+            self._panel_count_actions[count] = action
+
+        # Mevcut panel sayisini isaretle
+        self._panel_count_actions[
+            self._settings.get("panel_count", 1)
+        ].setChecked(True)
+
+        # Bolme yonu
+        orient_menu = self._view_menu.addMenu(tr.MENU_PANEL_ORIENTATION)
+        self._orient_group = QActionGroup(self)
+
+        self._h_orient_action = orient_menu.addAction(
+            tr.MENU_ORIENTATION_HORIZONTAL
         )
+        self._h_orient_action.setCheckable(True)
+        self._h_orient_action.triggered.connect(
+            lambda: self._set_panel_orientation("horizontal")
+        )
+        self._orient_group.addAction(self._h_orient_action)
+
+        self._v_orient_action = orient_menu.addAction(
+            tr.MENU_ORIENTATION_VERTICAL
+        )
+        self._v_orient_action.setCheckable(True)
+        self._v_orient_action.triggered.connect(
+            lambda: self._set_panel_orientation("vertical")
+        )
+        self._orient_group.addAction(self._v_orient_action)
+
+        # Mevcut yonu isaretle
+        if self._settings.get("panel_orientation", "horizontal") == "horizontal":
+            self._h_orient_action.setChecked(True)
+        else:
+            self._v_orient_action.setChecked(True)
 
         self._view_menu.addSeparator()
 
+        # Tema
         theme_menu = self._view_menu.addMenu(tr.MENU_THEME)
-        light_theme = theme_menu.addAction(tr.MENU_THEME_LIGHT)
-        light_theme.triggered.connect(lambda: self._set_theme("light"))
-        dark_theme = theme_menu.addAction(tr.MENU_THEME_DARK)
-        dark_theme.triggered.connect(lambda: self._set_theme("dark"))
+        self._theme_group = QActionGroup(self)
+
+        self._light_theme_action = theme_menu.addAction(tr.MENU_THEME_LIGHT)
+        self._light_theme_action.setCheckable(True)
+        self._light_theme_action.triggered.connect(
+            lambda: self._set_theme("light")
+        )
+        self._theme_group.addAction(self._light_theme_action)
+
+        self._dark_theme_action = theme_menu.addAction(tr.MENU_THEME_DARK)
+        self._dark_theme_action.setCheckable(True)
+        self._dark_theme_action.triggered.connect(
+            lambda: self._set_theme("dark")
+        )
+        self._theme_group.addAction(self._dark_theme_action)
+
+        # Mevcut temayi isaretle
+        if self._theme == "dark":
+            self._dark_theme_action.setChecked(True)
+        else:
+            self._light_theme_action.setChecked(True)
 
         # Araclar menusu (proje gerektiren)
         self._tools_menu = menubar.addMenu(tr.MENU_TOOLS)
@@ -312,6 +381,55 @@ class MainWindow(QMainWindow):
         self._reader_area.set_theme(theme)
         self._settings["theme"] = theme
         save_settings(self._settings)
+        self._update_theme_menu(theme)
+
+    def _update_theme_menu(self, theme: str):
+        """Tema menu isaretini guncelle."""
+        if theme == "dark":
+            self._dark_theme_action.setChecked(True)
+        else:
+            self._light_theme_action.setChecked(True)
+
+    def _update_panel_menus(self, panel_count: int, orientation: str):
+        """Panel menu isaretlerini guncelle."""
+        # Panel sayisi
+        if panel_count in self._panel_count_actions:
+            self._panel_count_actions[panel_count].setChecked(True)
+
+        # Yon
+        if orientation == "horizontal":
+            self._h_orient_action.setChecked(True)
+        else:
+            self._v_orient_action.setChecked(True)
+
+    def _set_panel_count(self, count: int):
+        """Panel sayisini degistir."""
+        self._reader_area.set_panel_count(count)
+        self._settings["panel_count"] = count
+        save_settings(self._settings)
+
+        # Bos panellere hosgeldin sekmesi goster
+        cover_path = self._get_cover_path() if self._project.is_open else ""
+        project_name = self._project.name if self._project.is_open else ""
+        for panel in self._reader_area.get_all_panels():
+            if panel.tab_count == 0:
+                panel.show_welcome(project_name, cover_path)
+
+        # Menu isaretini guncelle
+        if count in self._panel_count_actions:
+            self._panel_count_actions[count].setChecked(True)
+
+    def _set_panel_orientation(self, orientation: str):
+        """Panel bolme yonunu degistir."""
+        self._reader_area.set_panel_orientation(orientation)
+        self._settings["panel_orientation"] = orientation
+        save_settings(self._settings)
+
+        # Menu isaretini guncelle
+        if orientation == "horizontal":
+            self._h_orient_action.setChecked(True)
+        else:
+            self._v_orient_action.setChecked(True)
 
     def _update_recent_menu(self):
         """Son projeler menusunu guncelle."""
@@ -399,6 +517,10 @@ class MainWindow(QMainWindow):
             self._ensure_cover_exists()
             cover_path = self._get_cover_path()
             self._reader_area.show_welcome(self._project.name, cover_path)
+
+            # Kaydedilmis sekmeleri geri yukle
+            self._restore_tabs()
+
             self._show_project_workspace()
             self.setWindowTitle(
                 f"{tr.APP_NAME} - {self._project.name}"
@@ -454,6 +576,76 @@ class MainWindow(QMainWindow):
         """Gruplama modu degistiginde."""
         if self._project.is_open:
             self._project.set_grouping_mode(mode)
+
+    def _restore_tabs(self):
+        """Kaydedilmis sekmeleri geri yukle."""
+        ui_state = self._project.data.get("ui_state", {})
+        saved_panels = ui_state.get("panels", [])
+
+        if not saved_panels:
+            return
+
+        # Kaydedilmis panel sayisi ve yonunu al
+        panel_count = len(saved_panels)
+        if panel_count > 0:
+            orientation = saved_panels[0].get("orientation", "horizontal")
+            self._reader_area.apply_settings(panel_count, orientation)
+
+        # Her panel icin sekmeleri yukle
+        for panel_idx, saved_panel in enumerate(saved_panels):
+            panel = self._reader_area.get_panel(panel_idx)
+            if not panel:
+                continue
+
+            tabs = saved_panel.get("tabs", [])
+
+            if not tabs:
+                # Sekme yoksa hosgeldin goster
+                cover_path = self._get_cover_path()
+                panel.show_welcome(self._project.name, cover_path)
+                continue
+
+            active_idx = 0
+
+            for i, tab in enumerate(tabs):
+                surah = tab.get("surah")
+                ayah = tab.get("ayah")
+                tafsir_id = tab.get("tafsir_id")
+
+                if surah is None or ayah is None or not tafsir_id:
+                    continue
+
+                tafsir_info = self._tefsirs_config.get(tafsir_id, {})
+                source_id = tafsir_info.get("source_id", "")
+                source_tefsir_id = tafsir_info.get("source_tefsir_id", "")
+                tafsir_name = tafsir_info.get("name", tafsir_id)
+
+                surah_name = ""
+                for s in self._surahs_config:
+                    if s["no"] == surah:
+                        surah_name = s["name"]
+                        break
+
+                title = f"{surah_name} {ayah} - {tafsir_name}"
+                content = self._cache.get_cached_content(
+                    source_id, surah, source_tefsir_id, ayah
+                )
+
+                # Ilk sekme welcome sekmesinin yerini alir,
+                # sonrakiler yeni sekme olarak acilir
+                panel.open_content(
+                    surah, ayah, tafsir_id, title, content,
+                    new_tab=(i > 0)
+                )
+
+                if tab.get("active", False):
+                    active_idx = i
+
+            # Aktif sekmeyi ayarla
+            if panel.tab_count > 0:
+                panel._tab_widget.setCurrentIndex(
+                    min(active_idx, panel.tab_count - 1)
+                )
 
     def _save_ui_state(self):
         """Panel durumunu TDP'ye kaydet."""
@@ -547,7 +739,19 @@ class MainWindow(QMainWindow):
 
         if dialog.exec() == SettingsDialog.DialogCode.Accepted:
             self._settings = dialog.get_settings()
-            self._set_theme(self._settings.get("theme", "dark"))
+
+            # Tema
+            theme = self._settings.get("theme", "dark")
+            self._set_theme(theme)
+            self._update_theme_menu(theme)
+
+            # Panel ayarlarini uygula
+            panel_count = self._settings.get("panel_count", 1)
+            panel_orientation = self._settings.get(
+                "panel_orientation", "horizontal"
+            )
+            self._reader_area.apply_settings(panel_count, panel_orientation)
+            self._update_panel_menus(panel_count, panel_orientation)
 
     def _show_about(self):
         """Hakkinda dialogunu goster."""
@@ -574,6 +778,38 @@ class MainWindow(QMainWindow):
         """Ayeti yoksay."""
         if self._project.is_open:
             self._project.set_ignore(tafsir_id, surah, ayahs=[ayah])
+            self._tree_panel.update_tree(self._project.data)
+
+    def _on_open_in_new_tab(self, surah: int, ayah: int, tafsir_id: str):
+        """Icerigi yeni sekmede ac."""
+        tafsir_info = self._tefsirs_config.get(tafsir_id, {})
+        source_id = tafsir_info.get("source_id", "")
+        source_tefsir_id = tafsir_info.get("source_tefsir_id", "")
+        tafsir_name = tafsir_info.get("name", tafsir_id)
+        surah_name = ""
+        for s in self._surahs_config:
+            if s["no"] == surah:
+                surah_name = s["name"]
+                break
+
+        title = f"{surah_name} {ayah} - {tafsir_name}"
+        content = self._cache.get_cached_content(
+            source_id, surah, source_tefsir_id, ayah
+        )
+
+        panel = self._reader_area.get_active_panel()
+        panel.open_content(surah, ayah, tafsir_id, title, content,
+                           new_tab=True)
+
+    def _remove_ayah(self, surah: int, ayah: int):
+        """Ayeti projeden cikar."""
+        if self._project.is_open:
+            ayahs = self._project.data.get("ayahs", [])
+            self._project.data["ayahs"] = [
+                a for a in ayahs
+                if not (a["surah"] == surah and a["ayah"] == ayah)
+            ]
+            self._project.modified = True
             self._tree_panel.update_tree(self._project.data)
 
     def _ensure_cover_exists(self):

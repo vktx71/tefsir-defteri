@@ -92,7 +92,15 @@
 - [>] src/i18n/tr.py karsilama ekrani stringleri eklendi
 - [>] Menu gizleme/gosterme (proje acikken/kapaliyken)
 
-## AŞAMA 15: Final
+## AŞAMA 15: Panel Sistemi Ayarlari
+- [>] src/i18n/tr.py - Panel ayarlari stringleri eklenmesi
+- [>] src/gui/settings_dialog.py - Panel ayarlari UI eklenmesi
+- [>] src/gui/reader_panel.py - Panel sayisi ve yon kontrolu
+- [>] src/gui/main_window.py - Ayarlarin uygulanmasi
+- [>] Gorunum menusune panel sayisi ve yon alt menuleri eklenmesi
+- [>] Tum panellerin sekmelerinin hatirlanmasi (restore)
+
+## AŞAMA 16: Final
 - [ ] Tüm testlerin geçmesi
 - [ ] epubcheck ile EPUB validasyonu
 - [ ] Kod review ve düzenleme

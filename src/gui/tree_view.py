@@ -14,6 +14,8 @@ class TreeViewPanel(QWidget):
     """Sol panel: Tefsir/ayet agac yapisi ve toolbar."""
 
     item_double_clicked = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
+    open_in_new_tab_requested = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
+    remove_ayah_requested = pyqtSignal(int, int)  # surah, ayah
     grouping_mode_changed = pyqtSignal(str)
     add_tafsir_requested = pyqtSignal()
     add_ayah_requested = pyqtSignal()
@@ -236,10 +238,6 @@ class TreeViewPanel(QWidget):
         if not data:
             return
 
-        # Yaprak elemanlarda sag tik yok
-        if item.childCount() == 0:
-            return
-
         menu = QMenu(self)
 
         if self._grouping_mode == "tafsir_based":
@@ -268,12 +266,48 @@ class TreeViewPanel(QWidget):
                         tafsir_id, surah
                     )
                 )
+            elif data.get("type") == "ayah":
+                tafsir_id = data["tafsir_id"]
+                surah = data["surah"]
+                ayah = data["ayah"]
+                tafsir_name = self._tefsirs_config.get(
+                    tafsir_id, {}
+                ).get("name", tafsir_id)
+
+                new_tab_action = menu.addAction(
+                    tr.CONTEXT_OPEN_NEW_TAB
+                )
+                new_tab_action.triggered.connect(
+                    lambda: self.open_in_new_tab_requested.emit(
+                        surah, ayah, tafsir_id
+                    )
+                )
+
+                menu.addSeparator()
+
+                ignore_action = menu.addAction(
+                    tr.CONTEXT_IGNORE_AYAH.format(tafsir_name)
+                )
+                ignore_action.triggered.connect(
+                    lambda: self.ignore_ayah_requested.emit(
+                        tafsir_id, surah, ayah
+                    )
+                )
+
+                remove_action = menu.addAction(
+                    tr.CONTEXT_REMOVE_AYAH
+                )
+                remove_action.triggered.connect(
+                    lambda: self.remove_ayah_requested.emit(
+                        surah, ayah
+                    )
+                )
         else:  # ayah_based
             if data.get("type") == "surah":
                 surah = data["surah"]
                 surah_name = self._get_surah_name(surah)
                 action = menu.addAction(
-                    f"Bu sureyi projeden cikar"
+                    tr.CONTEXT_REMOVE_SURAH
                 )
                 action.triggered.connect(
                     lambda: self._remove_surah(surah)
@@ -282,6 +316,17 @@ class TreeViewPanel(QWidget):
                 surah = data["surah"]
                 ayah = data["ayah"]
                 tafsir_order = self._project_data.get("tafsir_order", [])
+
+                remove_action = menu.addAction(
+                    tr.CONTEXT_REMOVE_AYAH
+                )
+                remove_action.triggered.connect(
+                    lambda: self.remove_ayah_requested.emit(
+                        surah, ayah
+                    )
+                )
+
+                menu.addSeparator()
 
                 ignore_menu = menu.addMenu("Bu ayeti yoksay")
                 for tid in tafsir_order:
@@ -296,10 +341,22 @@ class TreeViewPanel(QWidget):
                             )
                         )
                     )
+            elif data.get("type") == "leaf":
+                tafsir_id = data["tafsir_id"]
+                surah = data["surah"]
+                ayah = data["ayah"]
+
+                new_tab_action = menu.addAction(
+                    tr.CONTEXT_OPEN_NEW_TAB
+                )
+                new_tab_action.triggered.connect(
+                    lambda: self.open_in_new_tab_requested.emit(
+                        surah, ayah, tafsir_id
+                    )
+                )
 
         if menu.actions():
-            self._tree.viewport()
-            menu.exec(self._tree.mapToGlobal(position))
+            menu.exec(self._tree.viewport().mapToGlobal(position))
 
     def _remove_surah(self, surah: int):
         """Sureyi projeden cikar sinyali gonder."""
