@@ -99,7 +99,8 @@ READER_WELCOME_MSG = "Sol panelden bir ayet secin veya yeni proje olusturun."
 READER_NO_CONTENT = "Bu tefsirde ilgili ayet bulunmamaktadir."
 
 # Treeview
-TREE_GROUPING_TOGGLE = "Gruplama modunu degistir"
+TREE_GROUPING_TAFSIR = "Tefsir bazli gruplama"
+TREE_GROUPING_AYAH = "Ayet bazli gruplama"
 TREE_ADD_TAFSIR = "Tefsir ekle/cikar"
 TREE_ADD_AYAH = "Ayet ekle/cikar"
 

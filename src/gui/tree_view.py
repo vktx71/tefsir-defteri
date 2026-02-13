@@ -2,10 +2,10 @@
 
 from PyQt6.QtCore import Qt, QSize, pyqtSignal
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QTreeWidget, QTreeWidgetItem,
-    QToolBar, QMenu
+    QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget, QTreeWidgetItem,
+    QToolBar, QMenu, QToolButton, QSizePolicy
 )
-from PyQt6.QtGui import QAction, QIcon
+from PyQt6.QtGui import QAction, QIcon, QActionGroup
 
 from src.i18n import tr
 
@@ -38,27 +38,51 @@ class TreeViewPanel(QWidget):
         layout.setSpacing(0)
 
         # Toolbar
-        self._toolbar = QToolBar()
-        self._toolbar.setIconSize(QSize(20, 20))
-        self._toolbar.setMovable(False)
+        toolbar_layout = QHBoxLayout()
+        toolbar_layout.setContentsMargins(4, 4, 4, 4)
+        toolbar_layout.setSpacing(4)
 
-        self._action_grouping = QAction(tr.TREE_GROUPING_TOGGLE, self)
-        self._action_grouping.triggered.connect(self._toggle_grouping)
-        self._toolbar.addAction(self._action_grouping)
-
-        self._action_add_tafsir = QAction(tr.TREE_ADD_TAFSIR, self)
-        self._action_add_tafsir.triggered.connect(
-            self.add_tafsir_requested.emit
+        # Sol taraf: Gruplama butonlari
+        self._btn_tafsir_based = QToolButton()
+        self._btn_tafsir_based.setText("📚")
+        self._btn_tafsir_based.setToolTip(tr.TREE_GROUPING_TAFSIR)
+        self._btn_tafsir_based.setCheckable(True)
+        self._btn_tafsir_based.setChecked(True)
+        self._btn_tafsir_based.clicked.connect(
+            lambda: self._set_grouping("tafsir_based")
         )
-        self._toolbar.addAction(self._action_add_tafsir)
+        toolbar_layout.addWidget(self._btn_tafsir_based)
 
-        self._action_add_ayah = QAction(tr.TREE_ADD_AYAH, self)
-        self._action_add_ayah.triggered.connect(
-            self.add_ayah_requested.emit
+        self._btn_ayah_based = QToolButton()
+        self._btn_ayah_based.setText("📜")
+        self._btn_ayah_based.setToolTip(tr.TREE_GROUPING_AYAH)
+        self._btn_ayah_based.setCheckable(True)
+        self._btn_ayah_based.clicked.connect(
+            lambda: self._set_grouping("ayah_based")
         )
-        self._toolbar.addAction(self._action_add_ayah)
+        toolbar_layout.addWidget(self._btn_ayah_based)
 
-        layout.addWidget(self._toolbar)
+        # Spacer
+        spacer = QWidget()
+        spacer.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        toolbar_layout.addWidget(spacer)
+
+        # Sag taraf: Ekle butonlari
+        self._btn_add_ayah = QToolButton()
+        self._btn_add_ayah.setText("🔖")
+        self._btn_add_ayah.setToolTip(tr.TREE_ADD_AYAH)
+        self._btn_add_ayah.clicked.connect(self.add_ayah_requested.emit)
+        toolbar_layout.addWidget(self._btn_add_ayah)
+
+        self._btn_add_tafsir = QToolButton()
+        self._btn_add_tafsir.setText("📖")
+        self._btn_add_tafsir.setToolTip(tr.TREE_ADD_TAFSIR)
+        self._btn_add_tafsir.clicked.connect(self.add_tafsir_requested.emit)
+        toolbar_layout.addWidget(self._btn_add_tafsir)
+
+        layout.addLayout(toolbar_layout)
 
         # Tree widget
         self._tree = QTreeWidget()
@@ -84,6 +108,7 @@ class TreeViewPanel(QWidget):
         self._grouping_mode = project_data.get(
             "grouping_mode", "tafsir_based"
         )
+        self._update_grouping_buttons()
         self._tree.clear()
 
         if self._grouping_mode == "tafsir_based":
@@ -363,15 +388,27 @@ class TreeViewPanel(QWidget):
         # Bu islem parent widget tarafindan ele alinacak
         pass
 
-    def _toggle_grouping(self):
-        """Gruplama modunu degistir."""
-        if self._grouping_mode == "tafsir_based":
-            self._grouping_mode = "ayah_based"
-        else:
-            self._grouping_mode = "tafsir_based"
+    def _set_grouping(self, mode: str):
+        """Gruplama modunu ayarla."""
+        if self._grouping_mode == mode:
+            # Ayni mod, buton durumunu geri al
+            self._update_grouping_buttons()
+            return
+
+        self._grouping_mode = mode
+        self._update_grouping_buttons()
 
         self.grouping_mode_changed.emit(self._grouping_mode)
 
         if self._project_data:
             self._project_data["grouping_mode"] = self._grouping_mode
             self.update_tree(self._project_data)
+
+    def _update_grouping_buttons(self):
+        """Gruplama butonlarinin durumunu guncelle."""
+        self._btn_tafsir_based.setChecked(
+            self._grouping_mode == "tafsir_based"
+        )
+        self._btn_ayah_based.setChecked(
+            self._grouping_mode == "ayah_based"
+        )
