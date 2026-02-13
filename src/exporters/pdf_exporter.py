@@ -1,5 +1,6 @@
 """PDF export modulu (WeasyPrint tabanli)."""
 
+import base64
 from pathlib import Path
 
 from src.exporters.base import BaseExporter
@@ -39,7 +40,8 @@ class PdfExporter(BaseExporter):
         # Kapak
         if include_cover and cover_path and Path(cover_path).exists():
             html_parts.append(self._build_cover_page(
-                project.name, project.data.get("description", "")
+                project.name, project.data.get("description", ""),
+                cover_path
             ))
 
         # Icindekiler
@@ -112,10 +114,16 @@ h2 {{
 .cover-page {{
     page-break-after: always;
     text-align: center;
-    padding-top: 30%;
+    padding-top: 2cm;
+}}
+.cover-page .cover-image {{
+    max-width: 80%;
+    max-height: 60vh;
+    margin-bottom: 2em;
 }}
 .cover-page h1 {{
     font-size: 2em;
+    margin-top: 1em;
 }}
 .toc {{
     page-break-after: always;
@@ -141,10 +149,22 @@ h2 {{
 </head>
 <body>"""
 
-    def _build_cover_page(self, title: str, description: str) -> str:
+    def _build_cover_page(self, title: str, description: str,
+                          cover_path: Path = None) -> str:
         """Kapak sayfasi HTML'i."""
+        cover_img = ""
+        if cover_path and Path(cover_path).exists():
+            # Gorseli base64 olarak encode et
+            with open(cover_path, "rb") as f:
+                cover_data = base64.b64encode(f.read()).decode("utf-8")
+            # Dosya uzantisina gore mime type
+            ext = Path(cover_path).suffix.lower()
+            mime = "image/png" if ext == ".png" else "image/jpeg"
+            cover_img = f'<img src="data:{mime};base64,{cover_data}" class="cover-image" alt="Kapak"/>'
+
         return f"""
 <div class="cover-page">
+    {cover_img}
     <h1>{title}</h1>
     <p>{description}</p>
 </div>"""

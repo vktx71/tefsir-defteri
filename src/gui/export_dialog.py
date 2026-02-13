@@ -2,25 +2,74 @@
 
 from pathlib import Path
 
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QComboBox, QPushButton, QFileDialog, QMessageBox
+    QComboBox, QPushButton, QFileDialog, QMessageBox,
+    QProgressBar
 )
 
 from src.i18n import tr
 from src.utils.file_utils import open_file_manager
 
 
+class ExportWorker(QThread):
+    """Arka planda export yapan is parcacigi."""
+
+    progress = pyqtSignal(int, str)  # yuzde, durum mesaji
+    finished = pyqtSignal(bool, str)  # basari, hata mesaji
+
+    def __init__(self, exporter, project, output_path,
+                 content_list, cover_path):
+        super().__init__()
+        self._exporter = exporter
+        self._project = project
+        self._output_path = output_path
+        self._content_list = content_list
+        self._cover_path = cover_path
+
+    def run(self):
+        try:
+            self.progress.emit(10, tr.EXPORT_STEP_PREPARING)
+
+            self.progress.emit(30, tr.EXPORT_STEP_PROCESSING)
+
+            success = self._exporter.export(
+                self._project, self._output_path,
+                content_list=self._content_list,
+                cover_path=self._cover_path,
+                progress_callback=self._on_progress
+            )
+
+            self.progress.emit(100, tr.EXPORT_COMPLETE)
+            self.finished.emit(success, "")
+
+        except Exception as e:
+            self.finished.emit(False, str(e))
+
+    def _on_progress(self, percent, message):
+        # 30-90 arasi exporter ilerlemesi
+        actual = 30 + int(percent * 0.6)
+        self.progress.emit(actual, message)
+
+
 class ExportDialog(QDialog):
     """Disa aktarma format secim dialogu."""
 
-    def __init__(self, project, export_manager, parent=None):
+    def __init__(self, project, export_manager,
+                 tefsirs_config: dict, surahs_config: list,
+                 initial_format: str = None,
+                 parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr.EXPORT_TITLE)
         self.setMinimumWidth(400)
 
         self._project = project
         self._export_manager = export_manager
+        self._tefsirs_config = tefsirs_config
+        self._surahs_config = surahs_config
+        self._initial_format = initial_format
+        self._worker = None
 
         layout = QVBoxLayout(self)
 
@@ -32,29 +81,45 @@ class ExportDialog(QDialog):
         self.format_combo.addItem("PDF", "pdf")
         self.format_combo.addItem("HTML", "html")
 
-        # Son kullanilan format
-        last_format = self._project.data.get(
-            "export_settings", {}
-        ).get("last_format", "epub")
+        # Baslangic formati veya son kullanilan format
+        target_format = initial_format
+        if not target_format:
+            target_format = self._project.data.get(
+                "export_settings", {}
+            ).get("last_format", "epub")
+
         for i in range(self.format_combo.count()):
-            if self.format_combo.itemData(i) == last_format:
+            if self.format_combo.itemData(i) == target_format:
                 self.format_combo.setCurrentIndex(i)
                 break
 
         format_layout.addWidget(self.format_combo)
         layout.addLayout(format_layout)
 
+        # Progress bar
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setMinimum(0)
+        self.progress_bar.setMaximum(100)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setVisible(False)
+        layout.addWidget(self.progress_bar)
+
+        # Durum etiketi
+        self.status_label = QLabel("")
+        self.status_label.setVisible(False)
+        layout.addWidget(self.status_label)
+
         layout.addStretch()
 
         # Butonlar
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
-        export_btn = QPushButton(tr.EXPORT_TITLE)
-        export_btn.clicked.connect(self._do_export)
-        cancel_btn = QPushButton(tr.BTN_CANCEL)
-        cancel_btn.clicked.connect(self.reject)
-        btn_layout.addWidget(export_btn)
-        btn_layout.addWidget(cancel_btn)
+        self.export_btn = QPushButton(tr.EXPORT_TITLE)
+        self.export_btn.clicked.connect(self._do_export)
+        self.cancel_btn = QPushButton(tr.BTN_CANCEL)
+        self.cancel_btn.clicked.connect(self.reject)
+        btn_layout.addWidget(self.export_btn)
+        btn_layout.addWidget(self.cancel_btn)
         layout.addLayout(btn_layout)
 
     def _do_export(self):
@@ -68,6 +133,14 @@ class ExportDialog(QDialog):
                 tr.EXPORT_ERROR.format("Format bulunamadi")
             )
             return
+
+        # UI'yi export moduna al
+        self.format_combo.setEnabled(False)
+        self.export_btn.setEnabled(False)
+        self.progress_bar.setVisible(True)
+        self.progress_bar.setValue(0)
+        self.status_label.setVisible(True)
+        self.status_label.setText(tr.EXPORT_STEP_PREPARING)
 
         project_dir = self._project.project_dir
         output_path = (
@@ -87,37 +160,52 @@ class ExportDialog(QDialog):
             if custom_path and Path(custom_path).exists():
                 cover_path = Path(custom_path)
 
-        try:
-            # Icerik listesini olustur
-            content_list = self._export_manager.build_ordered_content(
-                self._export_manager.cache,  # tefsirs_config
-                []  # surahs_config
+        # Icerik listesini olustur
+        content_list = self._export_manager.build_ordered_content(
+            self._tefsirs_config,
+            self._surahs_config
+        )
+
+        # Worker baslat
+        self._worker = ExportWorker(
+            exporter, self._project, output_path,
+            content_list, cover_path
+        )
+        self._worker.progress.connect(self._on_progress)
+        self._worker.finished.connect(
+            lambda success, error: self._on_finished(
+                success, error, format_name, output_path
             )
+        )
+        self._worker.start()
 
-            success = exporter.export(
-                self._project, output_path,
-                content_list=content_list,
-                cover_path=cover_path
-            )
+    def _on_progress(self, percent, message):
+        self.progress_bar.setValue(percent)
+        self.status_label.setText(message)
 
-            if success:
-                # Son formati kaydet
-                self._project.data.setdefault(
-                    "export_settings", {}
-                )["last_format"] = format_name
-                self._project.save()
+    def _on_finished(self, success, error, format_name, output_path):
+        if success:
+            # Son formati kaydet
+            self._project.data.setdefault(
+                "export_settings", {}
+            )["last_format"] = format_name
+            self._project.save()
 
-                # Dosya gezginini ac
-                open_file_manager(output_path)
-                self.accept()
-            else:
-                QMessageBox.warning(
-                    self, tr.EXPORT_TITLE,
-                    tr.EXPORT_ERROR.format("Bilinmeyen hata")
-                )
+            # Dosya gezginini ac
+            open_file_manager(output_path)
+            self.accept()
+        else:
+            self.progress_bar.setVisible(False)
+            self.status_label.setVisible(False)
+            self.format_combo.setEnabled(True)
+            self.export_btn.setEnabled(True)
 
-        except Exception as e:
             QMessageBox.warning(
                 self, tr.EXPORT_TITLE,
-                tr.EXPORT_ERROR.format(str(e))
+                tr.EXPORT_ERROR.format(error or "Bilinmeyen hata")
             )
+
+    def closeEvent(self, event):
+        if self._worker and self._worker.isRunning():
+            self._worker.wait()
+        super().closeEvent(event)

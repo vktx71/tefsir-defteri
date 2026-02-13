@@ -996,7 +996,9 @@ class MainWindow(QMainWindow):
             return
 
         dialog = ExportDialog(
-            self._project, self._export_manager, self
+            self._project, self._export_manager,
+            self._tefsirs_config, self._surahs_config,
+            initial_format=format_name, parent=self
         )
         dialog.exec()
 

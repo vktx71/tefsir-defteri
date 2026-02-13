@@ -151,6 +151,9 @@ EXPORT_FORMAT = "Format:"
 EXPORT_EXPORTING = "Disa aktariliyor..."
 EXPORT_COMPLETE = "Disa aktarma tamamlandi."
 EXPORT_ERROR = "Disa aktarma hatasi: {}"
+EXPORT_STEP_PREPARING = "Icerik hazirlaniyor..."
+EXPORT_STEP_PROCESSING = "Belge olusturuluyor..."
+EXPORT_STEP_WRITING = "Dosya yaziliyor..."
 
 # Genel
 BTN_OK = "Tamam"

@@ -1,7 +1,7 @@
 """EPUB export modulu."""
 
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Callable
 
 from ebooklib import epub
 
@@ -24,10 +24,17 @@ class EpubExporter(BaseExporter):
     def export(self, project, output_path: Path,
                content_list: list = None,
                cover_path: Path = None,
+               progress_callback: Callable = None,
                **options) -> bool:
         """Projeyi EPUB formatinda disa aktar."""
         if not project.is_open:
             return False
+
+        def report_progress(percent, message=""):
+            if progress_callback:
+                progress_callback(percent, message)
+
+        report_progress(0, tr.EXPORT_STEP_PREPARING)
 
         book = epub.EpubBook()
 
@@ -41,10 +48,17 @@ class EpubExporter(BaseExporter):
         include_cover = project.get_export_settings("epub").get(
             "include_cover", True
         )
+        cover_page = None
         if include_cover and cover_path and Path(cover_path).exists():
             with open(cover_path, "rb") as f:
                 cover_data = f.read()
             book.set_cover("cover.png", cover_data)
+
+            # Kapak sayfasi xhtml olustur
+            cover_page = self._create_cover_page(project.name)
+            book.add_item(cover_page)
+
+        report_progress(10, tr.EXPORT_STEP_PROCESSING)
 
         # CSS
         style = epub.EpubItem(
@@ -61,11 +75,15 @@ class EpubExporter(BaseExporter):
 
         if content_list:
             chapters, toc = self._build_chapters(
-                content_list, style, book
+                content_list, style, book, report_progress
             )
+
+        report_progress(90, tr.EXPORT_STEP_WRITING)
 
         # Spine
         spine = ["nav"]
+        if cover_page:
+            spine.insert(0, cover_page)
         spine.extend(chapters)
         book.spine = spine
 
@@ -81,15 +99,54 @@ class EpubExporter(BaseExporter):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         epub.write_epub(str(output_path), book, {})
 
+        report_progress(100, tr.EXPORT_COMPLETE)
+
         return True
 
-    def _build_chapters(self, content_list: list, style, book):
+    def _create_cover_page(self, title: str) -> epub.EpubHtml:
+        """Kapak sayfasi xhtml olustur."""
+        cover_page = epub.EpubHtml(
+            title="Kapak",
+            file_name="cover_page.xhtml",
+            lang="tr"
+        )
+
+        content = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="tr">
+<head>
+    <title>{title}</title>
+    <style>
+        body {{
+            margin: 0;
+            padding: 0;
+            text-align: center;
+        }}
+        .cover-image {{
+            max-width: 100%;
+            max-height: 100vh;
+            display: block;
+            margin: 0 auto;
+        }}
+    </style>
+</head>
+<body>
+    <img src="cover.png" alt="Kapak" class="cover-image"/>
+</body>
+</html>"""
+
+        cover_page.content = content.encode("utf-8")
+        return cover_page
+
+    def _build_chapters(self, content_list: list, style, book,
+                        report_progress: Callable):
         """Icerik listesinden EPUB bolumleri olustur."""
         chapters = []
         toc = []
         chapter_idx = 0
+        total = len(content_list)
 
-        for item in content_list:
+        for idx, item in enumerate(content_list):
             surah = item["surah"]
             surah_name = item.get("surah_name", "")
             ayah = item["ayah"]
@@ -127,6 +184,11 @@ class EpubExporter(BaseExporter):
                     toc.append(epub.Link(
                         file_name, title, f"ch{chapter_idx}"
                     ))
+
+            # Progress (10-90 arasi)
+            if total > 0:
+                percent = int((idx + 1) / total * 80)
+                report_progress(10 + percent, tr.EXPORT_STEP_PROCESSING)
 
         return chapters, toc
 
