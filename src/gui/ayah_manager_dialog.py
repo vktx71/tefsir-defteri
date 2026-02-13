@@ -24,6 +24,7 @@ class AyahManagerDialog(QDialog):
         self._current_ayahs = list(current_ayahs)
         self._ignores = ignores or {}
         self._tefsirs_config = tefsirs_config or {}
+        self._removed_ignores = []  # Geri alinan yoksaymalar
 
         layout = QVBoxLayout(self)
 
@@ -84,6 +85,9 @@ class AyahManagerDialog(QDialog):
 
     def _on_surah_changed(self, index: int):
         """Sure degistiginde ayet listesini guncelle."""
+        # Onceki surenin secimlerini kaydet
+        self._save_current_selections()
+
         self.ayah_list.clear()
         self.ignore_list.clear()
 
@@ -156,30 +160,53 @@ class AyahManagerDialog(QDialog):
         current = self.ignore_list.currentItem()
         if not current:
             return
+
+        # Geri alinan yoksaymayi kaydet
+        data = current.data(Qt.ItemDataRole.UserRole)
+        if data:
+            self._removed_ignores.append(data)
+
         self.ignore_list.takeItem(self.ignore_list.row(current))
 
-    def get_selected_ayahs(self) -> list:
-        """Secili ayetleri dondur."""
-        result = []
+    def _save_current_selections(self):
+        """Mevcut surenin secimlerini _current_ayahs'a kaydet."""
+        if self.ayah_list.count() == 0:
+            return
+
+        # Ilk item'dan sure numarasini al
+        first_item = self.ayah_list.item(0)
+        if not first_item:
+            return
+        first_data = first_item.data(Qt.ItemDataRole.UserRole)
+        if not first_data:
+            return
+        current_surah = first_data["surah"]
+
+        # Bu suredeki secimleri kaldir
+        self._current_ayahs = [
+            a for a in self._current_ayahs
+            if a["surah"] != current_surah
+        ]
+
+        # Yeni secimleri ekle
         for i in range(self.ayah_list.count()):
             item = self.ayah_list.item(i)
             if item.checkState() == Qt.CheckState.Checked:
                 data = item.data(Qt.ItemDataRole.UserRole)
                 if data:
-                    result.append(data)
-        return result
+                    self._current_ayahs.append(data)
 
-    def get_restored_ignores(self) -> list:
-        """Geri alinan yoksaymalari dondur (kaldirilmis olanlar)."""
-        # Mevcut ignore_list'te kalmayanlar geri alinmistir
-        remaining = []
-        for i in range(self.ignore_list.count()):
-            item = self.ignore_list.item(i)
-            data = item.data(Qt.ItemDataRole.UserRole)
-            if data:
-                remaining.append(data)
+    def get_selected_ayahs(self) -> list:
+        """Secili ayetleri dondur."""
+        # Once mevcut surenin secimlerini kaydet
+        self._save_current_selections()
 
-        # Baslangic ile karsilastir
-        # Bu basitlestirilmis implementasyon - parent widget
-        # tarafindan detayli kontrol yapilacak
-        return remaining
+        # Siralayarak dondur
+        return sorted(
+            self._current_ayahs,
+            key=lambda a: (a["surah"], a["ayah"])
+        )
+
+    def get_removed_ignores(self) -> list:
+        """Geri alinan yoksaymalari dondur."""
+        return self._removed_ignores

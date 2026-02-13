@@ -16,6 +16,7 @@ class TreeViewPanel(QWidget):
     item_double_clicked = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
     open_in_new_tab_requested = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
     remove_ayah_requested = pyqtSignal(int, int)  # surah, ayah
+    remove_surah_requested = pyqtSignal(int)  # surah
     grouping_mode_changed = pyqtSignal(str)
     add_tafsir_requested = pyqtSignal()
     add_ayah_requested = pyqtSignal()
@@ -150,6 +151,14 @@ class TreeViewPanel(QWidget):
             self._tree.addTopLevelItem(tafsir_item)
 
             for surah_no in sorted(surahs.keys()):
+                # Once bu surede goruntulenecek ayet var mi kontrol et
+                visible_ayahs = [
+                    ayah_no for ayah_no in surahs[surah_no]
+                    if not self._is_ignored(tafsir_id, surah_no, ayah_no)
+                ]
+                if not visible_ayahs:
+                    continue
+
                 surah_name = self._get_surah_name(surah_no)
                 surah_item = QTreeWidgetItem([surah_name])
                 surah_item.setData(0, Qt.ItemDataRole.UserRole, {
@@ -159,10 +168,7 @@ class TreeViewPanel(QWidget):
                 })
                 tafsir_item.addChild(surah_item)
 
-                for ayah_no in sorted(surahs[surah_no]):
-                    if self._is_ignored(tafsir_id, surah_no, ayah_no):
-                        continue
-
+                for ayah_no in sorted(visible_ayahs):
                     ayah_item = QTreeWidgetItem([f"Ayet {ayah_no}"])
                     ayah_item.setData(0, Qt.ItemDataRole.UserRole, {
                         "type": "ayah",
@@ -194,19 +200,26 @@ class TreeViewPanel(QWidget):
             surah_item.setData(0, Qt.ItemDataRole.UserRole, {
                 "type": "surah", "surah": surah_no
             })
-            self._tree.addTopLevelItem(surah_item)
+
+            surah_has_content = False
 
             for ayah_no in sorted(surahs[surah_no]):
+                # Bu ayet icin goruntulenecek tefsir var mi?
+                visible_tafsirs = [
+                    tid for tid in tafsir_order
+                    if not self._is_ignored(tid, surah_no, ayah_no)
+                ]
+                if not visible_tafsirs:
+                    continue
+
                 ayah_item = QTreeWidgetItem([f"Ayet {ayah_no}"])
                 ayah_item.setData(0, Qt.ItemDataRole.UserRole, {
                     "type": "ayah", "surah": surah_no, "ayah": ayah_no
                 })
                 surah_item.addChild(ayah_item)
+                surah_has_content = True
 
-                for tafsir_id in tafsir_order:
-                    if self._is_ignored(tafsir_id, surah_no, ayah_no):
-                        continue
-
+                for tafsir_id in visible_tafsirs:
                     tafsir_info = self._tefsirs_config.get(tafsir_id, {})
                     tafsir_name = tafsir_info.get("name", tafsir_id)
 
@@ -218,6 +231,10 @@ class TreeViewPanel(QWidget):
                         "ayah": ayah_no
                     })
                     ayah_item.addChild(tafsir_item)
+
+            # Sure sadece icerik varsa ekle
+            if surah_has_content:
+                self._tree.addTopLevelItem(surah_item)
 
     def _is_ignored(self, tafsir_id: str, surah: int, ayah: int) -> bool:
         """Yoksayilmis mi kontrol et."""
@@ -231,6 +248,14 @@ class TreeViewPanel(QWidget):
         if isinstance(value, list):
             return str(ayah) in value
         return False
+
+    def _get_unique_surah_count(self) -> int:
+        """Projedeki benzersiz sure sayisini dondur."""
+        if not self._project_data:
+            return 0
+        ayahs = self._project_data.get("ayahs", [])
+        unique_surahs = set(a["surah"] for a in ayahs)
+        return len(unique_surahs)
 
     def _on_item_double_clicked(self, item: QTreeWidgetItem, column: int):
         """Yaprak elemana cift tiklandiginda tetiklenir."""
@@ -291,6 +316,19 @@ class TreeViewPanel(QWidget):
                         tafsir_id, surah
                     )
                 )
+
+                menu.addSeparator()
+
+                remove_surah_action = menu.addAction(
+                    tr.CONTEXT_REMOVE_SURAH
+                )
+                remove_surah_action.triggered.connect(
+                    lambda checked, s=surah: (
+                        self.remove_surah_requested.emit(s)
+                    )
+                )
+                if self._get_unique_surah_count() <= 1:
+                    remove_surah_action.setEnabled(False)
             elif data.get("type") == "ayah":
                 tafsir_id = data["tafsir_id"]
                 surah = data["surah"]
@@ -330,13 +368,16 @@ class TreeViewPanel(QWidget):
         else:  # ayah_based
             if data.get("type") == "surah":
                 surah = data["surah"]
-                surah_name = self._get_surah_name(surah)
                 action = menu.addAction(
                     tr.CONTEXT_REMOVE_SURAH
                 )
                 action.triggered.connect(
-                    lambda: self._remove_surah(surah)
+                    lambda checked, s=surah: (
+                        self.remove_surah_requested.emit(s)
+                    )
                 )
+                if self._get_unique_surah_count() <= 1:
+                    action.setEnabled(False)
             elif data.get("type") == "ayah":
                 surah = data["surah"]
                 ayah = data["ayah"]
@@ -370,6 +411,9 @@ class TreeViewPanel(QWidget):
                 tafsir_id = data["tafsir_id"]
                 surah = data["surah"]
                 ayah = data["ayah"]
+                tafsir_name = self._tefsirs_config.get(
+                    tafsir_id, {}
+                ).get("name", tafsir_id)
 
                 new_tab_action = menu.addAction(
                     tr.CONTEXT_OPEN_NEW_TAB
@@ -380,13 +424,42 @@ class TreeViewPanel(QWidget):
                     )
                 )
 
+                menu.addSeparator()
+
+                # Bu ayeti bu tefsir icin yoksay
+                ignore_ayah_action = menu.addAction(
+                    tr.CONTEXT_IGNORE_AYAH.format(tafsir_name)
+                )
+                ignore_ayah_action.triggered.connect(
+                    lambda checked, t=tafsir_id, s=surah, a=ayah: (
+                        self.ignore_ayah_requested.emit(t, s, a)
+                    )
+                )
+
+                # Bu sureyi bu tefsir icin yoksay
+                ignore_surah_action = menu.addAction(
+                    tr.CONTEXT_IGNORE_SURAH.format(tafsir_name)
+                )
+                ignore_surah_action.triggered.connect(
+                    lambda checked, t=tafsir_id, s=surah: (
+                        self.ignore_surah_requested.emit(t, s)
+                    )
+                )
+
+                menu.addSeparator()
+
+                # Tefsiri projeden cikar
+                remove_tafsir_action = menu.addAction(
+                    tr.CONTEXT_REMOVE_TAFSIR.format(tafsir_name)
+                )
+                remove_tafsir_action.triggered.connect(
+                    lambda checked, t=tafsir_id: (
+                        self.remove_tafsir_requested.emit(t)
+                    )
+                )
+
         if menu.actions():
             menu.exec(self._tree.viewport().mapToGlobal(position))
-
-    def _remove_surah(self, surah: int):
-        """Sureyi projeden cikar sinyali gonder."""
-        # Bu islem parent widget tarafindan ele alinacak
-        pass
 
     def _set_grouping(self, mode: str):
         """Gruplama modunu ayarla."""

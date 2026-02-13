@@ -14,13 +14,14 @@ class TafsirManagerDialog(QDialog):
     """Tefsir ekle/cikar dialogu."""
 
     def __init__(self, tefsirs_config: dict, current_tafsirs: list,
-                 parent=None):
+                 tafsir_order: list = None, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr.MANAGER_TAFSIR_TITLE)
         self.setMinimumSize(500, 400)
 
         self._tefsirs_config = tefsirs_config
         self._current = set(current_tafsirs)
+        self._tafsir_order = tafsir_order or list(current_tafsirs)
 
         layout = QVBoxLayout(self)
 
@@ -37,17 +38,42 @@ class TafsirManagerDialog(QDialog):
 
         # Tefsir listesi
         self.tafsir_list = QListWidget()
-        for tid, info in sorted(tefsirs_config.items()):
-            item = QListWidgetItem(
-                f"{info['name']} ({info.get('author', '')})"
-            )
-            if tid in self._current:
+
+        # Once mevcut siradaki tefsirleri ekle
+        added_ids = set()
+        for tid in self._tafsir_order:
+            if tid in tefsirs_config:
+                info = tefsirs_config[tid]
+                item = QListWidgetItem(
+                    f"{info['name']} ({info.get('author', '')})"
+                )
                 item.setCheckState(Qt.CheckState.Checked)
-            else:
+                item.setData(Qt.ItemDataRole.UserRole, tid)
+                self.tafsir_list.addItem(item)
+                added_ids.add(tid)
+
+        # Sonra diger tefsirleri ekle
+        for tid, info in sorted(tefsirs_config.items()):
+            if tid not in added_ids:
+                item = QListWidgetItem(
+                    f"{info['name']} ({info.get('author', '')})"
+                )
                 item.setCheckState(Qt.CheckState.Unchecked)
-            item.setData(Qt.ItemDataRole.UserRole, tid)
-            self.tafsir_list.addItem(item)
+                item.setData(Qt.ItemDataRole.UserRole, tid)
+                self.tafsir_list.addItem(item)
+
         layout.addWidget(self.tafsir_list)
+
+        # Siralama butonlari
+        order_layout = QHBoxLayout()
+        order_layout.addStretch()
+        up_btn = QPushButton(tr.BTN_UP)
+        up_btn.clicked.connect(self._move_up)
+        down_btn = QPushButton(tr.BTN_DOWN)
+        down_btn.clicked.connect(self._move_down)
+        order_layout.addWidget(up_btn)
+        order_layout.addWidget(down_btn)
+        layout.addLayout(order_layout)
 
         # OK/Cancel
         ok_layout = QHBoxLayout()
@@ -67,6 +93,22 @@ class TafsirManagerDialog(QDialog):
     def _deselect_all(self):
         for i in range(self.tafsir_list.count()):
             self.tafsir_list.item(i).setCheckState(Qt.CheckState.Unchecked)
+
+    def _move_up(self):
+        """Secili tefsiri yukari tasi."""
+        row = self.tafsir_list.currentRow()
+        if row > 0:
+            item = self.tafsir_list.takeItem(row)
+            self.tafsir_list.insertItem(row - 1, item)
+            self.tafsir_list.setCurrentRow(row - 1)
+
+    def _move_down(self):
+        """Secili tefsiri asagi tasi."""
+        row = self.tafsir_list.currentRow()
+        if row < self.tafsir_list.count() - 1:
+            item = self.tafsir_list.takeItem(row)
+            self.tafsir_list.insertItem(row + 1, item)
+            self.tafsir_list.setCurrentRow(row + 1)
 
     def get_selected(self) -> list:
         """Secili tefsir ID'lerini dondur."""

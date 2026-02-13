@@ -155,6 +155,9 @@ class MainWindow(QMainWindow):
         self._tree_panel.remove_ayah_requested.connect(
             self._remove_ayah
         )
+        self._tree_panel.remove_surah_requested.connect(
+            self._remove_surah
+        )
 
         splitter.addWidget(self._tree_panel)
 
@@ -664,19 +667,32 @@ class MainWindow(QMainWindow):
         dialog = TafsirManagerDialog(
             self._tefsirs_config,
             self._project.data.get("tafsirs", []),
+            self._project.data.get("tafsir_order", []),
             self
         )
 
         if dialog.exec() == TafsirManagerDialog.DialogCode.Accepted:
             added = dialog.get_added()
             removed = dialog.get_removed()
+            new_order = dialog.get_selected()
 
             if added:
                 self._project.add_tafsirs(added)
             if removed:
                 self._project.remove_tafsirs(removed)
 
+            # Yeni sirayi kaydet
+            self._project.data["tafsir_order"] = new_order
+            self._project.modified = True
+
             self._tree_panel.update_tree(self._project.data)
+
+            # Eklenen tefsirler icin eksik ayetleri indir
+            if added:
+                self._download_missing_content(
+                    ayahs=self._project.data.get("ayahs", []),
+                    tafsirs=added
+                )
 
     def _show_ayah_manager(self):
         """Ayet ekle/cikar dialogunu goster."""
@@ -693,10 +709,31 @@ class MainWindow(QMainWindow):
         )
 
         if dialog.exec() == AyahManagerDialog.DialogCode.Accepted:
+            old_ayahs = self._project.data.get("ayahs", [])
             selected = dialog.get_selected_ayahs()
             self._project.data["ayahs"] = selected
             self._project.modified = True
+
+            # Geri alinan yoksaymalari projeden kaldir
+            removed_ignores = dialog.get_removed_ignores()
+            if removed_ignores:
+                self._remove_ignores(removed_ignores)
+
             self._tree_panel.update_tree(self._project.data)
+
+            # Yeni eklenen ayetleri bul
+            old_set = {(a["surah"], a["ayah"]) for a in old_ayahs}
+            new_ayahs = [
+                a for a in selected
+                if (a["surah"], a["ayah"]) not in old_set
+            ]
+
+            # Yeni ayetler icin eksik tefsirleri indir
+            if new_ayahs:
+                self._download_missing_content(
+                    ayahs=new_ayahs,
+                    tafsirs=self._project.data.get("tafsirs", [])
+                )
 
     def _show_project_settings(self):
         """Proje ayarlari dialogunu goster."""
@@ -780,6 +817,41 @@ class MainWindow(QMainWindow):
             self._project.set_ignore(tafsir_id, surah, ayahs=[ayah])
             self._tree_panel.update_tree(self._project.data)
 
+    def _remove_ignores(self, removed_list: list):
+        """Yoksaymalari kaldir."""
+        ignores = self._project.data.get("ignores", {})
+
+        for item in removed_list:
+            tafsir_id = item.get("tafsir_id")
+            surah = item.get("surah")
+            item_type = item.get("type")
+
+            if not tafsir_id or tafsir_id not in ignores:
+                continue
+
+            surah_key = str(surah)
+            if surah_key not in ignores[tafsir_id]:
+                continue
+
+            if item_type == "whole":
+                # Tum sure yoksaymasi kaldirildi
+                del ignores[tafsir_id][surah_key]
+            elif item_type == "ayah":
+                ayah = item.get("ayah")
+                ayah_str = str(ayah)
+                value = ignores[tafsir_id][surah_key]
+                if isinstance(value, list) and ayah_str in value:
+                    value.remove(ayah_str)
+                    if not value:
+                        del ignores[tafsir_id][surah_key]
+
+            # Bos tefsir ignore'unu temizle
+            if not ignores[tafsir_id]:
+                del ignores[tafsir_id]
+
+        self._project.data["ignores"] = ignores
+        self._project.modified = True
+
     def _on_open_in_new_tab(self, surah: int, ayah: int, tafsir_id: str):
         """Icerigi yeni sekmede ac."""
         tafsir_info = self._tefsirs_config.get(tafsir_id, {})
@@ -801,6 +873,28 @@ class MainWindow(QMainWindow):
         panel.open_content(surah, ayah, tafsir_id, title, content,
                            new_tab=True)
 
+    def _download_missing_content(self, ayahs: list, tafsirs: list):
+        """Eksik icerikler icin indirme dialogu ac."""
+        items = self._download_manager.prepare_download_list(
+            ayahs, tafsirs, self._tefsirs_config
+        )
+
+        if not items:
+            return
+
+        # Sadece onbellekte olmayanları filtrele
+        missing = []
+        for item in items:
+            if not self._cache.is_cached(
+                item["source_id"], item["surah"],
+                item["tefsir_id"], item["ayah"]
+            ):
+                missing.append(item)
+
+        if missing:
+            dialog = DownloadDialog(self._download_manager, missing, self)
+            dialog.exec()
+
     def _remove_ayah(self, surah: int, ayah: int):
         """Ayeti projeden cikar."""
         if self._project.is_open:
@@ -808,6 +902,17 @@ class MainWindow(QMainWindow):
             self._project.data["ayahs"] = [
                 a for a in ayahs
                 if not (a["surah"] == surah and a["ayah"] == ayah)
+            ]
+            self._project.modified = True
+            self._tree_panel.update_tree(self._project.data)
+
+    def _remove_surah(self, surah: int):
+        """Sureyi projeden cikar."""
+        if self._project.is_open:
+            ayahs = self._project.data.get("ayahs", [])
+            self._project.data["ayahs"] = [
+                a for a in ayahs
+                if a["surah"] != surah
             ]
             self._project.modified = True
             self._tree_panel.update_tree(self._project.data)

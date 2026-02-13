@@ -98,9 +98,8 @@ class DownloadDialog(QDialog):
 
     def _on_finished(self, stats):
         self.status_label.setText(tr.DOWNLOAD_COMPLETE)
-        self.cancel_btn.setText(tr.BTN_OK)
-        self.cancel_btn.clicked.disconnect()
-        self.cancel_btn.clicked.connect(self.accept)
+        # Otomatik kapat
+        self.accept()
 
     def _cancel(self):
         if self._worker:
