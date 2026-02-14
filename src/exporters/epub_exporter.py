@@ -199,7 +199,6 @@ body {
     font-family: serif;
     line-height: 1.6;
     margin: 1em;
-    direction: ltr;
 }
 
 h2 {
@@ -210,7 +209,6 @@ h2 {
 }
 
 [lang="ar"], [dir="rtl"] {
-    direction: rtl;
     text-align: right;
     font-family: "Amiri", "Traditional Arabic", serif;
     font-size: 1.2em;

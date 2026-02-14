@@ -10,12 +10,15 @@ from bs4 import BeautifulSoup, NavigableString
 ARABIC_PATTERN = re.compile(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+')
 
 # EPUB'da yasakli etiketler
-FORBIDDEN_TAGS = {"font", "center", "marquee", "blink"}
+FORBIDDEN_TAGS = {"font", "center", "marquee", "blink", "iframe"}
 
 # EPUB'da yasakli ozellikler
 FORBIDDEN_ATTRS = {
     "align", "bgcolor", "border", "face", "size", "color",
-    "width", "height", "valign"
+    "width", "height", "valign", "background",
+    # EPUBCheck ek yasaklar
+    "bordercolor", "cellpadding", "cellspacing",
+    "frameborder", "marginheight", "marginwidth", "scrolling", "target"
 }
 
 
@@ -77,10 +80,11 @@ def wrap_arabic_text(html_content: str) -> str:
 def sanitize_html_for_epub(html_content: str) -> str:
     """EPUB validasyonu icin HTML temizle.
 
-    - Yasakli etiketler: font, center -> kaldir (icerik korunur)
-    - Yasakli ozellikler: align, bgcolor, border, face, size, color
+    - Yasakli etiketler: font, center, iframe -> kaldir (icerik korunur)
+    - Yasakli ozellikler: align, bgcolor, border, face, size, color vb.
     - Tum id ozelliklerini kaldir
     - Linkleri unwrap et
+    - file:// ve disari sizan relative URL'leri temizle
     """
     if not html_content:
         return ""
@@ -90,11 +94,31 @@ def sanitize_html_for_epub(html_content: str) -> str:
     # Yasakli etiketleri unwrap et (icerigi koru)
     for tag_name in FORBIDDEN_TAGS:
         for tag in soup.find_all(tag_name):
-            tag.unwrap()
+            # iframe tamamen kaldir (decompose), diger etiketler unwrap
+            if tag_name == "iframe":
+                tag.decompose()
+            else:
+                tag.unwrap()
 
     # Linkleri unwrap et
     for link in soup.find_all("a"):
         link.unwrap()
+
+    # Sorunlu URL iceren elementleri temizle (img, object, embed vb.)
+    for tag in soup.find_all(True):
+        # href ve src kontrolu
+        for url_attr in ["href", "src", "data"]:
+            url = tag.get(url_attr, "")
+            if url:
+                # file:// URL'leri
+                if url.startswith("file://"):
+                    del tag[url_attr]
+                # Disari sizan relative URL'ler (../ ile baslayan)
+                elif url.startswith("../"):
+                    del tag[url_attr]
+                # Windows yolu iceren URL'ler
+                elif ":\\" in url or ":/" in url:
+                    del tag[url_attr]
 
     # Yasakli ozellikleri kaldir
     for tag in soup.find_all(True):
