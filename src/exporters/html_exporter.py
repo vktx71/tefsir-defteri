@@ -4,6 +4,7 @@ from pathlib import Path
 
 from src.exporters.base import BaseExporter
 from src.i18n import tr
+from src.utils.html_processor import clean_ayah_markers
 
 
 class HtmlExporter(BaseExporter):
@@ -27,8 +28,10 @@ class HtmlExporter(BaseExporter):
         html_settings = project.get_export_settings("html")
         include_toc = html_settings.get("include_toc", True)
 
+        description = project.data.get("description", "")
+
         parts = []
-        parts.append(self._get_html_header(project.name))
+        parts.append(self._get_html_header(project.name, description))
 
         # Icerik ve TOC verisi
         toc_entries = []
@@ -48,6 +51,7 @@ class HtmlExporter(BaseExporter):
 
                 toc_entries.append((title, anchor))
 
+                content = clean_ayah_markers(content)
                 parts.append(
                     f'<div class="section" id="{anchor}">'
                     f'<h2>{title}</h2>'
@@ -71,13 +75,19 @@ class HtmlExporter(BaseExporter):
 
         return True
 
-    def _get_html_header(self, title: str) -> str:
+    def _get_html_header(self, title: str,
+                        description: str = "") -> str:
         """HTML baslik."""
+        desc_meta = ""
+        if description:
+            desc_meta = f'\n<meta name="description" content="{description}">'
+        desc_html = f'\n<p class="description">{description}</p>' if description else ""
+
         return f"""<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">{desc_meta}
 <title>{title}</title>
 <style>
 body {{
@@ -130,10 +140,16 @@ h2 {{
     font-size: 1.2em;
     line-height: 2;
 }}
+.description {{
+    text-align: center;
+    color: #666;
+    font-size: 1.1em;
+    margin-bottom: 1.5em;
+}}
 </style>
 </head>
 <body>
-<h1>{title}</h1>"""
+<h1>{title}</h1>{desc_html}"""
 
     def _build_toc(self, entries: list) -> str:
         """Icindekiler HTML'i."""

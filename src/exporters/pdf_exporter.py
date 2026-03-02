@@ -5,7 +5,7 @@ from pathlib import Path
 
 from src.exporters.base import BaseExporter
 from src.i18n import tr
-from src.utils.html_processor import sanitize_html_for_epub
+from src.utils.html_processor import clean_ayah_markers, sanitize_html_for_epub
 
 
 class PdfExporter(BaseExporter):
@@ -37,12 +37,22 @@ class PdfExporter(BaseExporter):
         html_parts = []
         html_parts.append(self._get_html_header(project.name, font_size))
 
+        description = project.data.get("description", "")
+
         # Kapak
         if include_cover and cover_path and Path(cover_path).exists():
             html_parts.append(self._build_cover_page(
-                project.name, project.data.get("description", ""),
-                cover_path
+                project.name, description, cover_path
             ))
+        else:
+            # Kapak yoksa baslik sayfasi ekle
+            desc_html = f"<p>{description}</p>" if description else ""
+            html_parts.append(
+                f'<div class="cover-page">'
+                f'<h1>{project.name}</h1>'
+                f'{desc_html}'
+                f'</div>'
+            )
 
         # Icindekiler
         toc_entries = []
@@ -63,6 +73,7 @@ class PdfExporter(BaseExporter):
 
                 toc_entries.append((title, anchor))
 
+                content = clean_ayah_markers(content)
                 html_parts.append(
                     f'<div class="section" id="{anchor}">'
                     f'<h2>{title}</h2>'

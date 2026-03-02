@@ -7,7 +7,9 @@ from ebooklib import epub
 
 from src.exporters.base import BaseExporter
 from src.i18n import tr
-from src.utils.html_processor import sanitize_html_for_epub, split_large_html
+from src.utils.html_processor import (
+    clean_ayah_markers, sanitize_html_for_epub, split_large_html
+)
 
 
 class EpubExporter(BaseExporter):
@@ -42,7 +44,11 @@ class EpubExporter(BaseExporter):
         book.set_identifier(f"tefsir-dizini-{project.name}")
         book.set_title(project.name)
         book.set_language("tr")
-        book.add_author(project.data.get("description", ""))
+
+        description = project.data.get("description", "")
+        book.add_author(description)
+        if description:
+            book.add_metadata('DC', 'description', description)
 
         # Kapak
         include_cover = project.get_export_settings("epub").get(
@@ -57,6 +63,10 @@ class EpubExporter(BaseExporter):
             # Kapak sayfasi xhtml olustur
             cover_page = self._create_cover_page(project.name)
             book.add_item(cover_page)
+
+        # Baslik sayfasi (proje adi + aciklama)
+        title_page = self._create_title_page(project.name, description)
+        book.add_item(title_page)
 
         report_progress(10, tr.EXPORT_STEP_PROCESSING)
 
@@ -81,9 +91,11 @@ class EpubExporter(BaseExporter):
         report_progress(90, tr.EXPORT_STEP_WRITING)
 
         # Spine
-        spine = ["nav"]
+        spine = []
         if cover_page:
-            spine.insert(0, cover_page)
+            spine.append(cover_page)
+        spine.append(title_page)
+        spine.append("nav")
         spine.extend(chapters)
         book.spine = spine
 
@@ -102,6 +114,48 @@ class EpubExporter(BaseExporter):
         report_progress(100, tr.EXPORT_COMPLETE)
 
         return True
+
+    def _create_title_page(self, title: str,
+                          description: str) -> epub.EpubHtml:
+        """Baslik sayfasi xhtml olustur (proje adi + aciklama)."""
+        title_page = epub.EpubHtml(
+            title=title,
+            file_name="title_page.xhtml",
+            lang="tr"
+        )
+
+        desc_html = f"<p>{description}</p>" if description else ""
+        content = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="tr">
+<head>
+    <title>{title}</title>
+    <style>
+        body {{
+            margin: 2em;
+            text-align: center;
+        }}
+        h1 {{
+            font-size: 1.8em;
+            margin-top: 3em;
+            margin-bottom: 1em;
+        }}
+        p {{
+            font-size: 1.1em;
+            line-height: 1.6;
+            text-align: center;
+            color: #444;
+        }}
+    </style>
+</head>
+<body>
+    <h1>{title}</h1>
+    {desc_html}
+</body>
+</html>"""
+
+        title_page.content = content.encode("utf-8")
+        return title_page
 
     def _create_cover_page(self, title: str) -> epub.EpubHtml:
         """Kapak sayfasi xhtml olustur."""
@@ -165,7 +219,8 @@ class EpubExporter(BaseExporter):
                 chapter_idx += 1
                 file_name = f"chapter_{chapter_idx:04d}.xhtml"
 
-                sanitized = sanitize_html_for_epub(part_content)
+                cleaned = clean_ayah_markers(part_content)
+                sanitized = sanitize_html_for_epub(cleaned)
 
                 chapter = epub.EpubHtml(
                     title=title if part_idx == 0 else f"{title} (devam)",

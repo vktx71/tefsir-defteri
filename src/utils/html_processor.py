@@ -22,6 +22,37 @@ FORBIDDEN_ATTRS = {
 }
 
 
+def clean_ayah_markers(html_content: str) -> str:
+    """Export icin ayet numarasi isaretlerini temizle.
+
+    Kaynak HTML'lerde bulunan:
+    1. Bastaki <h3> icindeki ayet numarasi
+    2. Sondaki suslu parantez (ornamental brackets) icindeki ayet numarasi
+    """
+    if not html_content:
+        return ""
+
+    soup = BeautifulSoup(html_content, "lxml")
+
+    # 1) Bastaki ayet numarasi: ilk <h3> etiketi, icinde sadece sayi varsa
+    first_h3 = soup.find("h3")
+    if first_h3:
+        text = first_h3.get_text(strip=True)
+        if re.match(r"^\d+$", text):
+            first_h3.decompose()
+
+    # 2) Sondaki suslu parantez: U+FD3E ve U+FD3F iceren <p> etiketi
+    for p_tag in soup.find_all("p"):
+        p_text = p_tag.get_text()
+        if "\uFD3E" in p_text or "\uFD3F" in p_text:
+            p_tag.decompose()
+
+    body = soup.find("body")
+    if body:
+        return "".join(str(c) for c in body.children)
+    return str(soup)
+
+
 def wrap_arabic_text(html_content: str) -> str:
     """Arapca metinleri <span lang='ar' dir='rtl'> ile sar.
 
