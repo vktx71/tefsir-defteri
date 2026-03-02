@@ -25,6 +25,7 @@ from src.gui.reader_panel import SplittableReaderArea
 from src.gui.project_wizard import ProjectWizard
 from src.gui.settings_dialog import SettingsDialog
 from src.gui.project_settings_dialog import ProjectSettingsDialog
+from src.gui.cache_check_dialog import CacheCheckDialog
 from src.gui.download_dialog import DownloadDialog
 from src.gui.export_dialog import ExportDialog
 from src.gui.tafsir_manager_dialog import TafsirManagerDialog
@@ -524,6 +525,9 @@ class MainWindow(QMainWindow):
             # Kaydedilmis sekmeleri geri yukle
             self._restore_tabs()
 
+            # Eksik onbellek kontrolu
+            self._check_and_download_missing()
+
             self._show_project_workspace()
             self.setWindowTitle(
                 f"{tr.APP_NAME} - {self._project.name}"
@@ -566,6 +570,21 @@ class MainWindow(QMainWindow):
                 break
 
         title = f"{surah_name} {ayah} - {tafsir_name}"
+
+        # Eksikse indir
+        if not self._cache.is_cached(
+            source_id, surah, source_tefsir_id, ayah
+        ):
+            from PyQt6.QtWidgets import QApplication
+            QApplication.setOverrideCursor(
+                Qt.CursorShape.WaitCursor
+            )
+            try:
+                self._download_manager.download_ayah(
+                    source_id, source_tefsir_id, surah, ayah
+                )
+            finally:
+                QApplication.restoreOverrideCursor()
 
         # Onbellekten oku
         content = self._cache.get_cached_content(
@@ -972,6 +991,40 @@ class MainWindow(QMainWindow):
         return ""
 
     # --- Cache ve export ---
+
+    def _get_download_items(self) -> list:
+        """Projenin ihtiyac duydugu tum indirme oge listesini dondur."""
+        return self._download_manager.prepare_download_list(
+            self._project.data.get("ayahs", []),
+            self._project.data.get("tafsirs", []),
+            self._tefsirs_config
+        )
+
+    def _check_and_download_missing(self):
+        """Eksik onbellek kontrolu yap, eksik varsa indirme teklif et."""
+        if not self._project.is_open:
+            return
+
+        items = self._get_download_items()
+        if not items:
+            return
+
+        dialog = CacheCheckDialog(items, self._cache, self)
+        dialog.exec()
+        missing = dialog.get_missing()
+
+        if missing:
+            answer = QMessageBox.question(
+                self, tr.CACHE_MISSING_TITLE,
+                tr.CACHE_MISSING_FOUND.format(len(missing)),
+                QMessageBox.StandardButton.Yes
+                | QMessageBox.StandardButton.No
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                dl_dialog = DownloadDialog(
+                    self._download_manager, missing, self
+                )
+                dl_dialog.exec()
 
     def _cache_tafsirs(self):
         """Tefsirleri onbellege al."""

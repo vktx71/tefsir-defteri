@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.i18n import tr
+from src.gui.cache_check_dialog import CacheCheckDialog
 from src.utils.file_utils import open_file_manager
 
 
@@ -124,6 +125,10 @@ class ExportDialog(QDialog):
 
     def _do_export(self):
         """Disa aktarma islemini baslat."""
+        # Eksik onbellek kontrolu
+        if not self._check_missing_before_export():
+            return
+
         format_name = self.format_combo.currentData()
         exporter = self._export_manager.get_exporter(format_name)
 
@@ -204,6 +209,45 @@ class ExportDialog(QDialog):
                 self, tr.EXPORT_TITLE,
                 tr.EXPORT_ERROR.format(error or tr.EXPORT_ERR_UNKNOWN)
             )
+
+    def _check_missing_before_export(self) -> bool:
+        """Export oncesi eksik onbellek kontrolu. True ise devam et."""
+        main_win = self.parent()
+        if not main_win:
+            return True
+
+        cache = getattr(main_win, '_cache', None)
+        dl_manager = getattr(main_win, '_download_manager', None)
+        if not cache or not dl_manager:
+            return True
+
+        items = dl_manager.prepare_download_list(
+            self._project.data.get("ayahs", []),
+            self._project.data.get("tafsirs", []),
+            self._tefsirs_config
+        )
+        if not items:
+            return True
+
+        check_dialog = CacheCheckDialog(items, cache, self)
+        check_dialog.exec()
+        missing = check_dialog.get_missing()
+
+        if not missing:
+            return True
+
+        answer = QMessageBox.question(
+            self, tr.CACHE_MISSING_TITLE,
+            tr.CACHE_MISSING_FOUND.format(len(missing)),
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            from src.gui.download_dialog import DownloadDialog
+            dl_dialog = DownloadDialog(dl_manager, missing, self)
+            dl_dialog.exec()
+            return True
+        return True
 
     def closeEvent(self, event):
         if self._worker and self._worker.isRunning():

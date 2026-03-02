@@ -187,6 +187,12 @@ DOWNLOAD_TITLE = "Indirme"
 EXPORT_ERR_FORMAT_NOT_FOUND = "Format bulunamadi"
 EXPORT_ERR_UNKNOWN = "Bilinmeyen hata"
 
+# Onbellek kontrol
+CACHE_CHECK_TITLE = "Onbellek Kontrolu"
+CACHE_CHECK_MESSAGE = "Onbellek kontrol ediliyor..."
+CACHE_MISSING_FOUND = "{} eksik tefsir bulundu. Indirmek ister misiniz?"
+CACHE_MISSING_TITLE = "Eksik Tefsir"
+
 # Hata mesajlari
 ERR_PROJECT_NOT_FOUND = "Proje dosyasi bulunamadi: {}"
 ERR_PROJECT_LOAD = "Proje yuklenirken hata olustu: {}"
