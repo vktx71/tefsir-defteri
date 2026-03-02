@@ -15,6 +15,7 @@ from PyQt6.QtWebEngineWidgets import QWebEngineView
 from src.gui.widgets.tab_widget import ClosableTabWidget
 from src.gui.themes import get_webview_css
 from src.i18n import tr
+from src.utils.arabic_transliterator import transliterate_arabic
 from src.utils.html_processor import wrap_arabic_text
 
 
@@ -35,8 +36,11 @@ class WebReaderWidget(QWidget):
         """HTML icerigini goster."""
         css = get_webview_css(theme)
 
-        # Arapca metinleri etiketle
-        processed = wrap_arabic_text(html_content) if html_content else ""
+        # Arapca metinleri etiketle ve translitere et
+        processed = ""
+        if html_content:
+            processed = transliterate_arabic(html_content)
+            processed = wrap_arabic_text(processed)
 
         full_html = f"""<!DOCTYPE html>
 <html lang="tr">

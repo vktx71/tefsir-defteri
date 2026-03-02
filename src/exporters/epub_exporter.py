@@ -7,6 +7,7 @@ from ebooklib import epub
 
 from src.exporters.base import BaseExporter
 from src.i18n import tr
+from src.utils.arabic_transliterator import transliterate_arabic
 from src.utils.html_processor import (
     clean_ayah_markers, sanitize_html_for_epub, split_large_html
 )
@@ -220,6 +221,7 @@ class EpubExporter(BaseExporter):
                 file_name = f"chapter_{chapter_idx:04d}.xhtml"
 
                 cleaned = clean_ayah_markers(part_content)
+                cleaned = transliterate_arabic(cleaned)
                 sanitized = sanitize_html_for_epub(cleaned)
 
                 chapter = epub.EpubHtml(
