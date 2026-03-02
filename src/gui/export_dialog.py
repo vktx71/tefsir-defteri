@@ -130,7 +130,7 @@ class ExportDialog(QDialog):
         if not exporter:
             QMessageBox.warning(
                 self, tr.EXPORT_TITLE,
-                tr.EXPORT_ERROR.format("Format bulunamadi")
+                tr.EXPORT_ERROR.format(tr.EXPORT_ERR_FORMAT_NOT_FOUND)
             )
             return
 
@@ -202,7 +202,7 @@ class ExportDialog(QDialog):
 
             QMessageBox.warning(
                 self, tr.EXPORT_TITLE,
-                tr.EXPORT_ERROR.format(error or "Bilinmeyen hata")
+                tr.EXPORT_ERROR.format(error or tr.EXPORT_ERR_UNKNOWN)
             )
 
     def closeEvent(self, event):

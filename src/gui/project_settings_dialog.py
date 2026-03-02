@@ -130,7 +130,7 @@ class ProjectSettingsDialog(QDialog):
         # Sag: Kapak onizleme
         preview_widget = QWidget()
         preview_layout = QVBoxLayout(preview_widget)
-        preview_layout.addWidget(QLabel("Kapak Onizleme:"))
+        preview_layout.addWidget(QLabel(tr.COVER_PREVIEW))
         self.cover_label = QLabel()
         self.cover_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.cover_label.setScaledContents(True)

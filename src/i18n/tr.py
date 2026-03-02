@@ -167,6 +167,26 @@ BTN_DOWN = "Asagi"
 ABOUT_TITLE = "Hakkinda"
 ABOUT_TEXT = "Tefsir Dizini v{}\n\nKur'an-i Kerim tefsirlerini indirip, duzenleyip, e-kitap olarak disa aktaran masaustu uygulamasi."
 
+# Kapak onizleme
+COVER_PREVIEW = "Kapak Onizleme:"
+
+# Ayet secimi
+SELECTED_AYAHS = "Secilen Ayetler:"
+REMOVE_SELECTION = "Secimi Kaldir"
+
+# Onbellek grubu
+SETTINGS_CACHE_GROUP = "Onbellek"
+
+# Context menu - ayet yoksay alt menu
+CONTEXT_IGNORE_AYAH_SUBMENU = "Bu ayeti yoksay"
+
+# Indirme dialogu baslik
+DOWNLOAD_TITLE = "Indirme"
+
+# Export hata mesajlari
+EXPORT_ERR_FORMAT_NOT_FOUND = "Format bulunamadi"
+EXPORT_ERR_UNKNOWN = "Bilinmeyen hata"
+
 # Hata mesajlari
 ERR_PROJECT_NOT_FOUND = "Proje dosyasi bulunamadi: {}"
 ERR_PROJECT_LOAD = "Proje yuklenirken hata olustu: {}"

@@ -74,7 +74,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(panel_group)
 
         # Onbellek dizini
-        cache_group = QGroupBox("Onbellek")
+        cache_group = QGroupBox(tr.SETTINGS_CACHE_GROUP)
         cache_layout = QVBoxLayout()
 
         cache_path_layout = QHBoxLayout()

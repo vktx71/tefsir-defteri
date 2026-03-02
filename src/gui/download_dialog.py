@@ -41,7 +41,7 @@ class DownloadDialog(QDialog):
 
     def __init__(self, download_manager, items: list, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Indirme")
+        self.setWindowTitle(tr.DOWNLOAD_TITLE)
         self.setMinimumSize(500, 400)
 
         self._worker = None

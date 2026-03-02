@@ -394,7 +394,7 @@ class TreeViewPanel(QWidget):
 
                 menu.addSeparator()
 
-                ignore_menu = menu.addMenu("Bu ayeti yoksay")
+                ignore_menu = menu.addMenu(tr.CONTEXT_IGNORE_AYAH_SUBMENU)
                 for tid in tafsir_order:
                     tname = self._tefsirs_config.get(
                         tid, {}

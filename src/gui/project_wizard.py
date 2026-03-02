@@ -108,7 +108,7 @@ class SettingsPage(QWizardPage):
         # Sag: Kapak onizleme
         preview_widget = QWidget()
         preview_layout = QVBoxLayout(preview_widget)
-        preview_layout.addWidget(QLabel("Kapak Onizleme:"))
+        preview_layout.addWidget(QLabel(tr.COVER_PREVIEW))
         self.cover_label = QLabel()
         self.cover_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.cover_label.setScaledContents(True)
@@ -241,12 +241,12 @@ class AyahSelectionPage(QWizardPage):
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
         right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.addWidget(QLabel("Secilen Ayetler:"))
+        right_layout.addWidget(QLabel(tr.SELECTED_AYAHS))
 
         self.selected_list = QListWidget()
         right_layout.addWidget(self.selected_list)
 
-        remove_btn = QPushButton("Secimi Kaldir")
+        remove_btn = QPushButton(tr.REMOVE_SELECTION)
         remove_btn.clicked.connect(self._remove_selected)
         right_layout.addWidget(remove_btn)
 
@@ -578,6 +578,12 @@ class ProjectWizard(QWizard):
         self.addPage(self.ayah_page)
         self.addPage(self.tafsir_page)
         self.addPage(self.download_page)
+
+        # Wizard butonlarini Turkcelesir
+        self.setButtonText(QWizard.WizardButton.NextButton, tr.WIZARD_NEXT)
+        self.setButtonText(QWizard.WizardButton.BackButton, tr.WIZARD_PREVIOUS)
+        self.setButtonText(QWizard.WizardButton.CancelButton, tr.WIZARD_CANCEL)
+        self.setButtonText(QWizard.WizardButton.FinishButton, tr.WIZARD_FINISH)
 
     def get_project_settings(self) -> dict:
         """Sihirbaz ayarlarini dondur."""
