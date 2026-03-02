@@ -216,6 +216,9 @@ class MainWindow(QMainWindow):
             self._show_project_settings
         )
 
+        app_settings_file = file_menu.addAction(tr.MENU_APP_SETTINGS)
+        app_settings_file.triggered.connect(self._show_settings)
+
         file_menu.addSeparator()
 
         self._close_action = file_menu.addAction(tr.MENU_CLOSE)
@@ -800,6 +803,12 @@ class MainWindow(QMainWindow):
             theme = self._settings.get("theme", "dark")
             self._set_theme(theme)
             self._update_theme_menu(theme)
+
+            # Onbellek dizini degistiyse guncelle
+            new_cache_dir = self._settings.get("cache_dir", "")
+            if new_cache_dir and str(self._cache.cache_dir) != new_cache_dir:
+                self._cache = CacheManager(Path(new_cache_dir))
+                self._download_manager = DownloadManager(self._cache)
 
             # Panel ayarlarini uygula
             panel_count = self._settings.get("panel_count", 1)

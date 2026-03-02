@@ -193,6 +193,19 @@ CACHE_CHECK_MESSAGE = "Onbellek kontrol ediliyor..."
 CACHE_MISSING_FOUND = "{} eksik tefsir bulundu. Indirmek ister misiniz?"
 CACHE_MISSING_TITLE = "Eksik Tefsir"
 
+# Onbellek silme onay
+CACHE_DELETE_CONFIRM = "Tum onbellek dosyalari silinecek. Emin misiniz?"
+
+# Onbellek tasima
+CACHE_MOVE_ERROR = "Onbellek dosyalari tasinirken hata olustu: {}"
+
+# Topluca tefsir indirme
+BULK_DOWNLOAD_TITLE = "Tefsir Indirme"
+BULK_DOWNLOAD_SELECT = "Indirmek istediginiz tefsirleri secin:"
+BULK_DOWNLOAD_SELECT_ALL = "Tumunu Sec"
+BULK_DOWNLOAD_DESELECT_ALL = "Secimi Kaldir"
+BULK_DOWNLOAD_NO_SELECTION = "Lutfen en az bir tefsir secin."
+
 # Hata mesajlari
 ERR_PROJECT_NOT_FOUND = "Proje dosyasi bulunamadi: {}"
 ERR_PROJECT_LOAD = "Proje yuklenirken hata olustu: {}"

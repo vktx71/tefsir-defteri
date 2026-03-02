@@ -1,11 +1,13 @@
 """Uygulama ayarlari dialogu."""
 
+import json
+import shutil
 from pathlib import Path
 
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QComboBox, QFileDialog,
-    QGroupBox, QMessageBox, QSpinBox
+    QGroupBox, QMessageBox
 )
 
 from src.i18n import tr
@@ -35,43 +37,6 @@ class SettingsDialog(QDialog):
         self.theme_combo.setCurrentIndex(idx)
         theme_layout.addWidget(self.theme_combo)
         layout.addLayout(theme_layout)
-
-        # Panel Ayarlari
-        panel_group = QGroupBox(tr.SETTINGS_PANEL_GROUP)
-        panel_layout = QVBoxLayout()
-
-        # Panel sayisi
-        panel_count_layout = QHBoxLayout()
-        panel_count_layout.addWidget(QLabel(tr.SETTINGS_PANEL_COUNT))
-        self.panel_count_spin = QSpinBox()
-        self.panel_count_spin.setMinimum(1)
-        self.panel_count_spin.setMaximum(3)
-        self.panel_count_spin.setValue(
-            self._settings.get("panel_count", 1)
-        )
-        panel_count_layout.addWidget(self.panel_count_spin)
-        panel_count_layout.addStretch()
-        panel_layout.addLayout(panel_count_layout)
-
-        # Bolme yonu
-        panel_orient_layout = QHBoxLayout()
-        panel_orient_layout.addWidget(QLabel(tr.SETTINGS_PANEL_ORIENTATION))
-        self.panel_orient_combo = QComboBox()
-        self.panel_orient_combo.addItem(
-            tr.MENU_ORIENTATION_HORIZONTAL, "horizontal"
-        )
-        self.panel_orient_combo.addItem(
-            tr.MENU_ORIENTATION_VERTICAL, "vertical"
-        )
-        current_orient = self._settings.get("panel_orientation", "horizontal")
-        orient_idx = 0 if current_orient == "horizontal" else 1
-        self.panel_orient_combo.setCurrentIndex(orient_idx)
-        panel_orient_layout.addWidget(self.panel_orient_combo)
-        panel_orient_layout.addStretch()
-        panel_layout.addLayout(panel_orient_layout)
-
-        panel_group.setLayout(panel_layout)
-        layout.addWidget(panel_group)
 
         # Onbellek dizini
         cache_group = QGroupBox(tr.SETTINGS_CACHE_GROUP)
@@ -143,26 +108,94 @@ class SettingsDialog(QDialog):
             self.project_dir_edit.setText(path)
 
     def _delete_cache(self):
-        """Onbellegi sil."""
-        from src.core.cache import CacheManager
-        cache = CacheManager(Path(self.cache_edit.text()))
-        cache.clear_cache()
+        """Onbellegi sil (onay ile)."""
+        answer = QMessageBox.question(
+            self, tr.SETTINGS_DELETE_CACHE,
+            tr.CACHE_DELETE_CONFIRM,
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            from src.core.cache import CacheManager
+            cache = CacheManager(Path(self.cache_edit.text()))
+            cache.clear_cache()
 
     def _download_all(self):
-        """Tum tefsirleri indir."""
-        # Bu islem main_window tarafindan ele alinacak
-        pass
+        """Topluca tefsir indirme secim penceresi ac."""
+        from src.gui.bulk_download_dialog import BulkDownloadDialog
+        from src.gui.download_dialog import DownloadDialog
+        from src.core.cache import CacheManager
+        from src.core.downloader import DownloadManager
+
+        # Tefsir config'i yukle
+        config_path = Path(__file__).parent.parent.parent / "config"
+        tefsirs_path = config_path / "tefsirler.json"
+        surahs_path = config_path / "sureler.json"
+
+        with open(tefsirs_path, encoding="utf-8") as f:
+            tefsirs_config = json.load(f)
+        with open(surahs_path, encoding="utf-8") as f:
+            surahs_config = json.load(f)
+
+        # Tefsir secim dialogu
+        bulk_dialog = BulkDownloadDialog(tefsirs_config, self)
+        if bulk_dialog.exec() != BulkDownloadDialog.DialogCode.Accepted:
+            return
+
+        selected_ids = bulk_dialog.get_selected_ids()
+        if not selected_ids:
+            QMessageBox.information(
+                self, tr.BULK_DOWNLOAD_TITLE,
+                tr.BULK_DOWNLOAD_NO_SELECTION
+            )
+            return
+
+        # Tum ayetler listesini olustur (114 sure)
+        all_ayahs = []
+        for surah in surahs_config:
+            for ayah_no in range(1, surah["ayah_count"] + 1):
+                all_ayahs.append({
+                    "surah": surah["no"],
+                    "ayah": ayah_no
+                })
+
+        # Indirme listesini hazirla
+        cache = CacheManager(Path(self.cache_edit.text()))
+        dl_manager = DownloadManager(cache)
+        items = dl_manager.prepare_download_list(
+            all_ayahs, selected_ids, tefsirs_config
+        )
+
+        if items:
+            dl_dialog = DownloadDialog(dl_manager, items, self)
+            dl_dialog.exec()
 
     def _save_and_close(self):
         """Ayarlari kaydet ve kapat."""
+        old_cache_dir = self._settings.get("cache_dir", "")
+        new_cache_dir = self.cache_edit.text()
+
+        # Onbellek dizini degistiyse dosyalari tasi
+        if old_cache_dir and new_cache_dir and old_cache_dir != new_cache_dir:
+            old_sources = Path(old_cache_dir) / "sources"
+            new_path = Path(new_cache_dir)
+            if old_sources.exists():
+                try:
+                    new_path.mkdir(parents=True, exist_ok=True)
+                    new_sources = new_path / "sources"
+                    if new_sources.exists():
+                        shutil.rmtree(new_sources)
+                    shutil.move(str(old_sources), str(new_sources))
+                except Exception as e:
+                    QMessageBox.warning(
+                        self, tr.CACHE_CHECK_TITLE,
+                        tr.CACHE_MOVE_ERROR.format(str(e))
+                    )
+
         self._settings["theme"] = self.theme_combo.currentData()
-        self._settings["cache_dir"] = self.cache_edit.text()
+        self._settings["cache_dir"] = new_cache_dir
         self._settings["default_project_dir"] = (
             self.project_dir_edit.text()
-        )
-        self._settings["panel_count"] = self.panel_count_spin.value()
-        self._settings["panel_orientation"] = (
-            self.panel_orient_combo.currentData()
         )
         save_settings(self._settings)
         self.accept()
