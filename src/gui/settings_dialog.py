@@ -159,9 +159,14 @@ class SettingsDialog(QDialog):
                     "ayah": ayah_no
                 })
 
+        # Kaynaklari yukle
+        sources_path = config_path / "kaynaklar.json"
+        with open(sources_path, encoding="utf-8") as f:
+            sources_config = json.load(f)
+
         # Indirme listesini hazirla
         cache = CacheManager(Path(self.cache_edit.text()))
-        dl_manager = DownloadManager(cache)
+        dl_manager = DownloadManager(cache, sources_config)
         items = dl_manager.prepare_download_list(
             all_ayahs, selected_ids, tefsirs_config
         )

@@ -83,6 +83,9 @@ DOWNLOAD_REMAINING = "Kalan: {}"
 DOWNLOAD_PROGRESS = "Indiriliyor: {} - Sure {}, Ayet {}"
 DOWNLOAD_COMPLETE = "Indirme tamamlandi."
 DOWNLOAD_ERROR = "Indirme hatasi: {}"
+DOWNLOAD_SCAN_PHASE = "Onbellek taraniyor..."
+DOWNLOAD_DL_PHASE = "Indiriliyor..."
+DOWNLOAD_SCANNED = "Taranan: {}/{}"
 
 # Karsilama Ekrani
 WELCOME_TITLE = "Tefsir Dizini"

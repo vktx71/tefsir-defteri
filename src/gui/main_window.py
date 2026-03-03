@@ -808,7 +808,9 @@ class MainWindow(QMainWindow):
             new_cache_dir = self._settings.get("cache_dir", "")
             if new_cache_dir and str(self._cache.cache_dir) != new_cache_dir:
                 self._cache = CacheManager(Path(new_cache_dir))
-                self._download_manager = DownloadManager(self._cache)
+                self._download_manager = DownloadManager(
+                    self._cache, self._sources_config
+                )
 
             # Panel ayarlarini uygula
             panel_count = self._settings.get("panel_count", 1)

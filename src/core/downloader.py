@@ -39,7 +39,7 @@ class DownloadManager:
 
     def __init__(self, cache: CacheManager, sources_config: dict = None):
         self.cache = cache
-        self.delay_range = (3, 7)
+        self.delay_range = (2.25, 5.25)
         self.sources_config = sources_config or {}
         self._detected_encoding = {}
         self._session = requests.Session()
@@ -133,29 +133,38 @@ class DownloadManager:
         stats = {"cached": 0, "downloaded": 0, "errors": 0}
         total = len(items)
 
+        # Once cached olanlari say, her 50 dosyada bir UI guncelle
+        uncached = []
         for i, item in enumerate(items):
+            if cancel_check and cancel_check():
+                return stats
+            if self.cache.is_cached(
+                item["source_id"], item["surah"],
+                item["tefsir_id"], item["ayah"]
+            ):
+                stats["cached"] += 1
+                if progress_callback and stats["cached"] % 50 == 0:
+                    progress_callback(
+                        stats["cached"], 0,
+                        total - (i + 1), None
+                    )
+            else:
+                uncached.append(item)
+
+        # Cache tarama bitti, son durumu bildir
+        if progress_callback:
+            progress_callback(
+                stats["cached"], 0, len(uncached), None
+            )
+
+        # Sadece indirilmesi gereken dosyalari isle
+        for i, item in enumerate(uncached):
             if cancel_check and cancel_check():
                 break
 
-            source_id = item["source_id"]
-            tefsir_id = item["tefsir_id"]
-            surah = item["surah"]
-            ayah = item["ayah"]
-
-            # Onbellek kontrolu
-            if self.cache.is_cached(source_id, surah, tefsir_id, ayah):
-                stats["cached"] += 1
-                remaining = total - (i + 1)
-                if progress_callback:
-                    progress_callback(
-                        stats["cached"], stats["downloaded"],
-                        remaining, item
-                    )
-                continue
-
-            # Indir
             content = self.download_ayah(
-                source_id, tefsir_id, surah, ayah
+                item["source_id"], item["tefsir_id"],
+                item["surah"], item["ayah"]
             )
 
             if content is not None:
@@ -163,7 +172,7 @@ class DownloadManager:
             else:
                 stats["errors"] += 1
 
-            remaining = total - (i + 1)
+            remaining = len(uncached) - (i + 1)
             if progress_callback:
                 progress_callback(
                     stats["cached"], stats["downloaded"],

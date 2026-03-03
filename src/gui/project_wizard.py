@@ -507,29 +507,65 @@ class DownloadPage(QWizardPage):
         )
 
         self._worker = DownloadWorker(self._download_manager, items)
-        self._worker.progress.connect(self._on_progress)
         self._worker.finished.connect(self._on_finished)
         self._worker.start()
 
-    def _on_progress(self, cached, downloaded, remaining, item):
-        """Ilerlemeyi guncelle."""
-        self.progress_bar.setValue(cached + downloaded)
-        self.info_label.setText(
-            f"{tr.DOWNLOAD_CACHED.format(cached)} / "
-            f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
-            f"{tr.DOWNLOAD_REMAINING.format(remaining)}"
-        )
+        # UI guncelleme timer'i (100ms aralik)
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._poll_progress)
+        self._timer.start(100)
 
-        if item:
-            self.download_list.addItem(
-                f"  {item.get('tafsir_name', '')} - "
-                f"Sure {item.get('surah', '')}, "
-                f"Ayet {item.get('ayah', '')}"
+    def _poll_progress(self):
+        """Worker durumunu oku ve UI'yi guncelle."""
+        if not self._worker:
+            return
+
+        with self._worker.lock:
+            phase = self._worker.phase
+            cached = self._worker.cached
+            downloaded = self._worker.downloaded
+            errors = self._worker.errors
+            remaining = self._worker.remaining
+            scanned = self._worker.scanned
+            scan_total = self._worker.scan_total
+            if len(self._worker.log_queue) <= 50:
+                new_logs = self._worker.log_queue[:]
+                self._worker.log_queue.clear()
+            else:
+                new_logs = self._worker.log_queue[-50:]
+                self._worker.log_queue.clear()
+
+        if phase == "scan":
+            self.status_label.setText(tr.DOWNLOAD_SCAN_PHASE)
+            self.progress_bar.setMaximum(scan_total)
+            self.progress_bar.setValue(scanned)
+            self.info_label.setText(
+                f"{tr.DOWNLOAD_SCANNED.format(scanned, scan_total)} / "
+                f"{tr.DOWNLOAD_CACHED.format(cached)}"
             )
+        else:
+            self.status_label.setText(tr.DOWNLOAD_DL_PHASE)
+            total_to_dl = downloaded + errors + remaining
+            self.progress_bar.setMaximum(
+                total_to_dl if total_to_dl > 0 else 1
+            )
+            self.progress_bar.setValue(downloaded + errors)
+            self.info_label.setText(
+                f"{tr.DOWNLOAD_CACHED.format(cached)} / "
+                f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
+                f"{tr.DOWNLOAD_REMAINING.format(remaining)}"
+            )
+
+        for log_line in new_logs:
+            self.download_list.addItem(log_line)
+
+        if new_logs:
             self.download_list.scrollToBottom()
 
     def _on_finished(self, stats):
         """Indirme tamamlandi."""
+        self._timer.stop()
+        self._poll_progress()  # son durumu goster
         self.status_label.setText(tr.DOWNLOAD_COMPLETE)
         self._is_complete = True
         self.completeChanged.emit()
@@ -538,6 +574,8 @@ class DownloadPage(QWizardPage):
 
     def cleanupPage(self):
         """Sayfa terk edilirken worker'i durdur."""
+        if hasattr(self, '_timer'):
+            self._timer.stop()
         if self._worker and self._worker.isRunning():
             self._worker.cancel()
             self._worker.wait()
