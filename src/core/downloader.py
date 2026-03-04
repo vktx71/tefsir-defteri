@@ -85,10 +85,13 @@ class DownloadManager:
         return raw_bytes.decode(encoding, errors="replace")
 
     def download_ayah(self, source_id: str, tefsir_id: str,
-                      surah: int, ayah: int) -> Optional[str]:
+                      surah: int, ayah: int,
+                      max_retries: int = 3) -> Optional[str]:
         """Tek bir ayet tefsirini indir.
 
         Onbellekte varsa oradan dondurur. Yoksa indirir ve kaydeder.
+        Indirme sonrasi dosyanin diske yazildigini dogrular.
+        Basarisiz olursa max_retries kadar yeniden dener.
         """
         # Onbellek kontrolu
         cached = self.cache.get_cached_content(
@@ -104,20 +107,35 @@ class DownloadManager:
 
         url = self._build_url(source_config, tefsir_id, surah, ayah)
 
-        # Indir
-        raw = self._download_raw(url)
-        if raw is None:
-            return None
+        for attempt in range(max_retries):
+            # Indir
+            raw = self._download_raw(url)
+            if raw is None:
+                if attempt < max_retries - 1:
+                    time.sleep(1)
+                continue
 
-        # Kodlama cozumle
-        content = self._decode_content(raw, source_id)
-        if content is None:
-            return None
+            # Kodlama cozumle
+            content = self._decode_content(raw, source_id)
+            if content is None:
+                if attempt < max_retries - 1:
+                    time.sleep(1)
+                continue
 
-        # Onbellege kaydet
-        self.cache.save_to_cache(source_id, surah, tefsir_id, ayah, content)
+            # Onbellege kaydet
+            self.cache.save_to_cache(
+                source_id, surah, tefsir_id, ayah, content
+            )
 
-        return content
+            # Dosyanin yazildigini dogrula
+            if self.cache.is_cached(source_id, surah, tefsir_id, ayah):
+                return content
+
+            # Dogrulama basarisiz, tekrar dene
+            if attempt < max_retries - 1:
+                time.sleep(1)
+
+        return None
 
     def download_with_progress(self, items: list,
                                progress_callback: Callable = None,
