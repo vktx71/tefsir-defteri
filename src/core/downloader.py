@@ -8,7 +8,7 @@ from typing import Callable, Optional
 
 import requests
 
-from src.core.cache import CacheManager
+from src.core.cache import CacheManager, NOT_FOUND_MARKER
 from src.i18n import tr
 
 
@@ -57,18 +57,21 @@ class DownloadManager:
             ayet_no=ayah
         )
 
-    def _download_raw(self, url: str) -> Optional[bytes]:
-        """URL'den raw bytes olarak indir."""
+    def _download_raw(self, url: str) -> tuple:
+        """URL'den raw bytes olarak indir.
+
+        Returns: (content_bytes veya None, is_not_found)
+        """
         try:
             response = self._session.get(url, timeout=30)
             if response.status_code == 200:
-                return response.content
+                return response.content, False
             elif response.status_code == 404:
-                return None
+                return None, True
             else:
-                return None
+                return None, False
         except requests.RequestException:
-            return None
+            return None, False
 
     def _decode_content(self, raw_bytes: bytes,
                         source_id: str) -> Optional[str]:
@@ -109,7 +112,12 @@ class DownloadManager:
 
         for attempt in range(max_retries):
             # Indir
-            raw = self._download_raw(url)
+            raw, is_not_found = self._download_raw(url)
+            if is_not_found:
+                self.cache.save_not_found(
+                    source_id, surah, tefsir_id, ayah
+                )
+                return NOT_FOUND_MARKER
             if raw is None:
                 if attempt < max_retries - 1:
                     time.sleep(1)

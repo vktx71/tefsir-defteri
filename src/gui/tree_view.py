@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget, QTreeWidgetItem,
     QToolBar, QMenu, QToolButton, QSizePolicy
 )
-from PyQt6.QtGui import QAction, QIcon, QActionGroup
+from PyQt6.QtGui import QAction, QIcon, QActionGroup, QBrush, QColor
 
 from src.i18n import tr
 
@@ -32,6 +32,7 @@ class TreeViewPanel(QWidget):
         self._project_data = None
         self._tefsirs_config = {}
         self._surahs_config = []
+        self._not_found_checker = None
 
         self._setup_ui()
 
@@ -105,6 +106,13 @@ class TreeViewPanel(QWidget):
         self._tefsirs_config = tefsirs_config
         self._surahs_config = surahs_config
 
+    def set_not_found_checker(self, checker):
+        """Tefsir bulunamadi kontrol fonksiyonunu ayarla.
+
+        checker: fn(tafsir_id, surah, ayah) -> bool
+        """
+        self._not_found_checker = checker
+
     def update_tree(self, project_data: dict):
         """Agac yapisini guncelle."""
         self._project_data = project_data
@@ -171,13 +179,26 @@ class TreeViewPanel(QWidget):
                 tafsir_item.addChild(surah_item)
 
                 for ayah_no in sorted(visible_ayahs):
-                    ayah_item = QTreeWidgetItem([f"Ayet {ayah_no}"])
+                    label = f"Ayet {ayah_no}"
+                    not_found = (
+                        self._not_found_checker
+                        and self._not_found_checker(
+                            tafsir_id, surah_no, ayah_no
+                        )
+                    )
+                    if not_found:
+                        label += tr.TREE_NOT_FOUND_MARK
+                    ayah_item = QTreeWidgetItem([label])
                     ayah_item.setData(0, Qt.ItemDataRole.UserRole, {
                         "type": "ayah",
                         "tafsir_id": tafsir_id,
                         "surah": surah_no,
                         "ayah": ayah_no
                     })
+                    if not_found:
+                        ayah_item.setForeground(
+                            0, QBrush(QColor(128, 128, 128))
+                        )
                     surah_item.addChild(ayah_item)
 
     def _build_ayah_based_tree(self):
@@ -225,13 +246,27 @@ class TreeViewPanel(QWidget):
                     tafsir_info = self._tefsirs_config.get(tafsir_id, {})
                     tafsir_name = tafsir_info.get("name", tafsir_id)
 
-                    tafsir_item = QTreeWidgetItem([tafsir_name])
+                    not_found = (
+                        self._not_found_checker
+                        and self._not_found_checker(
+                            tafsir_id, surah_no, ayah_no
+                        )
+                    )
+                    label = tafsir_name
+                    if not_found:
+                        label += tr.TREE_NOT_FOUND_MARK
+
+                    tafsir_item = QTreeWidgetItem([label])
                     tafsir_item.setData(0, Qt.ItemDataRole.UserRole, {
                         "type": "leaf",
                         "tafsir_id": tafsir_id,
                         "surah": surah_no,
                         "ayah": ayah_no
                     })
+                    if not_found:
+                        tafsir_item.setForeground(
+                            0, QBrush(QColor(128, 128, 128))
+                        )
                     ayah_item.addChild(tafsir_item)
 
             # Sure sadece icerik varsa ekle

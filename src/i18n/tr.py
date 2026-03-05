@@ -183,6 +183,9 @@ SETTINGS_CACHE_GROUP = "Onbellek"
 # Context menu - ayet yoksay alt menu
 CONTEXT_IGNORE_AYAH_SUBMENU = "Bu ayeti yoksay"
 
+# Treeview - tefsir bulunamadi isareti
+TREE_NOT_FOUND_MARK = " [mevcut degil]"
+
 # Context menu - kaynak sayfa ve yeniden indirme
 CONTEXT_VIEW_SOURCE_PAGE = "Kaynaktaki sayfayi gor"
 CONTEXT_REDOWNLOAD = "Yeniden indir"

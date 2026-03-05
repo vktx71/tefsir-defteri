@@ -5,6 +5,7 @@ from typing import Optional, Callable
 
 from ebooklib import epub
 
+from src.core.cache import CacheManager
 from src.exporters.base import BaseExporter
 from src.i18n import tr
 from src.utils.arabic_transliterator import transliterate_arabic
@@ -208,7 +209,7 @@ class EpubExporter(BaseExporter):
             tafsir_name = item.get("tafsir_name", "")
             content = item.get("content", "")
 
-            if not content:
+            if not content or CacheManager.is_not_found_content(content):
                 content = f"<p>{tr.READER_NO_CONTENT}</p>"
 
             title = f"{surah_name} - Ayet {ayah} - {tafsir_name}"

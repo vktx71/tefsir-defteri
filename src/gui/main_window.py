@@ -129,6 +129,9 @@ class MainWindow(QMainWindow):
         self._tree_panel.set_config(
             self._tefsirs_config, self._surahs_config
         )
+        self._tree_panel.set_not_found_checker(
+            self._is_tafsir_not_found
+        )
         self._tree_panel.item_double_clicked.connect(
             self._on_tree_item_clicked
         )
@@ -952,6 +955,18 @@ class MainWindow(QMainWindow):
             ]
             self._project.modified = True
             self._tree_panel.update_tree(self._project.data)
+
+    def _is_tafsir_not_found(self, tafsir_id: str,
+                             surah: int, ayah: int) -> bool:
+        """Tefsirin bu ayet icin mevcut olmadigini kontrol et."""
+        tafsir_info = self._tefsirs_config.get(tafsir_id, {})
+        source_id = tafsir_info.get("source_id")
+        source_tefsir_id = tafsir_info.get("source_tefsir_id")
+        if not source_id or not source_tefsir_id:
+            return False
+        return self._cache.is_not_found(
+            source_id, surah, source_tefsir_id, ayah
+        )
 
     def _get_source_url(self, surah: int, ayah: int,
                         tafsir_id: str) -> str:

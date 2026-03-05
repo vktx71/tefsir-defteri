@@ -6,6 +6,8 @@ from typing import Optional
 
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "tefsir-dizini"
 
+NOT_FOUND_MARKER = "<!-- TEFSIR_NOT_FOUND -->"
+
 
 class CacheManager:
     """Indirilmis tefsir dosyalarinin onbellek yonetimi."""
@@ -84,6 +86,22 @@ class CacheManager:
         if sources_dir.exists():
             shutil.rmtree(sources_dir)
         self._ensure_dirs()
+
+    def save_not_found(self, source_id: str, surah: int,
+                       tefsir_id: str, ayah: int):
+        """Tefsirin bu ayet icin mevcut olmadigini isaretci dosya ile kaydet."""
+        self.save_to_cache(source_id, surah, tefsir_id, ayah, NOT_FOUND_MARKER)
+
+    def is_not_found(self, source_id: str, surah: int,
+                     tefsir_id: str, ayah: int) -> bool:
+        """Dosyanin 'tefsir yok' isaretcisi olup olmadigini kontrol et."""
+        content = self.get_cached_content(source_id, surah, tefsir_id, ayah)
+        return content is not None and content.strip() == NOT_FOUND_MARKER
+
+    @staticmethod
+    def is_not_found_content(content: Optional[str]) -> bool:
+        """Verilen icerigin 'tefsir yok' isaretcisi olup olmadigini kontrol et."""
+        return content is not None and content.strip() == NOT_FOUND_MARKER
 
     def delete_cached(self, source_id: str, surah: int,
                       tefsir_id: str, ayah: int) -> bool:

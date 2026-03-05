@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from src.core.cache import CacheManager
 from src.exporters.base import BaseExporter
 from src.i18n import tr
 from src.utils.arabic_transliterator import transliterate_arabic
@@ -47,7 +48,9 @@ class HtmlExporter(BaseExporter):
                 title = f"{surah_name} - Ayet {ayah} - {tafsir_name}"
                 anchor = f"section_{idx}"
 
-                if not content:
+                if not content or CacheManager.is_not_found_content(
+                    content
+                ):
                     content = f"<p>{tr.READER_NO_CONTENT}</p>"
 
                 toc_entries.append((title, anchor))

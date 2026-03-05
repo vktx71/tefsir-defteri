@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 
+from src.core.cache import CacheManager
 from src.gui.widgets.tab_widget import ClosableTabWidget
 from src.gui.themes import get_webview_css
 from src.i18n import tr
@@ -177,7 +178,9 @@ class ReaderPanel(QWidget):
                     "ayah": ayah,
                     "tafsir_id": tafsir_id
                 }
-                if html_content:
+                if html_content and not CacheManager.is_not_found_content(
+                    html_content
+                ):
                     current_widget.set_content(html_content, self._theme)
                 else:
                     current_widget.set_content(
@@ -193,7 +196,9 @@ class ReaderPanel(QWidget):
             "ayah": ayah,
             "tafsir_id": tafsir_id
         }
-        if html_content:
+        if html_content and not CacheManager.is_not_found_content(
+            html_content
+        ):
             reader.set_content(html_content, self._theme)
         else:
             reader.set_content(
