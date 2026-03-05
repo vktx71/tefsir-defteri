@@ -159,6 +159,12 @@ class MainWindow(QMainWindow):
         self._tree_panel.remove_surah_requested.connect(
             self._remove_surah
         )
+        self._tree_panel.view_source_requested.connect(
+            self._view_source_page
+        )
+        self._tree_panel.redownload_requested.connect(
+            self._redownload_ayah
+        )
 
         splitter.addWidget(self._tree_panel)
 
@@ -946,6 +952,58 @@ class MainWindow(QMainWindow):
             ]
             self._project.modified = True
             self._tree_panel.update_tree(self._project.data)
+
+    def _get_source_url(self, surah: int, ayah: int,
+                        tafsir_id: str) -> str:
+        """Tefsir ID'sinden kaynak URL'sini olustur."""
+        tafsir_info = self._tefsirs_config.get(tafsir_id, {})
+        source_id = tafsir_info.get("source_id")
+        source_tefsir_id = tafsir_info.get("source_tefsir_id")
+        if not source_id or not source_tefsir_id:
+            return ""
+        source_config = self._sources_config.get(source_id)
+        if not source_config:
+            return ""
+        pattern = source_config.get("url_pattern", "")
+        try:
+            return pattern.format(
+                tefsir_no=int(source_tefsir_id),
+                sure_no=surah,
+                ayet_no=ayah
+            )
+        except (ValueError, KeyError):
+            return ""
+
+    def _view_source_page(self, surah: int, ayah: int, tafsir_id: str):
+        """Kaynaktaki sayfayi varsayilan tarayicida ac."""
+        import webbrowser
+        url = self._get_source_url(surah, ayah, tafsir_id)
+        if url:
+            webbrowser.open(url)
+
+    def _redownload_ayah(self, surah: int, ayah: int, tafsir_id: str):
+        """Onbellekteki dosyayi silip yeniden indir."""
+        tafsir_info = self._tefsirs_config.get(tafsir_id, {})
+        source_id = tafsir_info.get("source_id")
+        source_tefsir_id = tafsir_info.get("source_tefsir_id")
+        if not source_id or not source_tefsir_id:
+            return
+
+        # Onbellekteki dosyayi sil
+        self._cache.delete_cached(
+            source_id, surah, source_tefsir_id, ayah
+        )
+
+        # Yeniden indir
+        items = [{
+            "source_id": source_id,
+            "tefsir_id": source_tefsir_id,
+            "surah": surah,
+            "ayah": ayah,
+            "tafsir_name": tafsir_info.get("name", tafsir_id)
+        }]
+        dialog = DownloadDialog(self._download_manager, items, self)
+        dialog.exec()
 
     def _ensure_cover_exists(self):
         """Kapak dosyasi yoksa otomatik olustur."""

@@ -183,6 +183,10 @@ SETTINGS_CACHE_GROUP = "Onbellek"
 # Context menu - ayet yoksay alt menu
 CONTEXT_IGNORE_AYAH_SUBMENU = "Bu ayeti yoksay"
 
+# Context menu - kaynak sayfa ve yeniden indirme
+CONTEXT_VIEW_SOURCE_PAGE = "Kaynaktaki sayfayi gor"
+CONTEXT_REDOWNLOAD = "Yeniden indir"
+
 # Indirme dialogu baslik
 DOWNLOAD_TITLE = "Indirme"
 

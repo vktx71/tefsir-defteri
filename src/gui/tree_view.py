@@ -23,6 +23,8 @@ class TreeViewPanel(QWidget):
     ignore_surah_requested = pyqtSignal(str, int)  # tafsir_id, surah
     ignore_ayah_requested = pyqtSignal(str, int, int)  # tafsir_id, surah, ayah
     remove_tafsir_requested = pyqtSignal(str)  # tafsir_id
+    view_source_requested = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
+    redownload_requested = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -365,6 +367,26 @@ class TreeViewPanel(QWidget):
                         surah, ayah
                     )
                 )
+
+                menu.addSeparator()
+
+                view_source_action = menu.addAction(
+                    tr.CONTEXT_VIEW_SOURCE_PAGE
+                )
+                view_source_action.triggered.connect(
+                    lambda checked, s=surah, a=ayah, t=tafsir_id: (
+                        self.view_source_requested.emit(s, a, t)
+                    )
+                )
+
+                redownload_action = menu.addAction(
+                    tr.CONTEXT_REDOWNLOAD
+                )
+                redownload_action.triggered.connect(
+                    lambda checked, s=surah, a=ayah, t=tafsir_id: (
+                        self.redownload_requested.emit(s, a, t)
+                    )
+                )
         else:  # ayah_based
             if data.get("type") == "surah":
                 surah = data["surah"]
@@ -455,6 +477,26 @@ class TreeViewPanel(QWidget):
                 remove_tafsir_action.triggered.connect(
                     lambda checked, t=tafsir_id: (
                         self.remove_tafsir_requested.emit(t)
+                    )
+                )
+
+                menu.addSeparator()
+
+                view_source_action = menu.addAction(
+                    tr.CONTEXT_VIEW_SOURCE_PAGE
+                )
+                view_source_action.triggered.connect(
+                    lambda checked, s=surah, a=ayah, t=tafsir_id: (
+                        self.view_source_requested.emit(s, a, t)
+                    )
+                )
+
+                redownload_action = menu.addAction(
+                    tr.CONTEXT_REDOWNLOAD
+                )
+                redownload_action.triggered.connect(
+                    lambda checked, s=surah, a=ayah, t=tafsir_id: (
+                        self.redownload_requested.emit(s, a, t)
                     )
                 )
 

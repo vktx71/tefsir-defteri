@@ -85,6 +85,24 @@ class CacheManager:
             shutil.rmtree(sources_dir)
         self._ensure_dirs()
 
+    def delete_cached(self, source_id: str, surah: int,
+                      tefsir_id: str, ayah: int) -> bool:
+        """Tek bir ayet tefsirinin onbellek dosyasini sil.
+
+        Hem .html hem .htm uzantisini kontrol eder.
+        Returns: Dosya silindiyse True.
+        """
+        path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
+        deleted = False
+        if path.exists():
+            path.unlink()
+            deleted = True
+        htm_path = path.with_suffix(".htm")
+        if htm_path.exists():
+            htm_path.unlink()
+            deleted = True
+        return deleted
+
     def clear_source_cache(self, source_id: str):
         """Belirli bir kaynağin onbellegini temizle."""
         import shutil
