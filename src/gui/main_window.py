@@ -334,9 +334,6 @@ class MainWindow(QMainWindow):
         # Araclar menusu (proje gerektiren)
         self._tools_menu = menubar.addMenu(tr.MENU_TOOLS)
 
-        cache_action = self._tools_menu.addAction(tr.MENU_CACHE_TAFSIRS)
-        cache_action.triggered.connect(self._cache_tafsirs)
-
         crossref_action = self._tools_menu.addAction(
             tr.MENU_DETECT_CROSSREFS
         )
@@ -1117,14 +1114,10 @@ class MainWindow(QMainWindow):
         missing = dialog.get_missing()
 
         if missing:
-            if msgbox.question(
-                self, tr.CACHE_MISSING_TITLE,
-                tr.CACHE_MISSING_FOUND.format(len(missing))
-            ):
-                dl_dialog = DownloadDialog(
-                    self._download_manager, missing, self
-                )
-                dl_dialog.exec()
+            dl_dialog = DownloadDialog(
+                self._download_manager, missing, self
+            )
+            dl_dialog.exec()
 
     def _detect_crossrefs(self):
         """Capraz referans tespit dialogunu ac."""
@@ -1140,22 +1133,6 @@ class MainWindow(QMainWindow):
         )
         if dialog.exec() == CrossRefDialog.DialogCode.Accepted:
             self._tree_panel.update_tree(self._project.data)
-
-    def _cache_tafsirs(self):
-        """Tefsirleri onbellege al."""
-        if not self._project.is_open:
-            msgbox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
-            return
-
-        items = self._download_manager.prepare_download_list(
-            self._project.data.get("ayahs", []),
-            self._project.data.get("tafsirs", []),
-            self._tefsirs_config
-        )
-
-        if items:
-            dialog = DownloadDialog(self._download_manager, items, self)
-            dialog.exec()
 
     def _export(self, format_name: str):
         """Disa aktar."""

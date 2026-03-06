@@ -237,14 +237,9 @@ class ExportDialog(QDialog):
         if not missing:
             return True
 
-        if msgbox.question(
-            self, tr.CACHE_MISSING_TITLE,
-            tr.CACHE_MISSING_FOUND.format(len(missing))
-        ):
-            from src.gui.download_dialog import DownloadDialog
-            dl_dialog = DownloadDialog(dl_manager, missing, self)
-            dl_dialog.exec()
-            return True
+        from src.gui.download_dialog import DownloadDialog
+        dl_dialog = DownloadDialog(dl_manager, missing, self)
+        dl_dialog.exec()
         return True
 
     def closeEvent(self, event):
