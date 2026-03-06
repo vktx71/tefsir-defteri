@@ -179,13 +179,35 @@ def split_large_html(html_content: str,
         return [html_content] if html_content else [""]
 
     soup = BeautifulSoup(html_content, "lxml")
+    body = soup.find("body")
+    container = body if body else soup
 
-    # Tum paragraf ve blok elementleri bul (recursive)
-    block_elements = soup.find_all(["p", "div", "blockquote", "table", "ul", "ol"])
+    # Sadece ust seviye blok elementleri al (recursive=False)
+    block_tags = {"p", "div", "blockquote", "table", "ul", "ol"}
+    block_elements = [
+        c for c in container.children
+        if hasattr(c, "name") and c.name in block_tags
+    ]
 
     # Eger hic blok element yoksa, bolme yapma
     if not block_elements:
         return [html_content]
+
+    def _flatten_element(elem):
+        """Buyuk elementi ic bloklarina ayir, kucukse oldugu gibi dondur."""
+        elem_str = str(elem)
+        if len(elem_str) <= max_chars or elem.name == "p":
+            return [elem_str]
+        # Ic bloklari bul
+        inner = [
+            c for c in elem.children
+            if hasattr(c, "name") and c.name in block_tags
+        ]
+        if not inner:
+            inner = elem.find_all("p")
+        if inner:
+            return [str(p) for p in inner]
+        return [elem_str]
 
     # Paragraf bazli bolme
     parts = []
@@ -193,33 +215,15 @@ def split_large_html(html_content: str,
     current_size = 0
 
     for elem in block_elements:
-        elem_str = str(elem)
-        elem_len = len(elem_str)
-
-        # Element cok buyukse ve icinde p varsa, icine gir
-        if elem_len > max_chars and elem.name != "p":
-            inner_ps = elem.find_all("p")
-            if inner_ps:
-                for p in inner_ps:
-                    p_str = str(p)
-                    p_len = len(p_str)
-
-                    if current_size + p_len > max_chars and current_part:
-                        parts.append("".join(current_part))
-                        current_part = []
-                        current_size = 0
-
-                    current_part.append(p_str)
-                    current_size += p_len
-                continue
-
-        if current_size + elem_len > max_chars and current_part:
-            parts.append("".join(current_part))
-            current_part = []
-            current_size = 0
-
-        current_part.append(elem_str)
-        current_size += elem_len
+        pieces = _flatten_element(elem)
+        for piece in pieces:
+            piece_len = len(piece)
+            if current_size + piece_len > max_chars and current_part:
+                parts.append("".join(current_part))
+                current_part = []
+                current_size = 0
+            current_part.append(piece)
+            current_size += piece_len
 
     if current_part:
         parts.append("".join(current_part))
