@@ -162,6 +162,9 @@ class MainWindow(QMainWindow):
         self._tree_panel.remove_surah_requested.connect(
             self._remove_surah
         )
+        self._tree_panel.ignore_ayah_except_requested.connect(
+            self._ignore_ayah_except
+        )
         self._tree_panel.view_source_requested.connect(
             self._view_source_page
         )
@@ -854,6 +857,14 @@ class MainWindow(QMainWindow):
         """Ayeti yoksay."""
         if self._project.is_open:
             self._project.set_ignore(tafsir_id, surah, ayahs=[ayah])
+            self._tree_panel.update_tree(self._project.data)
+
+    def _ignore_ayah_except(self, tafsir_id: str, surah: int, ayah: int):
+        """Ayeti belirtilen tefsir disindaki tum tefsirlerde yoksay."""
+        if self._project.is_open:
+            for tid in self._project.data.get("tafsir_order", []):
+                if tid != tafsir_id:
+                    self._project.set_ignore(tid, surah, ayahs=[ayah])
             self._tree_panel.update_tree(self._project.data)
 
     def _remove_ignores(self, removed_list: list):

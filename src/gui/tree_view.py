@@ -25,6 +25,7 @@ class TreeViewPanel(QWidget):
     remove_tafsir_requested = pyqtSignal(str)  # tafsir_id
     view_source_requested = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
     redownload_requested = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
+    ignore_ayah_except_requested = pyqtSignal(str, int, int)  # tafsir_id, surah, ayah
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -394,6 +395,17 @@ class TreeViewPanel(QWidget):
                     )
                 )
 
+                ignore_except_action = menu.addAction(
+                    tr.CONTEXT_IGNORE_AYAH_EXCEPT.format(tafsir_name)
+                )
+                ignore_except_action.triggered.connect(
+                    lambda checked, t=tafsir_id, s=surah, a=ayah: (
+                        self.ignore_ayah_except_requested.emit(
+                            t, s, a
+                        )
+                    )
+                )
+
                 remove_action = menu.addAction(
                     tr.CONTEXT_REMOVE_AYAH
                 )
@@ -490,6 +502,18 @@ class TreeViewPanel(QWidget):
                 ignore_ayah_action.triggered.connect(
                     lambda checked, t=tafsir_id, s=surah, a=ayah: (
                         self.ignore_ayah_requested.emit(t, s, a)
+                    )
+                )
+
+                # Bu ayeti bu tefsir disindakilerde yoksay
+                ignore_except_action = menu.addAction(
+                    tr.CONTEXT_IGNORE_AYAH_EXCEPT.format(tafsir_name)
+                )
+                ignore_except_action.triggered.connect(
+                    lambda checked, t=tafsir_id, s=surah, a=ayah: (
+                        self.ignore_ayah_except_requested.emit(
+                            t, s, a
+                        )
                     )
                 )
 

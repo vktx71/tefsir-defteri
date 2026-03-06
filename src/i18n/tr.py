@@ -183,6 +183,9 @@ SETTINGS_CACHE_GROUP = "Onbellek"
 # Context menu - ayet yoksay alt menu
 CONTEXT_IGNORE_AYAH_SUBMENU = "Bu ayeti yoksay"
 
+# Context menu - diger tefsirlerde yoksay
+CONTEXT_IGNORE_AYAH_EXCEPT = "Bu ayeti {} disindaki tefsirlerde yoksay"
+
 # Treeview - tefsir bulunamadi isareti
 TREE_NOT_FOUND_MARK = " [mevcut degil]"
 
