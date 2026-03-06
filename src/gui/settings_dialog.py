@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.i18n import tr
+from src.gui import msgbox
 from src.utils.file_utils import load_settings, save_settings
 
 
@@ -109,13 +110,9 @@ class SettingsDialog(QDialog):
 
     def _delete_cache(self):
         """Onbellegi sil (onay ile)."""
-        answer = QMessageBox.question(
-            self, tr.SETTINGS_DELETE_CACHE,
-            tr.CACHE_DELETE_CONFIRM,
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No
-        )
-        if answer == QMessageBox.StandardButton.Yes:
+        if msgbox.question(
+            self, tr.SETTINGS_DELETE_CACHE, tr.CACHE_DELETE_CONFIRM
+        ):
             from src.core.cache import CacheManager
             cache = CacheManager(Path(self.cache_edit.text()))
             cache.clear_cache()
@@ -144,7 +141,7 @@ class SettingsDialog(QDialog):
 
         selected_ids = bulk_dialog.get_selected_ids()
         if not selected_ids:
-            QMessageBox.information(
+            msgbox.information(
                 self, tr.BULK_DOWNLOAD_TITLE,
                 tr.BULK_DOWNLOAD_NO_SELECTION
             )
@@ -192,7 +189,7 @@ class SettingsDialog(QDialog):
                         shutil.rmtree(new_sources)
                     shutil.move(str(old_sources), str(new_sources))
                 except Exception as e:
-                    QMessageBox.warning(
+                    msgbox.warning(
                         self, tr.CACHE_CHECK_TITLE,
                         tr.CACHE_MOVE_ERROR.format(str(e))
                     )

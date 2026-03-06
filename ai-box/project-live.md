@@ -22,3 +22,16 @@
   - `_restore_tabs()` metodu tum paneller icin calisacak sekilde guncellendi
   - Her panelin sekmeleri ayri ayri hatirlanir, bos panelde hosgeldin sekmesi gosterilir
 - `src/gui/reader_panel.py`: `get_panel()` ve `get_all_panels()` metodlari eklendi
+
+## 2026-03-06 - Capraz Referans Tespiti
+
+**Talep:** Tefsir metinlerindeki capraz referanslari (ornek: "bkz: 8") tespit eden bir arac. Kaynak bazli anahtar kelime sistemiyle farkli kaynaklarin farkli referans formatlarini destekler. Projede olmayan referans ayetlerinin eklenmesini saglar.
+
+**Durum:** Tamamlandi
+
+**Yapilan Degisiklikler:**
+- `config/kaynaklar.json`: `cross_ref_keyword` alani eklendi
+- `src/core/crossref_detector.py`: Capraz referans tespit motoru (yeni dosya)
+- `src/gui/crossref_dialog.py`: Tarama ve ekleme dialogu (yeni dosya)
+- `src/gui/main_window.py`: Araclar menusune "Capraz Referanslari Tespit Et" eklendi
+- `src/i18n/tr.py`: Capraz referans stringleri eklendi

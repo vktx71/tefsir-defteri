@@ -28,6 +28,9 @@ from src.gui.project_settings_dialog import ProjectSettingsDialog
 from src.gui.cache_check_dialog import CacheCheckDialog
 from src.gui.download_dialog import DownloadDialog
 from src.gui.export_dialog import ExportDialog
+from src.gui import msgbox
+from src.gui.crossref_dialog import CrossRefDialog
+from src.core.crossref_detector import CrossRefDetector
 from src.gui.tafsir_manager_dialog import TafsirManagerDialog
 from src.gui.ayah_manager_dialog import AyahManagerDialog
 from src.utils.file_utils import (
@@ -334,6 +337,11 @@ class MainWindow(QMainWindow):
         cache_action = self._tools_menu.addAction(tr.MENU_CACHE_TAFSIRS)
         cache_action.triggered.connect(self._cache_tafsirs)
 
+        crossref_action = self._tools_menu.addAction(
+            tr.MENU_DETECT_CROSSREFS
+        )
+        crossref_action.triggered.connect(self._detect_crossrefs)
+
         self._tools_menu.addSeparator()
 
         epub_action = self._tools_menu.addAction(tr.MENU_EXPORT_EPUB)
@@ -549,7 +557,7 @@ class MainWindow(QMainWindow):
             )
             self.statusBar().showMessage(tr.STATUS_READY)
         except Exception as e:
-            QMessageBox.warning(
+            msgbox.warning(
                 self, tr.APP_NAME,
                 tr.ERR_PROJECT_LOAD.format(str(e))
             )
@@ -695,7 +703,7 @@ class MainWindow(QMainWindow):
     def _show_tafsir_manager(self):
         """Tefsir ekle/cikar dialogunu goster."""
         if not self._project.is_open:
-            QMessageBox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
+            msgbox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
             return
 
         dialog = TafsirManagerDialog(
@@ -731,7 +739,7 @@ class MainWindow(QMainWindow):
     def _show_ayah_manager(self):
         """Ayet ekle/cikar dialogunu goster."""
         if not self._project.is_open:
-            QMessageBox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
+            msgbox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
             return
 
         dialog = AyahManagerDialog(
@@ -772,7 +780,7 @@ class MainWindow(QMainWindow):
     def _show_project_settings(self):
         """Proje ayarlari dialogunu goster."""
         if not self._project.is_open:
-            QMessageBox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
+            msgbox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
             return
 
         dialog = ProjectSettingsDialog(
@@ -834,7 +842,7 @@ class MainWindow(QMainWindow):
 
     def _show_about(self):
         """Hakkinda dialogunu goster."""
-        QMessageBox.about(
+        msgbox.about(
             self, tr.ABOUT_TITLE,
             tr.ABOUT_TEXT.format(tr.APP_VERSION)
         )
@@ -1109,22 +1117,34 @@ class MainWindow(QMainWindow):
         missing = dialog.get_missing()
 
         if missing:
-            answer = QMessageBox.question(
+            if msgbox.question(
                 self, tr.CACHE_MISSING_TITLE,
-                tr.CACHE_MISSING_FOUND.format(len(missing)),
-                QMessageBox.StandardButton.Yes
-                | QMessageBox.StandardButton.No
-            )
-            if answer == QMessageBox.StandardButton.Yes:
+                tr.CACHE_MISSING_FOUND.format(len(missing))
+            ):
                 dl_dialog = DownloadDialog(
                     self._download_manager, missing, self
                 )
                 dl_dialog.exec()
 
+    def _detect_crossrefs(self):
+        """Capraz referans tespit dialogunu ac."""
+        if not self._project.is_open:
+            msgbox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
+            return
+
+        detector = CrossRefDetector(
+            self._cache, self._tefsirs_config, self._sources_config
+        )
+        dialog = CrossRefDialog(
+            self._project, detector, self._surahs_config, self
+        )
+        if dialog.exec() == CrossRefDialog.DialogCode.Accepted:
+            self._tree_panel.update_tree(self._project.data)
+
     def _cache_tafsirs(self):
         """Tefsirleri onbellege al."""
         if not self._project.is_open:
-            QMessageBox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
+            msgbox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
             return
 
         items = self._download_manager.prepare_download_list(
@@ -1140,7 +1160,7 @@ class MainWindow(QMainWindow):
     def _export(self, format_name: str):
         """Disa aktar."""
         if not self._project.is_open:
-            QMessageBox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
+            msgbox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
             return
 
         dialog = ExportDialog(

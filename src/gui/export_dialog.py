@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.i18n import tr
+from src.gui import msgbox
 from src.gui.cache_check_dialog import CacheCheckDialog
 from src.utils.file_utils import open_file_manager
 
@@ -133,7 +134,7 @@ class ExportDialog(QDialog):
         exporter = self._export_manager.get_exporter(format_name)
 
         if not exporter:
-            QMessageBox.warning(
+            msgbox.warning(
                 self, tr.EXPORT_TITLE,
                 tr.EXPORT_ERROR.format(tr.EXPORT_ERR_FORMAT_NOT_FOUND)
             )
@@ -205,7 +206,7 @@ class ExportDialog(QDialog):
             self.format_combo.setEnabled(True)
             self.export_btn.setEnabled(True)
 
-            QMessageBox.warning(
+            msgbox.warning(
                 self, tr.EXPORT_TITLE,
                 tr.EXPORT_ERROR.format(error or tr.EXPORT_ERR_UNKNOWN)
             )
@@ -236,13 +237,10 @@ class ExportDialog(QDialog):
         if not missing:
             return True
 
-        answer = QMessageBox.question(
+        if msgbox.question(
             self, tr.CACHE_MISSING_TITLE,
-            tr.CACHE_MISSING_FOUND.format(len(missing)),
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No
-        )
-        if answer == QMessageBox.StandardButton.Yes:
+            tr.CACHE_MISSING_FOUND.format(len(missing))
+        ):
             from src.gui.download_dialog import DownloadDialog
             dl_dialog = DownloadDialog(dl_manager, missing, self)
             dl_dialog.exec()

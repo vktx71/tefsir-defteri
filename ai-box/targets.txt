@@ -100,7 +100,21 @@
 - [>] Gorunum menusune panel sayisi ve yon alt menuleri eklenmesi
 - [>] Tum panellerin sekmelerinin hatirlanmasi (restore)
 
-## AŞAMA 16: Final
+## ASAMA 16: Indirme Sistemi Iyilestirmeleri
+- [>] Treeview sag tik menusune "Kaynaktaki sayfayi gor" ve "Yeniden indir" eklenmesi
+- [>] 404 donen ayet tefsirleri icin sentinel dosya mekanizmasi
+- [>] Treeview'da mevcut olmayan ayetlerin [mevcut degil] isareti ile gosterilmesi
+- [>] "Bu ayeti X disindaki tefsirlerde yoksay" secenegi eklenmesi
+- [>] Indirme fonksiyonuna retry mekanizmasi ve dosya dogrulama
+
+## ASAMA 17: Capraz Referans Tespiti
+- [>] config/kaynaklar.json - cross_ref_keyword alani
+- [>] src/core/crossref_detector.py - Tespit motoru
+- [>] src/gui/crossref_dialog.py - Tarama ve ekleme dialogu
+- [>] src/gui/main_window.py - Araclar menusune ekleme
+- [>] src/i18n/tr.py - Capraz referans stringleri
+
+## ASAMA 18: Final
 - [ ] Tüm testlerin geçmesi
 - [ ] epubcheck ile EPUB validasyonu
 - [ ] Kod review ve düzenleme
