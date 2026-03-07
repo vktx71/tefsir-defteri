@@ -1,5 +1,7 @@
 """Sekmeli okuma paneli widget'i."""
 
+import json
+
 from PyQt6.QtCore import Qt, pyqtSignal, QMimeData
 from PyQt6.QtWidgets import QTabWidget, QTabBar, QApplication
 from PyQt6.QtGui import QDrag
@@ -58,6 +60,7 @@ class ClosableTabWidget(QTabWidget):
 
     tab_closed = pyqtSignal(int)
     all_tabs_closed = pyqtSignal()
+    tree_item_dropped = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
 
     # Paneller arasi drag icin instance kaydi
     _instances = {}
@@ -109,20 +112,38 @@ class ClosableTabWidget(QTabWidget):
                     return i
         return -1
 
+    def _accepts_drag(self, event):
+        """Kabul edilen MIME formatlarini kontrol et."""
+        mime = event.mimeData()
+        return (mime.hasFormat("application/x-tefsir-tab")
+                or mime.hasFormat("application/x-tefsir-tree-item"))
+
     def dragEnterEvent(self, event):
-        if event.mimeData().hasFormat("application/x-tefsir-tab"):
+        if self._accepts_drag(event):
             event.acceptProposedAction()
         else:
             super().dragEnterEvent(event)
 
     def dragMoveEvent(self, event):
-        if event.mimeData().hasFormat("application/x-tefsir-tab"):
+        if self._accepts_drag(event):
             event.acceptProposedAction()
         else:
             super().dragMoveEvent(event)
 
     def dropEvent(self, event):
         mime = event.mimeData()
+
+        # Agactan suruklenen oge
+        if mime.hasFormat("application/x-tefsir-tree-item"):
+            raw = bytes(mime.data("application/x-tefsir-tree-item")).decode()
+            data = json.loads(raw)
+            self._remove_welcome_tabs()
+            self.tree_item_dropped.emit(
+                data["surah"], data["ayah"], data["tafsir_id"]
+            )
+            event.acceptProposedAction()
+            return
+
         if not mime.hasFormat("application/x-tefsir-tab"):
             super().dropEvent(event)
             return

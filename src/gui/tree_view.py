@@ -1,13 +1,45 @@
 """Sol panel: Treeview ve toolbar."""
 
-from PyQt6.QtCore import Qt, QSize, pyqtSignal
+import json
+
+from PyQt6.QtCore import Qt, QSize, pyqtSignal, QMimeData
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget, QTreeWidgetItem,
     QToolBar, QMenu, QToolButton, QSizePolicy
 )
-from PyQt6.QtGui import QAction, QIcon, QActionGroup, QBrush, QColor
+from PyQt6.QtGui import QAction, QIcon, QActionGroup, QBrush, QColor, QDrag
 
 from src.i18n import tr
+
+
+class DraggableTreeWidget(QTreeWidget):
+    """Yaprak dugumlerden surukleme destekli agac widget'i."""
+
+    def startDrag(self, supportedActions):
+        item = self.currentItem()
+        if not item or item.childCount() > 0:
+            return
+
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if not data or "tafsir_id" not in data:
+            return
+
+        surah = data.get("surah")
+        ayah = data.get("ayah")
+        tafsir_id = data.get("tafsir_id")
+        if surah is None or ayah is None:
+            return
+
+        drag = QDrag(self)
+        mime = QMimeData()
+        payload = json.dumps({
+            "surah": surah,
+            "ayah": ayah,
+            "tafsir_id": tafsir_id
+        }).encode()
+        mime.setData("application/x-tefsir-tree-item", payload)
+        drag.setMimeData(mime)
+        drag.exec(Qt.DropAction.CopyAction)
 
 
 class TreeViewPanel(QWidget):
@@ -89,9 +121,13 @@ class TreeViewPanel(QWidget):
 
         layout.addLayout(toolbar_layout)
 
-        # Tree widget
-        self._tree = QTreeWidget()
+        # Tree widget (suruklenebilir)
+        self._tree = DraggableTreeWidget()
         self._tree.setHeaderHidden(True)
+        self._tree.setDragEnabled(True)
+        self._tree.setDragDropMode(
+            QTreeWidget.DragDropMode.DragOnly
+        )
         self._tree.setContextMenuPolicy(
             Qt.ContextMenuPolicy.CustomContextMenu
         )

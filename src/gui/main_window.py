@@ -177,18 +177,15 @@ class MainWindow(QMainWindow):
 
         splitter.addWidget(self._tree_panel)
 
-        # Sag panel: Okuma alani
-        panel_count = self._settings.get("panel_count", 1)
-        panel_orientation = self._settings.get(
-            "panel_orientation", "horizontal"
-        )
+        # Sag panel: Okuma alani (1 panel ile baslar, proje acilinca ayarlanir)
         self._reader_area = SplittableReaderArea(
-            self._theme, parent=None,
-            panel_count=panel_count,
-            panel_orientation=panel_orientation
+            self._theme, parent=None
         )
         self._reader_area.panel_state_changed.connect(
             self._save_ui_state
+        )
+        self._reader_area.tree_item_dropped.connect(
+            self._on_tree_item_dropped
         )
         splitter.addWidget(self._reader_area)
 
@@ -272,10 +269,8 @@ class MainWindow(QMainWindow):
             self._panel_count_group.addAction(action)
             self._panel_count_actions[count] = action
 
-        # Mevcut panel sayisini isaretle
-        self._panel_count_actions[
-            self._settings.get("panel_count", 1)
-        ].setChecked(True)
+        # Baslangicta 1 panel (proje acilinca guncellenir)
+        self._panel_count_actions[1].setChecked(True)
 
         # Bolme yonu
         orient_menu = self._view_menu.addMenu(tr.MENU_PANEL_ORIENTATION)
@@ -299,11 +294,8 @@ class MainWindow(QMainWindow):
         )
         self._orient_group.addAction(self._v_orient_action)
 
-        # Mevcut yonu isaretle
-        if self._settings.get("panel_orientation", "horizontal") == "horizontal":
-            self._h_orient_action.setChecked(True)
-        else:
-            self._v_orient_action.setChecked(True)
+        # Baslangicta yatay (proje acilinca guncellenir)
+        self._h_orient_action.setChecked(True)
 
         self._view_menu.addSeparator()
 
@@ -427,10 +419,8 @@ class MainWindow(QMainWindow):
             self._v_orient_action.setChecked(True)
 
     def _set_panel_count(self, count: int):
-        """Panel sayisini degistir."""
+        """Panel sayisini degistir (proje bazli ayar, TDP'ye kaydedilir)."""
         self._reader_area.set_panel_count(count)
-        self._settings["panel_count"] = count
-        save_settings(self._settings)
 
         # Bos panellere hosgeldin sekmesi goster
         cover_path = self._get_cover_path() if self._project.is_open else ""
@@ -444,10 +434,8 @@ class MainWindow(QMainWindow):
             self._panel_count_actions[count].setChecked(True)
 
     def _set_panel_orientation(self, orientation: str):
-        """Panel bolme yonunu degistir."""
+        """Panel bolme yonunu degistir (proje bazli ayar, TDP'ye kaydedilir)."""
         self._reader_area.set_panel_orientation(orientation)
-        self._settings["panel_orientation"] = orientation
-        save_settings(self._settings)
 
         # Menu isaretini guncelle
         if orientation == "horizontal":
@@ -510,7 +498,9 @@ class MainWindow(QMainWindow):
             add_recent_project(settings["name"], str(tdp_path))
             self._update_recent_menu()
 
-            # Proje calisma alanina gec
+            # Panelleri sifirla ve proje calisma alanina gec
+            self._reader_area.apply_settings(1, "horizontal")
+            self._update_panel_menus(1, "horizontal")
             self._tree_panel.update_tree(self._project.data)
             cover_path = self._get_cover_path()
             self._reader_area.show_welcome(settings["name"], cover_path)
@@ -534,16 +524,29 @@ class MainWindow(QMainWindow):
     def _open_project_file(self, path: str):
         """Belirtilen proje dosyasini ac."""
         try:
+            # Onceki projeyi kapat
+            if self._project.is_open:
+                self._save_ui_state()
+                self._project.save()
+                self._project.close()
+
+            # Panelleri 1'e sifirla, proje acilinca TDP'den ayarlanacak
+            self._reader_area.apply_settings(1, "horizontal")
+
             self._project.open(Path(path))
             add_recent_project(self._project.name, path)
             self._update_recent_menu()
             self._tree_panel.update_tree(self._project.data)
             self._ensure_cover_exists()
             cover_path = self._get_cover_path()
-            self._reader_area.show_welcome(self._project.name, cover_path)
 
-            # Kaydedilmis sekmeleri geri yukle
+            # Kaydedilmis panel ayarlari ve sekmeleri geri yukle
             self._restore_tabs()
+
+            # Eger restore_tabs hosgeldin gostermediyse, goster
+            for panel in self._reader_area.get_all_panels():
+                if panel.tab_count == 0:
+                    panel.show_welcome(self._project.name, cover_path)
 
             # Eksik onbellek kontrolu
             self._check_and_download_missing()
@@ -627,11 +630,11 @@ class MainWindow(QMainWindow):
         if not saved_panels:
             return
 
-        # Kaydedilmis panel sayisi ve yonunu al
+        # Panel sayisi ve yonu TDP'den alinir (proje bazli ayar)
         panel_count = len(saved_panels)
-        if panel_count > 0:
-            orientation = saved_panels[0].get("orientation", "horizontal")
-            self._reader_area.apply_settings(panel_count, orientation)
+        orientation = saved_panels[0].get("orientation", "horizontal")
+        self._reader_area.apply_settings(panel_count, orientation)
+        self._update_panel_menus(panel_count, orientation)
 
         # Her panel icin sekmeleri yukle
         for panel_idx, saved_panel in enumerate(saved_panels):
@@ -642,9 +645,6 @@ class MainWindow(QMainWindow):
             tabs = saved_panel.get("tabs", [])
 
             if not tabs:
-                # Sekme yoksa hosgeldin goster
-                cover_path = self._get_cover_path()
-                panel.show_welcome(self._project.name, cover_path)
                 continue
 
             active_idx = 0
@@ -694,6 +694,11 @@ class MainWindow(QMainWindow):
         if self._project.is_open:
             panels = self._reader_area.get_all_panel_states()
             self._project.update_ui_state(panels)
+            # Menu isaretlerini guncelle
+            self._update_panel_menus(
+                self._reader_area.panel_count,
+                self._reader_area.panel_orientation
+            )
 
     # --- Dialog islemleri ---
 
@@ -829,13 +834,7 @@ class MainWindow(QMainWindow):
                     self._cache, self._sources_config
                 )
 
-            # Panel ayarlarini uygula
-            panel_count = self._settings.get("panel_count", 1)
-            panel_orientation = self._settings.get(
-                "panel_orientation", "horizontal"
-            )
-            self._reader_area.apply_settings(panel_count, panel_orientation)
-            self._update_panel_menus(panel_count, panel_orientation)
+            # Panel ayarlari proje bazli - settings dialog'dan etkilenmez
 
     def _show_about(self):
         """Hakkinda dialogunu goster."""
@@ -925,6 +924,43 @@ class MainWindow(QMainWindow):
         )
 
         panel = self._reader_area.get_active_panel()
+        panel.open_content(surah, ayah, tafsir_id, title, content,
+                           new_tab=True)
+
+    def _on_tree_item_dropped(self, panel, surah: int, ayah: int,
+                              tafsir_id: str):
+        """Agactan panele birakildiginda icerik ac."""
+        tafsir_info = self._tefsirs_config.get(tafsir_id, {})
+        source_id = tafsir_info.get("source_id", "")
+        source_tefsir_id = tafsir_info.get("source_tefsir_id", "")
+        tafsir_name = tafsir_info.get("name", tafsir_id)
+        surah_name = ""
+        for s in self._surahs_config:
+            if s["no"] == surah:
+                surah_name = s["name"]
+                break
+
+        title = f"{surah_name} {ayah} - {tafsir_name}"
+
+        # Eksikse indir
+        if not self._cache.is_cached(
+            source_id, surah, source_tefsir_id, ayah
+        ):
+            from PyQt6.QtWidgets import QApplication
+            QApplication.setOverrideCursor(
+                Qt.CursorShape.WaitCursor
+            )
+            try:
+                self._download_manager.download_ayah(
+                    source_id, source_tefsir_id, surah, ayah
+                )
+            finally:
+                QApplication.restoreOverrideCursor()
+
+        content = self._cache.get_cached_content(
+            source_id, surah, source_tefsir_id, ayah
+        )
+
         panel.open_content(surah, ayah, tafsir_id, title, content,
                            new_tab=True)
 

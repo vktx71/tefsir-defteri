@@ -35,3 +35,26 @@
 - `src/gui/crossref_dialog.py`: Tarama ve ekleme dialogu (yeni dosya)
 - `src/gui/main_window.py`: Araclar menusune "Capraz Referanslari Tespit Et" eklendi
 - `src/i18n/tr.py`: Capraz referans stringleri eklendi
+
+## 2026-03-07 - Aktif Panel Vurgusu ve Surukle-Birak
+
+**Talep:** Aktif panelin belirgin bir cerceve ile vurgulanmasi. Agac yapisindan (treeview) bir ayet tefsirini surukle-birak ile bir panele atarak yeni sekmede acabilme. Bos panelde hosgeldin sekmesi otomatik kapanir.
+
+**Durum:** Tamamlandi (test bekleniyor)
+
+**Yapilan Degisiklikler:**
+- `src/gui/reader_panel.py`: ReaderPanel'e set_active() metodu, tema bazli accent border (dark: #89b4fa, light: #1e66f5), tree_item_dropped sinyal zinciri
+- `src/gui/tree_view.py`: DraggableTreeWidget sinifi (yaprak dugumlerden drag, application/x-tefsir-tree-item MIME tipi)
+- `src/gui/widgets/tab_widget.py`: tree_item_dropped sinyali, tree item drop kabulu
+- `src/gui/main_window.py`: _on_tree_item_dropped metodu, drop sinyal baglantisi
+
+## 2026-03-07 - Panel Sayisi Projeye Ozgu
+
+**Talep:** Panel sayisi ve yonu proje bazli olmali, uygulama ayarlarindan cikarilmali.
+
+**Durum:** Tamamlandi (test bekleniyor)
+
+**Yapilan Degisiklikler:**
+- `src/gui/main_window.py`: Panel sayisi TDP dosyasindan okunur, uygulama ayarlarindan cikarildi
+- `src/gui/settings_dialog.py`: Panel ayarlari kaldirildi
+- `src/gui/reader_panel.py`: Baslangicta 1 panel

@@ -31,6 +31,9 @@ class WebReaderWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         self._web_view = QWebEngineView()
+        # Drag olaylarini yutmamasi icin devre disi birak
+        # boylece ustundeki ReaderPanel/ClosableTabWidget yakalar
+        self._web_view.setAcceptDrops(False)
         layout.addWidget(self._web_view)
 
     def set_content(self, html_content: str, theme: str = "dark"):
@@ -117,31 +120,87 @@ class ReaderPanel(QWidget):
     """Sekmeli okuma paneli. Bolunebilir."""
 
     panel_empty = pyqtSignal(object)
+    panel_welcome_closed = pyqtSignal(object)
     tab_activated = pyqtSignal(object)
+    tree_item_dropped = pyqtSignal(int, int, str)  # surah, ayah, tafsir_id
+
+    # Tema renkleri
+    _BORDER_COLORS = {
+        "dark": {"active": "#f38ba8", "inactive": "#313244"},
+        "light": {"active": "#d20f39", "inactive": "#ccd0da"},
+    }
 
     def __init__(self, theme: str = "dark", parent=None):
         super().__init__(parent)
         self._theme = theme
+        self._showing_welcome = False
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(2, 2, 2, 2)
 
         self._tab_widget = ClosableTabWidget()
         self._tab_widget.all_tabs_closed.connect(
-            lambda: self.panel_empty.emit(self)
+            self._on_all_tabs_closed
         )
         self._tab_widget.currentChanged.connect(
             lambda: self.tab_activated.emit(self)
         )
+        # Sekme tiklandiginda da aktif yap (currentChanged tetiklenmese bile)
+        self._tab_widget.tabBar().tabBarClicked.connect(
+            lambda: self.tab_activated.emit(self)
+        )
+        self._tab_widget.tree_item_dropped.connect(
+            lambda s, a, t: self.tree_item_dropped.emit(s, a, t)
+        )
         layout.addWidget(self._tab_widget)
+
+        # Drop kabul et (QWebEngineView drop'u yutmasin)
+        self.setAcceptDrops(True)
+
+        # Baslangicta pasif border
+        self.setObjectName("readerPanel")
+        self.set_active(False)
+
+    def _on_all_tabs_closed(self):
+        """Tum sekmeler kapandiginda."""
+        if self._showing_welcome:
+            # Hosgeldin sekmesi kapatildi -> paneli kapat
+            self._showing_welcome = False
+            self.panel_welcome_closed.emit(self)
+        else:
+            # Normal sekmeler kapandi -> hosgeldin goster
+            self.panel_empty.emit(self)
 
     def mousePressEvent(self, event):
         """Panele tiklandiginda aktif panel olarak ayarla."""
         self.tab_activated.emit(self)
         super().mousePressEvent(event)
 
+    def dragEnterEvent(self, event):
+        """Drop kabul et."""
+        mime = event.mimeData()
+        if (mime.hasFormat("application/x-tefsir-tree-item")
+                or mime.hasFormat("application/x-tefsir-tab")):
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event):
+        """Drop hareketini kabul et."""
+        mime = event.mimeData()
+        if (mime.hasFormat("application/x-tefsir-tree-item")
+                or mime.hasFormat("application/x-tefsir-tab")):
+            event.acceptProposedAction()
+        else:
+            super().dragMoveEvent(event)
+
+    def dropEvent(self, event):
+        """Drop olayini tab widget'a ilet."""
+        self._tab_widget.dropEvent(event)
+
     def _remove_welcome_tabs(self):
         """Hosgeldin sekmelerini kaldir."""
+        self._showing_welcome = False
         for i in range(self._tab_widget.count() - 1, -1, -1):
             widget = self._tab_widget.widget(i)
             if hasattr(widget, "tab_data") and not widget.tab_data:
@@ -209,9 +268,24 @@ class ReaderPanel(QWidget):
     def show_welcome(self, project_name: str = "",
                      cover_path: str = ""):
         """Karsilama mesajini goster."""
+        self._showing_welcome = True
         reader = WebReaderWidget()
         reader.set_welcome(project_name, cover_path, self._theme)
         self._tab_widget.add_reader_tab(reader, tr.READER_WELCOME)
+
+    def set_active(self, active: bool):
+        """Aktif/pasif panel vurgusunu ayarla."""
+        colors = self._BORDER_COLORS.get(
+            self._theme, self._BORDER_COLORS["dark"]
+        )
+        color = colors["active"] if active else colors["inactive"]
+        width = 3 if active else 1
+        self.setStyleSheet(
+            f"#readerPanel {{"
+            f" border: {width}px solid {color};"
+            f" border-radius: 4px;"
+            f"}}"
+        )
 
     def set_theme(self, theme: str):
         """Temayi degistir."""
@@ -237,6 +311,7 @@ class SplittableReaderArea(QWidget):
     """Bolunebilir okuma alani. Birden fazla ReaderPanel icerebilir."""
 
     panel_state_changed = pyqtSignal()
+    tree_item_dropped = pyqtSignal(object, int, int, str)  # panel, surah, ayah, tafsir_id
 
     def __init__(self, theme: str = "dark", parent=None,
                  panel_count: int = 1,
@@ -269,12 +344,17 @@ class SplittableReaderArea(QWidget):
         """Yeni panel ekle."""
         panel = ReaderPanel(self._theme)
         panel.panel_empty.connect(self._on_panel_empty)
+        panel.panel_welcome_closed.connect(self._on_panel_welcome_closed)
         panel.tab_activated.connect(self._on_panel_activated)
+        panel.tree_item_dropped.connect(
+            lambda s, a, t, p=panel: self._on_tree_drop(p, s, a, t)
+        )
         self._panels.append(panel)
         self._splitter.addWidget(panel)
 
         # Yeni panel aktif panel olsun
         self._active_panel = panel
+        self._update_active_highlight()
 
         return panel
 
@@ -287,6 +367,19 @@ class SplittableReaderArea(QWidget):
             return self._active_panel
         return self._add_panel()
 
+    def _equalize_splitter(self):
+        """Splitter panellerini esit boyuta getir."""
+        n = len(self._panels)
+        if n > 1:
+            total = (self._splitter.width()
+                     if self._splitter.orientation()
+                     == Qt.Orientation.Horizontal
+                     else self._splitter.height())
+            if total <= 0:
+                total = 1000
+            size = total // n
+            self._splitter.setSizes([size] * n)
+
     def split_horizontal(self):
         """Yatay bol."""
         if len(self._panels) >= self._max_panels:
@@ -295,6 +388,7 @@ class SplittableReaderArea(QWidget):
         self._panel_orientation = "horizontal"
         panel = self._add_panel()
         panel.show_welcome(self._project_name, self._cover_path)
+        self._equalize_splitter()
         self.panel_state_changed.emit()
 
     def split_vertical(self):
@@ -305,6 +399,7 @@ class SplittableReaderArea(QWidget):
         self._panel_orientation = "vertical"
         panel = self._add_panel()
         panel.show_welcome(self._project_name, self._cover_path)
+        self._equalize_splitter()
         self.panel_state_changed.emit()
 
     def set_panel_count(self, count: int):
@@ -327,6 +422,8 @@ class SplittableReaderArea(QWidget):
         if self._panels:
             self._active_panel = self._panels[0]
 
+        self._equalize_splitter()
+        self._update_active_highlight()
         self.panel_state_changed.emit()
 
     def set_panel_orientation(self, orientation: str):
@@ -380,29 +477,47 @@ class SplittableReaderArea(QWidget):
         self.panel_state_changed.emit()
 
     def _on_panel_empty(self, panel):
-        """Panel bos kaldiginda."""
-        if len(self._panels) > 1:
-            # Son panel degilse kapat
-            if panel in self._panels:
-                self._panels.remove(panel)
-                panel.setParent(None)
-                panel.deleteLater()
-                if self._panels:
-                    self._active_panel = self._panels[0]
-                self.panel_state_changed.emit()
-        else:
-            # Son panelde hosgeldin sekmesi goster
+        """Panel bos kaldiginda hosgeldin sekmesi goster."""
+        panel.show_welcome(self._project_name, self._cover_path)
+
+    def _on_panel_welcome_closed(self, panel):
+        """Hosgeldin sekmesi kapatildiginda paneli kapat."""
+        if len(self._panels) <= 1:
+            # Son panel kapatilamaz, hosgeldin sekmesini tekrar goster
             panel.show_welcome(self._project_name, self._cover_path)
+            return
+
+        if panel in self._panels:
+            self._panels.remove(panel)
+            panel.setParent(None)
+            panel.deleteLater()
+            if self._panels:
+                self._active_panel = self._panels[0]
+            self._update_active_highlight()
+            self.panel_state_changed.emit()
+
+    def _on_tree_drop(self, panel, surah, ayah, tafsir_id):
+        """Agactan panel uzerine birakma."""
+        self._active_panel = panel
+        self._update_active_highlight()
+        self.tree_item_dropped.emit(panel, surah, ayah, tafsir_id)
 
     def _on_panel_activated(self, panel):
         """Panel aktif oldugunda."""
         self._active_panel = panel
+        self._update_active_highlight()
+
+    def _update_active_highlight(self):
+        """Aktif panel vurgusunu guncelle."""
+        for panel in self._panels:
+            panel.set_active(panel is self._active_panel)
 
     def set_theme(self, theme: str):
         """Tum panellerin temasini degistir."""
         self._theme = theme
         for panel in self._panels:
             panel.set_theme(theme)
+        self._update_active_highlight()
 
     def show_welcome(self, project_name: str = "",
                      cover_path: str = ""):

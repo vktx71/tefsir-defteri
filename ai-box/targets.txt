@@ -114,7 +114,15 @@
 - [>] src/gui/main_window.py - Araclar menusune ekleme
 - [>] src/i18n/tr.py - Capraz referans stringleri
 
-## ASAMA 18: Final
+## ASAMA 18: Aktif Panel Vurgusu ve Surukle-Birak
+- [>] src/gui/reader_panel.py - ReaderPanel.set_active() aktif panel border vurgusu
+- [>] src/gui/reader_panel.py - SplittableReaderArea aktif panel vurgu yonetimi
+- [>] src/gui/tree_view.py - DraggableTreeWidget suruklenebilir agac widget
+- [>] src/gui/widgets/tab_widget.py - tree_item_dropped sinyali ve drop kabulu
+- [>] src/gui/main_window.py - _on_tree_item_dropped drop sinyal baglantisi
+- [>] Panel sayisi projeye ozgu hale getirildi (uygulama ayarlarindan cikarildi)
+
+## ASAMA 19: Final
 - [ ] Tüm testlerin geçmesi
 - [ ] epubcheck ile EPUB validasyonu
 - [ ] Kod review ve düzenleme
