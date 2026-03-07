@@ -150,8 +150,53 @@ class TreeViewPanel(QWidget):
         """
         self._not_found_checker = checker
 
+    def _get_item_key(self, item: QTreeWidgetItem) -> str:
+        """Dugum icin benzersiz anahtar olustur."""
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if not data:
+            return ""
+        parts = [data.get("type", "")]
+        for k in ("tafsir_id", "surah", "ayah"):
+            if k in data:
+                parts.append(str(data[k]))
+        return "|".join(parts)
+
+    def _save_expanded_state(self) -> set:
+        """Genisletilmis dugumlerin anahtarlarini kaydet."""
+        expanded = set()
+
+        def _collect(item):
+            if item.isExpanded():
+                key = self._get_item_key(item)
+                if key:
+                    expanded.add(key)
+            for i in range(item.childCount()):
+                _collect(item.child(i))
+
+        for i in range(self._tree.topLevelItemCount()):
+            _collect(self._tree.topLevelItem(i))
+        return expanded
+
+    def _restore_expanded_state(self, expanded: set):
+        """Kaydedilmis genisletme durumunu geri yukle."""
+        if not expanded:
+            return
+
+        def _apply(item):
+            key = self._get_item_key(item)
+            if key and key in expanded:
+                item.setExpanded(True)
+            for i in range(item.childCount()):
+                _apply(item.child(i))
+
+        for i in range(self._tree.topLevelItemCount()):
+            _apply(self._tree.topLevelItem(i))
+
     def update_tree(self, project_data: dict):
         """Agac yapisini guncelle."""
+        # Genisletme durumunu kaydet
+        expanded = self._save_expanded_state()
+
         self._project_data = project_data
         self._grouping_mode = project_data.get(
             "grouping_mode", "tafsir_based"
@@ -163,6 +208,9 @@ class TreeViewPanel(QWidget):
             self._build_tafsir_based_tree()
         else:
             self._build_ayah_based_tree()
+
+        # Genisletme durumunu geri yukle
+        self._restore_expanded_state(expanded)
 
     def _get_surah_name(self, surah_no: int) -> str:
         """Sure adini getir."""
