@@ -61,9 +61,18 @@ class AyahManagerDialog(QDialog):
         self.ignore_list = QListWidget()
         ignore_layout.addWidget(self.ignore_list)
 
+        ignore_btn_layout = QHBoxLayout()
+        ignore_select_all = QPushButton(tr.WIZARD_SELECT_ALL)
+        ignore_select_all.clicked.connect(self._select_all_ignored)
+        ignore_deselect_all = QPushButton(tr.WIZARD_DESELECT_ALL)
+        ignore_deselect_all.clicked.connect(self._deselect_all_ignored)
         restore_btn = QPushButton(tr.MANAGER_RESTORE)
         restore_btn.clicked.connect(self._restore_ignored)
-        ignore_layout.addWidget(restore_btn)
+        ignore_btn_layout.addWidget(ignore_select_all)
+        ignore_btn_layout.addWidget(ignore_deselect_all)
+        ignore_btn_layout.addStretch()
+        ignore_btn_layout.addWidget(restore_btn)
+        ignore_layout.addLayout(ignore_btn_layout)
 
         ignore_group.setLayout(ignore_layout)
         layout.addWidget(ignore_group)
@@ -133,6 +142,7 @@ class AyahManagerDialog(QDialog):
                         "surah": surah_no,
                         "type": "whole"
                     })
+                    ignore_item.setCheckState(Qt.CheckState.Unchecked)
                     self.ignore_list.addItem(ignore_item)
                 elif isinstance(value, list):
                     for ayah_str in value:
@@ -145,6 +155,7 @@ class AyahManagerDialog(QDialog):
                             "ayah": int(ayah_str),
                             "type": "ayah"
                         })
+                        ignore_item.setCheckState(Qt.CheckState.Unchecked)
                         self.ignore_list.addItem(ignore_item)
 
     def _select_all(self):
@@ -155,18 +166,30 @@ class AyahManagerDialog(QDialog):
         for i in range(self.ayah_list.count()):
             self.ayah_list.item(i).setCheckState(Qt.CheckState.Unchecked)
 
+    def _select_all_ignored(self):
+        """Tum yoksayilan ayetleri sec."""
+        for i in range(self.ignore_list.count()):
+            self.ignore_list.item(i).setCheckState(Qt.CheckState.Checked)
+
+    def _deselect_all_ignored(self):
+        """Tum yoksayilan ayetlerin secimini kaldir."""
+        for i in range(self.ignore_list.count()):
+            self.ignore_list.item(i).setCheckState(Qt.CheckState.Unchecked)
+
     def _restore_ignored(self):
-        """Secili yoksayilanin yoksaymasini kaldir."""
-        current = self.ignore_list.currentItem()
-        if not current:
-            return
+        """Isaretli yoksaymalari toplu geri al."""
+        to_remove = []
+        for i in range(self.ignore_list.count()):
+            item = self.ignore_list.item(i)
+            if item.checkState() == Qt.CheckState.Checked:
+                data = item.data(Qt.ItemDataRole.UserRole)
+                if data:
+                    self._removed_ignores.append(data)
+                to_remove.append(i)
 
-        # Geri alinan yoksaymayi kaydet
-        data = current.data(Qt.ItemDataRole.UserRole)
-        if data:
-            self._removed_ignores.append(data)
-
-        self.ignore_list.takeItem(self.ignore_list.row(current))
+        # Sondan basa sil (indeks kaymasi olmasin)
+        for i in reversed(to_remove):
+            self.ignore_list.takeItem(i)
 
     def _save_current_selections(self):
         """Mevcut surenin secimlerini _current_ayahs'a kaydet."""
