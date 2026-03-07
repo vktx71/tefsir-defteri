@@ -192,6 +192,15 @@ class TreeViewPanel(QWidget):
         for i in range(self._tree.topLevelItemCount()):
             _apply(self._tree.topLevelItem(i))
 
+    def get_expanded_keys(self) -> list:
+        """Genisletilmis dugumlerin anahtarlarini dondur (TDP kaydi icin)."""
+        return sorted(self._save_expanded_state())
+
+    def restore_expanded_keys(self, keys: list):
+        """Kaydedilmis genisletme anahtarlarini geri yukle."""
+        if keys:
+            self._restore_expanded_state(set(keys))
+
     def update_tree(self, project_data: dict):
         """Agac yapisini guncelle."""
         # Genisletme durumunu kaydet

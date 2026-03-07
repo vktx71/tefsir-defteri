@@ -56,6 +56,7 @@ class MainWindow(QMainWindow):
 
         # Proje
         self._project = Project()
+        self._restoring_state = False
 
         # Onbellek ve indirme
         cache_dir = Path(self._settings.get(
@@ -624,6 +625,7 @@ class MainWindow(QMainWindow):
 
     def _restore_tabs(self):
         """Kaydedilmis sekmeleri geri yukle."""
+        self._restoring_state = True
         ui_state = self._project.data.get("ui_state", {})
         saved_panels = ui_state.get("panels", [])
 
@@ -689,11 +691,23 @@ class MainWindow(QMainWindow):
                     min(active_idx, panel.tab_count - 1)
                 )
 
+        # Treeview genisletme durumunu geri yukle
+        expanded = ui_state.get("expanded_nodes", [])
+        if expanded:
+            self._tree_panel.restore_expanded_keys(expanded)
+
+        self._restoring_state = False
+
     def _save_ui_state(self):
         """Panel durumunu TDP'ye kaydet."""
-        if self._project.is_open:
+        if self._project.is_open and not self._restoring_state:
             panels = self._reader_area.get_all_panel_states()
             self._project.update_ui_state(panels)
+            # Treeview genisletme durumunu kaydet
+            self._project.data["ui_state"]["expanded_nodes"] = (
+                self._tree_panel.get_expanded_keys()
+            )
+            self._project.modified = True
             # Menu isaretlerini guncelle
             self._update_panel_menus(
                 self._reader_area.panel_count,
