@@ -2,9 +2,22 @@
 
 import re
 from dataclasses import dataclass
+from html import unescape
 from typing import Callable, Optional
 
 from src.core.cache import CacheManager, NOT_FOUND_MARKER
+
+# HTML etiketlerini temizlemek icin
+_TAG_RE = re.compile(r"<[^>]+>")
+_MULTI_SPACE_RE = re.compile(r"\s+")
+
+
+def _html_to_text(html: str) -> str:
+    """HTML'i duz metne cevir."""
+    text = _TAG_RE.sub(" ", html)
+    text = unescape(text)
+    text = _MULTI_SPACE_RE.sub(" ", text)
+    return text.strip()
 
 
 @dataclass
@@ -92,8 +105,9 @@ class CrossRefDetector:
             if not content or content.strip() == NOT_FOUND_MARKER:
                 continue
 
-            # Referanslari bul
-            refs = self._find_refs(content, keyword)
+            # HTML'i duz metne cevir ve referanslari bul
+            plain = _html_to_text(content)
+            refs = self._find_refs(plain, keyword)
             for ref_ayah, snippet in refs:
                 if ref_ayah == item["ayah"]:
                     continue  # Kendine referans, atla
