@@ -109,9 +109,9 @@ TREE_ADD_AYAH = "Ayet ekle/cikar"
 
 # Sag tik menuleri
 CONTEXT_REMOVE_TAFSIR = "{} tefsirini projeden cikar"
-CONTEXT_IGNORE_SURAH = "Bu sureyi {} tefsiri icin yoksay"
+CONTEXT_IGNORE_SURAH = "Bu sureyi {} tefsirinde listeleme"
 CONTEXT_REMOVE_SURAH = "Bu sureyi projeden cikar"
-CONTEXT_IGNORE_AYAH = "Bu ayeti {} tefsiri icin yoksay"
+CONTEXT_IGNORE_AYAH = "Bu ayeti {} tefsirinde listeleme"
 CONTEXT_OPEN_NEW_TAB = "Yeni sekmede ac"
 CONTEXT_REMOVE_AYAH = "Bu ayeti projeden cikar"
 
@@ -145,7 +145,7 @@ SETTINGS_PANEL_ORIENTATION = "Bolme Yonu:"
 # Tefsir/Ayet yonetimi
 MANAGER_TAFSIR_TITLE = "Tefsir Ekle/Cikar"
 MANAGER_AYAH_TITLE = "Ayet Ekle/Cikar"
-MANAGER_IGNORED_AYAHS = "Yoksayilan Ayetler"
+MANAGER_IGNORED_AYAHS = "Listelenmeyenler"
 MANAGER_RESTORE = "Geri Al"
 
 # Export
@@ -182,11 +182,11 @@ REMOVE_SELECTION = "Secimi Kaldir"
 # Onbellek grubu
 SETTINGS_CACHE_GROUP = "Onbellek"
 
-# Context menu - ayet yoksay alt menu
-CONTEXT_IGNORE_AYAH_SUBMENU = "Bu ayeti yoksay"
+# Context menu - ayet listeleme alt menu
+CONTEXT_IGNORE_AYAH_SUBMENU = "Bu ayeti listeleme"
 
-# Context menu - diger tefsirlerde yoksay
-CONTEXT_IGNORE_AYAH_EXCEPT = "Bu ayeti {} disindaki tefsirlerde yoksay"
+# Context menu - diger tefsirlerde listeleme
+CONTEXT_IGNORE_AYAH_EXCEPT = "Bu ayeti {} disindaki tefsirlerde listeleme"
 
 # Treeview - tefsir bulunamadi isareti
 TREE_NOT_FOUND_MARK = " [mevcut degil]"

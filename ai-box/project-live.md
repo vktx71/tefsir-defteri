@@ -58,3 +58,12 @@
 - `src/gui/main_window.py`: Panel sayisi TDP dosyasindan okunur, uygulama ayarlarindan cikarildi
 - `src/gui/settings_dialog.py`: Panel ayarlari kaldirildi
 - `src/gui/reader_panel.py`: Baslangicta 1 panel
+
+## 2026-03-07 - UI'da "yoksay" ifadesini "listeleme" olarak degistir
+
+**Talep:** Ayet icin "yoksay" kelimesi edebe aykiri olabilir. Olumsuz anlam tasiyan "listeleme" kelimesi kullanilmali. Arka plandaki "ignore" kodlamasi simdilik aynen kalacak.
+
+**Durum:** Tamamlandi (test bekleniyor)
+
+**Yapilan Degisiklikler:**
+- `src/i18n/tr.py`: Tum "yoksay" iceren UI metinleri "listeleme" olarak degistirildi

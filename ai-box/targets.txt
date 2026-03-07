@@ -122,6 +122,9 @@
 - [>] src/gui/main_window.py - _on_tree_item_dropped drop sinyal baglantisi
 - [>] Panel sayisi projeye ozgu hale getirildi (uygulama ayarlarindan cikarildi)
 
+## ASAMA 18.5: UI Metin Iyilestirmesi
+- [>] src/i18n/tr.py - "yoksay" ifadelerini "listeleme" olarak degistir
+
 ## ASAMA 19: Final
 - [ ] Tüm testlerin geçmesi
 - [ ] epubcheck ile EPUB validasyonu
