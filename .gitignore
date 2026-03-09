@@ -26,3 +26,4 @@ Thumbs.db
 # Paketleme
 packaging/build/
 packaging/dist/
+test_report.json
