@@ -207,6 +207,7 @@ class AyahSelectionPage(QWizardPage):
         surah_layout = QHBoxLayout()
         surah_layout.addWidget(QLabel(tr.WIZARD_SELECT_SURAH))
         self.surah_combo = QComboBox()
+        self.surah_combo.addItem("Seçin...", "placeholder")
         self.surah_combo.addItem(tr.WIZARD_ALL_SURAHS, None)
         for s in surahs_config:
             self.surah_combo.addItem(
@@ -258,10 +259,36 @@ class AyahSelectionPage(QWizardPage):
         self.ayah_list.clear()
 
         data = self.surah_combo.currentData()
-        if data is None:
-            # Tumu secildi
+
+        # Placeholder seciliyse hicbir sey yapma
+        if data == "placeholder":
             return
 
+        if data is None:
+            # Tumu secildi - tum ayetleri listele (sure adlariyla)
+            for s in self._surahs:
+                surah_no = s["no"]
+                surah_name = s["name"]
+                ayah_count = s["ayah_count"]
+
+                for i in range(1, ayah_count + 1):
+                    item = QListWidgetItem(f"{surah_name} - Ayet {i}")
+                    item.setCheckState(Qt.CheckState.Unchecked)
+                    item.setData(Qt.ItemDataRole.UserRole, {
+                        "surah": surah_no, "ayah": i
+                    })
+
+                    # Zaten secili mi?
+                    if any(
+                        a["surah"] == surah_no and a["ayah"] == i
+                        for a in self._selected_ayahs
+                    ):
+                        item.setCheckState(Qt.CheckState.Checked)
+
+                    self.ayah_list.addItem(item)
+            return
+
+        # Tek sure secildi
         ayah_count = data["ayah_count"]
         for i in range(1, ayah_count + 1):
             item = QListWidgetItem(f"Ayet {i}")
@@ -283,26 +310,23 @@ class AyahSelectionPage(QWizardPage):
         """Tum ayetleri sec."""
         data = self.surah_combo.currentData()
 
-        if data is None:
-            # Tum surelerin tum ayetleri
-            self._selected_ayahs.clear()
-            for s in self._surahs:
-                for i in range(1, s["ayah_count"] + 1):
-                    self._selected_ayahs.append({
-                        "surah": s["no"], "ayah": i
-                    })
-        else:
-            for i in range(self.ayah_list.count()):
-                item = self.ayah_list.item(i)
-                item.setCheckState(Qt.CheckState.Checked)
-                ayah_data = item.data(Qt.ItemDataRole.UserRole)
-                if ayah_data and ayah_data not in self._selected_ayahs:
-                    if not any(
-                        a["surah"] == ayah_data["surah"]
-                        and a["ayah"] == ayah_data["ayah"]
-                        for a in self._selected_ayahs
-                    ):
-                        self._selected_ayahs.append(ayah_data)
+        # Placeholder seciliyse hicbir sey yapma
+        if data == "placeholder":
+            return
+
+        # Listedeki tum ayetleri checkbox'la isaretleyip secili listeye ekle
+        for i in range(self.ayah_list.count()):
+            item = self.ayah_list.item(i)
+            item.setCheckState(Qt.CheckState.Checked)
+            ayah_data = item.data(Qt.ItemDataRole.UserRole)
+            if ayah_data:
+                # Zaten listede yoksa ekle
+                if not any(
+                    a["surah"] == ayah_data["surah"]
+                    and a["ayah"] == ayah_data["ayah"]
+                    for a in self._selected_ayahs
+                ):
+                    self._selected_ayahs.append(ayah_data)
 
         self._update_selected_list()
 
@@ -310,18 +334,22 @@ class AyahSelectionPage(QWizardPage):
         """Tum secimleri kaldir."""
         data = self.surah_combo.currentData()
 
-        if data is None:
-            self._selected_ayahs.clear()
-        else:
-            surah_no = data["no"]
-            self._selected_ayahs = [
-                a for a in self._selected_ayahs
-                if a["surah"] != surah_no
-            ]
-            for i in range(self.ayah_list.count()):
-                self.ayah_list.item(i).setCheckState(
-                    Qt.CheckState.Unchecked
-                )
+        # Placeholder seciliyse hicbir sey yapma
+        if data == "placeholder":
+            return
+
+        # Listedeki tum checkbox'lari kaldir ve secili listeden cikar
+        for i in range(self.ayah_list.count()):
+            item = self.ayah_list.item(i)
+            item.setCheckState(Qt.CheckState.Unchecked)
+            ayah_data = item.data(Qt.ItemDataRole.UserRole)
+            if ayah_data:
+                # Secili listeden cikar
+                self._selected_ayahs = [
+                    a for a in self._selected_ayahs
+                    if not (a["surah"] == ayah_data["surah"]
+                            and a["ayah"] == ayah_data["ayah"])
+                ]
 
         self._update_selected_list()
 
@@ -351,12 +379,15 @@ class AyahSelectionPage(QWizardPage):
 
     def get_selected_ayahs(self) -> list:
         """Secili ayetleri dondur."""
-        # Checkbox'lardan da kontrol et
+        # Checkbox'lardan da kontrol et (placeholder haric)
         data = self.surah_combo.currentData()
-        if data:
+        if data and data != "placeholder":
             for i in range(self.ayah_list.count()):
                 item = self.ayah_list.item(i)
                 ayah_data = item.data(Qt.ItemDataRole.UserRole)
+                if not ayah_data:
+                    continue
+
                 if item.checkState() == Qt.CheckState.Checked:
                     if not any(
                         a["surah"] == ayah_data["surah"]
@@ -374,6 +405,18 @@ class AyahSelectionPage(QWizardPage):
                     ]
 
         return self._selected_ayahs
+
+    def validatePage(self) -> bool:
+        """Sayfa dogrulamasi - en az bir ayet secilmis olmali."""
+        if not self._selected_ayahs:
+            from src.gui import msgbox
+            msgbox.warning(
+                self,
+                tr.WARNING,
+                "Lütfen en az bir ayet seçin!"
+            )
+            return False
+        return True
 
 
 class TafsirSelectionPage(QWizardPage):

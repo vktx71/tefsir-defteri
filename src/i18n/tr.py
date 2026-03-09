@@ -1,258 +1,263 @@
-"""Tefsir Dizini - Turkce dil dosyasi."""
+"""Tefsir Dizini - Türkçe dil dosyası."""
 
 # Uygulama genel
 APP_NAME = "Tefsir Dizini"
 APP_VERSION = "0.1.0"
 
-# Menu - Dosya
+# Genel mesajlar
+WARNING = "Uyarı"
+ERROR = "Hata"
+INFO = "Bilgi"
+
+# Menü - Dosya
 MENU_FILE = "&Dosya"
 MENU_NEW_PROJECT = "&Yeni Proje..."
-MENU_OPEN_PROJECT = "Proje &Ac..."
+MENU_OPEN_PROJECT = "Proje &Aç..."
 MENU_RECENT_PROJECTS = "&Son Projeler"
 MENU_SAVE = "&Kaydet"
-MENU_PROJECT_SETTINGS = "Proje &Ayarlari..."
+MENU_PROJECT_SETTINGS = "Proje &Ayarları..."
 MENU_CLOSE = "&Kapat"
-MENU_EXIT = "&Cikis"
+MENU_EXIT = "&Çıkış"
 
-# Menu - Duzenle
-MENU_EDIT = "&Duzenle"
-MENU_ADD_REMOVE_AYAH = "&Ayet Ekle/Cikar..."
-MENU_ADD_REMOVE_TAFSIR = "&Tefsir Ekle/Cikar..."
-MENU_EDIT_ORDER = "&Siralamayi Duzenle..."
+# Menü - Düzenle
+MENU_EDIT = "&Düzenle"
+MENU_ADD_REMOVE_AYAH = "&Ayet Ekle/Çıkar..."
+MENU_ADD_REMOVE_TAFSIR = "&Tefsir Ekle/Çıkar..."
+MENU_EDIT_ORDER = "&Sıralamayı Düzenle..."
 
-# Menu - Gorunum
-MENU_VIEW = "&Gorunum"
-MENU_PANEL_COUNT = "Panel &Sayisi"
+# Menü - Görünüm
+MENU_VIEW = "&Görünüm"
+MENU_PANEL_COUNT = "Panel &Sayısı"
 MENU_PANEL_COUNT_1 = "&1 Panel"
 MENU_PANEL_COUNT_2 = "&2 Panel"
 MENU_PANEL_COUNT_3 = "&3 Panel"
-MENU_PANEL_ORIENTATION = "Bolme &Yonu"
+MENU_PANEL_ORIENTATION = "Bölme &Yönü"
 MENU_ORIENTATION_HORIZONTAL = "&Yatay"
 MENU_ORIENTATION_VERTICAL = "&Dikey"
 MENU_THEME = "&Tema"
-MENU_THEME_LIGHT = "&Acik"
+MENU_THEME_LIGHT = "&Açık"
 MENU_THEME_DARK = "&Koyu"
 
-# Menu - Araclar
-MENU_TOOLS = "A&raclar"
-MENU_CACHE_MANAGEMENT = "Onbellek &Yonetimi..."
-MENU_DETECT_CROSSREFS = "Capraz &Referanslari Tespit Et..."
-MENU_EXPORT_EPUB = "&E-Kitap Olustur (EPUB)..."
-MENU_EXPORT_PDF = "&PDF Olustur..."
-MENU_EXPORT_HTML = "&HTML Olarak Disa Aktar..."
-MENU_APP_SETTINGS = "&Uygulama Ayarlari..."
+# Menü - Araçlar
+MENU_TOOLS = "A&raçlar"
+MENU_CACHE_MANAGEMENT = "Önbellek &Yönetimi..."
+MENU_DETECT_CROSSREFS = "Çapraz &Referansları Tespit Et..."
+MENU_EXPORT_EPUB = "&E-Kitap Oluştur (EPUB)..."
+MENU_EXPORT_PDF = "&PDF Oluştur..."
+MENU_EXPORT_HTML = "&HTML Olarak Dışa Aktar..."
+MENU_APP_SETTINGS = "&Uygulama Ayarları..."
 
-# Menu - Yardim
-MENU_HELP = "&Yardim"
-MENU_ABOUT = "&Hakkinda"
+# Menü - Yardım
+MENU_HELP = "&Yardım"
+MENU_ABOUT = "&Hakkında"
 
-# Proje Sihirbazi
-WIZARD_TITLE = "Yeni Proje Olustur"
-WIZARD_STEP_SETTINGS = "Proje Ayarlari"
-WIZARD_STEP_AYAHS = "Ayet Secimi"
-WIZARD_STEP_TAFSIRS = "Tefsir Secimi"
-WIZARD_STEP_DOWNLOAD = "Indirme"
+# Proje Sihirbazı
+WIZARD_TITLE = "Yeni Proje Oluştur"
+WIZARD_STEP_SETTINGS = "Proje Ayarları"
+WIZARD_STEP_AYAHS = "Ayet Seçimi"
+WIZARD_STEP_TAFSIRS = "Tefsir Seçimi"
+WIZARD_STEP_DOWNLOAD = "İndirme"
 
-WIZARD_PROJECT_NAME = "Proje Adi:"
-WIZARD_PROJECT_DESC = "Proje Aciklamasi:"
+WIZARD_PROJECT_NAME = "Proje Adı:"
+WIZARD_PROJECT_DESC = "Proje Açıklaması:"
 WIZARD_PROJECT_PATH = "Proje Yolu:"
 WIZARD_GROUPING_MODE = "Gruplama Modu:"
-WIZARD_GROUPING_TAFSIR = "Tefsir Bazli"
-WIZARD_GROUPING_TAFSIR_DESC = "Her tefsir altinda sureler ve ayetler listelenir."
-WIZARD_GROUPING_AYAH = "Ayet Bazli"
-WIZARD_GROUPING_AYAH_DESC = "Her ayet altinda o ayetin farkli tefsirleri listelenir."
-WIZARD_COVER_SETTING = "Kapak Ayari:"
-WIZARD_COVER_AUTO = "Otomatik Olustur"
-WIZARD_COVER_CUSTOM = "Elle Yukle"
+WIZARD_GROUPING_TAFSIR = "Tefsir Bazlı"
+WIZARD_GROUPING_TAFSIR_DESC = "Her tefsir altında sureler ve ayetler listelenir."
+WIZARD_GROUPING_AYAH = "Ayet Bazlı"
+WIZARD_GROUPING_AYAH_DESC = "Her ayet altında o ayetin farklı tefsirleri listelenir."
+WIZARD_COVER_SETTING = "Kapak Ayarı:"
+WIZARD_COVER_AUTO = "Otomatik Oluştur"
+WIZARD_COVER_CUSTOM = "Elle Yükle"
 
-WIZARD_SELECT_ALL = "Tumunu Sec"
-WIZARD_DESELECT_ALL = "Tumunu Kaldir"
+WIZARD_SELECT_ALL = "Tümünü Seç"
+WIZARD_DESELECT_ALL = "Tümünü Kaldır"
 WIZARD_SELECT_SURAH = "Sure:"
-WIZARD_ALL_SURAHS = "Tumu"
-WIZARD_ALL_AYAHS = "Tumu"
+WIZARD_ALL_SURAHS = "Tümü"
+WIZARD_ALL_AYAHS = "Tümü"
 
 WIZARD_NEXT = "Sonraki"
-WIZARD_PREVIOUS = "Onceki"
+WIZARD_PREVIOUS = "Önceki"
 WIZARD_FINISH = "Bitir"
-WIZARD_CANCEL = "Iptal"
+WIZARD_CANCEL = "İptal"
 
-# Indirme
-DOWNLOAD_CACHED = "Onbellekte: {}"
-DOWNLOAD_DOWNLOADED = "Indirilen: {}"
+# İndirme
+DOWNLOAD_CACHED = "Önbellekte: {}"
+DOWNLOAD_DOWNLOADED = "İndirilen: {}"
 DOWNLOAD_REMAINING = "Kalan: {}"
-DOWNLOAD_PROGRESS = "Indiriliyor: {} - Sure {}, Ayet {}"
-DOWNLOAD_COMPLETE = "Indirme tamamlandi."
-DOWNLOAD_ERROR = "Indirme hatasi: {}"
-DOWNLOAD_SCAN_PHASE = "Onbellek taraniyor..."
-DOWNLOAD_DL_PHASE = "Indiriliyor..."
+DOWNLOAD_PROGRESS = "İndiriliyor: {} - Sure {}, Ayet {}"
+DOWNLOAD_COMPLETE = "İndirme tamamlandı."
+DOWNLOAD_ERROR = "İndirme hatası: {}"
+DOWNLOAD_SCAN_PHASE = "Önbellek taranıyor..."
+DOWNLOAD_DL_PHASE = "İndiriliyor..."
 DOWNLOAD_SCANNED = "Taranan: {}/{}"
 
-# Karsilama Ekrani
+# Karşılama Ekranı
 WELCOME_TITLE = "Tefsir Dizini"
-WELCOME_SUBTITLE = "Kur'an tefsirlerinizi duzenleyin ve e-kitap olarak disa aktarin"
+WELCOME_SUBTITLE = "Kur'an tefsirlerinizi düzenleyin ve e-kitap olarak dışa aktarın"
 WELCOME_RECENT_PROJECTS = "Son Projeler"
-WELCOME_NO_RECENT = "Henuz acilmis proje yok."
-WELCOME_NEW_PROJECT = "Yeni Proje Olustur"
-WELCOME_OPEN_PROJECT = "Proje Ac"
-WELCOME_LAST_OPENED = "Son acilma: {}"
+WELCOME_NO_RECENT = "Henüz açılmış proje yok."
+WELCOME_NEW_PROJECT = "Yeni Proje Oluştur"
+WELCOME_OPEN_PROJECT = "Proje Aç"
+WELCOME_LAST_OPENED = "Son açılma: {}"
 
 # Okuma Paneli
-READER_WELCOME = "Hosgeldiniz"
-READER_WELCOME_MSG = "Sol panelden bir ayet secin veya yeni proje olusturun."
-READER_NO_CONTENT = "Bu tefsirde ilgili ayet bulunmamaktadir."
+READER_WELCOME = "Hoşgeldiniz"
+READER_WELCOME_MSG = "Sol taraftaki panelden bir seçeneğe çift tıklayın veya sürükleyip bu alana bırakın."
+READER_NO_CONTENT = "Bu tefsirde ilgili ayet bulunmamaktadır."
 
 # Treeview
-TREE_GROUPING_TAFSIR = "Tefsir bazli gruplama"
-TREE_GROUPING_AYAH = "Ayet bazli gruplama"
-TREE_ADD_TAFSIR = "Tefsir ekle/cikar"
-TREE_ADD_AYAH = "Ayet ekle/cikar"
+TREE_GROUPING_TAFSIR = "Tefsir bazlı gruplama"
+TREE_GROUPING_AYAH = "Ayet bazlı gruplama"
+TREE_ADD_TAFSIR = "Tefsir ekle/çıkar"
+TREE_ADD_AYAH = "Ayet ekle/çıkar"
 
-# Sag tik menuleri
-CONTEXT_REMOVE_TAFSIR = "{} tefsirini projeden cikar"
+# Sağ tık menüleri
+CONTEXT_REMOVE_TAFSIR = "{} tefsirini projeden çıkar"
 CONTEXT_IGNORE_SURAH = "Bu sureyi {} tefsirinde listeleme"
-CONTEXT_REMOVE_SURAH = "Bu sureyi projeden cikar"
+CONTEXT_REMOVE_SURAH = "Bu sureyi projeden çıkar"
 CONTEXT_IGNORE_AYAH = "Bu ayeti {} tefsirinde listeleme"
-CONTEXT_OPEN_NEW_TAB = "Yeni sekmede ac"
-CONTEXT_REMOVE_AYAH = "Bu ayeti projeden cikar"
+CONTEXT_OPEN_NEW_TAB = "Yeni sekmede aç"
+CONTEXT_REMOVE_AYAH = "Bu ayeti projeden çıkar"
 
-# Proje Ayarlari Dialogu
-PROJECT_SETTINGS_TITLE = "Proje Ayarlari"
+# Proje Ayarları Diyaloğu
+PROJECT_SETTINGS_TITLE = "Proje Ayarları"
 PROJECT_SETTINGS_GENERAL = "Genel"
 PROJECT_SETTINGS_PDF = "PDF"
 PROJECT_SETTINGS_EPUB = "EPUB"
 PROJECT_SETTINGS_HTML = "HTML"
 
-# Export ayarlari
+# Dışa aktarma ayarları
 EXPORT_INCLUDE_COVER = "Kapak ekle"
-EXPORT_INCLUDE_TOC = "Icindekiler ekle"
-EXPORT_FONT_SIZE = "Yazi boyutu:"
+EXPORT_INCLUDE_TOC = "İçindekiler ekle"
+EXPORT_FONT_SIZE = "Yazı boyutu:"
 
-# Uygulama Ayarlari
-SETTINGS_TITLE = "Uygulama Ayarlari"
-SETTINGS_THEME = "Uygulama Temasi:"
-SETTINGS_THEME_LIGHT = "Acik"
+# Uygulama Ayarları
+SETTINGS_TITLE = "Uygulama Ayarları"
+SETTINGS_THEME = "Uygulama Teması:"
+SETTINGS_THEME_LIGHT = "Açık"
 SETTINGS_THEME_DARK = "Koyu"
-SETTINGS_CACHE_DIR = "Onbellek Dizini:"
-SETTINGS_PROJECT_DIR = "Varsayilan Proje Dizini:"
-SETTINGS_DELETE_CACHE = "Indirilmis tefsirleri sil"
-SETTINGS_DOWNLOAD_ALL = "Tum tefsirleri indir"
+SETTINGS_CACHE_DIR = "Önbellek Dizini:"
+SETTINGS_PROJECT_DIR = "Varsayılan Proje Dizini:"
+SETTINGS_DELETE_CACHE = "İndirilmiş tefsirleri sil"
+SETTINGS_DOWNLOAD_ALL = "Tüm tefsirleri indir"
 
-# Panel Ayarlari
-SETTINGS_PANEL_GROUP = "Panel Ayarlari"
-SETTINGS_PANEL_COUNT = "Panel Sayisi:"
-SETTINGS_PANEL_ORIENTATION = "Bolme Yonu:"
+# Panel Ayarları
+SETTINGS_PANEL_GROUP = "Panel Ayarları"
+SETTINGS_PANEL_COUNT = "Panel Sayısı:"
+SETTINGS_PANEL_ORIENTATION = "Bölme Yönü:"
 
-# Tefsir/Ayet yonetimi
-MANAGER_TAFSIR_TITLE = "Tefsir Ekle/Cikar"
-MANAGER_AYAH_TITLE = "Ayet Ekle/Cikar"
+# Tefsir/Ayet yönetimi
+MANAGER_TAFSIR_TITLE = "Tefsir Ekle/Çıkar"
+MANAGER_AYAH_TITLE = "Ayet Ekle/Çıkar"
 MANAGER_IGNORED_AYAHS = "Listelenmeyenler"
 MANAGER_RESTORE = "Geri Al"
 
-# Export
-EXPORT_TITLE = "Disa Aktar"
+# Dışa Aktarma
+EXPORT_TITLE = "Dışa Aktar"
 EXPORT_FORMAT = "Format:"
-EXPORT_EXPORTING = "Disa aktariliyor..."
-EXPORT_COMPLETE = "Disa aktarma tamamlandi."
-EXPORT_ERROR = "Disa aktarma hatasi: {}"
-EXPORT_STEP_PREPARING = "Icerik hazirlaniyor..."
-EXPORT_STEP_PROCESSING = "Belge olusturuluyor..."
-EXPORT_STEP_WRITING = "Dosya yaziliyor..."
+EXPORT_EXPORTING = "Dışa aktarılıyor..."
+EXPORT_COMPLETE = "Dışa aktarma tamamlandı."
+EXPORT_ERROR = "Dışa aktarma hatası: {}"
+EXPORT_STEP_PREPARING = "İçerik hazırlanıyor..."
+EXPORT_STEP_PROCESSING = "Belge oluşturuluyor..."
+EXPORT_STEP_WRITING = "Dosya yazılıyor..."
 
 # Genel
 BTN_OK = "Tamam"
 BTN_YES = "Evet"
-BTN_NO = "Hayir"
-BTN_CANCEL = "Iptal"
+BTN_NO = "Hayır"
+BTN_CANCEL = "İptal"
 BTN_APPLY = "Uygula"
-BTN_BROWSE = "Gozat..."
-BTN_UP = "Yukari"
-BTN_DOWN = "Asagi"
+BTN_BROWSE = "Göz at..."
+BTN_UP = "Yukarı"
+BTN_DOWN = "Aşağı"
 
-# Hakkinda
-ABOUT_TITLE = "Hakkinda"
-ABOUT_TEXT = "Tefsir Dizini v{}\n\nKur'an-i Kerim tefsirlerini indirip, duzenleyip, e-kitap olarak disa aktaran masaustu uygulamasi."
+# Hakkında
+ABOUT_TITLE = "Hakkında"
+ABOUT_TEXT = "Tefsir Dizini v{}\n\nKur'ân-ı Kerîm tefsirlerini indirip, düzenleyip, e-kitap olarak dışa aktaran masaüstü uygulaması."
 
-# Kapak onizleme
-COVER_PREVIEW = "Kapak Onizleme:"
+# Kapak önizleme
+COVER_PREVIEW = "Kapak Önizleme:"
 
-# Ayet secimi
-SELECTED_AYAHS = "Secilen Ayetler:"
-REMOVE_SELECTION = "Secimi Kaldir"
+# Ayet seçimi
+SELECTED_AYAHS = "Seçilen Ayetler:"
+REMOVE_SELECTION = "Seçimi Kaldır"
 
-# Onbellek grubu
-SETTINGS_CACHE_GROUP = "Onbellek"
+# Önbellek grubu
+SETTINGS_CACHE_GROUP = "Önbellek"
 
-# Context menu - ayet listeleme alt menu
+# Sağ tık menüsü - ayet listeleme alt menü
 CONTEXT_IGNORE_AYAH_SUBMENU = "Bu ayeti listeleme"
 
-# Context menu - diger tefsirlerde listeleme
-CONTEXT_IGNORE_AYAH_EXCEPT = "Bu ayeti {} disindaki tefsirlerde listeleme"
+# Sağ tık menüsü - diğer tefsirlerde listeleme
+CONTEXT_IGNORE_AYAH_EXCEPT = "Bu ayeti {} dışındaki tefsirlerde listeleme"
 
-# Treeview - tefsir bulunamadi isareti
-TREE_NOT_FOUND_MARK = " [mevcut degil]"
+# Treeview - tefsir bulunamadı işareti
+TREE_NOT_FOUND_MARK = " [mevcut değil]"
 
-# Context menu - kaynak sayfa ve yeniden indirme
-CONTEXT_VIEW_SOURCE_PAGE = "Kaynaktaki sayfayi gor"
+# Sağ tık menüsü - kaynak sayfa ve yeniden indirme
+CONTEXT_VIEW_SOURCE_PAGE = "Kaynaktaki sayfayı gör"
 CONTEXT_REDOWNLOAD = "Yeniden indir"
 
-# Indirme dialogu baslik
-DOWNLOAD_TITLE = "Indirme"
+# İndirme diyaloğu başlık
+DOWNLOAD_TITLE = "İndirme"
 
-# Export hata mesajlari
-EXPORT_ERR_FORMAT_NOT_FOUND = "Format bulunamadi"
+# Dışa aktarma hata mesajları
+EXPORT_ERR_FORMAT_NOT_FOUND = "Format bulunamadı"
 EXPORT_ERR_UNKNOWN = "Bilinmeyen hata"
 
-# Onbellek kontrol
-CACHE_CHECK_TITLE = "Onbellek Kontrolu"
-CACHE_CHECK_MESSAGE = "Onbellek kontrol ediliyor..."
+# Önbellek kontrol
+CACHE_CHECK_TITLE = "Önbellek Kontrolü"
+CACHE_CHECK_MESSAGE = "Önbellek kontrol ediliyor..."
 
-# Onbellek silme onay
-CACHE_DELETE_CONFIRM = "Tum onbellek dosyalari silinecek. Emin misiniz?"
+# Önbellek silme onay
+CACHE_DELETE_CONFIRM = "Tüm önbellek dosyaları silinecek. Emin misiniz?"
 
-# Onbellek tasima
-CACHE_MOVE_ERROR = "Onbellek dosyalari tasinirken hata olustu: {}"
+# Önbellek taşıma
+CACHE_MOVE_ERROR = "Önbellek dosyaları taşınırken hata oluştu: {}"
 
 # Topluca tefsir indirme
-BULK_DOWNLOAD_TITLE = "Tefsir Indirme"
-BULK_DOWNLOAD_SELECT = "Indirmek istediginiz tefsirleri secin:"
-BULK_DOWNLOAD_SELECT_ALL = "Tumunu Sec"
-BULK_DOWNLOAD_DESELECT_ALL = "Secimi Kaldir"
-BULK_DOWNLOAD_NO_SELECTION = "Lutfen en az bir tefsir secin."
+BULK_DOWNLOAD_TITLE = "Tefsir İndirme"
+BULK_DOWNLOAD_SELECT = "İndirmek istediğiniz tefsirleri seçin:"
+BULK_DOWNLOAD_SELECT_ALL = "Tümünü Seç"
+BULK_DOWNLOAD_DESELECT_ALL = "Seçimi Kaldır"
+BULK_DOWNLOAD_NO_SELECTION = "Lütfen en az bir tefsir seçin."
 
-# Hata mesajlari
-ERR_PROJECT_NOT_FOUND = "Proje dosyasi bulunamadi: {}"
-ERR_PROJECT_LOAD = "Proje yuklenirken hata olustu: {}"
-ERR_PROJECT_SAVE = "Proje kaydedilirken hata olustu: {}"
-ERR_DOWNLOAD = "Indirme sirasinda hata olustu: {}"
-ERR_EXPORT = "Disa aktarma sirasinda hata olustu: {}"
-ERR_CACHE = "Onbellek hatasi: {}"
-ERR_NO_PROJECT = "Acik bir proje yok."
-ERR_ENCODING = "Karakter kodlama hatasi: {}"
+# Hata mesajları
+ERR_PROJECT_NOT_FOUND = "Proje dosyası bulunamadı: {}"
+ERR_PROJECT_LOAD = "Proje yüklenirken hata oluştu: {}"
+ERR_PROJECT_SAVE = "Proje kaydedilirken hata oluştu: {}"
+ERR_DOWNLOAD = "İndirme sırasında hata oluştu: {}"
+ERR_EXPORT = "Dışa aktarma sırasında hata oluştu: {}"
+ERR_CACHE = "Önbellek hatası: {}"
+ERR_NO_PROJECT = "Açık bir proje yok."
+ERR_ENCODING = "Karakter kodlama hatası: {}"
 
-# Durum cubugu
-STATUS_READY = "Hazir"
-STATUS_LOADING = "Yukleniyor..."
+# Durum çubuğu
+STATUS_READY = "Hazır"
+STATUS_LOADING = "Yükleniyor..."
 STATUS_SAVING = "Kaydediliyor..."
-STATUS_DOWNLOADING = "Indiriliyor..."
-STATUS_EXPORTING = "Disa aktariliyor..."
+STATUS_DOWNLOADING = "İndiriliyor..."
+STATUS_EXPORTING = "Dışa aktarılıyor..."
 
-# Capraz referans tespiti
-CROSSREF_TITLE = "Capraz Referans Tespiti"
+# Çapraz referans tespiti
+CROSSREF_TITLE = "Çapraz Referans Tespiti"
 CROSSREF_KEYWORD_LABEL = "Anahtar kelime ({}):"
 CROSSREF_SCAN = "Tara"
-CROSSREF_SCANNING = "Taraniyor... ({}/{})"
-CROSSREF_FOUND = "{} capraz referans bulundu ({} tanesi projede yok)"
-CROSSREF_NO_RESULT = "Capraz referans bulunamadi."
-CROSSREF_ADD_SELECTED = "Secilenleri Projeye Ekle"
+CROSSREF_SCANNING = "Taranıyor... ({}/{})"
+CROSSREF_FOUND = "{} çapraz referans bulundu ({} tanesi projede yok)"
+CROSSREF_NO_RESULT = "Çapraz referans bulunamadı."
+CROSSREF_ADD_SELECTED = "Seçilenleri Projeye Ekle"
 CROSSREF_COL_LOCATION = "Konum"
 CROSSREF_COL_REF = "Referans"
 CROSSREF_COL_STATUS = "Durum"
 CROSSREF_STATUS_EXISTS = "Projede mevcut"
 CROSSREF_STATUS_MISSING = "Projede yok"
 CROSSREF_ADDED = "{} ayet projeye eklendi."
-CROSSREF_SNIPPET_LABEL = "Eslesen metin:"
-CROSSREF_IGNORE_EXCEPT_ASK = "Eklenen ayetler sadece referans veren tefsirde gorunsun mu?"
+CROSSREF_SNIPPET_LABEL = "Eşleşen metin:"
+CROSSREF_IGNORE_EXCEPT_ASK = "Eklenen ayetler sadece referans veren tefsirde görünsün mü?"
 
-# Font uyarilari
-FONT_WARNING_TITLE = "Eksik Font Uyarisi"
-FONT_WARNING_MSG = "Asagidaki fontlar sistemde bulunamadi:\n{}\nArapca metinler duzgun goruntulenememeyebilir."
+# Font uyarıları
+FONT_WARNING_TITLE = "Eksik Font Uyarısı"
+FONT_WARNING_MSG = "Aşağıdaki fontlar sistemde bulunamadı:\n{}\nArapça metinler düzgün görüntülenemeyebilir."
