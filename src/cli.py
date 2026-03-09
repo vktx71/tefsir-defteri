@@ -1,4 +1,4 @@
-"""CLI arayuzu."""
+"""CLI arayüzü."""
 
 import argparse
 import json
@@ -18,7 +18,7 @@ from src.utils.cover_generator import generate_cover
 
 
 def get_configs():
-    """Yapilandirma dosyalarini yukle."""
+    """Yapılandırma dosyalarını yükle."""
     config_dir = get_resource_path("config")
     sources = load_json(config_dir / "kaynaklar.json")
     tefsirs = load_json(config_dir / "tefsirler.json")
@@ -27,10 +27,10 @@ def get_configs():
 
 
 def cmd_new(args):
-    """Yeni proje olustur."""
+    """Yeni proje oluştur."""
     sources, tefsirs, surahs = get_configs()
 
-    # Ayetleri hazirla
+    # Ayetleri hazırla
     ayahs = []
     if args.ayahs == "*":
         surah_no = args.surah
@@ -51,10 +51,10 @@ def cmd_new(args):
             else:
                 ayahs.append({"surah": surah_no, "ayah": int(a)})
 
-    # Tefsirleri hazirla
+    # Tefsirleri hazırla
     tafsir_ids = [t.strip() for t in args.tafsirs.split(",")]
 
-    # Proje olustur
+    # Proje oluştur
     project = Project()
     project_dir = Path(args.path) if args.path else get_default_project_dir()
 
@@ -66,9 +66,9 @@ def cmd_new(args):
         tafsirs=tafsir_ids
     )
 
-    print(f"Proje olusturuldu: {tdp_path}")
+    print(f"Proje oluşturuldu: {tdp_path}")
 
-    # Kapak olustur
+    # Kapak oluştur
     cover_template = get_resource_path("resources/cover.png")
     auto_cover = project.project_dir / "auto_cover.png"
     generate_cover(
@@ -77,7 +77,7 @@ def cmd_new(args):
         project.project_dir
     )
 
-    # Indirme
+    # İndirme
     cache = CacheManager()
     dm = DownloadManager(cache, sources)
     items = dm.prepare_download_list(ayahs, tafsir_ids, tefsirs)
@@ -98,14 +98,14 @@ def cmd_new(args):
 
         stats = dm.download_with_progress(items, progress)
         print(
-            f"Tamamlandi: {stats['cached']} onbellekten, "
+            f"Tamamlandı: {stats['cached']} önbellekten, "
             f"{stats['downloaded']} indirildi, "
             f"{stats['errors']} hata"
         )
 
 
 def cmd_export(args):
-    """Projeyi disa aktar."""
+    """Projeyi dışa aktar."""
     sources, tefsirs, surahs = get_configs()
 
     project = Project()
@@ -127,7 +127,7 @@ def cmd_export(args):
         / f"{project.name}{exporter.file_extension}"
     )
 
-    # Icerik listesi
+    # İçerik listesi
     content_list = export_manager.build_ordered_content(tefsirs, surahs)
 
     # Kapak
@@ -145,14 +145,14 @@ def cmd_export(args):
     )
 
     if success:
-        print(f"Disa aktarildi: {output_path}")
+        print(f"Dışa aktarıldı: {output_path}")
     else:
-        print("Disa aktarma basarisiz.")
+        print("Dışa aktarma başarısız.")
         sys.exit(1)
 
 
 def cmd_cache(args):
-    """Onbellek islemleri."""
+    """Önbellek işlemleri."""
     sources, tefsirs, surahs = get_configs()
     cache = CacheManager()
 
@@ -160,26 +160,26 @@ def cmd_cache(args):
         count = cache.get_cached_count()
         size = cache.get_cache_size()
         size_mb = size / (1024 * 1024)
-        print(f"Onbellek: {count} dosya, {size_mb:.1f} MB")
+        print(f"Önbellek: {count} dosya, {size_mb:.1f} MB")
         return
 
     if args.clear:
         cache.clear_cache()
-        print("Onbellek temizlendi.")
+        print("Önbellek temizlendi.")
         return
 
-    # Indirme
+    # İndirme
     dm = DownloadManager(cache, sources)
 
     if args.all:
-        # Tum tefsirlerin tum ayetlerini indir
+        # Tüm tefsirlerin tüm ayetlerini indir
         ayahs = []
         for s in surahs:
             for i in range(1, s["ayah_count"] + 1):
                 ayahs.append({"surah": s["no"], "ayah": i})
         tafsir_ids = list(tefsirs.keys())
     else:
-        # Belirtilen tefsir ve sureleri indir
+        # Belirtilen tefsir ve süreleri indir
         tafsir_ids = [t.strip() for t in args.tafsirs.split(",")]
         ayahs = []
 
@@ -206,7 +206,7 @@ def cmd_cache(args):
                             })
 
     items = dm.prepare_download_list(ayahs, tafsir_ids, tefsirs)
-    print(f"{len(items)} ayet onbellege aliniyor...")
+    print(f"{len(items)} ayet önbelleğe alınıyor...")
 
     def progress(cached, downloaded, remaining, item):
         total = cached + downloaded + remaining
@@ -221,17 +221,17 @@ def cmd_cache(args):
 
     stats = dm.download_with_progress(items, progress)
     print(
-        f"Tamamlandi: {stats['cached']} onbellekten, "
+        f"Tamamlandı: {stats['cached']} önbellekten, "
         f"{stats['downloaded']} indirildi, "
         f"{stats['errors']} hata"
     )
 
 
 def create_parser() -> argparse.ArgumentParser:
-    """CLI arguman ayristirici olustur."""
+    """CLI argüman ayrıştırıcı oluştur."""
     parser = argparse.ArgumentParser(
         prog="tefsir-dizini",
-        description="Tefsir Dizini - Kur'an tefsirlerini e-kitap olarak disa aktar"
+        description="Tefsir Dizini - Kur'an tefsirlerini e-kitap olarak dışa aktar"
     )
     parser.add_argument(
         "--version", action="version",
@@ -239,14 +239,14 @@ def create_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--cli", action="store_true",
-        help="CLI modunda calistir"
+        help="CLI modunda çalıştır"
     )
 
     subparsers = parser.add_subparsers(dest="command")
 
     # new komutu
-    new_parser = subparsers.add_parser("new", help="Yeni proje olustur")
-    new_parser.add_argument("--name", required=True, help="Proje adi")
+    new_parser = subparsers.add_parser("new", help="Yeni proje oluştur")
+    new_parser.add_argument("--name", required=True, help="Proje adı")
     new_parser.add_argument("--surah", type=int, required=True)
     new_parser.add_argument("--ayahs", default="*")
     new_parser.add_argument("--tafsirs", required=True)
@@ -255,7 +255,7 @@ def create_parser() -> argparse.ArgumentParser:
 
     # export komutu
     export_parser = subparsers.add_parser(
-        "export", help="Projeyi disa aktar"
+        "export", help="Projeyi dışa aktar"
     )
     export_parser.add_argument(
         "--project", required=True, help="TDP dosya yolu"
@@ -269,7 +269,7 @@ def create_parser() -> argparse.ArgumentParser:
 
     # cache komutu
     cache_parser = subparsers.add_parser(
-        "cache", help="Onbellek islemleri"
+        "cache", help="Önbellek işlemleri"
     )
     cache_parser.add_argument("--tafsirs", default=None)
     cache_parser.add_argument("--surahs", default=None)
@@ -281,7 +281,7 @@ def create_parser() -> argparse.ArgumentParser:
 
 
 def run_cli():
-    """CLI'yi calistir."""
+    """CLI'yi çalıştır."""
     parser = create_parser()
     args = parser.parse_args()
 

@@ -1,7 +1,7 @@
-"""Arapca metin transliterasyonu (TTS uyumlulugu icin).
+"""Arapça metin transliterasyonu (TTS uyumluluğu için).
 
-Harekeli Arapca → akademik Latin transliterasyon
-Harekesiz Arapca → Turkce harf isimleri
+Harekeli Arapça → akademik Latin transliterasyon
+Harekesiz Arapça → Türkçe harf isimleri
 """
 
 import re
@@ -9,12 +9,12 @@ import re
 from bs4 import BeautifulSoup, NavigableString
 
 
-# Arapca karakter araligi (harfler + harekeler + ozel karakterler)
+# Arapça karakter aralığı (harfler + harekeler + özel karakterler)
 ARABIC_PATTERN = re.compile(
     r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+'
 )
 
-# Hareke Unicode kodlari
+# Hareke Unicode kodları
 HAREKE_CHARS = set(
     '\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652'
     '\u0653\u0654\u0655\u0656\u0657\u0658\u0659\u065A'
@@ -30,7 +30,7 @@ FATHATAYN = '\u064B'
 KASRATAYN = '\u064D'
 DAMMATAYN = '\u064C'
 
-# Hareke → unlu
+# Hareke → ünlü
 VOWEL_MAP = {
     FATHA: 'a',
     KASRA: 'i',
@@ -41,7 +41,7 @@ VOWEL_MAP = {
     DAMMATAYN: 'un',
 }
 
-# Ussessiz harf → akademik Latin (ISO 233 benzeri)
+# Ünsüz harf → akademik Latin (ISO 233 benzeri)
 CONSONANT_MAP = {
     '\u0627': 'a',    # ا elif
     '\u0623': 'ʾ',   # أ hemzeli elif
@@ -77,7 +77,7 @@ CONSONANT_MAP = {
     '\u064A': 'y',    # ي ye
     '\u0649': 'ā',    # ى elif maksure
     '\u0621': 'ʾ',    # ء hemze
-    # Lam-elif birlesimleri
+    # Lam-elif birleşimleri
     '\uFEFB': 'lā',   # ﻻ
     '\uFEFC': 'lā',   # ﻼ
     '\uFEF5': 'lā',   # ﻵ
@@ -88,7 +88,7 @@ CONSONANT_MAP = {
     '\uFEFA': 'lā',   # ﻺ
 }
 
-# Turkce harf isimleri (harekesiz Arapca icin)
+# Türkçe harf isimleri (harekesiz Arapça için)
 LETTER_NAMES = {
     '\u0627': 'elif',    # ا
     '\u0623': 'elif',    # أ
@@ -133,7 +133,7 @@ def _has_hareke(text: str) -> bool:
 
 
 def _transliterate_vowelized(text: str) -> str:
-    """Harekeli Arapca metni akademik Latin transliterasyonuna cevir."""
+    """Harekeli Arapça metni akademik Latin transliterasyonuna çevir."""
     result = []
     i = 0
     last_consonant = ""
@@ -142,7 +142,7 @@ def _transliterate_vowelized(text: str) -> str:
         ch = text[i]
 
         if ch in VOWEL_MAP:
-            # Unlu+shadda sirasi: once shadda (harf tekrari), sonra unlu
+            # Ünlü+shadda sırası: önce shadda (harf tekrarı), sonra ünlü
             if i + 1 < len(text) and text[i + 1] == SHADDA:
                 result.append(last_consonant)
                 result.append(VOWEL_MAP[ch])
@@ -151,7 +151,7 @@ def _transliterate_vowelized(text: str) -> str:
                 result.append(VOWEL_MAP[ch])
                 i += 1
         elif ch == SHADDA:
-            # Shadda tek basina (shadda+unlu sirasi)
+            # Shadda tek başına (shadda+ünlü sırası)
             result.append(last_consonant)
             i += 1
         elif ch in CONSONANT_MAP:
@@ -162,35 +162,35 @@ def _transliterate_vowelized(text: str) -> str:
             result.append(' ')
             i += 1
         elif ch in HAREKE_CHARS:
-            # Diger hareke karakterleri (nadir)
+            # Diğer hareke karakterleri (nadir)
             i += 1
         else:
-            # Bilinmeyen karakter (ozel isaretler vb.) → atla
+            # Bilinmeyen karakter (özel işaretler vb.) → atla
             i += 1
 
     output = "".join(result).strip()
 
-    # Uclu veya daha fazla ayni harf tekrarini ikiye indir
+    # Üçlü veya daha fazla aynı harf tekrarını ikiye indir
     output = re.sub(r'(.)\1{2,}', r'\1\1', output)
 
     return output
 
 
 def _spell_letter_names(text: str) -> str:
-    """Harekesiz Arapca metni Turkce harf isimleriyle yaz."""
+    """Harekesiz Arapça metni Türkçe harf isimleriyle yaz."""
     names = []
     for ch in text:
         if ch in LETTER_NAMES:
             names.append(LETTER_NAMES[ch])
         elif ch == ' ':
-            # Bosluk → virgul zaten ayirici
+            # Boşluk → virgül zaten ayırıcı
             continue
     return ", ".join(names)
 
 
 def _transliterate_segment(text: str) -> str:
-    """Tek bir Arapca parcayi translitere et."""
-    # Sadece harekelerden veya bosluktan olusuyorsa atla
+    """Tek bir Arapça parçayı translitere et."""
+    # Sadece harekelerden veya boşluktan oluşuyorsa atla
     letters_only = [ch for ch in text if ch not in HAREKE_CHARS and ch != ' ']
     if not letters_only:
         return ""
@@ -202,10 +202,10 @@ def _transliterate_segment(text: str) -> str:
 
 
 def transliterate_arabic(html_content: str) -> str:
-    """HTML icerigindeki Arapca metinlere transliterasyon ekle.
+    """HTML içeriğindeki Arapça metinlere transliterasyon ekle.
 
-    Her Arapca parcadan sonra parantez icinde Latin
-    transliterasyonunu ekler. TTS uyumlulugu icin.
+    Her Arapça parçadan sonra parantez içinde Latin
+    transliterasyonunu ekler. TTS uyumluluğu için.
     """
     if not html_content:
         return ""
@@ -224,7 +224,7 @@ def transliterate_arabic(html_content: str) -> str:
         if not ARABIC_PATTERN.search(text):
             continue
 
-        # Arapca parcalari bul ve translitere et
+        # Arapça parçaları bul ve translitere et
         parts = []
         last_end = 0
 

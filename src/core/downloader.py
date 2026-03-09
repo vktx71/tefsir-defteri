@@ -1,4 +1,4 @@
-"""Indirme yoneticisi."""
+"""İndirme yöneticisi."""
 
 import json
 import random
@@ -17,15 +17,15 @@ TURKISH_CHARS = set("sgiouccSGIOUCC")
 
 
 def detect_encoding(raw_bytes: bytes) -> str:
-    """Karakter kodlamasini tespit et.
+    """Karakter kodlamasını tespit et.
 
-    Sirasyla utf-8, windows-1254, iso-8859-9, latin-1 dener.
-    Turkce karakter dogrulamasi yapar.
+    Sırasıyla utf-8, windows-1254, iso-8859-9, latin-1 dener.
+    Türkçe karakter doğrulaması yapar.
     """
     for encoding in ENCODINGS_TO_TRY:
         try:
             text = raw_bytes.decode(encoding)
-            # Turkce karakter dogrulamasi
+            # Türkçe karakter doğrulaması
             if any(c in text for c in TURKISH_CHARS):
                 return encoding
         except (UnicodeDecodeError, LookupError):
@@ -35,7 +35,7 @@ def detect_encoding(raw_bytes: bytes) -> str:
 
 
 class DownloadManager:
-    """Tefsir indirme yoneticisi."""
+    """Tefsir indirme yöneticisi."""
 
     def __init__(self, cache: CacheManager, sources_config: dict = None):
         self.cache = cache
@@ -49,7 +49,7 @@ class DownloadManager:
 
     def _build_url(self, source_config: dict, tefsir_no: str,
                    surah: int, ayah: int) -> str:
-        """Indirme URL'si olustur."""
+        """İndirme URL'si oluştur."""
         pattern = source_config["url_pattern"]
         return pattern.format(
             tefsir_no=int(tefsir_no),
@@ -75,7 +75,7 @@ class DownloadManager:
 
     def _decode_content(self, raw_bytes: bytes,
                         source_id: str) -> Optional[str]:
-        """Icerik kodlamasini cozumle."""
+        """İçerik kodlamasını çözümle."""
         if source_id in self._detected_encoding:
             encoding = self._detected_encoding[source_id]
             try:
@@ -92,18 +92,18 @@ class DownloadManager:
                       max_retries: int = 3) -> Optional[str]:
         """Tek bir ayet tefsirini indir.
 
-        Onbellekte varsa oradan dondurur. Yoksa indirir ve kaydeder.
-        Indirme sonrasi dosyanin diske yazildigini dogrular.
-        Basarisiz olursa max_retries kadar yeniden dener.
+        Önbellekte varsa oradan döndürür. Yoksa indirir ve kaydeder.
+        İndirme sonrası dosyanın diske yazıldığını doğrular.
+        Başarısız olursa max_retries kadar yeniden dener.
         """
-        # Onbellek kontrolu
+        # Önbellek kontrolü
         cached = self.cache.get_cached_content(
             source_id, surah, tefsir_id, ayah
         )
         if cached is not None:
             return cached
 
-        # URL olustur
+        # URL oluştur
         source_config = self.sources_config.get(source_id)
         if not source_config:
             return None
@@ -123,23 +123,23 @@ class DownloadManager:
                     time.sleep(1)
                 continue
 
-            # Kodlama cozumle
+            # Kodlama çözümle
             content = self._decode_content(raw, source_id)
             if content is None:
                 if attempt < max_retries - 1:
                     time.sleep(1)
                 continue
 
-            # Onbellege kaydet
+            # Önbelleğe kaydet
             self.cache.save_to_cache(
                 source_id, surah, tefsir_id, ayah, content
             )
 
-            # Dosyanin yazildigini dogrula
+            # Dosyanın yazıldığını doğrula
             if self.cache.is_cached(source_id, surah, tefsir_id, ayah):
                 return content
 
-            # Dogrulama basarisiz, tekrar dene
+            # Doğrulama başarısız, tekrar dene
             if attempt < max_retries - 1:
                 time.sleep(1)
 
@@ -159,7 +159,7 @@ class DownloadManager:
         stats = {"cached": 0, "downloaded": 0, "errors": 0}
         total = len(items)
 
-        # Once cached olanlari say, her 50 dosyada bir UI guncelle
+        # Önce cached olanları say, her 50 dosyada bir UI güncelle
         uncached = []
         for i, item in enumerate(items):
             if cancel_check and cancel_check():

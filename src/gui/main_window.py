@@ -47,7 +47,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        # Yapilandirma dosyalarini yukle
+        # Yapılandırma dosyalarını yükle
         self._load_configs()
 
         # Ayarlar
@@ -58,7 +58,7 @@ class MainWindow(QMainWindow):
         self._project = Project()
         self._restoring_state = False
 
-        # Onbellek ve indirme
+        # Önbellek ve indirme
         cache_dir = Path(self._settings.get(
             "cache_dir",
             str(Path.home() / ".cache" / "tefsir-dizini")
@@ -81,18 +81,18 @@ class MainWindow(QMainWindow):
         self._setup_menus()
         self._apply_theme()
 
-        # Karsilama ekraniyla basla
+        # Karşılama ekranıyla başla
         self._show_welcome_screen()
 
     def _load_configs(self):
-        """Yapilandirma dosyalarini yukle."""
+        """Yapılandırma dosyalarını yükle."""
         config_dir = get_resource_path("config")
         self._sources_config = load_json(config_dir / "kaynaklar.json")
         self._tefsirs_config = load_json(config_dir / "tefsirler.json")
         self._surahs_config = load_json(config_dir / "sureler.json")
 
     def _apply_geometry(self):
-        """Pencere boyutlarini uygula."""
+        """Pencere boyutlarını uygula."""
         geo = self._settings.get("window_geometry", {})
         self.setGeometry(
             geo.get("x", 100), geo.get("y", 100),
@@ -102,12 +102,12 @@ class MainWindow(QMainWindow):
             self.showMaximized()
 
     def _setup_ui(self):
-        """Arayuz bilesenleri."""
-        # QStackedWidget: Sayfa 0 = Karsilama, Sayfa 1 = Proje
+        """Arayüz bileşenleri."""
+        # QStackedWidget: Sayfa 0 = Karşılama, Sayfa 1 = Proje
         self._stacked = QStackedWidget()
         self.setCentralWidget(self._stacked)
 
-        # Sayfa 0: Karsilama ekrani
+        # Sayfa 0: Karşılama ekranı
         self._welcome_widget = WelcomeWidget(self._theme)
         self._welcome_widget.new_project_requested.connect(
             self._new_project
@@ -120,12 +120,12 @@ class MainWindow(QMainWindow):
         )
         self._stacked.addWidget(self._welcome_widget)
 
-        # Sayfa 1: Proje calisma alani
+        # Sayfa 1: Proje çalışma alanı
         self._workspace = self._create_project_workspace()
         self._stacked.addWidget(self._workspace)
 
     def _create_project_workspace(self) -> QSplitter:
-        """Proje calisma alanini olustur (agac + okuma paneli)."""
+        """Proje çalışma alanını oluştur (ağaç + okuma paneli)."""
         splitter = QSplitter(Qt.Orientation.Horizontal)
 
         # Sol panel: Treeview
@@ -178,7 +178,7 @@ class MainWindow(QMainWindow):
 
         splitter.addWidget(self._tree_panel)
 
-        # Sag panel: Okuma alani (1 panel ile baslar, proje acilinca ayarlanir)
+        # Sağ panel: Okuma alanı (1 panel ile başlar, proje açılınca ayarlanır)
         self._reader_area = SplittableReaderArea(
             self._theme, parent=None
         )
@@ -190,16 +190,16 @@ class MainWindow(QMainWindow):
         )
         splitter.addWidget(self._reader_area)
 
-        # Splitter oranlari
+        # Splitter oranları
         splitter.setSizes([250, 950])
 
         return splitter
 
     def _setup_menus(self):
-        """Menu yapisi."""
+        """Menü yapısı."""
         menubar = self.menuBar()
 
-        # Dosya menusu
+        # Dosya menüsü
         file_menu = menubar.addMenu(tr.MENU_FILE)
 
         new_action = file_menu.addAction(tr.MENU_NEW_PROJECT)
@@ -241,7 +241,7 @@ class MainWindow(QMainWindow):
         exit_action.setShortcut(QKeySequence("Ctrl+Q"))
         exit_action.triggered.connect(self.close)
 
-        # Duzenle menusu (proje gerektiren)
+        # Düzenle menüsü (proje gerektiren)
         self._edit_menu = menubar.addMenu(tr.MENU_EDIT)
 
         ayah_action = self._edit_menu.addAction(tr.MENU_ADD_REMOVE_AYAH)
@@ -252,10 +252,10 @@ class MainWindow(QMainWindow):
         )
         tafsir_action.triggered.connect(self._show_tafsir_manager)
 
-        # Gorunum menusu (proje gerektiren)
+        # Görünüm menüsü (proje gerektiren)
         self._view_menu = menubar.addMenu(tr.MENU_VIEW)
 
-        # Panel sayisi
+        # Panel sayısı
         panel_count_menu = self._view_menu.addMenu(tr.MENU_PANEL_COUNT)
         self._panel_count_group = QActionGroup(self)
         self._panel_count_actions = {}
@@ -270,10 +270,10 @@ class MainWindow(QMainWindow):
             self._panel_count_group.addAction(action)
             self._panel_count_actions[count] = action
 
-        # Baslangicta 1 panel (proje acilinca guncellenir)
+        # Başlangıçta 1 panel (proje açılınca güncellenir)
         self._panel_count_actions[1].setChecked(True)
 
-        # Bolme yonu
+        # Bölme yönü
         orient_menu = self._view_menu.addMenu(tr.MENU_PANEL_ORIENTATION)
         self._orient_group = QActionGroup(self)
 
@@ -295,7 +295,7 @@ class MainWindow(QMainWindow):
         )
         self._orient_group.addAction(self._v_orient_action)
 
-        # Baslangicta yatay (proje acilinca guncellenir)
+        # Başlangıçta yatay (proje açılınca güncellenir)
         self._h_orient_action.setChecked(True)
 
         self._view_menu.addSeparator()
@@ -318,13 +318,13 @@ class MainWindow(QMainWindow):
         )
         self._theme_group.addAction(self._dark_theme_action)
 
-        # Mevcut temayi isaretle
+        # Mevcut temayı işaretle
         if self._theme == "dark":
             self._dark_theme_action.setChecked(True)
         else:
             self._light_theme_action.setChecked(True)
 
-        # Araclar menusu (proje gerektiren)
+        # Araçlar menüsü (proje gerektiren)
         self._tools_menu = menubar.addMenu(tr.MENU_TOOLS)
 
         crossref_action = self._tools_menu.addAction(
@@ -348,15 +348,15 @@ class MainWindow(QMainWindow):
         app_settings = self._tools_menu.addAction(tr.MENU_APP_SETTINGS)
         app_settings.triggered.connect(self._show_settings)
 
-        # Yardim menusu
+        # Yardım menüsü
         help_menu = menubar.addMenu(tr.MENU_HELP)
         about_action = help_menu.addAction(tr.MENU_ABOUT)
         about_action.triggered.connect(self._show_about)
 
-    # --- Ekran gecisleri ---
+    # --- Ekran geçişleri ---
 
     def _show_welcome_screen(self):
-        """Karsilama ekranina gec."""
+        """Karşılama ekranına geç."""
         self._stacked.setCurrentIndex(0)
         self._welcome_widget.refresh_recent_projects()
         self._hide_project_menus()

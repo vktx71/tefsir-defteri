@@ -1,4 +1,4 @@
-"""tefsirsitesi.com kaynagi (ID: 001)."""
+"""tefsirsitesi.com kaynağı (ID: 001)."""
 
 import json
 from pathlib import Path
@@ -12,7 +12,7 @@ from src.core.downloader import detect_encoding
 
 
 class TefsirSitesiSource(BaseSource):
-    """tefsirsitesi.com tefsir kaynagi."""
+    """tefsirsitesi.com tefsir kaynağı."""
 
     URL_PATTERN = (
         "http://www.tefsirsitesi.com/Veri/Tefsir/T{tefsir_no:03d}"
@@ -54,7 +54,7 @@ class TefsirSitesiSource(BaseSource):
         return result
 
     def _build_url(self, surah: int, ayah: int, tefsir_id: str) -> str:
-        """Indirme URL'si olustur."""
+        """İndirme URL'si oluştur."""
         return self.URL_PATTERN.format(
             tefsir_no=int(tefsir_id),
             sure_no=surah,
@@ -62,11 +62,11 @@ class TefsirSitesiSource(BaseSource):
         )
 
     def _extract_iframe_content(self, html: str) -> str:
-        """Iframe icerigini cikart.
+        """Iframe içeriğini çıkart.
 
-        tefsirsitesi.com sayfalarinda tefsir icerigi SolTefsir
-        isimli iframe icinde olabilir. Bu durumda iframe src'sinden
-        icerigi ayri indirir.
+        tefsirsitesi.com sayfalarında tefsir içeriği SolTefsir
+        isimli iframe içinde olabilir. Bu durumda iframe src'sinden
+        içeriği ayrı indirir.
         """
         soup = BeautifulSoup(html, "lxml")
 
@@ -87,7 +87,7 @@ class TefsirSitesiSource(BaseSource):
         return html
 
     def _decode(self, raw_bytes: bytes) -> str:
-        """Icerik kodlamasini cozumle."""
+        """İçerik kodlamasını çözümle."""
         if self._detected_encoding:
             try:
                 return raw_bytes.decode(self._detected_encoding)
@@ -125,7 +125,7 @@ class TefsirSitesiSource(BaseSource):
 
             content = self._decode(response.content)
 
-            # Iframe icerigini cikart
+            # Iframe içeriğini çıkart
             if self._config.get("requires_iframe_extraction", False):
                 content = self._extract_iframe_content(content)
 
@@ -147,7 +147,7 @@ class TefsirSitesiSource(BaseSource):
 
     def check_ayah_exists(self, surah: int, ayah: int,
                           tafsir_id: str) -> bool:
-        """Bir ayet tefsirinin mevcut olup olmadigini kontrol et."""
+        """Bir ayet tefsirinin mevcut olup olmadığını kontrol et."""
         url = self._build_url(surah, ayah, tafsir_id)
         try:
             response = self._session.head(url, timeout=10)

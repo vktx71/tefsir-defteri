@@ -1,4 +1,4 @@
-"""Kapak olusturma modulu (Pillow tabanli)."""
+"""Kapak oluşturma modülü (Pillow tabanlı)."""
 
 import textwrap
 from pathlib import Path
@@ -7,16 +7,16 @@ from typing import Optional, Tuple
 from PIL import Image, ImageDraw, ImageFont
 
 
-# Yazi rengi: Koyu sepya/kahve (murekkep etkisi)
+# Yazı rengi: Koyu sepya/kahve (mürekkep etkisi)
 TEXT_COLOR = (62, 39, 35)
 
-# ROI (Yazi Alani) oransal koordinatlari
+# ROI (Yazı Alanı) oransal koordinatları
 ROI_LEFT = 0.30
 ROI_RIGHT = 0.70
 ROI_TOP = 0.30
 ROI_BOTTOM = 0.68
 
-# Font arama sirasi
+# Font arama sırası
 FONT_SEARCH_ORDER = [
     "font.ttf",  # Proje dizininde
     "Amiri-Regular.ttf",
@@ -41,7 +41,7 @@ FONT_DIRS = [
 def find_font(project_dir: Path = None) -> Optional[str]:
     """Uygun fontu bul.
 
-    Arama sirasi:
+    Arama sırası:
     1. Proje dizininde font.ttf
     2. Sistemde Amiri
     3. Sistemde Crimson Text
@@ -53,9 +53,9 @@ def find_font(project_dir: Path = None) -> Optional[str]:
         if local_font.exists():
             return str(local_font)
 
-    # Sistem fontlari
+    # Sistem fontları
     for font_name in FONT_SEARCH_ORDER[1:]:
-        # PIL font adlariyla dene
+        # PIL font adlarıyla dene
         try:
             ImageFont.truetype(font_name, 12)
             return font_name
@@ -80,7 +80,7 @@ def calculate_font_size(draw: ImageDraw.Draw, text: str,
                         max_width: int, max_height: int,
                         min_size: int = 16,
                         max_size: int = 72) -> Tuple[ImageFont.FreeTypeFont, list]:
-    """Metin alana sigacak en buyuk font boyutunu hesapla."""
+    """Metin alana sığacak en büyük font boyutunu hesapla."""
     best_font = None
     best_lines = []
 
@@ -90,12 +90,12 @@ def calculate_font_size(draw: ImageDraw.Draw, text: str,
         except (OSError, IOError):
             font = ImageFont.load_default()
 
-        # Satir kaydirma
+        # Satır kaydırma
         wrapped = textwrap.wrap(text, width=max(10, max_width // (size // 2)))
         if not wrapped:
             wrapped = [text]
 
-        # Toplam yukseklik hesapla
+        # Toplam yükseklik hesapla
         total_height = 0
         fits = True
         for line in wrapped:
@@ -126,18 +126,18 @@ def calculate_font_size(draw: ImageDraw.Draw, text: str,
 def generate_cover(template_path: Path, output_path: Path,
                    title: str, description: str = "",
                    project_dir: Path = None) -> bool:
-    """Kapak resmi olustur.
+    """Kapak resmi oluştur.
 
-    template_path: Sablon resim yolu (resources/cover.png)
-    output_path: Cikti dosya yolu
-    title: Proje adi
-    description: Proje aciklamasi
-    project_dir: Proje dizini (font aramasi icin)
+    template_path: Şablon resim yolu (resources/cover.png)
+    output_path: Çıktı dosya yolu
+    title: Proje adı
+    description: Proje açıklaması
+    project_dir: Proje dizini (font araması için)
     """
     try:
         img = Image.open(template_path)
     except (OSError, IOError):
-        # Sablon yoksa bos bir kapak olustur
+        # Şablon yoksa boş bir kapak oluştur
         img = Image.new("RGB", (600, 900), color=(245, 235, 220))
 
     draw = ImageDraw.Draw(img)
@@ -155,7 +155,7 @@ def generate_cover(template_path: Path, output_path: Path,
     # Font bul
     font_path = find_font(project_dir)
 
-    # Metin hazirla
+    # Metin hazırla
     text = title
     if description:
         text = f"{title}\n\n{description}"
@@ -168,7 +168,7 @@ def generate_cover(template_path: Path, output_path: Path,
         font = ImageFont.load_default()
         lines = textwrap.wrap(text, width=30) or [text]
 
-    # Toplam yukseklik hesapla (dikey ortalama icin)
+    # Toplam yükseklik hesapla (dikey ortalama için)
     total_height = 0
     line_heights = []
     for line in lines:

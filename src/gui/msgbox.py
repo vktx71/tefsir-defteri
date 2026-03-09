@@ -1,4 +1,4 @@
-"""Turkce butonlu QMessageBox yardimci fonksiyonlari."""
+"""Türkçe butonlu QMessageBox yardımcı fonksiyonları."""
 
 from PyQt6.QtWidgets import QMessageBox, QWidget
 
@@ -6,7 +6,7 @@ from src.i18n import tr
 
 
 def warning(parent: QWidget, title: str, text: str):
-    """Turkce 'Tamam' butonlu uyari mesaji."""
+    """Türkçe 'Tamam' butonlu uyarı mesajı."""
     msg = QMessageBox(parent)
     msg.setWindowTitle(title)
     msg.setText(text)
@@ -16,7 +16,7 @@ def warning(parent: QWidget, title: str, text: str):
 
 
 def information(parent: QWidget, title: str, text: str):
-    """Turkce 'Tamam' butonlu bilgi mesaji."""
+    """Türkçe 'Tamam' butonlu bilgi mesajı."""
     msg = QMessageBox(parent)
     msg.setWindowTitle(title)
     msg.setText(text)
@@ -26,7 +26,7 @@ def information(parent: QWidget, title: str, text: str):
 
 
 def about(parent: QWidget, title: str, text: str):
-    """Turkce 'Tamam' butonlu hakkinda mesaji."""
+    """Türkçe 'Tamam' butonlu hakkında mesajı."""
     msg = QMessageBox(parent)
     msg.setWindowTitle(title)
     msg.setText(text)
@@ -36,7 +36,7 @@ def about(parent: QWidget, title: str, text: str):
 
 
 def question(parent: QWidget, title: str, text: str) -> bool:
-    """Turkce Evet/Hayir butonlu soru mesaji. Evet ise True doner."""
+    """Türkçe Evet/Hayır butonlu soru mesajı. Evet ise True döner."""
     msg = QMessageBox(parent)
     msg.setWindowTitle(title)
     msg.setText(text)

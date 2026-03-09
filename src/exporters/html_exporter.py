@@ -1,4 +1,4 @@
-"""HTML export modulu."""
+"""HTML export modülü."""
 
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from src.utils.html_processor import clean_ayah_markers
 
 
 class HtmlExporter(BaseExporter):
-    """Tek HTML dosyasi olarak disa aktarma."""
+    """Tek HTML dosyası olarak dışa aktarma."""
 
     @property
     def format_name(self) -> str:
@@ -23,7 +23,7 @@ class HtmlExporter(BaseExporter):
     def export(self, project, output_path: Path,
                content_list: list = None,
                **options) -> bool:
-        """Projeyi HTML formatinda disa aktar."""
+        """Projeyi HTML formatında dışa aktar."""
         if not project.is_open:
             return False
 
@@ -35,7 +35,7 @@ class HtmlExporter(BaseExporter):
         parts = []
         parts.append(self._get_html_header(project.name, description))
 
-        # Icerik ve TOC verisi
+        # İçerik ve TOC verisi
         toc_entries = []
 
         if content_list:
@@ -64,7 +64,7 @@ class HtmlExporter(BaseExporter):
                     f'</div>\n'
                 )
 
-        # TOC ekle (icerik oncesine)
+        # TOC ekle (içerik öncesine)
         if include_toc and toc_entries:
             toc_html = self._build_toc(toc_entries)
             parts.insert(1, toc_html)
@@ -82,7 +82,7 @@ class HtmlExporter(BaseExporter):
 
     def _get_html_header(self, title: str,
                         description: str = "") -> str:
-        """HTML baslik."""
+        """HTML başlık."""
         desc_meta = ""
         if description:
             desc_meta = f'\n<meta name="description" content="{description}">'
@@ -157,7 +157,7 @@ h2 {{
 <h1>{title}</h1>{desc_html}"""
 
     def _build_toc(self, entries: list) -> str:
-        """Icindekiler HTML'i."""
+        """İçindekiler HTML'i."""
         items = ""
         for title, anchor in entries:
             items += f'<li><a href="#{anchor}">{title}</a></li>\n'

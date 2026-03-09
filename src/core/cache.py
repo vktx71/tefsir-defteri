@@ -1,4 +1,4 @@
-"""Onbellek yonetimi."""
+"""Önbellek yönetimi."""
 
 from pathlib import Path
 from typing import Optional
@@ -10,20 +10,20 @@ NOT_FOUND_MARKER = "<!-- TEFSIR_NOT_FOUND -->"
 
 
 class CacheManager:
-    """Indirilmis tefsir dosyalarinin onbellek yonetimi."""
+    """İndirilmiş tefsir dosyalarının önbellek yönetimi."""
 
     def __init__(self, cache_dir: Path = None):
         self.cache_dir = Path(cache_dir) if cache_dir else DEFAULT_CACHE_DIR
         self._ensure_dirs()
 
     def _ensure_dirs(self):
-        """Onbellek dizin yapisini olustur."""
+        """Önbellek dizin yapısını oluştur."""
         sources_dir = self.cache_dir / "sources"
         sources_dir.mkdir(parents=True, exist_ok=True)
 
     def get_cache_path(self, source_id: str, surah: int,
                        tefsir_id: str, ayah: int) -> Path:
-        """Onbellek dosya yolunu olustur."""
+        """Önbellek dosya yolunu oluştur."""
         return (
             self.cache_dir / "sources" / source_id / "tefsirs"
             / f"{surah:03d}" / f"{tefsir_id}" / f"{ayah:03d}.html"
@@ -31,18 +31,18 @@ class CacheManager:
 
     def is_cached(self, source_id: str, surah: int,
                   tefsir_id: str, ayah: int) -> bool:
-        """Dosyanin onbellekte olup olmadigini kontrol et."""
+        """Dosyanın önbellekte olup olmadığını kontrol et."""
         path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
         if path.exists():
             return True
 
-        # .htm uzantisini da dene
+        # .htm uzantısını da dene
         htm_path = path.with_suffix(".htm")
         return htm_path.exists()
 
     def get_cached_content(self, source_id: str, surah: int,
                            tefsir_id: str, ayah: int) -> Optional[str]:
-        """Onbellekteki dosya icerigini oku."""
+        """Önbellekteki dosya içeriğini oku."""
         path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
 
         if not path.exists():
@@ -56,7 +56,7 @@ class CacheManager:
 
     def save_to_cache(self, source_id: str, surah: int,
                       tefsir_id: str, ayah: int, content: str):
-        """Icerigi onbellege kaydet."""
+        """İçeriği önbelleğe kaydet."""
         path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
         path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -64,7 +64,7 @@ class CacheManager:
             f.write(content)
 
     def get_cache_size(self) -> int:
-        """Onbellek boyutunu byte olarak hesapla."""
+        """Önbellek boyutunu byte olarak hesapla."""
         total = 0
         for f in self.cache_dir.rglob("*"):
             if f.is_file():
@@ -72,7 +72,7 @@ class CacheManager:
         return total
 
     def get_cached_count(self) -> int:
-        """Onbellekteki dosya sayisini getir."""
+        """Önbellekteki dosya sayısını getir."""
         count = 0
         for f in self.cache_dir.rglob("*"):
             if f.is_file() and f.suffix in (".html", ".htm"):

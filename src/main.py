@@ -1,4 +1,4 @@
-"""Uygulama giris noktasi."""
+"""Uygulama giriş noktası."""
 
 import sys
 
@@ -6,11 +6,11 @@ from src.cli import create_parser, run_cli
 
 
 def main():
-    """Ana giris noktasi."""
+    """Ana giriş noktası."""
     parser = create_parser()
     args, remaining = parser.parse_known_args()
 
-    # CLI modu veya alt komut varsa CLI calistir
+    # CLI modu veya alt komut varsa CLI çalıştır
     if args.cli or args.command:
         run_cli()
         return
@@ -36,8 +36,8 @@ def main():
         sys.exit(app.exec())
 
     except ImportError as e:
-        print(f"GUI baslatilirken hata: {e}")
-        print("PyQt6 yuklu olmayabilir. --cli parametresiyle CLI modunu deneyin.")
+        print(f"GUI başlatılırken hata: {e}")
+        print("PyQt6 yüklü olmayabilir. --cli parametresiyle CLI modunu deneyin.")
         sys.exit(1)
 
 

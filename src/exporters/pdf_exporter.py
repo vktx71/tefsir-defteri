@@ -1,4 +1,4 @@
-"""PDF export modulu (WeasyPrint tabanli)."""
+"""PDF export modülü (WeasyPrint tabanlı)."""
 
 import base64
 from pathlib import Path
@@ -11,7 +11,7 @@ from src.utils.html_processor import clean_ayah_markers, sanitize_html_for_epub
 
 
 class PdfExporter(BaseExporter):
-    """PDF formatinda disa aktarma."""
+    """PDF formatında dışa aktarma."""
 
     @property
     def format_name(self) -> str:
@@ -25,7 +25,7 @@ class PdfExporter(BaseExporter):
                content_list: list = None,
                cover_path: Path = None,
                **options) -> bool:
-        """Projeyi PDF formatinda disa aktar."""
+        """Projeyi PDF formatında dışa aktar."""
         from weasyprint import HTML
 
         if not project.is_open:
@@ -47,7 +47,7 @@ class PdfExporter(BaseExporter):
                 project.name, description, cover_path
             ))
         else:
-            # Kapak yoksa baslik sayfasi ekle
+            # Kapak yoksa başlık sayfası ekle
             desc_html = f"<p>{description}</p>" if description else ""
             html_parts.append(
                 f'<div class="cover-page">'
@@ -56,10 +56,10 @@ class PdfExporter(BaseExporter):
                 f'</div>'
             )
 
-        # Icindekiler
+        # İçindekiler
         toc_entries = []
 
-        # Icerik
+        # İçerik
         if content_list:
             for idx, item in enumerate(content_list):
                 surah_name = item.get("surah_name", "")
@@ -94,7 +94,7 @@ class PdfExporter(BaseExporter):
         html_parts.append("</body></html>")
         full_html = "\n".join(html_parts)
 
-        # PDF olustur
+        # PDF oluştur
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -104,7 +104,7 @@ class PdfExporter(BaseExporter):
         return True
 
     def _get_html_header(self, title: str, font_size: int) -> str:
-        """PDF icin HTML baslik."""
+        """PDF için HTML başlık."""
         return f"""<!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -167,7 +167,7 @@ h2 {{
 
     def _build_cover_page(self, title: str, description: str,
                           cover_path: Path = None) -> str:
-        """Kapak sayfasi HTML'i."""
+        """Kapak sayfası HTML'i."""
         cover_img = ""
         if cover_path and Path(cover_path).exists():
             # Gorseli base64 olarak encode et

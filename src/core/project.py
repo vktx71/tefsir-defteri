@@ -1,4 +1,4 @@
-"""Proje yonetimi - olustur, ac, kaydet."""
+"""Proje yönetimi - oluştur, aç, kaydet."""
 
 import json
 from datetime import datetime, timezone
@@ -44,7 +44,7 @@ DEFAULT_TDP = {
 
 
 class Project:
-    """TDP proje dosyasi yonetimi."""
+    """TDP proje dosyası yönetimi."""
 
     def __init__(self):
         self.data = None
@@ -72,7 +72,7 @@ class Project:
                cover_type: str = "auto",
                ayahs: list = None,
                tafsirs: list = None) -> Path:
-        """Yeni proje olustur ve TDP dosyasini kaydet."""
+        """Yeni proje oluştur ve TDP dosyasını kaydet."""
         project_dir = Path(project_dir) / name
         project_dir.mkdir(parents=True, exist_ok=True)
 
@@ -106,7 +106,7 @@ class Project:
         return tdp_path
 
     def open(self, tdp_path: Path):
-        """Mevcut projeyi ac."""
+        """Mevcut projeyi aç."""
         tdp_path = Path(tdp_path)
         if not tdp_path.exists():
             raise FileNotFoundError(
@@ -163,7 +163,7 @@ class Project:
         self.modified = True
 
     def remove_ayahs(self, ayahs: list):
-        """Projeden ayet cikar."""
+        """Projeden ayet çıkar."""
         if not self.is_open:
             return
 
@@ -187,7 +187,7 @@ class Project:
         self.modified = True
 
     def remove_tafsirs(self, tafsir_ids: list):
-        """Projeden tefsir cikar."""
+        """Projeden tefsir çıkar."""
         if not self.is_open:
             return
 
@@ -198,7 +198,7 @@ class Project:
         self.data["tafsir_order"] = [
             t for t in self.data["tafsir_order"] if t not in to_remove
         ]
-        # Yoksayma kayitlarini da temizle
+        # Yoksayma kayıtlarını da temizle
         for tid in tafsir_ids:
             self.data["ignores"].pop(tid, None)
 
@@ -206,7 +206,7 @@ class Project:
 
     def set_ignore(self, tafsir_id: str, surah: int,
                    ayahs: list = None, whole_surah: bool = False):
-        """Belirli bir tefsir icin ayet/sure yoksay."""
+        """Belirli bir tefsir için ayet/süre yoksay."""
         if not self.is_open:
             return
 
@@ -231,7 +231,7 @@ class Project:
 
     def remove_ignore(self, tafsir_id: str, surah: int,
                       ayahs: list = None):
-        """Yoksaymayi geri al."""
+        """Yoksaymayı geri al."""
         if not self.is_open:
             return
 
@@ -254,14 +254,14 @@ class Project:
                 else:
                     del self.data["ignores"][tafsir_id][surah_key]
 
-        # Bos tefsir ignores kaydini temizle
+        # Boş tefsir ignores kaydını temizle
         if not self.data["ignores"].get(tafsir_id):
             self.data["ignores"].pop(tafsir_id, None)
 
         self.modified = True
 
     def is_ignored(self, tafsir_id: str, surah: int, ayah: int) -> bool:
-        """Belirli bir ayet yoksayilmis mi kontrol et."""
+        """Belirli bir ayet yoksayılmış mı kontrol et."""
         if not self.is_open:
             return False
 
@@ -280,7 +280,7 @@ class Project:
         return False
 
     def update_ui_state(self, panels: list):
-        """Panel/sekme durumunu guncelle."""
+        """Panel/sekme durumunu güncelle."""
         if not self.is_open:
             return
 
@@ -288,7 +288,7 @@ class Project:
         self.modified = True
 
     def set_grouping_mode(self, mode: str):
-        """Gruplama modunu degistir."""
+        """Gruplama modunu değiştir."""
         if not self.is_open:
             return
 
@@ -297,7 +297,7 @@ class Project:
             self.modified = True
 
     def set_tafsir_order(self, order: list):
-        """Tefsir siralamasini degistir."""
+        """Tefsir sıralamasını değiştir."""
         if not self.is_open:
             return
 
@@ -305,14 +305,14 @@ class Project:
         self.modified = True
 
     def get_export_settings(self, format_name: str) -> dict:
-        """Export ayarlarini getir."""
+        """Export ayarlarını getir."""
         if not self.is_open:
             return {}
 
         return self.data.get("export_settings", {}).get(format_name, {})
 
     def set_export_settings(self, format_name: str, settings: dict):
-        """Export ayarlarini guncelle."""
+        """Export ayarlarını güncelle."""
         if not self.is_open:
             return
 

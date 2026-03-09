@@ -1,4 +1,4 @@
-"""Dosya islemleri yardimci fonksiyonlari."""
+"""Dosya işlemleri yardımcı fonksiyonları."""
 
 import json
 import platform
@@ -8,7 +8,7 @@ from typing import Optional
 
 
 def load_json(file_path: Path) -> dict:
-    """JSON dosyasi yukle."""
+    """JSON dosyası yükle."""
     with open(file_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
@@ -28,14 +28,14 @@ def get_config_dir() -> Path:
 
 
 def get_default_project_dir() -> Path:
-    """Varsayilan proje dizinini getir."""
+    """Varsayılan proje dizinini getir."""
     docs_dir = Path.home() / "Belgeler" / "Tefsir Dizini Projeleri"
     docs_dir.mkdir(parents=True, exist_ok=True)
     return docs_dir
 
 
 def load_settings() -> dict:
-    """Uygulama ayarlarini yukle."""
+    """Uygulama ayarlarını yükle."""
     settings_path = get_config_dir() / "settings.json"
     if settings_path.exists():
         return load_json(settings_path)
@@ -54,13 +54,13 @@ def load_settings() -> dict:
 
 
 def save_settings(settings: dict):
-    """Uygulama ayarlarini kaydet."""
+    """Uygulama ayarlarını kaydet."""
     settings_path = get_config_dir() / "settings.json"
     save_json(settings_path, settings)
 
 
 def load_recent_projects() -> dict:
-    """Son projeleri yukle."""
+    """Son projeleri yükle."""
     recent_path = get_config_dir() / "recent_projects.json"
     if recent_path.exists():
         return load_json(recent_path)
@@ -81,26 +81,26 @@ def add_recent_project(name: str, path: str):
     data = load_recent_projects()
     max_recent = data.get("max_recent", 10)
 
-    # Ayni yolu cikar
+    # Aynı yolu çıkar
     data["projects"] = [
         p for p in data["projects"] if p["path"] != path
     ]
 
-    # Basa ekle
+    # Başa ekle
     data["projects"].insert(0, {
         "path": path,
         "name": name,
         "last_opened": datetime.now(timezone.utc).isoformat()
     })
 
-    # Siniri asanlari cikar
+    # Sınırı aşanları çıkar
     data["projects"] = data["projects"][:max_recent]
 
     save_recent_projects(data)
 
 
 def open_file_manager(path: Path):
-    """Dosya gezginini ac."""
+    """Dosya gezginini aç."""
     system = platform.system()
     path = Path(path)
 

@@ -1,4 +1,4 @@
-"""Tefsir kaynagi abstract base class."""
+"""Tefsir kaynağı abstract base class."""
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -7,7 +7,7 @@ from typing import Optional, List, Dict
 
 @dataclass
 class TafsirContent:
-    """Tek bir ayet tefsir icerigi."""
+    """Tek bir ayet tefsir içeriği."""
     surah: int
     ayah: int
     tafsir_id: str
@@ -17,18 +17,18 @@ class TafsirContent:
 
 
 class BaseSource(ABC):
-    """Tum tefsir kaynaklari icin abstract base class."""
+    """Tüm tefsir kaynakları için abstract base class."""
 
     @property
     @abstractmethod
     def source_id(self) -> str:
-        """Kaynak kimlik numarasi."""
+        """Kaynak kimlik numarası."""
         pass
 
     @property
     @abstractmethod
     def name(self) -> str:
-        """Kaynak adi."""
+        """Kaynak adı."""
         pass
 
     @property
@@ -51,5 +51,5 @@ class BaseSource(ABC):
     @abstractmethod
     def check_ayah_exists(self, surah: int, ayah: int,
                           tafsir_id: str) -> bool:
-        """Bir ayet tefsirinin mevcut olup olmadigini kontrol et."""
+        """Bir ayet tefsirinin mevcut olup olmadığını kontrol et."""
         pass

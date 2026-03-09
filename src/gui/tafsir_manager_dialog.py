@@ -1,4 +1,4 @@
-"""Tefsir ekle/cikar dialogu."""
+"""Tefsir ekle/çıkar dialogu."""
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -11,7 +11,7 @@ from src.i18n import tr
 
 
 class TafsirManagerDialog(QDialog):
-    """Tefsir ekle/cikar dialogu."""
+    """Tefsir ekle/çıkar dialogu."""
 
     def __init__(self, tefsirs_config: dict, current_tafsirs: list,
                  tafsir_order: list = None, parent=None):
@@ -39,7 +39,7 @@ class TafsirManagerDialog(QDialog):
         # Tefsir listesi
         self.tafsir_list = QListWidget()
 
-        # Once mevcut siradaki tefsirleri ekle
+        # Önce mevcut sıradaki tefsirleri ekle
         added_ids = set()
         for tid in self._tafsir_order:
             if tid in tefsirs_config:
@@ -52,7 +52,7 @@ class TafsirManagerDialog(QDialog):
                 self.tafsir_list.addItem(item)
                 added_ids.add(tid)
 
-        # Sonra diger tefsirleri ekle
+        # Sonra diğer tefsirleri ekle
         for tid, info in sorted(tefsirs_config.items()):
             if tid not in added_ids:
                 item = QListWidgetItem(
@@ -64,7 +64,7 @@ class TafsirManagerDialog(QDialog):
 
         layout.addWidget(self.tafsir_list)
 
-        # Siralama butonlari
+        # Sıralama butonları
         order_layout = QHBoxLayout()
         order_layout.addStretch()
         up_btn = QPushButton(tr.BTN_UP)
@@ -95,7 +95,7 @@ class TafsirManagerDialog(QDialog):
             self.tafsir_list.item(i).setCheckState(Qt.CheckState.Unchecked)
 
     def _move_up(self):
-        """Secili tefsiri yukari tasi."""
+        """Seçili tefsiri yukarı taşı."""
         row = self.tafsir_list.currentRow()
         if row > 0:
             item = self.tafsir_list.takeItem(row)
@@ -103,7 +103,7 @@ class TafsirManagerDialog(QDialog):
             self.tafsir_list.setCurrentRow(row - 1)
 
     def _move_down(self):
-        """Secili tefsiri asagi tasi."""
+        """Seçili tefsiri aşağı taşı."""
         row = self.tafsir_list.currentRow()
         if row < self.tafsir_list.count() - 1:
             item = self.tafsir_list.takeItem(row)
@@ -111,7 +111,7 @@ class TafsirManagerDialog(QDialog):
             self.tafsir_list.setCurrentRow(row + 1)
 
     def get_selected(self) -> list:
-        """Secili tefsir ID'lerini dondur."""
+        """Seçili tefsir ID'lerini döndür."""
         result = []
         for i in range(self.tafsir_list.count()):
             item = self.tafsir_list.item(i)
@@ -120,11 +120,11 @@ class TafsirManagerDialog(QDialog):
         return result
 
     def get_added(self) -> list:
-        """Yeni eklenen tefsir ID'lerini dondur."""
+        """Yeni eklenen tefsir ID'lerini döndür."""
         selected = set(self.get_selected())
         return list(selected - self._current)
 
     def get_removed(self) -> list:
-        """Cikarilan tefsir ID'lerini dondur."""
+        """Çıkarılan tefsir ID'lerini döndür."""
         selected = set(self.get_selected())
         return list(self._current - selected)

@@ -1,4 +1,4 @@
-"""Ayet ekle/cikar dialogu."""
+"""Ayet ekle/çıkar dialogu."""
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -11,7 +11,7 @@ from src.i18n import tr
 
 
 class AyahManagerDialog(QDialog):
-    """Ayet ekle/cikar dialogu."""
+    """Ayet ekle/çıkar dialogu."""
 
     def __init__(self, surahs_config: list, current_ayahs: list,
                  ignores: dict = None, tefsirs_config: dict = None,
@@ -24,11 +24,11 @@ class AyahManagerDialog(QDialog):
         self._current_ayahs = list(current_ayahs)
         self._ignores = ignores or {}
         self._tefsirs_config = tefsirs_config or {}
-        self._removed_ignores = []  # Geri alinan yoksaymalar
+        self._removed_ignores = []  # Geri alınan yoksaymalar
 
         layout = QVBoxLayout(self)
 
-        # Sure secimi
+        # Süre seçimi
         surah_layout = QHBoxLayout()
         surah_layout.addWidget(QLabel(tr.WIZARD_SELECT_SURAH))
         self.surah_combo = QComboBox()
@@ -88,13 +88,13 @@ class AyahManagerDialog(QDialog):
         ok_layout.addWidget(cancel_btn)
         layout.addLayout(ok_layout)
 
-        # Ilk sureyi goster
+        # İlk süreyi göster
         if surahs_config:
             self._on_surah_changed(0)
 
     def _on_surah_changed(self, index: int):
-        """Sure degistiginde ayet listesini guncelle."""
-        # Onceki surenin secimlerini kaydet
+        """Süre değiştiğinde ayet listesini güncelle."""
+        # Önceki sürenin seçimlerini kaydet
         self._save_current_selections()
 
         self.ayah_list.clear()
@@ -124,7 +124,7 @@ class AyahManagerDialog(QDialog):
             )
             self.ayah_list.addItem(item)
 
-        # Yoksayilan ayetleri goster
+        # Yoksayılan ayetleri göster
         for tafsir_id, surah_ignores in self._ignores.items():
             surah_key = str(surah_no)
             if surah_key in surah_ignores:
@@ -167,17 +167,17 @@ class AyahManagerDialog(QDialog):
             self.ayah_list.item(i).setCheckState(Qt.CheckState.Unchecked)
 
     def _select_all_ignored(self):
-        """Tum yoksayilan ayetleri sec."""
+        """Tüm yoksayılan ayetleri seç."""
         for i in range(self.ignore_list.count()):
             self.ignore_list.item(i).setCheckState(Qt.CheckState.Checked)
 
     def _deselect_all_ignored(self):
-        """Tum yoksayilan ayetlerin secimini kaldir."""
+        """Tüm yoksayılan ayetlerin seçimini kaldır."""
         for i in range(self.ignore_list.count()):
             self.ignore_list.item(i).setCheckState(Qt.CheckState.Unchecked)
 
     def _restore_ignored(self):
-        """Isaretli yoksaymalari toplu geri al."""
+        """İşaretli yoksaymaları toplu geri al."""
         to_remove = []
         for i in range(self.ignore_list.count()):
             item = self.ignore_list.item(i)
@@ -187,16 +187,16 @@ class AyahManagerDialog(QDialog):
                     self._removed_ignores.append(data)
                 to_remove.append(i)
 
-        # Sondan basa sil (indeks kaymasi olmasin)
+        # Sondan başa sil (indeks kayması olmasın)
         for i in reversed(to_remove):
             self.ignore_list.takeItem(i)
 
     def _save_current_selections(self):
-        """Mevcut surenin secimlerini _current_ayahs'a kaydet."""
+        """Mevcut sürenin seçimlerini _current_ayahs'a kaydet."""
         if self.ayah_list.count() == 0:
             return
 
-        # Ilk item'dan sure numarasini al
+        # İlk item'dan süre numarasını al
         first_item = self.ayah_list.item(0)
         if not first_item:
             return
@@ -205,13 +205,13 @@ class AyahManagerDialog(QDialog):
             return
         current_surah = first_data["surah"]
 
-        # Bu suredeki secimleri kaldir
+        # Bu süredeki seçimleri kaldır
         self._current_ayahs = [
             a for a in self._current_ayahs
             if a["surah"] != current_surah
         ]
 
-        # Yeni secimleri ekle
+        # Yeni seçimleri ekle
         for i in range(self.ayah_list.count()):
             item = self.ayah_list.item(i)
             if item.checkState() == Qt.CheckState.Checked:
@@ -220,16 +220,16 @@ class AyahManagerDialog(QDialog):
                     self._current_ayahs.append(data)
 
     def get_selected_ayahs(self) -> list:
-        """Secili ayetleri dondur."""
-        # Once mevcut surenin secimlerini kaydet
+        """Seçili ayetleri döndür."""
+        # Önce mevcut sürenin seçimlerini kaydet
         self._save_current_selections()
 
-        # Siralayarak dondur
+        # Sıralayarak döndür
         return sorted(
             self._current_ayahs,
             key=lambda a: (a["surah"], a["ayah"])
         )
 
     def get_removed_ignores(self) -> list:
-        """Geri alinan yoksaymalari dondur."""
+        """Geri alınan yoksaymaları döndür."""
         return self._removed_ignores
