@@ -275,6 +275,12 @@ PROJECT_DELETE_CONFIRM = "'{name}' projesini silmek istediğinizden emin misiniz
 PROJECT_DELETED = "Proje silindi."
 PROJECT_REMOVED_FROM_RECENT = "Proje son projelerden kaldırıldı."
 
+# Ayet seçim ekranı
+AYAH_RANGE_INPUT = "Aralık girişi (örn: 1,3,4-8 veya --4-8):"
+AYAH_RANGE_APPLY = "Uygula"
+AYAH_CLEAR_ALL = "Tümünü Kaldır"
+AYAH_RANGE_ERROR = "Geçersiz aralık formatı!"
+
 # Font uyarıları
 FONT_WARNING_TITLE = "Eksik Font Uyarısı"
 FONT_WARNING_MSG = "Aşağıdaki fontlar sistemde bulunamadı:\n{}\nArapça metinler düzgün görüntülenemeyebilir."

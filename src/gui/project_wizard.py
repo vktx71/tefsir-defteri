@@ -225,6 +225,7 @@ class AyahSelectionPage(QWizardPage):
         left_layout = QVBoxLayout(left_widget)
         left_layout.setContentsMargins(0, 0, 0, 0)
 
+        # Butonlar
         btn_layout = QHBoxLayout()
         select_all_btn = QPushButton(tr.WIZARD_SELECT_ALL)
         select_all_btn.clicked.connect(self._select_all)
@@ -234,34 +235,54 @@ class AyahSelectionPage(QWizardPage):
         btn_layout.addWidget(deselect_all_btn)
         left_layout.addLayout(btn_layout)
 
+        # Aralık girişi
+        range_layout = QHBoxLayout()
+        range_layout.addWidget(QLabel(tr.AYAH_RANGE_INPUT))
+        self.range_input = QLineEdit()
+        self.range_input.setPlaceholderText("1,3,4-8")
+        range_layout.addWidget(self.range_input)
+        apply_btn = QPushButton(tr.AYAH_RANGE_APPLY)
+        apply_btn.clicked.connect(self._apply_range)
+        range_layout.addWidget(apply_btn)
+        left_layout.addLayout(range_layout)
+
+        # Ayet listesi
         self.ayah_list = QListWidget()
+        self.ayah_list.itemChanged.connect(self._on_item_changed)
         left_layout.addWidget(self.ayah_list)
         ayah_layout.addWidget(left_widget)
 
-        # Sag: Secili ayetler
+        # Sag: Secili ayetler (sadece görüntü)
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
         right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.addWidget(QLabel(tr.SELECTED_AYAHS))
 
+        # Başlık ve Tümünü Kaldır butonu
+        header_layout = QHBoxLayout()
+        header_layout.addWidget(QLabel(tr.SELECTED_AYAHS))
+        clear_all_btn = QPushButton(tr.AYAH_CLEAR_ALL)
+        clear_all_btn.clicked.connect(self._clear_all_selected)
+        header_layout.addWidget(clear_all_btn)
+        right_layout.addLayout(header_layout)
+
+        # Seçili ayetler listesi (checkbox YOK)
         self.selected_list = QListWidget()
         right_layout.addWidget(self.selected_list)
-
-        remove_btn = QPushButton(tr.REMOVE_SELECTION)
-        remove_btn.clicked.connect(self._remove_selected)
-        right_layout.addWidget(remove_btn)
 
         ayah_layout.addWidget(right_widget)
         layout.addLayout(ayah_layout)
 
     def _on_surah_changed(self, index: int):
         """Sure degistiginde ayet listesini guncelle."""
+        # itemChanged signal'ini geçici olarak engelle
+        self.ayah_list.itemChanged.disconnect(self._on_item_changed)
         self.ayah_list.clear()
 
         data = self.surah_combo.currentData()
 
         # Placeholder seciliyse hicbir sey yapma
         if data == "placeholder":
+            self.ayah_list.itemChanged.connect(self._on_item_changed)
             return
 
         if data is None:
@@ -286,79 +307,204 @@ class AyahSelectionPage(QWizardPage):
                         item.setCheckState(Qt.CheckState.Checked)
 
                     self.ayah_list.addItem(item)
+        else:
+            # Tek sure secildi
+            ayah_count = data["ayah_count"]
+            for i in range(1, ayah_count + 1):
+                item = QListWidgetItem(f"Ayet {i}")
+                item.setCheckState(Qt.CheckState.Unchecked)
+                item.setData(Qt.ItemDataRole.UserRole, {
+                    "surah": data["no"], "ayah": i
+                })
+
+                # Zaten secili mi?
+                if any(
+                    a["surah"] == data["no"] and a["ayah"] == i
+                    for a in self._selected_ayahs
+                ):
+                    item.setCheckState(Qt.CheckState.Checked)
+
+                self.ayah_list.addItem(item)
+
+        # Signal'i tekrar bağla
+        self.ayah_list.itemChanged.connect(self._on_item_changed)
+
+    def _on_item_changed(self, item):
+        """Checkbox değiştiğinde direkt ekle/çıkar."""
+        ayah_data = item.data(Qt.ItemDataRole.UserRole)
+        if not ayah_data:
             return
 
-        # Tek sure secildi
-        ayah_count = data["ayah_count"]
-        for i in range(1, ayah_count + 1):
-            item = QListWidgetItem(f"Ayet {i}")
-            item.setCheckState(Qt.CheckState.Unchecked)
-            item.setData(Qt.ItemDataRole.UserRole, {
-                "surah": data["no"], "ayah": i
-            })
-
-            # Zaten secili mi?
-            if any(
-                a["surah"] == data["no"] and a["ayah"] == i
+        if item.checkState() == Qt.CheckState.Checked:
+            # Ekle (eğer yoksa)
+            if not any(
+                a["surah"] == ayah_data["surah"]
+                and a["ayah"] == ayah_data["ayah"]
                 for a in self._selected_ayahs
             ):
-                item.setCheckState(Qt.CheckState.Checked)
+                self._selected_ayahs.append(ayah_data)
+        else:
+            # Çıkar
+            self._selected_ayahs = [
+                a for a in self._selected_ayahs
+                if not (a["surah"] == ayah_data["surah"]
+                        and a["ayah"] == ayah_data["ayah"])
+            ]
 
-            self.ayah_list.addItem(item)
+        self._update_selected_list()
 
     def _select_all(self):
         """Tum ayetleri sec."""
         data = self.surah_combo.currentData()
-
-        # Placeholder seciliyse hicbir sey yapma
         if data == "placeholder":
             return
 
-        # Listedeki tum ayetleri checkbox'la isaretleyip secili listeye ekle
+        # Signal'i geçici engelle
+        self.ayah_list.itemChanged.disconnect(self._on_item_changed)
+
         for i in range(self.ayah_list.count()):
             item = self.ayah_list.item(i)
             item.setCheckState(Qt.CheckState.Checked)
             ayah_data = item.data(Qt.ItemDataRole.UserRole)
-            if ayah_data:
-                # Zaten listede yoksa ekle
-                if not any(
-                    a["surah"] == ayah_data["surah"]
-                    and a["ayah"] == ayah_data["ayah"]
-                    for a in self._selected_ayahs
-                ):
-                    self._selected_ayahs.append(ayah_data)
+            if ayah_data and not any(
+                a["surah"] == ayah_data["surah"]
+                and a["ayah"] == ayah_data["ayah"]
+                for a in self._selected_ayahs
+            ):
+                self._selected_ayahs.append(ayah_data)
 
+        # Signal'i tekrar bağla
+        self.ayah_list.itemChanged.connect(self._on_item_changed)
         self._update_selected_list()
 
     def _deselect_all(self):
         """Tum secimleri kaldir."""
         data = self.surah_combo.currentData()
-
-        # Placeholder seciliyse hicbir sey yapma
         if data == "placeholder":
             return
 
-        # Listedeki tum checkbox'lari kaldir ve secili listeden cikar
+        # Signal'i geçici engelle
+        self.ayah_list.itemChanged.disconnect(self._on_item_changed)
+
         for i in range(self.ayah_list.count()):
             item = self.ayah_list.item(i)
             item.setCheckState(Qt.CheckState.Unchecked)
             ayah_data = item.data(Qt.ItemDataRole.UserRole)
             if ayah_data:
-                # Secili listeden cikar
                 self._selected_ayahs = [
                     a for a in self._selected_ayahs
                     if not (a["surah"] == ayah_data["surah"]
                             and a["ayah"] == ayah_data["ayah"])
                 ]
 
+        # Signal'i tekrar bağla
+        self.ayah_list.itemChanged.connect(self._on_item_changed)
         self._update_selected_list()
 
-    def _remove_selected(self):
-        """Secili ayeti kaldir."""
-        current = self.selected_list.currentRow()
-        if current >= 0 and current < len(self._selected_ayahs):
-            self._selected_ayahs.pop(current)
+    def _clear_all_selected(self):
+        """Tüm seçili ayetleri temizle."""
+        # Signal'i geçici engelle
+        self.ayah_list.itemChanged.disconnect(self._on_item_changed)
+
+        # Tüm checkbox'ları kaldır
+        for i in range(self.ayah_list.count()):
+            item = self.ayah_list.item(i)
+            item.setCheckState(Qt.CheckState.Unchecked)
+
+        # Seçili listeyi temizle
+        self._selected_ayahs.clear()
+
+        # Signal'i tekrar bağla
+        self.ayah_list.itemChanged.connect(self._on_item_changed)
+        self._update_selected_list()
+
+    def _apply_range(self):
+        """Aralık girişini uygula."""
+        data = self.surah_combo.currentData()
+        if data == "placeholder" or data is None:
+            return
+
+        range_text = self.range_input.text().strip()
+        if not range_text:
+            return
+
+        surah_no = data["no"]
+        ayah_count = data["ayah_count"]
+
+        # Aralığı parse et
+        try:
+            # --4-8 gibi kaldırma mı?
+            remove_mode = range_text.startswith("--")
+            if remove_mode:
+                range_text = range_text[2:]
+
+            ayah_numbers = self._parse_range(range_text, ayah_count)
+
+            # Signal'i geçici engelle
+            self.ayah_list.itemChanged.disconnect(self._on_item_changed)
+
+            # İlgili checkbox'ları işaretle/kaldır
+            for i in range(self.ayah_list.count()):
+                item = self.ayah_list.item(i)
+                ayah_data = item.data(Qt.ItemDataRole.UserRole)
+                if not ayah_data or ayah_data["surah"] != surah_no:
+                    continue
+
+                if ayah_data["ayah"] in ayah_numbers:
+                    if remove_mode:
+                        # Kaldır
+                        item.setCheckState(Qt.CheckState.Unchecked)
+                        self._selected_ayahs = [
+                            a for a in self._selected_ayahs
+                            if not (a["surah"] == surah_no
+                                    and a["ayah"] == ayah_data["ayah"])
+                        ]
+                    else:
+                        # Ekle
+                        item.setCheckState(Qt.CheckState.Checked)
+                        if not any(
+                            a["surah"] == surah_no
+                            and a["ayah"] == ayah_data["ayah"]
+                            for a in self._selected_ayahs
+                        ):
+                            self._selected_ayahs.append({
+                                "surah": surah_no,
+                                "ayah": ayah_data["ayah"]
+                            })
+
+            # Signal'i tekrar bağla
+            self.ayah_list.itemChanged.connect(self._on_item_changed)
             self._update_selected_list()
+            self.range_input.clear()
+
+        except Exception:
+            from src.gui import msgbox
+            msgbox.warning(self, tr.WARNING, tr.AYAH_RANGE_ERROR)
+
+    def _parse_range(self, range_text: str, max_ayah: int) -> set:
+        """Aralık metnini parse et. Örn: 1,3,4-8 → {1, 3, 4, 5, 6, 7, 8}"""
+        ayah_numbers = set()
+
+        for part in range_text.split(","):
+            part = part.strip()
+            if not part:
+                continue
+
+            if "-" in part:
+                # Aralık: 4-8
+                start, end = part.split("-", 1)
+                start = int(start.strip())
+                end = int(end.strip())
+                for num in range(start, end + 1):
+                    if 1 <= num <= max_ayah:
+                        ayah_numbers.add(num)
+            else:
+                # Tek numara: 3
+                num = int(part)
+                if 1 <= num <= max_ayah:
+                    ayah_numbers.add(num)
+
+        return ayah_numbers
 
     def _update_selected_list(self):
         """Secili ayet listesini guncelle."""
@@ -379,31 +525,6 @@ class AyahSelectionPage(QWizardPage):
 
     def get_selected_ayahs(self) -> list:
         """Secili ayetleri dondur."""
-        # Checkbox'lardan da kontrol et (placeholder haric)
-        data = self.surah_combo.currentData()
-        if data and data != "placeholder":
-            for i in range(self.ayah_list.count()):
-                item = self.ayah_list.item(i)
-                ayah_data = item.data(Qt.ItemDataRole.UserRole)
-                if not ayah_data:
-                    continue
-
-                if item.checkState() == Qt.CheckState.Checked:
-                    if not any(
-                        a["surah"] == ayah_data["surah"]
-                        and a["ayah"] == ayah_data["ayah"]
-                        for a in self._selected_ayahs
-                    ):
-                        self._selected_ayahs.append(ayah_data)
-                elif item.checkState() == Qt.CheckState.Unchecked:
-                    self._selected_ayahs = [
-                        a for a in self._selected_ayahs
-                        if not (
-                            a["surah"] == ayah_data["surah"]
-                            and a["ayah"] == ayah_data["ayah"]
-                        )
-                    ]
-
         return self._selected_ayahs
 
     def validatePage(self) -> bool:
