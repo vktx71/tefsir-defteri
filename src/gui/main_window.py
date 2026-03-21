@@ -1264,18 +1264,23 @@ class MainWindow(QMainWindow):
             # Export yap
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             try:
-                output_path = temp_project.project_dir / "exports"
-                output_path.mkdir(exist_ok=True)
+                output_dir = temp_project.project_dir / "exports"
+                output_dir.mkdir(exist_ok=True)
 
+                # Çıktı dosya yolunu oluştur
+                project_name = temp_project.data.get("name", "export")
                 if format_name == "epub":
                     from src.exporters.epub_exporter import EpubExporter
                     exporter = EpubExporter()
+                    output_file = output_dir / f"{project_name}.epub"
                 elif format_name == "pdf":
                     from src.exporters.pdf_exporter import PdfExporter
                     exporter = PdfExporter()
+                    output_file = output_dir / f"{project_name}.pdf"
                 elif format_name == "html":
                     from src.exporters.html_exporter import HtmlExporter
                     exporter = HtmlExporter()
+                    output_file = output_dir / f"{project_name}.html"
                 else:
                     raise ValueError(f"Bilinmeyen format: {format_name}")
 
@@ -1284,22 +1289,23 @@ class MainWindow(QMainWindow):
                 export_manager.register_exporter(exporter)
 
                 # Export et
-                output_file = export_manager.export(
+                success = export_manager.export(
                     format_name,
-                    output_path,
+                    output_file,
                     **temp_project.data.get("export_settings", {}).get(
                         format_name, {}
                     )
                 )
 
-                # Dosya yöneticisinde aç
-                open_file_manager(output_file)
+                if success:
+                    # Dosya yöneticisinde aç
+                    open_file_manager(output_file)
             finally:
                 QApplication.restoreOverrideCursor()
 
         except Exception as e:
             QApplication.restoreOverrideCursor()
-            msgbox.error(self, tr.ERROR, str(e))
+            msgbox.warning(self, tr.ERROR, str(e))
 
     # --- Pencere olaylari ---
 
