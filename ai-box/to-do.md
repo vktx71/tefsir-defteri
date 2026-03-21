@@ -1,6 +1,10 @@
 # Yapılacaklar
 
-Şu anda bekleyen görev yok.
+## Flatpak paketi oluşturma
+Uygulamayı Flatpak olarak paketle. Flatpak manifest dosyası hazırla, bağımlılıkları tanımla ve dağıtıma hazır hale getir.
+
+## Windows'da test
+Projeyi Windows ortamında test et. PyQt6 ve diğer bağımlılıkların Windows'da düzgün çalıştığını doğrula, varsa platforma özgü sorunları tespit et ve düzelt.
 
 # Tamamlanan Görevler
 
