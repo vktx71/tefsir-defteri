@@ -84,11 +84,14 @@ WIZARD_CANCEL = "İptal"
 # Hızlı Döküman Sihirbazı
 QUICK_DOC_TITLE = "Hızlı Döküman Oluştur"
 QUICK_DOC_STEP_EXPORT = "Döküman Ayarları"
-QUICK_DOC_FORMAT = "Çıktı Formatı:"
+QUICK_DOC_INFO = "Döküman Bilgileri"
+QUICK_DOC_NAME = "Ad:"
+QUICK_DOC_DESC = "Açıklama:"
+QUICK_DOC_FORMAT = "Çıktı Formatı (birden fazla seçilebilir)"
 QUICK_DOC_SAVE_PATH = "Kayıt Yeri:"
-QUICK_DOC_EXPORTING = "Döküman oluşturuluyor..."
-QUICK_DOC_SUCCESS = "Döküman başarıyla oluşturuldu:\n{}"
+QUICK_DOC_EXPORTING = "Döküman oluşturuluyor... ({})"
 QUICK_DOC_ERROR = "Döküman oluşturulurken hata oluştu: {}"
+QUICK_DOC_NO_FORMAT = "Lütfen en az bir çıktı formatı seçin."
 
 # İndirme
 DOWNLOAD_CACHED = "Önbellekte: {}"

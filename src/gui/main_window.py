@@ -555,18 +555,22 @@ class MainWindow(QMainWindow):
             return
 
         settings = wizard.get_quick_doc_settings()
-        format_name = settings["format"]
+        formats = settings["formats"]
         save_dir = Path(settings["save_dir"])
+        doc_name = settings["name"]
 
         try:
+            import tempfile
             from PyQt6.QtWidgets import QProgressDialog, QApplication
             from src.core.project import Project, DEFAULT_TDP
             from src.core.exporter import ExportManager
+            from src.utils.cover_generator import generate_cover
 
             # Bellekte geçici proje oluştur
             temp_project = Project()
             temp_project.data = dict(DEFAULT_TDP)
-            temp_project.data["name"] = "quick_doc"
+            temp_project.data["name"] = doc_name
+            temp_project.data["description"] = settings["description"]
             temp_project.data["ayahs"] = settings["ayahs"]
             temp_project.data["tafsirs"] = settings["tafsirs"]
             temp_project.data["tafsir_order"] = list(settings["tafsirs"])
@@ -585,9 +589,31 @@ class MainWindow(QMainWindow):
                                 [ayah["ayah"]]
                             )
 
+            # Kapak oluştur (geçici dizine)
+            cover_path = None
+            try:
+                cover_template = get_resource_path("resources/cover.png")
+                tmp_dir = tempfile.mkdtemp()
+                cover_path = Path(tmp_dir) / "cover.png"
+                generate_cover(
+                    cover_template, cover_path,
+                    doc_name, settings["description"]
+                )
+            except Exception:
+                cover_path = None
+
+            # İçerik listesi oluştur (tüm formatlar için ortak)
+            export_manager = ExportManager(temp_project, self._cache)
+            content_list = export_manager.build_ordered_content(
+                self._tefsirs_config, self._surahs_config
+            )
+
             # Progress
             progress = QProgressDialog(
-                tr.QUICK_DOC_EXPORTING, "", 0, 0, self
+                tr.QUICK_DOC_EXPORTING.format(
+                    ", ".join(f.upper() for f in formats)
+                ),
+                "", 0, 0, self
             )
             progress.setWindowTitle(tr.QUICK_DOC_TITLE)
             progress.setWindowModality(Qt.WindowModality.WindowModal)
@@ -596,51 +622,47 @@ class MainWindow(QMainWindow):
             progress.show()
             QApplication.processEvents()
 
-            # Exporter hazırla
-            if format_name == "epub":
-                from src.exporters.epub_exporter import EpubExporter
-                exporter = EpubExporter()
-            elif format_name == "pdf":
-                from src.exporters.pdf_exporter import PdfExporter
-                exporter = PdfExporter()
-            elif format_name == "html":
-                from src.exporters.html_exporter import HtmlExporter
-                exporter = HtmlExporter()
-            else:
-                progress.close()
-                return
+            # Seçilen her format için export yap
+            last_output = None
+            for fmt in formats:
+                if fmt == "epub":
+                    from src.exporters.epub_exporter import EpubExporter
+                    exporter = EpubExporter()
+                elif fmt == "pdf":
+                    from src.exporters.pdf_exporter import PdfExporter
+                    exporter = PdfExporter()
+                elif fmt == "html":
+                    from src.exporters.html_exporter import HtmlExporter
+                    exporter = HtmlExporter()
+                else:
+                    continue
 
-            output_file = save_dir / f"quick_doc.{format_name}"
+                output_file = save_dir / f"{doc_name}.{fmt}"
 
-            # İçerik listesi oluştur
-            export_manager = ExportManager(temp_project, self._cache)
-            content_list = export_manager.build_ordered_content(
-                self._tefsirs_config, self._surahs_config
-            )
+                progress.setLabelText(
+                    tr.QUICK_DOC_EXPORTING.format(fmt.upper())
+                )
+                QApplication.processEvents()
 
-            # Export yap
-            success = exporter.export(
-                temp_project, output_file,
-                content_list=content_list
-            )
+                success = exporter.export(
+                    temp_project, output_file,
+                    content_list=content_list,
+                    cover_path=cover_path
+                )
+
+                if success:
+                    last_output = output_file
 
             progress.close()
 
-            if success:
-                from src.gui import msgbox
-                msgbox.information(
-                    self, tr.QUICK_DOC_TITLE,
-                    tr.QUICK_DOC_SUCCESS.format(str(output_file))
-                )
-                open_file_manager(output_file)
-            else:
-                from src.gui import msgbox
-                msgbox.warning(
-                    self, tr.ERROR,
-                    tr.QUICK_DOC_ERROR.format(
-                        tr.EXPORT_ERR_UNKNOWN
-                    )
-                )
+            # Geçici kapak dosyasını temizle
+            if cover_path and cover_path.exists():
+                import shutil
+                shutil.rmtree(cover_path.parent, ignore_errors=True)
+
+            # Dosya yöneticisini aç (son oluşturulan dosyanın dizini)
+            if last_output:
+                open_file_manager(last_output)
 
         except Exception as e:
             from src.gui import msgbox

@@ -970,8 +970,12 @@ class DownloadPage(QWizardPage):
         self.status_label.setText(tr.DOWNLOAD_COMPLETE)
         self._is_complete = True
         self.completeChanged.emit()
-        # Indirme bitince sihirbazi otomatik kapat
-        QTimer.singleShot(500, self.wizard().accept)
+        # Son sayfa ise sihirbazi otomatik kapat, degilse sonrakine gec
+        wizard = self.wizard()
+        if wizard.currentId() == wizard.pageIds()[-1]:
+            QTimer.singleShot(500, wizard.accept)
+        else:
+            QTimer.singleShot(500, wizard.next)
 
     def cleanupPage(self):
         """Sayfa terk edilirken worker'i durdur."""
@@ -1048,14 +1052,30 @@ class ExportFormatPage(QWizardPage):
 
         layout = QVBoxLayout(self)
 
-        # Format seçimi
+        # Ad ve açıklama
+        info_group = QGroupBox(tr.QUICK_DOC_INFO)
+        info_layout = QVBoxLayout(info_group)
+        self._name_input = QLineEdit()
+        self._name_input.setPlaceholderText(tr.QUICK_DOC_NAME)
+        info_layout.addWidget(QLabel(tr.QUICK_DOC_NAME))
+        info_layout.addWidget(self._name_input)
+        self._desc_input = QLineEdit()
+        self._desc_input.setPlaceholderText(tr.QUICK_DOC_DESC)
+        info_layout.addWidget(QLabel(tr.QUICK_DOC_DESC))
+        info_layout.addWidget(self._desc_input)
+        layout.addWidget(info_group)
+
+        # Format seçimi (çoklu)
         format_group = QGroupBox(tr.QUICK_DOC_FORMAT)
-        format_layout = QVBoxLayout(format_group)
-        self._format_combo = QComboBox()
-        self._format_combo.addItem("EPUB", "epub")
-        self._format_combo.addItem("PDF", "pdf")
-        self._format_combo.addItem("HTML", "html")
-        format_layout.addWidget(self._format_combo)
+        format_layout = QHBoxLayout(format_group)
+        self._epub_cb = QCheckBox("EPUB")
+        self._epub_cb.setChecked(True)
+        self._pdf_cb = QCheckBox("PDF")
+        self._html_cb = QCheckBox("HTML")
+        format_layout.addWidget(self._epub_cb)
+        format_layout.addWidget(self._pdf_cb)
+        format_layout.addWidget(self._html_cb)
+        format_layout.addStretch()
         layout.addWidget(format_group)
 
         # Gruplama modu
@@ -1093,8 +1113,13 @@ class ExportFormatPage(QWizardPage):
 
         layout.addStretch()
 
-        # Varsayılan kayıt yeri
-        default_dir = Path.home() / "Belgeler"
+        # Varsayılan kayıt yeri: uygulama ayarlarındaki proje dizini
+        from src.utils.file_utils import load_settings
+        settings = load_settings()
+        default_dir = Path(settings.get(
+            "default_project_dir",
+            str(get_default_project_dir())
+        ))
         if not default_dir.exists():
             default_dir = Path.home()
         self._save_path.setText(str(default_dir))
@@ -1109,8 +1134,18 @@ class ExportFormatPage(QWizardPage):
 
     def get_settings(self) -> dict:
         """Döküman ayarlarını döndür."""
+        formats = []
+        if self._epub_cb.isChecked():
+            formats.append("epub")
+        if self._pdf_cb.isChecked():
+            formats.append("pdf")
+        if self._html_cb.isChecked():
+            formats.append("html")
+
         return {
-            "format": self._format_combo.currentData(),
+            "name": self._name_input.text().strip() or tr.QUICK_DOC_TITLE,
+            "description": self._desc_input.text().strip(),
+            "formats": formats,
             "grouping_mode": (
                 "tafsir_based" if self._tafsir_radio.isChecked()
                 else "ayah_based"
@@ -1119,10 +1154,16 @@ class ExportFormatPage(QWizardPage):
         }
 
     def validatePage(self) -> bool:
-        """Kayıt yeri seçilmiş olmalı."""
+        """En az bir format ve kayıt yeri seçilmiş olmalı."""
+        from src.gui import msgbox
         if not self._save_path.text():
-            from src.gui import msgbox
             msgbox.warning(self, tr.WARNING, tr.QUICK_DOC_SAVE_PATH)
+            return False
+        if not (self._epub_cb.isChecked() or self._pdf_cb.isChecked()
+                or self._html_cb.isChecked()):
+            msgbox.warning(
+                self, tr.WARNING, tr.QUICK_DOC_NO_FORMAT
+            )
             return False
         return True
 
@@ -1141,6 +1182,7 @@ class QuickDocWizard(QWizard):
         self._tefsirs = tefsirs_config
 
         # Sayfalar
+        self.export_page = ExportFormatPage()
         self.ayah_page = AyahSelectionPage(surahs_config)
         self.tafsir_page = TafsirSelectionPage(
             tefsirs_config, cache, sources_config or {}, surahs_config
@@ -1148,12 +1190,11 @@ class QuickDocWizard(QWizard):
         self.download_page = DownloadPage(
             download_manager, tefsirs_config
         )
-        self.export_page = ExportFormatPage()
 
+        self.addPage(self.export_page)
         self.addPage(self.ayah_page)
         self.addPage(self.tafsir_page)
         self.addPage(self.download_page)
-        self.addPage(self.export_page)
 
         # Wizard butonlarini Turkcelestir
         self.setButtonText(QWizard.WizardButton.NextButton, tr.WIZARD_NEXT)
@@ -1167,7 +1208,9 @@ class QuickDocWizard(QWizard):
         return {
             "ayahs": self.ayah_page.get_selected_ayahs(),
             "tafsirs": self.tafsir_page.get_selected_tafsirs(),
-            "format": export_settings["format"],
+            "name": export_settings["name"],
+            "description": export_settings["description"],
+            "formats": export_settings["formats"],
             "grouping_mode": export_settings["grouping_mode"],
             "save_dir": export_settings["save_dir"],
         }
