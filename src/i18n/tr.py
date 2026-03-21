@@ -276,10 +276,31 @@ PROJECT_DELETED = "Proje silindi."
 PROJECT_REMOVED_FROM_RECENT = "Proje son projelerden kaldırıldı."
 
 # Ayet seçim ekranı
-AYAH_RANGE_INPUT = "Aralık girişi (örn: 1,3,4-8 veya --4-8):"
-AYAH_RANGE_APPLY = "Uygula"
+AYAH_RANGE_PLACEHOLDER = "Ayet no gir"
 AYAH_CLEAR_ALL = "Tümünü Kaldır"
 AYAH_RANGE_ERROR = "Geçersiz aralık formatı!"
+AYAH_RANGE_HELP_TITLE = "Ayet Numarası Girişi Yardımı"
+AYAH_RANGE_HELP_TEXT = """Metin kutusuna ayet numaraları girerek hızlıca seçim yapabilirsiniz.
+
+KULLANIM ÖRNEKLERİ:
+
+• Tek ayet seçimi:
+  5  →  5. ayeti seç
+
+• Virgülle ayrılmış ayetler:
+  1,3,5,7  →  1, 3, 5 ve 7. ayetleri seç
+
+• Aralık seçimi (tire ile):
+  4-8  →  4'ten 8'e kadar tüm ayetleri seç (4, 5, 6, 7, 8)
+
+• Karışık kullanım:
+  1,3,5-10,15  →  1, 3, 5-10 arası ve 15. ayetleri seç
+
+• Ayetleri kaldırma (başına --):
+  --4-8  →  4-8 arası ayetlerin seçimini kaldır
+  --3,5,7  →  3, 5 ve 7. ayetlerin seçimini kaldır
+
+NOT: Bu işlemler sadece o an seçili olan sure için geçerlidir."""
 
 # Font uyarıları
 FONT_WARNING_TITLE = "Eksik Font Uyarısı"

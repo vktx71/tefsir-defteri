@@ -235,15 +235,26 @@ class AyahSelectionPage(QWizardPage):
         btn_layout.addWidget(deselect_all_btn)
         left_layout.addLayout(btn_layout)
 
-        # Aralık girişi
+        # Aralık girişi (sadece textbox + ikonlu butonlar)
         range_layout = QHBoxLayout()
-        range_layout.addWidget(QLabel(tr.AYAH_RANGE_INPUT))
         self.range_input = QLineEdit()
-        self.range_input.setPlaceholderText("1,3,4-8")
+        self.range_input.setPlaceholderText(tr.AYAH_RANGE_PLACEHOLDER)
         range_layout.addWidget(self.range_input)
-        apply_btn = QPushButton(tr.AYAH_RANGE_APPLY)
+
+        # Uygula butonu (sadece ✓ ikonu)
+        apply_btn = QPushButton("✓")
+        apply_btn.setFixedWidth(35)
+        apply_btn.setToolTip("Girilen ayet numaralarını uygula")
         apply_btn.clicked.connect(self._apply_range)
         range_layout.addWidget(apply_btn)
+
+        # Yardım butonu (sadece ? ikonu)
+        help_btn = QPushButton("?")
+        help_btn.setFixedWidth(35)
+        help_btn.setToolTip("Kullanım örneklerini göster")
+        help_btn.clicked.connect(self._show_range_help)
+        range_layout.addWidget(help_btn)
+
         left_layout.addLayout(range_layout)
 
         # Ayet listesi
@@ -480,6 +491,15 @@ class AyahSelectionPage(QWizardPage):
         except Exception:
             from src.gui import msgbox
             msgbox.warning(self, tr.WARNING, tr.AYAH_RANGE_ERROR)
+
+    def _show_range_help(self):
+        """Aralık girişi yardım dialogunu göster."""
+        from src.gui import msgbox
+        msgbox.information(
+            self,
+            tr.AYAH_RANGE_HELP_TITLE,
+            tr.AYAH_RANGE_HELP_TEXT
+        )
 
     def _parse_range(self, range_text: str, max_ayah: int) -> set:
         """Aralık metnini parse et. Örn: 1,3,4-8 → {1, 3, 4, 5, 6, 7, 8}"""
