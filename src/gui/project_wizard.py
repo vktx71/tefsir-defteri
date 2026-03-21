@@ -243,14 +243,16 @@ class AyahSelectionPage(QWizardPage):
 
         # Uygula butonu (sadece ✓ ikonu)
         apply_btn = QPushButton("✓")
-        apply_btn.setFixedWidth(35)
+        apply_btn.setFixedSize(28, 28)
+        apply_btn.setStyleSheet("font-size: 14px; font-weight: bold;")
         apply_btn.setToolTip("Girilen ayet numaralarını uygula")
         apply_btn.clicked.connect(self._apply_range)
         range_layout.addWidget(apply_btn)
 
         # Yardım butonu (sadece ? ikonu)
         help_btn = QPushButton("?")
-        help_btn.setFixedWidth(35)
+        help_btn.setFixedSize(28, 28)
+        help_btn.setStyleSheet("font-size: 14px; font-weight: bold;")
         help_btn.setToolTip("Kullanım örneklerini göster")
         help_btn.clicked.connect(self._show_range_help)
         range_layout.addWidget(help_btn)
@@ -760,13 +762,15 @@ class TafsirSelectionPage(QWizardPage):
             item.setData(0, Qt.ItemDataRole.UserRole, ref)
             self._result_tree.addTopLevelItem(item)
 
-            # Eger ayeti secili degilse, buton ekle
-            if (ref.surah, ref.ref_ayah) not in selected_ayahs_set:
-                add_btn = QPushButton(tr.CROSSREF_ADD_AYAH)
-                add_btn.clicked.connect(
-                    lambda checked, r=ref: self._add_ayah_to_wizard(r)
-                )
-                self._result_tree.setItemWidget(item, 3, add_btn)
+            # Buton her zaman ekle (toggle davranışı)
+            is_selected = (ref.surah, ref.ref_ayah) in selected_ayahs_set
+            btn = QPushButton(
+                tr.CROSSREF_REMOVE_AYAH if is_selected else tr.CROSSREF_ADD_AYAH
+            )
+            btn.clicked.connect(
+                lambda checked, r=ref, b=btn: self._toggle_ayah_in_wizard(r, b)
+            )
+            self._result_tree.setItemWidget(item, 3, btn)
 
         self._result_tree.setVisible(True)
         self._snippet_label.setVisible(True)
@@ -796,31 +800,56 @@ class TafsirSelectionPage(QWizardPage):
         else:
             self._snippet_view.clear()
 
-    def _add_ayah_to_wizard(self, ref):
-        """Ayeti wizard'in ayet secim sayfasina ekle."""
+    def _toggle_ayah_in_wizard(self, ref, button):
+        """Ayeti wizard'da ekle/kaldır (toggle)."""
         wizard = self.wizard()
         ayah_page = wizard.page(1)  # AyahSelectionPage
 
-        # Ayeti ekle
-        ayah_page._selected_ayahs.append({
-            "surah": ref.surah,
-            "ayah": ref.ref_ayah
-        })
+        # Ayet zaten var mı?
+        existing_ayah = None
+        for a in ayah_page._selected_ayahs:
+            if a["surah"] == ref.surah and a["ayah"] == ref.ref_ayah:
+                existing_ayah = a
+                break
+
+        if existing_ayah:
+            # Kaldır
+            ayah_page._selected_ayahs.remove(existing_ayah)
+            button.setText(tr.CROSSREF_ADD_AYAH)
+        else:
+            # Ekle - referans veren tefsirde gösterilecek şekilde
+            ayah_page._selected_ayahs.append({
+                "surah": ref.surah,
+                "ayah": ref.ref_ayah,
+                "show_only_in": [ref.tafsir_id]  # Sadece bu tefsirde göster
+            })
+            button.setText(tr.CROSSREF_REMOVE_AYAH)
+
+        # Ayet listesini güncelle
         ayah_page._update_selected_list()
 
-        # Butonlari guncelle
+        # Aynı referans ayetini gösteren diğer butonları da güncelle
+        self._update_all_buttons_for_ayah(ref.surah, ref.ref_ayah, existing_ayah is None)
+
+    def _update_all_buttons_for_ayah(self, surah: int, ayah: int, is_added: bool):
+        """Aynı ayete referans veren tüm butonları güncelle."""
         for i in range(self._result_tree.topLevelItemCount()):
             item = self._result_tree.topLevelItem(i)
-            item_ref = item.data(0, Qt.ItemDataRole.UserRole)
-            if item_ref and item_ref.surah == ref.surah and item_ref.ref_ayah == ref.ref_ayah:
-                # Butonu devre disi birak
+            ref = item.data(0, Qt.ItemDataRole.UserRole)
+            if ref and ref.surah == surah and ref.ref_ayah == ayah:
+                # Buton metnini güncelle
                 btn = self._result_tree.itemWidget(item, 3)
                 if btn:
-                    btn.setText(tr.CROSSREF_AYAH_ADDED)
-                    btn.setEnabled(False)
-                # Durumu guncelle
-                item.setText(2, tr.CROSSREF_STATUS_EXISTS)
-                break
+                    btn.setText(
+                        tr.CROSSREF_REMOVE_AYAH if is_added
+                        else tr.CROSSREF_ADD_AYAH
+                    )
+                # Durum kolonunu güncelle
+                item.setText(
+                    2,
+                    tr.CROSSREF_STATUS_EXISTS if is_added
+                    else tr.CROSSREF_STATUS_MISSING
+                )
 
 
 class DownloadPage(QWizardPage):

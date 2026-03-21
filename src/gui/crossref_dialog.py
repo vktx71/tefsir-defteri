@@ -112,9 +112,11 @@ class CrossRefDialog(QDialog):
             tr.CROSSREF_COL_LOCATION,
             tr.CROSSREF_COL_REF,
             tr.CROSSREF_COL_STATUS,
+            "",  # Buton kolonu
         ])
         self._result_tree.setColumnWidth(0, 280)
         self._result_tree.setColumnWidth(1, 120)
+        self._result_tree.setColumnWidth(2, 120)
         self._result_tree.currentItemChanged.connect(self._on_item_selected)
         layout.addWidget(self._result_tree)
 
@@ -128,13 +130,9 @@ class CrossRefDialog(QDialog):
 
         # Alt butonlar
         btn_layout = QHBoxLayout()
-        self._add_btn = QPushButton(tr.CROSSREF_ADD_SELECTED)
-        self._add_btn.clicked.connect(self._add_selected)
-        self._add_btn.setEnabled(False)
-        btn_layout.addWidget(self._add_btn)
         btn_layout.addStretch()
-        close_btn = QPushButton(tr.BTN_CANCEL)
-        close_btn.clicked.connect(self.reject)
+        close_btn = QPushButton(tr.BTN_CLOSE)
+        close_btn.clicked.connect(self.accept)
         btn_layout.addWidget(close_btn)
         layout.addLayout(btn_layout)
 
@@ -169,7 +167,6 @@ class CrossRefDialog(QDialog):
 
         # UI hazirla
         self._scan_btn.setEnabled(False)
-        self._add_btn.setEnabled(False)
         self._result_tree.clear()
         self._snippet_view.clear()
         self._progress_bar.setVisible(True)
@@ -236,70 +233,90 @@ class CrossRefDialog(QDialog):
                 status = tr.CROSSREF_STATUS_MISSING
                 missing_count += 1
 
-            item = QTreeWidgetItem([location, ref_text, status])
+            item = QTreeWidgetItem([location, ref_text, status, ""])
             item.setData(0, Qt.ItemDataRole.UserRole, ref)
-
-            if not ref.in_project:
-                item.setCheckState(0, Qt.CheckState.Checked)
-
             self._result_tree.addTopLevelItem(item)
+
+            # Toggle butonu ekle
+            btn = QPushButton(
+                tr.CROSSREF_REMOVE_AYAH if ref.in_project
+                else tr.CROSSREF_ADD_AYAH
+            )
+            btn.clicked.connect(
+                lambda checked, r=ref, b=btn: self._toggle_ayah(r, b)
+            )
+            self._result_tree.setItemWidget(item, 3, btn)
 
         self._status_label.setText(
             tr.CROSSREF_FOUND.format(len(results), missing_count)
         )
-        self._add_btn.setEnabled(missing_count > 0)
 
-    def _add_selected(self):
-        """Secilen referans ayetlerini projeye ekle."""
-        to_add = []
-        # {(surah, ayah): set(tafsir_ids)} - hangi tefsirlerden referans geldi
-        ref_sources = {}
+    def _toggle_ayah(self, ref, button):
+        """Ayeti projeye ekle/kaldir (toggle)."""
+        # Ayet zaten projede mi?
+        ayah_exists = any(
+            a["surah"] == ref.surah and a["ayah"] == ref.ref_ayah
+            for a in self._project.data.get("ayahs", [])
+        )
 
-        for i in range(self._result_tree.topLevelItemCount()):
-            item = self._result_tree.topLevelItem(i)
-            if item.checkState(0) != Qt.CheckState.Checked:
-                continue
-            ref = item.data(0, Qt.ItemDataRole.UserRole)
-            if ref.in_project:
-                continue
-            key = (ref.surah, ref.ref_ayah)
-            to_add.append({"surah": ref.surah, "ayah": ref.ref_ayah})
-            if key not in ref_sources:
-                ref_sources[key] = set()
-            ref_sources[key].add(ref.tafsir_id)
+        if ayah_exists:
+            # Kaldır
+            self._project.remove_ayahs([{
+                "surah": ref.surah,
+                "ayah": ref.ref_ayah
+            }])
 
-        if not to_add:
-            return
+            # Ignore kayıtlarını da temizle
+            for tid in self._project.data.get("tafsir_order", []):
+                self._project.remove_ignore(
+                    tid, ref.surah, ayahs=[ref.ref_ayah]
+                )
 
-        # Tekrarlari kaldir
-        unique = {}
-        for a in to_add:
-            unique[(a["surah"], a["ayah"])] = a
-        to_add = list(unique.values())
+            button.setText(tr.CROSSREF_ADD_AYAH)
+        else:
+            # Ekle
+            self._project.add_ayahs([{
+                "surah": ref.surah,
+                "ayah": ref.ref_ayah
+            }])
 
-        # Projeye ekle
-        self._project.add_ayahs(to_add)
-
-        # Kullaniciya sor: diger tefsirlerde yoksayalim mi?
-        if msgbox.question(
-            self, tr.CROSSREF_TITLE, tr.CROSSREF_IGNORE_EXCEPT_ASK
-        ):
+            # Referans veren tefsir dışındaki tüm tefsirlerde ignore et
             all_tafsirs = self._project.data.get("tafsir_order", [])
-            for (surah, ayah), source_tafsirs in ref_sources.items():
-                for tid in all_tafsirs:
-                    if tid not in source_tafsirs:
-                        self._project.set_ignore(
-                            tid, surah, ayahs=[ayah]
-                        )
+            for tid in all_tafsirs:
+                if tid != ref.tafsir_id:
+                    self._project.set_ignore(
+                        tid, ref.surah, ayahs=[ref.ref_ayah]
+                    )
+
+            button.setText(tr.CROSSREF_REMOVE_AYAH)
 
         self._project.save()
 
-        msgbox.information(
-            self, tr.CROSSREF_TITLE,
-            tr.CROSSREF_ADDED.format(len(to_add))
+        # Aynı ayete referans veren diğer butonları güncelle
+        self._update_all_buttons_for_ayah(
+            ref.surah, ref.ref_ayah, not ayah_exists
         )
 
-        self.accept()
+    def _update_all_buttons_for_ayah(self, surah: int, ayah: int,
+                                      is_added: bool):
+        """Aynı ayete referans veren tüm butonları güncelle."""
+        for i in range(self._result_tree.topLevelItemCount()):
+            item = self._result_tree.topLevelItem(i)
+            ref = item.data(0, Qt.ItemDataRole.UserRole)
+            if ref and ref.surah == surah and ref.ref_ayah == ayah:
+                # Buton metnini güncelle
+                btn = self._result_tree.itemWidget(item, 3)
+                if btn:
+                    btn.setText(
+                        tr.CROSSREF_REMOVE_AYAH if is_added
+                        else tr.CROSSREF_ADD_AYAH
+                    )
+                # Durum kolonunu güncelle
+                item.setText(
+                    2,
+                    tr.CROSSREF_STATUS_EXISTS if is_added
+                    else tr.CROSSREF_STATUS_MISSING
+                )
 
     def closeEvent(self, event):
         if self._worker and self._worker.isRunning():

@@ -168,6 +168,7 @@ BTN_OK = "Tamam"
 BTN_YES = "Evet"
 BTN_NO = "Hayır"
 BTN_CANCEL = "İptal"
+BTN_CLOSE = "Kapat"
 BTN_APPLY = "Uygula"
 BTN_BROWSE = "Göz at..."
 BTN_UP = "Yukarı"
@@ -262,7 +263,7 @@ CROSSREF_EXTENDED_SCAN_TOOLTIP = "İşaretlenirse tüm ayetlerde arama yapar. İ
 CROSSREF_CHECK_BUTTON = "Referansları Kontrol Et"
 CROSSREF_CHECKING = "Kontrol ediliyor... {}/{}"
 CROSSREF_ADD_AYAH = "Ayeti Ekle"
-CROSSREF_AYAH_ADDED = "✓ Eklendi"
+CROSSREF_REMOVE_AYAH = "Ayeti Kaldır"
 CROSSREF_SECTION_TITLE = "Çapraz Referans Kontrolü"
 
 # Karşılama ekranı proje kartı menüsü

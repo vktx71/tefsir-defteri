@@ -488,6 +488,24 @@ class MainWindow(QMainWindow):
                 tafsirs=settings["tafsirs"]
             )
 
+            # Referanstan eklenen ayetler için ignores ayarla
+            for ayah in settings["ayahs"]:
+                show_only_in = ayah.get("show_only_in")
+                if show_only_in:
+                    # Bu ayeti sadece belirtilen tefsirlerde göster
+                    # Diğer tüm tefsirlerde ignore et
+                    for tafsir_id in settings["tafsirs"]:
+                        if tafsir_id not in show_only_in:
+                            self._project.set_ignore(
+                                tafsir_id,
+                                ayah["surah"],
+                                [ayah["ayah"]]
+                            )
+
+            # Ignores varsa kaydet
+            if self._project.modified:
+                self._project.save()
+
             # Kapak olustur
             if settings["cover_type"] == "auto":
                 try:
