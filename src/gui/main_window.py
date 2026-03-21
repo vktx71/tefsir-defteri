@@ -1254,15 +1254,29 @@ class MainWindow(QMainWindow):
 
     def _export_project_quick(self, project_path: str, format_name: str):
         """Hızlı döküman çıktısı al (projeyi açmadan)."""
-        from PyQt6.QtWidgets import QApplication
+        from PyQt6.QtWidgets import QApplication, QProgressDialog
+        from PyQt6.QtCore import Qt
 
         try:
             # Projeyi geçici olarak aç
             temp_project = Project()
             temp_project.open(Path(project_path))
 
+            # Progress dialog oluştur
+            progress = QProgressDialog(
+                tr.EXPORT_STEP_PROCESSING,
+                "",  # İptal butonu yok
+                0, 0,  # Belirsiz progress (indeterminate)
+                self
+            )
+            progress.setWindowTitle(tr.EXPORT_TITLE)
+            progress.setWindowModality(Qt.WindowModality.WindowModal)
+            progress.setCancelButton(None)  # İptal butonu kaldır
+            progress.setMinimumDuration(0)  # Hemen göster
+            progress.show()
+            QApplication.processEvents()
+
             # Export yap
-            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             try:
                 output_dir = temp_project.project_dir / "exports"
                 output_dir.mkdir(exist_ok=True)
@@ -1321,13 +1335,19 @@ class MainWindow(QMainWindow):
                     )["last_format"] = format_name
                     temp_project.save()
 
+                    progress.close()
                     # Dosya yöneticisinde aç
                     open_file_manager(output_file)
+                else:
+                    progress.close()
+                    msgbox.warning(
+                        self, tr.ERROR,
+                        "Export işlemi başarısız oldu."
+                    )
             finally:
-                QApplication.restoreOverrideCursor()
+                progress.close()
 
         except Exception as e:
-            QApplication.restoreOverrideCursor()
             msgbox.warning(self, tr.ERROR, str(e))
 
     # --- Pencere olaylari ---
