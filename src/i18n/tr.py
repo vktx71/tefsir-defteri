@@ -259,6 +259,11 @@ CROSSREF_SNIPPET_LABEL = "Eşleşen metin:"
 CROSSREF_IGNORE_EXCEPT_ASK = "Eklenen ayetler sadece referans veren tefsirde görünsün mü?"
 CROSSREF_EXTENDED_SCAN = "Genişletilmiş referans arama"
 CROSSREF_EXTENDED_SCAN_TOOLTIP = "İşaretlenirse tüm ayetlerde arama yapar. İşaretsiz ise sadece kısa içerikli ayetleri tarar (başka ayete yönlendirme yapan ayetler)."
+CROSSREF_CHECK_BUTTON = "Referansları Kontrol Et"
+CROSSREF_CHECKING = "Kontrol ediliyor... {}/{}"
+CROSSREF_ADD_AYAH = "Ayeti Ekle"
+CROSSREF_AYAH_ADDED = "✓ Eklendi"
+CROSSREF_SECTION_TITLE = "Çapraz Referans Kontrolü"
 
 # Font uyarıları
 FONT_WARNING_TITLE = "Eksik Font Uyarısı"

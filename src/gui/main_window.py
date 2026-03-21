@@ -462,6 +462,7 @@ class MainWindow(QMainWindow):
         """Yeni proje olustur."""
         wizard = ProjectWizard(
             self._surahs_config, self._tefsirs_config,
+            self._cache, self._sources_config,
             self._download_manager, self
         )
 
