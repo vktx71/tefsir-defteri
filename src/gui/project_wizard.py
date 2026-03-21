@@ -1,4 +1,4 @@
-"""Proje olusturma sihirbazi - 4 adim."""
+"""Proje olusturma ve hizli dokuman olusturma sihirbazlari."""
 
 import tempfile
 from pathlib import Path
@@ -692,7 +692,7 @@ class TafsirSelectionPage(QWizardPage):
 
         # Secili ayetleri ve tefsirleri al
         wizard = self.wizard()
-        ayah_page = wizard.page(1)  # AyahSelectionPage
+        ayah_page = wizard.ayah_page
         ayahs = ayah_page.get_selected_ayahs()
         tafsirs = self.get_selected_tafsirs()
 
@@ -803,7 +803,7 @@ class TafsirSelectionPage(QWizardPage):
     def _toggle_ayah_in_wizard(self, ref, button):
         """Ayeti wizard'da ekle/kaldır (toggle)."""
         wizard = self.wizard()
-        ayah_page = wizard.page(1)  # AyahSelectionPage
+        ayah_page = wizard.ayah_page
 
         # Ayet zaten var mı?
         existing_ayah = None
@@ -1033,3 +1033,141 @@ class ProjectWizard(QWizard):
         settings["ayahs"] = self.ayah_page.get_selected_ayahs()
         settings["tafsirs"] = self.tafsir_page.get_selected_tafsirs()
         return settings
+
+
+# ────────────────────────────────────────────────────────────
+# Hızlı Döküman Oluşturma Sihirbazı
+# ────────────────────────────────────────────────────────────
+
+class ExportFormatPage(QWizardPage):
+    """Döküman format ve kayıt yeri seçimi."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTitle(tr.QUICK_DOC_STEP_EXPORT)
+
+        layout = QVBoxLayout(self)
+
+        # Format seçimi
+        format_group = QGroupBox(tr.QUICK_DOC_FORMAT)
+        format_layout = QVBoxLayout(format_group)
+        self._format_combo = QComboBox()
+        self._format_combo.addItem("EPUB", "epub")
+        self._format_combo.addItem("PDF", "pdf")
+        self._format_combo.addItem("HTML", "html")
+        format_layout.addWidget(self._format_combo)
+        layout.addWidget(format_group)
+
+        # Gruplama modu
+        grouping_group = QGroupBox(tr.WIZARD_GROUPING_MODE)
+        grouping_layout = QVBoxLayout(grouping_group)
+
+        self._grouping_btn_group = QButtonGroup(self)
+        self._tafsir_radio = QRadioButton(tr.WIZARD_GROUPING_TAFSIR)
+        self._ayah_radio = QRadioButton(tr.WIZARD_GROUPING_AYAH)
+        self._tafsir_radio.setChecked(True)
+        self._grouping_btn_group.addButton(self._tafsir_radio)
+        self._grouping_btn_group.addButton(self._ayah_radio)
+
+        tafsir_desc = QLabel(tr.WIZARD_GROUPING_TAFSIR_DESC)
+        tafsir_desc.setWordWrap(True)
+        ayah_desc = QLabel(tr.WIZARD_GROUPING_AYAH_DESC)
+        ayah_desc.setWordWrap(True)
+
+        grouping_layout.addWidget(self._tafsir_radio)
+        grouping_layout.addWidget(tafsir_desc)
+        grouping_layout.addWidget(self._ayah_radio)
+        grouping_layout.addWidget(ayah_desc)
+        layout.addWidget(grouping_group)
+
+        # Kayıt yeri
+        save_group = QGroupBox(tr.QUICK_DOC_SAVE_PATH)
+        save_layout = QHBoxLayout(save_group)
+        self._save_path = QLineEdit()
+        self._save_path.setReadOnly(True)
+        save_layout.addWidget(self._save_path)
+        browse_btn = QPushButton(tr.BTN_BROWSE)
+        browse_btn.clicked.connect(self._browse_save_path)
+        save_layout.addWidget(browse_btn)
+        layout.addWidget(save_group)
+
+        layout.addStretch()
+
+        # Varsayılan kayıt yeri
+        default_dir = Path.home() / "Belgeler"
+        if not default_dir.exists():
+            default_dir = Path.home()
+        self._save_path.setText(str(default_dir))
+
+    def _browse_save_path(self):
+        """Kayıt dizini seç."""
+        path = QFileDialog.getExistingDirectory(
+            self, tr.QUICK_DOC_SAVE_PATH, self._save_path.text()
+        )
+        if path:
+            self._save_path.setText(path)
+
+    def get_settings(self) -> dict:
+        """Döküman ayarlarını döndür."""
+        return {
+            "format": self._format_combo.currentData(),
+            "grouping_mode": (
+                "tafsir_based" if self._tafsir_radio.isChecked()
+                else "ayah_based"
+            ),
+            "save_dir": self._save_path.text()
+        }
+
+    def validatePage(self) -> bool:
+        """Kayıt yeri seçilmiş olmalı."""
+        if not self._save_path.text():
+            from src.gui import msgbox
+            msgbox.warning(self, tr.WARNING, tr.QUICK_DOC_SAVE_PATH)
+            return False
+        return True
+
+
+class QuickDocWizard(QWizard):
+    """Proje oluşturmadan hızlı döküman oluşturma sihirbazı."""
+
+    def __init__(self, surahs_config: list, tefsirs_config: dict,
+                 cache=None, sources_config: dict = None,
+                 download_manager=None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr.QUICK_DOC_TITLE)
+        self.setMinimumSize(800, 600)
+
+        self._surahs = surahs_config
+        self._tefsirs = tefsirs_config
+
+        # Sayfalar
+        self.ayah_page = AyahSelectionPage(surahs_config)
+        self.tafsir_page = TafsirSelectionPage(
+            tefsirs_config, cache, sources_config or {}, surahs_config
+        )
+        self.download_page = DownloadPage(
+            download_manager, tefsirs_config
+        )
+        self.export_page = ExportFormatPage()
+
+        self.addPage(self.ayah_page)
+        self.addPage(self.tafsir_page)
+        self.addPage(self.download_page)
+        self.addPage(self.export_page)
+
+        # Wizard butonlarini Turkcelestir
+        self.setButtonText(QWizard.WizardButton.NextButton, tr.WIZARD_NEXT)
+        self.setButtonText(QWizard.WizardButton.BackButton, tr.WIZARD_PREVIOUS)
+        self.setButtonText(QWizard.WizardButton.CancelButton, tr.WIZARD_CANCEL)
+        self.setButtonText(QWizard.WizardButton.FinishButton, tr.WIZARD_FINISH)
+
+    def get_quick_doc_settings(self) -> dict:
+        """Hızlı döküman ayarlarını döndür."""
+        export_settings = self.export_page.get_settings()
+        return {
+            "ayahs": self.ayah_page.get_selected_ayahs(),
+            "tafsirs": self.tafsir_page.get_selected_tafsirs(),
+            "format": export_settings["format"],
+            "grouping_mode": export_settings["grouping_mode"],
+            "save_dir": export_settings["save_dir"],
+        }

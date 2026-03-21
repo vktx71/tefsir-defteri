@@ -258,6 +258,7 @@ class WelcomeWidget(QWidget):
 
     new_project_requested = pyqtSignal()
     open_project_requested = pyqtSignal()
+    quick_doc_requested = pyqtSignal()
     recent_project_selected = pyqtSignal(str)
     project_delete_requested = pyqtSignal(str)
     project_remove_from_recent_requested = pyqtSignal(str)
@@ -313,6 +314,12 @@ class WelcomeWidget(QWidget):
         self._open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._open_btn.clicked.connect(self.open_project_requested.emit)
         btn_layout.addWidget(self._open_btn)
+
+        self._quick_doc_btn = QPushButton(tr.WELCOME_QUICK_DOC)
+        self._quick_doc_btn.setMinimumHeight(44)
+        self._quick_doc_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._quick_doc_btn.clicked.connect(self.quick_doc_requested.emit)
+        btn_layout.addWidget(self._quick_doc_btn)
 
         btn_layout.addStretch()
         content_layout.addLayout(btn_layout)

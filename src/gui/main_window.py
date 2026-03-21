@@ -22,7 +22,7 @@ from src.gui.themes import get_theme_stylesheet
 from src.gui.welcome_widget import WelcomeWidget
 from src.gui.tree_view import TreeViewPanel
 from src.gui.reader_panel import SplittableReaderArea
-from src.gui.project_wizard import ProjectWizard
+from src.gui.project_wizard import ProjectWizard, QuickDocWizard
 from src.gui.settings_dialog import SettingsDialog
 from src.gui.project_settings_dialog import ProjectSettingsDialog
 from src.gui.cache_check_dialog import CacheCheckDialog
@@ -126,6 +126,9 @@ class MainWindow(QMainWindow):
         )
         self._welcome_widget.project_export_requested.connect(
             self._export_project_quick
+        )
+        self._welcome_widget.quick_doc_requested.connect(
+            self._quick_doc
         )
         self._stacked.addWidget(self._welcome_widget)
 
@@ -539,6 +542,112 @@ class MainWindow(QMainWindow):
                 f"{tr.APP_NAME} - {settings['name']}"
             )
             self.statusBar().showMessage(tr.STATUS_READY)
+
+    def _quick_doc(self):
+        """Proje oluşturmadan hızlı döküman oluştur."""
+        wizard = QuickDocWizard(
+            self._surahs_config, self._tefsirs_config,
+            self._cache, self._sources_config,
+            self._download_manager, self
+        )
+
+        if wizard.exec() != QuickDocWizard.DialogCode.Accepted:
+            return
+
+        settings = wizard.get_quick_doc_settings()
+        format_name = settings["format"]
+        save_dir = Path(settings["save_dir"])
+
+        try:
+            from PyQt6.QtWidgets import QProgressDialog, QApplication
+            from src.core.project import Project, DEFAULT_TDP
+            from src.core.exporter import ExportManager
+
+            # Bellekte geçici proje oluştur
+            temp_project = Project()
+            temp_project.data = dict(DEFAULT_TDP)
+            temp_project.data["name"] = "quick_doc"
+            temp_project.data["ayahs"] = settings["ayahs"]
+            temp_project.data["tafsirs"] = settings["tafsirs"]
+            temp_project.data["tafsir_order"] = list(settings["tafsirs"])
+            temp_project.data["grouping_mode"] = settings["grouping_mode"]
+            temp_project.data["ignores"] = {}
+
+            # Referanstan eklenen ayetler için ignores ayarla
+            for ayah in settings["ayahs"]:
+                show_only_in = ayah.get("show_only_in")
+                if show_only_in:
+                    for tafsir_id in settings["tafsirs"]:
+                        if tafsir_id not in show_only_in:
+                            temp_project.set_ignore(
+                                tafsir_id,
+                                ayah["surah"],
+                                [ayah["ayah"]]
+                            )
+
+            # Progress
+            progress = QProgressDialog(
+                tr.QUICK_DOC_EXPORTING, "", 0, 0, self
+            )
+            progress.setWindowTitle(tr.QUICK_DOC_TITLE)
+            progress.setWindowModality(Qt.WindowModality.WindowModal)
+            progress.setCancelButton(None)
+            progress.setMinimumDuration(0)
+            progress.show()
+            QApplication.processEvents()
+
+            # Exporter hazırla
+            if format_name == "epub":
+                from src.exporters.epub_exporter import EpubExporter
+                exporter = EpubExporter()
+            elif format_name == "pdf":
+                from src.exporters.pdf_exporter import PdfExporter
+                exporter = PdfExporter()
+            elif format_name == "html":
+                from src.exporters.html_exporter import HtmlExporter
+                exporter = HtmlExporter()
+            else:
+                progress.close()
+                return
+
+            output_file = save_dir / f"quick_doc.{format_name}"
+
+            # İçerik listesi oluştur
+            export_manager = ExportManager(temp_project, self._cache)
+            content_list = export_manager.build_ordered_content(
+                self._tefsirs_config, self._surahs_config
+            )
+
+            # Export yap
+            success = exporter.export(
+                temp_project, output_file,
+                content_list=content_list
+            )
+
+            progress.close()
+
+            if success:
+                from src.gui import msgbox
+                msgbox.information(
+                    self, tr.QUICK_DOC_TITLE,
+                    tr.QUICK_DOC_SUCCESS.format(str(output_file))
+                )
+                open_file_manager(output_file)
+            else:
+                from src.gui import msgbox
+                msgbox.warning(
+                    self, tr.ERROR,
+                    tr.QUICK_DOC_ERROR.format(
+                        tr.EXPORT_ERR_UNKNOWN
+                    )
+                )
+
+        except Exception as e:
+            from src.gui import msgbox
+            msgbox.warning(
+                self, tr.ERROR,
+                tr.QUICK_DOC_ERROR.format(str(e))
+            )
 
     def _open_project(self):
         """Proje dosyasi ac."""

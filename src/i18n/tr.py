@@ -81,6 +81,15 @@ WIZARD_PREVIOUS = "Önceki"
 WIZARD_FINISH = "Bitir"
 WIZARD_CANCEL = "İptal"
 
+# Hızlı Döküman Sihirbazı
+QUICK_DOC_TITLE = "Hızlı Döküman Oluştur"
+QUICK_DOC_STEP_EXPORT = "Döküman Ayarları"
+QUICK_DOC_FORMAT = "Çıktı Formatı:"
+QUICK_DOC_SAVE_PATH = "Kayıt Yeri:"
+QUICK_DOC_EXPORTING = "Döküman oluşturuluyor..."
+QUICK_DOC_SUCCESS = "Döküman başarıyla oluşturuldu:\n{}"
+QUICK_DOC_ERROR = "Döküman oluşturulurken hata oluştu: {}"
+
 # İndirme
 DOWNLOAD_CACHED = "Önbellekte: {}"
 DOWNLOAD_DOWNLOADED = "İndirilen: {}"
@@ -99,6 +108,7 @@ WELCOME_RECENT_PROJECTS = "Son Projeler"
 WELCOME_NO_RECENT = "Henüz açılmış proje yok."
 WELCOME_NEW_PROJECT = "Yeni Proje Oluştur"
 WELCOME_OPEN_PROJECT = "Proje Aç"
+WELCOME_QUICK_DOC = "Hızlı Döküman Oluştur"
 WELCOME_LAST_OPENED = "Son açılma: {}"
 
 # Okuma Paneli
