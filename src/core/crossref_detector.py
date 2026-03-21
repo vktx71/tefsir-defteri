@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from html import unescape
 from typing import Callable, Optional
 
+from bs4 import BeautifulSoup
+
 from src.core.cache import CacheManager, NOT_FOUND_MARKER
 
 # HTML etiketlerini temizlemek icin
@@ -13,11 +15,30 @@ _MULTI_SPACE_RE = re.compile(r"\s+")
 
 
 def _html_to_text(html: str) -> str:
-    """HTML'i duz metne cevir."""
-    text = _TAG_RE.sub(" ", html)
-    text = unescape(text)
-    text = _MULTI_SPACE_RE.sub(" ", text)
-    return text.strip()
+    """HTML'i duz metne cevir.
+
+    Sadece body icerigini alir, title/head/meta gibi unsurlari haric tutar.
+    """
+    try:
+        soup = BeautifulSoup(html, "lxml")
+
+        # Body icerigini al, yoksa tum metni al
+        body = soup.find("body")
+        if body:
+            text = body.get_text(separator=" ", strip=True)
+        else:
+            # Body yoksa direkt text al (basit HTML/fragment durumu)
+            text = soup.get_text(separator=" ", strip=True)
+
+        # Fazla bosluklari temizle
+        text = _MULTI_SPACE_RE.sub(" ", text)
+        return text.strip()
+    except Exception:
+        # Parse hatasi durumunda eski yonteme don
+        text = _TAG_RE.sub(" ", html)
+        text = unescape(text)
+        text = _MULTI_SPACE_RE.sub(" ", text)
+        return text.strip()
 
 
 @dataclass
@@ -45,7 +66,9 @@ class CrossRefDetector:
     def scan(self, ayahs: list, tafsirs: list,
              keyword_overrides: dict = None,
              ignored_checker: Callable = None,
-             progress_callback: Callable = None) -> list:
+             progress_callback: Callable = None,
+             extended_scan: bool = True,
+             max_content_length: int = 40) -> list:
         """Projedeki tum ayet tefsirlerini tarayip capraz referanslari bul.
 
         ayahs: [{"surah": 1, "ayah": 1}, ...]
@@ -53,6 +76,9 @@ class CrossRefDetector:
         keyword_overrides: {source_id: keyword} - kullanici degisiklikleri
         ignored_checker: fn(tafsir_id, surah, ayah) -> bool
         progress_callback: fn(scanned, total)
+        extended_scan: True ise tum ayetleri tara, False ise sadece kisa
+                       icerikleri tara (baska ayete yonlendirme yapan ayetler)
+        max_content_length: Genisletilmemis aramada maksimum icerik uzunlugu
 
         Returns: CrossRef listesi
         """
@@ -105,8 +131,17 @@ class CrossRefDetector:
             if not content or content.strip() == NOT_FOUND_MARKER:
                 continue
 
-            # HTML'i duz metne cevir ve referanslari bul
+            # HTML'i duz metne cevir
             plain = _html_to_text(content)
+
+            # Genisletilmemis aramada: sadece kisa icerikleri VEYA
+            # icerik uzun ama keyword iceriyorsa tara
+            if not extended_scan:
+                # Icerik cok uzunsa ve keyword yoksa atla
+                if len(plain) > max_content_length and keyword.lower() not in plain.lower():
+                    continue
+
+            # Referanslari bul
             refs = self._find_refs(plain, keyword)
             for ref_ayah, snippet in refs:
                 if ref_ayah == item["ayah"]:

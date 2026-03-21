@@ -257,6 +257,8 @@ CROSSREF_STATUS_MISSING = "Projede yok"
 CROSSREF_ADDED = "{} ayet projeye eklendi."
 CROSSREF_SNIPPET_LABEL = "Eşleşen metin:"
 CROSSREF_IGNORE_EXCEPT_ASK = "Eklenen ayetler sadece referans veren tefsirde görünsün mü?"
+CROSSREF_EXTENDED_SCAN = "Genişletilmiş referans arama"
+CROSSREF_EXTENDED_SCAN_TOOLTIP = "İşaretlenirse tüm ayetlerde arama yapar. İşaretsiz ise sadece kısa içerikli ayetleri tarar (başka ayete yönlendirme yapan ayetler)."
 
 # Font uyarıları
 FONT_WARNING_TITLE = "Eksik Font Uyarısı"

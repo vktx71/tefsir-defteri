@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QProgressBar, QTreeWidget, QTreeWidgetItem,
-    QGroupBox, QFormLayout, QTextEdit
+    QGroupBox, QFormLayout, QTextEdit, QCheckBox
 )
 
 from src.i18n import tr
@@ -19,13 +19,14 @@ class CrossRefWorker(QThread):
     finished = pyqtSignal(list)
 
     def __init__(self, detector, ayahs, tafsirs, keyword_overrides,
-                 ignored_checker=None):
+                 ignored_checker=None, extended_scan=True):
         super().__init__()
         self._detector = detector
         self._ayahs = ayahs
         self._tafsirs = tafsirs
         self._keyword_overrides = keyword_overrides
         self._ignored_checker = ignored_checker
+        self._extended_scan = extended_scan
 
         self.lock = threading.Lock()
         self.scanned = 0
@@ -42,6 +43,7 @@ class CrossRefWorker(QThread):
             keyword_overrides=self._keyword_overrides,
             ignored_checker=self._ignored_checker,
             progress_callback=progress_cb,
+            extended_scan=self._extended_scan,
         )
         self.finished.emit(results)
 
@@ -82,6 +84,11 @@ class CrossRefDialog(QDialog):
             self._keyword_inputs[source_id] = line_edit
 
         layout.addWidget(keyword_group)
+
+        # Genisletilmis tarama secenegi
+        self._extended_scan_cb = QCheckBox(tr.CROSSREF_EXTENDED_SCAN)
+        self._extended_scan_cb.setToolTip(tr.CROSSREF_EXTENDED_SCAN_TOOLTIP)
+        layout.addWidget(self._extended_scan_cb)
 
         # Tara butonu
         scan_layout = QHBoxLayout()
@@ -171,6 +178,9 @@ class CrossRefDialog(QDialog):
         for line_edit in self._keyword_inputs.values():
             line_edit.setEnabled(False)
 
+        # Genisletilmis tarama secenegini oku
+        extended_scan = self._extended_scan_cb.isChecked()
+
         # Worker baslat
         self._worker = CrossRefWorker(
             self._detector,
@@ -178,6 +188,7 @@ class CrossRefDialog(QDialog):
             self._project.data.get("tafsirs", []),
             overrides,
             ignored_checker=self._project.is_ignored,
+            extended_scan=extended_scan,
         )
         self._worker.finished.connect(self._on_scan_finished)
         self._worker.start()
