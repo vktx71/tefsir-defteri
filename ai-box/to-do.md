@@ -1,8 +1,12 @@
-# karşılama ekranı
-urada proje ilk başladığında gelen ekranda son projeler listeleniyor ya bu projenin listelendiği ögelere sağ tarafına bir menü tuşu eklemekte fayda var. u menü tuşunda projeyi sil, projeyi son projelerden kaldır gibi seçenekler ekleriz. nun dışında buraya bir de dökümanları buradan çıktı alabilme menüsü de koysak olur. uradan pdf almak, ipop almak gibi menüleri burada da olsa aslında daha pratik olabilir.
+# Tamamlanan Görevler
 
-# hızlı döküman oluşturma
-u modda bir proje oluşturmadan, seçtiği tefsirlerden ve seçtiği ayetlerden hızlıca döküman oluşturabilmeyi sağlayacak bir kısım planlasak güzel olur. ani proje oluşturmadan ilgili ayetleri seçecek, tefsirleri seçecek, bunlar indirilmiş mi indirilmemiş mi, kontrol edilecek. rkasından da bunlar da çapraz referans var mı, kontrol edilecek ve bu kontrolün ardından eğer çapraz referans olan ayetler varsa kullanıcı onları da ekler. kledikten sonra da istediği dökümanı oluşturabilir. öyle bir şey yapsak güzel olacak daha pratik olur. ukarıdaki proje aç, yeni proje oluştur butonuna hızlı döküman oluştur butonu eklersek olur gibi.
+> Aşağıdaki görevler tamamlanmıştır.
 
-# referans kontrolü
-roje oluşturma ekranında ayetler seçilirken, arka planda seçilen ayetler eğer indirilmişse, ayetlerin tefsirleri eğer indirilmişse, bunlar da bir çapraz referans olup olmadığını kontrol etsek ve burada kullanıcıya uyarsak güzel olur. ğer indirilmemiş ayet varsa, bununla ilgili de bir açıklama yazabiliriz, şöyle diyebiliriz. klediğiniz ayetler içerisinde indirilmemiş olanlar var, o nedenle çapraz referans kontrolü yapılamıyor. rojeyi başlattığınızda, bu kontrolü yapmanızda fayda var gibi bir metinle ya da benzeri bir metinle yani projenin ruhuna uygun bir metin yazarsın. ununla bir uyarı versek daha faydalı olabilir.
+## karşılama ekranı ✓
+Proje kartlarına 3 nokta menü eklendi. Menüde projeyi sil, son projelerden kaldır ve EPUB/PDF/HTML çıktı alma seçenekleri var.
+
+## hızlı döküman oluşturma ✓
+QuickDocWizard ile proje oluşturmadan hızlı döküman çıktısı alınabiliyor. Ayet seçimi, tefsir seçimi, çapraz referans kontrolü, indirme ve format/gruplama/kayıt yeri seçimi adımlarından oluşuyor.
+
+## referans kontrolü ✓
+Proje oluşturma sihirbazında tefsir seçim adımında çapraz referans kontrolü yapılabiliyor. Toggle butonla ayet ekle/kaldır ve referanstan eklenen ayetler sadece ilgili tefsirde görünüyor (ignore mekanizması).

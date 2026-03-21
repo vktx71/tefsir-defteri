@@ -125,7 +125,18 @@
 ## ASAMA 18.5: UI Metin Iyilestirmesi
 - [>] src/i18n/tr.py - "yoksay" ifadelerini "listeleme" olarak degistir
 
-## ASAMA 19: Final
+## ASAMA 19: Kullanici Talebi - to-do Gorevleri
+- [>] Karsilama ekrani proje kartlarina 3 nokta menu eklenmesi
+- [>] Proje silme, son projelerden kaldirma, hizli cikti alma
+- [>] Proje olusturma sihibazinda capraz referans kontrolu
+- [>] Toggle buton davranisi (Ayeti Ekle / Ayeti Kaldir)
+- [>] Referanstan eklenen ayetlerin sadece ilgili tefsirde gorunmesi (ignore)
+- [>] Araçlar menüsü capraz referans dialog tutarliligi
+- [>] Ayet secim ekrani UX iyilestirmeleri (aralik girisi, yardim dialogu)
+- [>] Hizli dokuman olusturma sihirbazi (QuickDocWizard)
+- [>] tests/test_crossref_ignore.py - 11 yeni test (113/113 gecti)
+
+## ASAMA 20: Final
 - [ ] Tüm testlerin geçmesi
 - [ ] epubcheck ile EPUB validasyonu
 - [ ] Kod review ve düzenleme
