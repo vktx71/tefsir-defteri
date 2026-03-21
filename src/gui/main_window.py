@@ -1284,20 +1284,43 @@ class MainWindow(QMainWindow):
                 else:
                     raise ValueError(f"Bilinmeyen format: {format_name}")
 
-                # Export manager oluştur
-                export_manager = ExportManager(temp_project, self._cache)
-                export_manager.register_exporter(exporter)
+                # Kapak yolunu belirle (ExportDialog gibi)
+                cover_path = None
+                cover_settings = temp_project.data.get("cover_settings", {})
+                project_dir = temp_project.project_dir
+                if cover_settings.get("type") == "auto":
+                    auto_cover = project_dir / "auto_cover.png"
+                    if auto_cover.exists():
+                        cover_path = auto_cover
+                elif cover_settings.get("type") == "custom":
+                    custom_path = cover_settings.get("custom_path")
+                    if custom_path:
+                        custom_file = project_dir / custom_path
+                        if custom_file.exists():
+                            cover_path = custom_file
 
-                # Export et
-                success = export_manager.export(
-                    format_name,
+                # İçerik listesini oluştur (ExportDialog gibi)
+                export_manager = ExportManager(temp_project, self._cache)
+                content_list = export_manager.build_ordered_content(
+                    self._tefsirs_config,
+                    self._surahs_config
+                )
+
+                # Export et (direkt exporter kullan, ExportWorker gibi)
+                success = exporter.export(
+                    temp_project,
                     output_file,
-                    **temp_project.data.get("export_settings", {}).get(
-                        format_name, {}
-                    )
+                    content_list=content_list,
+                    cover_path=cover_path
                 )
 
                 if success:
+                    # Son formatı kaydet
+                    temp_project.data.setdefault(
+                        "export_settings", {}
+                    )["last_format"] = format_name
+                    temp_project.save()
+
                     # Dosya yöneticisinde aç
                     open_file_manager(output_file)
             finally:
