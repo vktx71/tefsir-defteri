@@ -265,6 +265,16 @@ CROSSREF_ADD_AYAH = "Ayeti Ekle"
 CROSSREF_AYAH_ADDED = "✓ Eklendi"
 CROSSREF_SECTION_TITLE = "Çapraz Referans Kontrolü"
 
+# Karşılama ekranı proje kartı menüsü
+PROJECT_MENU_DELETE = "Projeyi Sil"
+PROJECT_MENU_REMOVE_FROM_RECENT = "Son Projelerden Kaldır"
+PROJECT_MENU_EXPORT_EPUB = "EPUB Çıktı Al"
+PROJECT_MENU_EXPORT_PDF = "PDF Çıktı Al"
+PROJECT_MENU_EXPORT_HTML = "HTML Çıktı Al"
+PROJECT_DELETE_CONFIRM = "'{name}' projesini silmek istediğinizden emin misiniz?\n\nProje dosyaları kalıcı olarak silinecektir!"
+PROJECT_DELETED = "Proje silindi."
+PROJECT_REMOVED_FROM_RECENT = "Proje son projelerden kaldırıldı."
+
 # Font uyarıları
 FONT_WARNING_TITLE = "Eksik Font Uyarısı"
 FONT_WARNING_MSG = "Aşağıdaki fontlar sistemde bulunamadı:\n{}\nArapça metinler düzgün görüntülenemeyebilir."

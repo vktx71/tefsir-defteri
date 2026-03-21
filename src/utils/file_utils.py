@@ -99,6 +99,15 @@ def add_recent_project(name: str, path: str):
     save_recent_projects(data)
 
 
+def remove_recent_project(path: str):
+    """Son projeler listesinden kaldır."""
+    data = load_recent_projects()
+    data["projects"] = [
+        p for p in data["projects"] if p["path"] != path
+    ]
+    save_recent_projects(data)
+
+
 def open_file_manager(path: Path):
     """Dosya gezginini aç."""
     system = platform.system()

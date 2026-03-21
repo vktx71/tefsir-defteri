@@ -118,6 +118,15 @@ class MainWindow(QMainWindow):
         self._welcome_widget.recent_project_selected.connect(
             self._open_project_file
         )
+        self._welcome_widget.project_delete_requested.connect(
+            self._delete_project
+        )
+        self._welcome_widget.project_remove_from_recent_requested.connect(
+            self._remove_project_from_recent
+        )
+        self._welcome_widget.project_export_requested.connect(
+            self._export_project_quick
+        )
         self._stacked.addWidget(self._welcome_widget)
 
         # Sayfa 1: Proje çalışma alanı
@@ -1197,6 +1206,100 @@ class MainWindow(QMainWindow):
             initial_format=format_name, parent=self
         )
         dialog.exec()
+
+    def _delete_project(self, project_path: str):
+        """Projeyi sil."""
+        import shutil
+        from src.utils.file_utils import remove_recent_project
+
+        # Onay al
+        try:
+            tdp_path = Path(project_path)
+            with open(tdp_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            project_name = data.get("name", "")
+        except Exception:
+            project_name = tdp_path.stem
+
+        confirm = msgbox.question(
+            self, tr.APP_NAME,
+            tr.PROJECT_DELETE_CONFIRM.format(name=project_name)
+        )
+        if not confirm:
+            return
+
+        try:
+            # Proje dizinini sil
+            project_dir = Path(project_path).parent
+            if project_dir.exists():
+                shutil.rmtree(project_dir)
+
+            # Son projelerden kaldır
+            remove_recent_project(project_path)
+
+            # Karşılama ekranını güncelle
+            self._welcome_widget.refresh_recent_projects()
+
+            msgbox.information(self, tr.APP_NAME, tr.PROJECT_DELETED)
+        except Exception as e:
+            msgbox.error(self, tr.ERROR, str(e))
+
+    def _remove_project_from_recent(self, project_path: str):
+        """Projeyi son projelerden kaldır (dosyayı silmeden)."""
+        from src.utils.file_utils import remove_recent_project
+
+        remove_recent_project(project_path)
+        self._welcome_widget.refresh_recent_projects()
+        msgbox.information(self, tr.APP_NAME, tr.PROJECT_REMOVED_FROM_RECENT)
+
+    def _export_project_quick(self, project_path: str, format_name: str):
+        """Hızlı döküman çıktısı al (projeyi açmadan)."""
+        from PyQt6.QtWidgets import QApplication
+
+        try:
+            # Projeyi geçici olarak aç
+            temp_project = Project()
+            temp_project.open(Path(project_path))
+
+            # Export yap
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                output_path = temp_project.project_dir / "exports"
+                output_path.mkdir(exist_ok=True)
+
+                if format_name == "epub":
+                    from src.exporters.epub_exporter import EpubExporter
+                    exporter = EpubExporter()
+                elif format_name == "pdf":
+                    from src.exporters.pdf_exporter import PdfExporter
+                    exporter = PdfExporter()
+                elif format_name == "html":
+                    from src.exporters.html_exporter import HtmlExporter
+                    exporter = HtmlExporter()
+                else:
+                    raise ValueError(f"Bilinmeyen format: {format_name}")
+
+                # Export manager oluştur
+                export_manager = ExportManager(temp_project, self._cache)
+                export_manager.register_exporter(exporter)
+
+                # Export et
+                output_file = export_manager.export(
+                    format_name,
+                    output_path,
+                    **temp_project.data.get("export_settings", {}).get(
+                        format_name, {}
+                    )
+                )
+
+                # Dosya yöneticisinde aç
+                open_file_manager(output_file)
+            finally:
+                QApplication.restoreOverrideCursor()
+
+        except Exception as e:
+            QApplication.restoreOverrideCursor()
+            msgbox.error(self, tr.ERROR, str(e))
 
     # --- Pencere olaylari ---
 

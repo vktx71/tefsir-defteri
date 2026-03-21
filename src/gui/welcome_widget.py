@@ -7,9 +7,9 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, pyqtSignal, QSize
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QScrollArea, QFrame
+    QPushButton, QScrollArea, QFrame, QMenu
 )
-from PyQt6.QtGui import QPixmap, QFont
+from PyQt6.QtGui import QPixmap, QFont, QAction
 
 from src.i18n import tr
 from src.utils.file_utils import (
@@ -52,11 +52,15 @@ class ProjectCard(QFrame):
     """Son proje karti."""
 
     clicked = pyqtSignal(str)
+    delete_requested = pyqtSignal(str)
+    remove_from_recent_requested = pyqtSignal(str)
+    export_requested = pyqtSignal(str, str)  # path, format
 
     def __init__(self, project_info: dict, theme: str = "dark",
                  parent=None):
         super().__init__(parent)
         self._path = project_info["path"]
+        self._name = project_info["name"]
         self._theme = theme
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -99,6 +103,14 @@ class ProjectCard(QFrame):
 
         info_layout.addStretch()
         layout.addLayout(info_layout, 1)
+
+        # 3 nokta menü butonu
+        self._menu_btn = QPushButton("⋮")
+        self._menu_btn.setObjectName("menu_btn")
+        self._menu_btn.setFixedSize(32, 32)
+        self._menu_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._menu_btn.clicked.connect(self._show_menu)
+        layout.addWidget(self._menu_btn, alignment=Qt.AlignmentFlag.AlignTop)
 
         self._apply_style()
 
@@ -168,6 +180,17 @@ class ProjectCard(QFrame):
                 color: {c["muted"]};
                 font-size: 12px;
             }}
+            QPushButton#menu_btn {{
+                background: transparent;
+                border: none;
+                color: {c["text"]};
+                font-size: 20px;
+                font-weight: bold;
+                border-radius: 4px;
+            }}
+            QPushButton#menu_btn:hover {{
+                background-color: {c["card_hover_border"]};
+            }}
         """)
 
     def set_theme(self, theme: str):
@@ -175,8 +198,57 @@ class ProjectCard(QFrame):
         self._theme = theme
         self._apply_style()
 
+    def _show_menu(self):
+        """3 nokta menüyü göster."""
+        menu = QMenu(self)
+
+        # Projeyi sil
+        delete_action = QAction(tr.PROJECT_MENU_DELETE, self)
+        delete_action.triggered.connect(
+            lambda: self.delete_requested.emit(self._path)
+        )
+        menu.addAction(delete_action)
+
+        # Son projelerden kaldır
+        remove_action = QAction(tr.PROJECT_MENU_REMOVE_FROM_RECENT, self)
+        remove_action.triggered.connect(
+            lambda: self.remove_from_recent_requested.emit(self._path)
+        )
+        menu.addAction(remove_action)
+
+        menu.addSeparator()
+
+        # EPUB çıktı
+        epub_action = QAction(tr.PROJECT_MENU_EXPORT_EPUB, self)
+        epub_action.triggered.connect(
+            lambda: self.export_requested.emit(self._path, "epub")
+        )
+        menu.addAction(epub_action)
+
+        # PDF çıktı
+        pdf_action = QAction(tr.PROJECT_MENU_EXPORT_PDF, self)
+        pdf_action.triggered.connect(
+            lambda: self.export_requested.emit(self._path, "pdf")
+        )
+        menu.addAction(pdf_action)
+
+        # HTML çıktı
+        html_action = QAction(tr.PROJECT_MENU_EXPORT_HTML, self)
+        html_action.triggered.connect(
+            lambda: self.export_requested.emit(self._path, "html")
+        )
+        menu.addAction(html_action)
+
+        # Menüyü buton altında göster
+        menu.exec(self._menu_btn.mapToGlobal(
+            self._menu_btn.rect().bottomLeft()
+        ))
+
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
+            # Menü butonuna tıklanmışsa kartta açma yapma
+            if self._menu_btn.geometry().contains(event.pos()):
+                return
             self.clicked.emit(self._path)
         super().mousePressEvent(event)
 
@@ -187,6 +259,9 @@ class WelcomeWidget(QWidget):
     new_project_requested = pyqtSignal()
     open_project_requested = pyqtSignal()
     recent_project_selected = pyqtSignal(str)
+    project_delete_requested = pyqtSignal(str)
+    project_remove_from_recent_requested = pyqtSignal(str)
+    project_export_requested = pyqtSignal(str, str)  # path, format
 
     def __init__(self, theme: str = "dark", parent=None):
         super().__init__(parent)
@@ -308,6 +383,11 @@ class WelcomeWidget(QWidget):
         for proj in projects:
             card = ProjectCard(proj, self._theme)
             card.clicked.connect(self.recent_project_selected.emit)
+            card.delete_requested.connect(self.project_delete_requested.emit)
+            card.remove_from_recent_requested.connect(
+                self.project_remove_from_recent_requested.emit
+            )
+            card.export_requested.connect(self.project_export_requested.emit)
             self._scroll_layout.addWidget(card)
             self._cards.append(card)
 
