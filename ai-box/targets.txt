@@ -154,7 +154,7 @@
 - [>] Cache dizini değiştiğinde kullanıcıya sorma mekanizması
 - [>] Ayet/tefsir ekleme mekanizmasının arka plan indirme sistemine uyarlanması
 - [>] Aktif indirme sırasında yeni öğeleri kuyruğa ekleme yeteneği
-- [ ] QuickDocWizard degismediginin dogrulanmasi
+- [>] QuickDocWizard degismediginin dogrulanmasi
 
 ## ASAMA 21: Final
 - [ ] Tüm testlerin geçmesi
