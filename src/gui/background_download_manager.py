@@ -75,6 +75,16 @@ class BackgroundDownloadWorker(QThread):
             })
             return
 
+        # Eğer indirilecek bir şey yoksa, hemen bitir
+        if not uncached:
+            self.status_changed.emit("all_cached")  # Yeni durum
+            self.finished.emit({
+                "cached": self.cached,
+                "downloaded": 0,
+                "errors": 0
+            })
+            return
+
         # Faz 2: İndirme
         self.status_changed.emit("downloading")
         with self.lock:

@@ -74,6 +74,9 @@ class DownloadStatusWidget(QWidget):
             # 3 saniye sonra gizle
             from PyQt6.QtCore import QTimer
             QTimer.singleShot(3000, self.hide)
+        elif status == "all_cached":
+            # Tüm ayetler zaten cache'de, widget'ı hemen gizle
+            self.hide()
         elif status == "error":
             self._label.setText("İndirme hatası ⚠️")
         elif status == "cancelled":
