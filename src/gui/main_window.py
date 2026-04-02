@@ -1184,7 +1184,7 @@ class MainWindow(QMainWindow):
                            new_tab=True)
 
     def _download_missing_content(self, ayahs: list, tafsirs: list):
-        """Eksik icerikler icin indirme dialogu ac."""
+        """Eksik icerikler icin arka plan indirme baslat."""
         items = self._download_manager.prepare_download_list(
             ayahs, tafsirs, self._tefsirs_config
         )
@@ -1192,18 +1192,15 @@ class MainWindow(QMainWindow):
         if not items:
             return
 
-        # Sadece onbellekte olmayanları filtrele
-        missing = []
-        for item in items:
-            if not self._cache.is_cached(
-                item["source_id"], item["surah"],
-                item["tefsir_id"], item["ayah"]
-            ):
-                missing.append(item)
-
-        if missing:
-            dialog = DownloadDialog(self._download_manager, missing, self)
-            dialog.exec()
+        # Eger aktif bir indirme varsa, kuyruga ekle
+        if self._bg_download_manager.is_active():
+            self._bg_download_manager.add_to_queue(items)
+            # Status bar widget'i goster
+            self._download_status_widget.setVisible(True)
+        else:
+            # Yeni indirme baslat
+            self._download_status_widget.setVisible(True)
+            self._bg_download_manager.start_download(items)
 
     def _remove_ayah(self, surah: int, ayah: int):
         """Ayeti projeden cikar."""

@@ -23,6 +23,8 @@ class BackgroundDownloadWorker(QThread):
         self._items = items
         self._cancelled = False
         self._paused = False
+        self._uncached = []  # İndirilecek öğeler listesi
+        self._scanning_done = False  # Tarama tamamlandı mı
 
         # Paylaşılan durum
         self.lock = threading.Lock()
@@ -40,7 +42,6 @@ class BackgroundDownloadWorker(QThread):
 
         # Faz 1: Önbellek tarama
         self.status_changed.emit("scanning")
-        uncached = []
 
         for item in items:
             if self._cancelled:
@@ -60,11 +61,14 @@ class BackgroundDownloadWorker(QThread):
                 if is_cached:
                     self.cached += 1
                 else:
-                    uncached.append(item)
+                    self._uncached.append(item)
 
             self.progress_updated.emit(
-                self.cached, self.downloaded, len(uncached)
+                self.cached, self.downloaded, len(self._uncached)
             )
+
+        with self.lock:
+            self._scanning_done = True
 
         if self._cancelled:
             self.status_changed.emit("cancelled")
@@ -76,8 +80,8 @@ class BackgroundDownloadWorker(QThread):
             return
 
         # Eğer indirilecek bir şey yoksa, hemen bitir
-        if not uncached:
-            self.status_changed.emit("all_cached")  # Yeni durum
+        if not self._uncached:
+            self.status_changed.emit("all_cached")
             self.finished.emit({
                 "cached": self.cached,
                 "downloaded": 0,
@@ -88,9 +92,11 @@ class BackgroundDownloadWorker(QThread):
         # Faz 2: İndirme
         self.status_changed.emit("downloading")
         with self.lock:
-            self.remaining = len(uncached)
+            self.remaining = len(self._uncached)
 
-        for i, item in enumerate(uncached):
+        # Index tabanlı iterasyon (dinamik liste büyümesi için)
+        i = 0
+        while i < len(self._uncached):
             if self._cancelled:
                 break
 
@@ -98,6 +104,7 @@ class BackgroundDownloadWorker(QThread):
             while self._paused and not self._cancelled:
                 time.sleep(0.1)
 
+            item = self._uncached[i]
             content = manager.download_ayah(
                 item["source_id"], item["tefsir_id"],
                 item["surah"], item["ayah"]
@@ -116,7 +123,7 @@ class BackgroundDownloadWorker(QThread):
                         self.item_downloaded.emit(log_msg)
                 else:
                     self.errors += 1
-                self.remaining = len(uncached) - (i + 1)
+                self.remaining = len(self._uncached) - (i + 1)
 
             self.progress_updated.emit(
                 self.cached, self.downloaded, self.remaining
@@ -124,7 +131,7 @@ class BackgroundDownloadWorker(QThread):
 
             # Rate limiting
             if (content is not None
-                    and i < len(uncached) - 1
+                    and i < len(self._uncached) - 1
                     and not self._cancelled):
                 delay = random.uniform(*manager.delay_range)
                 elapsed = 0.0
@@ -132,6 +139,8 @@ class BackgroundDownloadWorker(QThread):
                     step = min(0.25, delay - elapsed)
                     time.sleep(step)
                     elapsed += step
+
+            i += 1
 
         if self._cancelled:
             self.status_changed.emit("cancelled")
@@ -155,6 +164,34 @@ class BackgroundDownloadWorker(QThread):
     def resume(self):
         """İndirmeyi devam ettir."""
         self._paused = False
+
+    def add_items(self, new_items: list):
+        """Çalışan indirmeye yeni öğeler ekle.
+
+        Args:
+            new_items: Eklenecek yeni öğeler listesi
+        """
+        with self.lock:
+            for item in new_items:
+                # Cache kontrolü
+                is_cached = self._manager.cache.is_cached(
+                    item["source_id"], item["surah"],
+                    item["tefsir_id"], item["ayah"]
+                )
+
+                if is_cached:
+                    self.cached += 1
+                else:
+                    # Uncached listesine ekle
+                    self._uncached.append(item)
+                    if self._scanning_done:
+                        # Tarama tamamlandıysa remaining'i artır
+                        self.remaining += 1
+
+        # Progress güncelle
+        self.progress_updated.emit(
+            self.cached, self.downloaded, self.remaining
+        )
 
 
 class BackgroundDownloadManager(QObject):
@@ -260,3 +297,12 @@ class BackgroundDownloadManager(QObject):
     def has_queued_export(self) -> bool:
         """Kuyrukta export var mı?"""
         return self._queued_export is not None
+
+    def add_to_queue(self, items: list):
+        """Çalışan indirmeye yeni öğeler ekle.
+
+        Args:
+            items: Eklenecek öğeler listesi
+        """
+        if self._worker and self._worker.isRunning():
+            self._worker.add_items(items)
