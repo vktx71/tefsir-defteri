@@ -144,8 +144,8 @@
 - [>] src/gui/main_window.py - Status bar widget eklenmesi
 - [>] src/gui/main_window.py - Ilk acilis tooltip mekanizmasi
 - [>] src/gui/export_dialog.py - Export kuyruga alma (queue) mekanizmasi
-- [ ] src/gui/download_dialog.py - Modeless yapabilmek icin duzenleme
-- [ ] src/gui/download_dialog.py - X'e tiklarsa gizlenme (indirme devam etsin)
+- [>] src/gui/background_download_detail_dialog.py - Yeni detay dialogu (modeless)
+- [>] X'e tiklarsa gizlenme (indirme devam etsin)
 - [>] src/i18n/tr.py - Yeni stringler eklenmesi
 - [ ] Proje olusturma testi
 - [ ] Proje acilisi testi

@@ -35,6 +35,9 @@ from src.gui.tafsir_manager_dialog import TafsirManagerDialog
 from src.gui.ayah_manager_dialog import AyahManagerDialog
 from src.gui.background_download_manager import BackgroundDownloadManager
 from src.gui.download_status_widget import DownloadStatusWidget
+from src.gui.background_download_detail_dialog import (
+    BackgroundDownloadDetailDialog
+)
 from src.utils.file_utils import (
     load_json, load_settings, save_settings,
     load_recent_projects, add_recent_project,
@@ -1573,39 +1576,15 @@ class MainWindow(QMainWindow):
             self._download_detail_dialog.activateWindow()
             return
 
-        # Modeless dialog oluştur
-        from PyQt6.QtCore import Qt as QtCore_Qt
-        self._download_detail_dialog = DownloadDialog(
-            self._download_manager,
-            [],  # Items zaten worker'da
-            self
+        # Yeni detay dialogu oluştur
+        self._download_detail_dialog = BackgroundDownloadDetailDialog(
+            self._bg_download_manager, self
         )
 
-        # Modeless yap
-        self._download_detail_dialog.setWindowModality(
-            QtCore_Qt.WindowModality.NonModal
+        # Dialog kapatılınca referansı temizle
+        self._download_detail_dialog.finished.connect(
+            lambda: setattr(self, '_download_detail_dialog', None)
         )
-
-        # Worker'ı paylaş
-        if self._bg_download_manager._worker:
-            self._download_detail_dialog._worker = (
-                self._bg_download_manager._worker
-            )
-            self._download_detail_dialog._worker.finished.connect(
-                self._download_detail_dialog._on_finished
-            )
-            # Polling başlat
-            self._download_detail_dialog._timer.start(100)
-
-        # Kapatma olayını override et (gizlensin, iptal etmesin)
-        original_close = self._download_detail_dialog.closeEvent
-
-        def custom_close(event):
-            self._download_detail_dialog.hide()
-            self._download_detail_dialog = None
-            event.accept()
-
-        self._download_detail_dialog.closeEvent = custom_close
 
         self._download_detail_dialog.show()
 

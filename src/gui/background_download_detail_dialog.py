@@ -1,0 +1,113 @@
+"""Arka plan indirme detay dialogu."""
+
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
+    QProgressBar, QListWidget, QPushButton
+)
+
+from src.i18n import tr
+
+
+class BackgroundDownloadDetailDialog(QDialog):
+    """Arka plan indirme durumunu gösteren modeless dialog."""
+
+    def __init__(self, bg_download_manager, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr.DOWNLOAD_TITLE)
+        self.setMinimumSize(500, 400)
+
+        # Modeless yap
+        self.setWindowModality(Qt.WindowModality.NonModal)
+
+        self._bg_manager = bg_download_manager
+
+        self._setup_ui()
+
+        # Polling timer
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._update_progress)
+        self._timer.start(100)  # 100ms
+
+        # İlk güncelleme
+        self._update_progress()
+
+    def _setup_ui(self):
+        """UI bileşenlerini oluştur."""
+        layout = QVBoxLayout(self)
+
+        # Durum etiketi
+        self.status_label = QLabel("")
+        layout.addWidget(self.status_label)
+
+        # Bilgi etiketi
+        self.info_label = QLabel("")
+        layout.addWidget(self.info_label)
+
+        # Progress bar
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setMinimum(0)
+        layout.addWidget(self.progress_bar)
+
+        # Log listesi
+        self.log_list = QListWidget()
+        layout.addWidget(self.log_list)
+
+        # Bağlantı: item_downloaded sinyali
+        self._bg_manager.item_downloaded.connect(self._on_item_downloaded)
+
+        # Butonlar
+        btn_layout = QHBoxLayout()
+        btn_layout.addStretch()
+
+        self.close_btn = QPushButton(tr.BTN_CLOSE)
+        self.close_btn.clicked.connect(self.close)
+        btn_layout.addWidget(self.close_btn)
+
+        layout.addLayout(btn_layout)
+
+    def _update_progress(self):
+        """İlerlemeyi güncelle."""
+        if not self._bg_manager.is_active():
+            # İndirme bitti, dialog'u kapat
+            if self._bg_manager.get_status() == "completed":
+                self.close()
+            return
+
+        progress = self._bg_manager.get_progress()
+        cached = progress.get("cached", 0)
+        downloaded = progress.get("downloaded", 0)
+        remaining = progress.get("remaining", 0)
+
+        total = cached + downloaded + remaining
+        completed = cached + downloaded
+
+        if total > 0:
+            self.progress_bar.setMaximum(total)
+            self.progress_bar.setValue(completed)
+
+        # Durum
+        status = self._bg_manager.get_status()
+        if status == "scanning":
+            self.status_label.setText(tr.DOWNLOAD_SCAN_PHASE)
+        elif status == "downloading":
+            self.status_label.setText(tr.DOWNLOAD_DL_PHASE)
+
+        # Bilgi
+        self.info_label.setText(
+            f"{tr.DOWNLOAD_CACHED.format(cached)} / "
+            f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
+            f"{tr.DOWNLOAD_REMAINING.format(remaining)}"
+        )
+
+    def _on_item_downloaded(self, log_msg: str):
+        """İndirilen öğeyi logla."""
+        self.log_list.addItem(f"✓ {log_msg}")
+        self.log_list.scrollToBottom()
+
+    def closeEvent(self, event):
+        """Dialog kapatılırken timer'ı durdur."""
+        self._timer.stop()
+
+        # İndirmeyi iptal etme, sadece dialog'u kapat
+        event.accept()
