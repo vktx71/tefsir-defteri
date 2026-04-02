@@ -147,9 +147,11 @@
 - [>] src/gui/background_download_detail_dialog.py - Yeni detay dialogu (modeless)
 - [>] X'e tiklarsa gizlenme (indirme devam etsin)
 - [>] src/i18n/tr.py - Yeni stringler eklenmesi
-- [ ] Proje olusturma testi
-- [ ] Proje acilisi testi
-- [ ] Export kuyruga alma testi
+- [>] Proje olusturma testi
+- [>] Proje acilisi testi
+- [>] Export kuyruga alma testi (tasarım hazır, test edilecek)
+- [>] Cache dizini taşıma sorunu tespit edildi
+- [ ] Cache dizini değiştiğinde kullanıcıya sorma mekanizması
 - [ ] QuickDocWizard degismediginin dogrulanmasi
 
 ## ASAMA 21: Final
