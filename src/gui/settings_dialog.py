@@ -12,6 +12,8 @@ from PyQt6.QtWidgets import (
 
 from src.i18n import tr
 from src.gui import msgbox
+from src.gui.cache_move_dialog import CacheMoveDialog
+from src.gui.cache_move_progress_dialog import CacheMoveProgressDialog
 from src.utils.file_utils import load_settings, save_settings
 
 
@@ -177,22 +179,58 @@ class SettingsDialog(QDialog):
         old_cache_dir = self._settings.get("cache_dir", "")
         new_cache_dir = self.cache_edit.text()
 
-        # Onbellek dizini degistiyse dosyalari tasi
+        # Onbellek dizini degistiyse kullaniciya sor
         if old_cache_dir and new_cache_dir and old_cache_dir != new_cache_dir:
             old_sources = Path(old_cache_dir) / "sources"
-            new_path = Path(new_cache_dir)
             if old_sources.exists():
-                try:
-                    new_path.mkdir(parents=True, exist_ok=True)
-                    new_sources = new_path / "sources"
-                    if new_sources.exists():
-                        shutil.rmtree(new_sources)
-                    shutil.move(str(old_sources), str(new_sources))
-                except Exception as e:
-                    msgbox.warning(
-                        self, tr.CACHE_CHECK_TITLE,
-                        tr.CACHE_MOVE_ERROR.format(str(e))
-                    )
+                # Kullaniciya ne yapmak istedigini sor
+                move_dialog = CacheMoveDialog(self)
+                if move_dialog.exec() == QDialog.DialogCode.Accepted:
+                    option = move_dialog.get_selected_option()
+
+                    if option == CacheMoveDialog.MOVE:
+                        # Tasi
+                        new_path = Path(new_cache_dir)
+                        new_sources = new_path / "sources"
+
+                        progress_dialog = CacheMoveProgressDialog(
+                            old_sources, new_sources, self
+                        )
+                        progress_dialog.start_move()
+                        progress_dialog.exec()
+
+                        success, error_msg = progress_dialog.get_result()
+                        if success:
+                            msgbox.information(
+                                self, tr.CACHE_CHECK_TITLE,
+                                tr.CACHE_MOVE_SUCCESS
+                            )
+                        else:
+                            msgbox.warning(
+                                self, tr.CACHE_CHECK_TITLE,
+                                tr.CACHE_MOVE_ERROR.format(error_msg)
+                            )
+                            return  # Hata olduysa dialog'u kapatma
+
+                    elif option == CacheMoveDialog.DELETE:
+                        # Eski cache'i sil
+                        try:
+                            shutil.rmtree(old_sources)
+                            msgbox.information(
+                                self, tr.CACHE_CHECK_TITLE,
+                                tr.CACHE_DELETE_SUCCESS
+                            )
+                        except Exception as e:
+                            msgbox.warning(
+                                self, tr.CACHE_CHECK_TITLE,
+                                tr.CACHE_MOVE_ERROR.format(str(e))
+                            )
+                            return
+
+                    # option == CacheMoveDialog.KEEP durumunda hiçbir şey yapma
+                else:
+                    # Kullanıcı iptal etti, dialog'u kapatma
+                    return
 
         self._settings["theme"] = self.theme_combo.currentData()
         self._settings["cache_dir"] = new_cache_dir

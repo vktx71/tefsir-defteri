@@ -231,6 +231,15 @@ CACHE_DELETE_CONFIRM = "Tüm önbellek dosyaları silinecek. Emin misiniz?"
 
 # Önbellek taşıma
 CACHE_MOVE_ERROR = "Önbellek dosyaları taşınırken hata oluştu: {}"
+CACHE_MOVE_DIALOG_TITLE = "Önbellek Dizini Değişti"
+CACHE_MOVE_DIALOG_MESSAGE = "Önbellek dizini değişti. Var olan önbellek dosyalarını ne yapmak istersiniz?"
+CACHE_MOVE_OPTION_MOVE = "Yeni dizine taşı"
+CACHE_MOVE_OPTION_DELETE = "Taşıma, eski önbelleği sil"
+CACHE_MOVE_OPTION_KEEP = "Taşıma, eski önbellek kalsın"
+CACHE_MOVE_PROGRESS_TITLE = "Önbellek Taşınıyor"
+CACHE_MOVE_PROGRESS_MESSAGE = "Önbellek dosyaları yeni dizine taşınıyor. Lütfen bekleyin..."
+CACHE_MOVE_SUCCESS = "Önbellek dosyaları başarıyla taşındı."
+CACHE_DELETE_SUCCESS = "Eski önbellek dosyaları silindi."
 
 # Topluca tefsir indirme
 BULK_DOWNLOAD_TITLE = "Tefsir İndirme"

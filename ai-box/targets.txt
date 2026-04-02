@@ -151,7 +151,7 @@
 - [>] Proje acilisi testi
 - [>] Export kuyruga alma testi (tasarım hazır, test edilecek)
 - [>] Cache dizini taşıma sorunu tespit edildi
-- [ ] Cache dizini değiştiğinde kullanıcıya sorma mekanizması
+- [>] Cache dizini değiştiğinde kullanıcıya sorma mekanizması
 - [ ] QuickDocWizard degismediginin dogrulanmasi
 
 ## ASAMA 21: Final
