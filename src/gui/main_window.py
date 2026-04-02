@@ -33,6 +33,8 @@ from src.gui.crossref_dialog import CrossRefDialog
 from src.core.crossref_detector import CrossRefDetector
 from src.gui.tafsir_manager_dialog import TafsirManagerDialog
 from src.gui.ayah_manager_dialog import AyahManagerDialog
+from src.gui.background_download_manager import BackgroundDownloadManager
+from src.gui.download_status_widget import DownloadStatusWidget
 from src.utils.file_utils import (
     load_json, load_settings, save_settings,
     load_recent_projects, add_recent_project,
@@ -74,11 +76,20 @@ class MainWindow(QMainWindow):
         self._export_manager.register_exporter(PdfExporter())
         self._export_manager.register_exporter(HtmlExporter())
 
+        # Arka plan indirme
+        self._bg_download_manager = BackgroundDownloadManager(
+            self._download_manager, self
+        )
+        self._download_status_widget = None  # Status bar'da oluşturulacak
+        self._download_detail_dialog = None  # Detaylı indirme penceresi
+        self._first_download_tooltip_shown = False  # İlk tooltip gösterildi mi
+
         # UI
         self.setWindowTitle(tr.APP_NAME)
         self._apply_geometry()
         self._setup_ui()
         self._setup_menus()
+        self._setup_status_bar()  # Status bar'ı ayarla
         self._apply_theme()
 
         # Karşılama ekranıyla başla
@@ -206,6 +217,30 @@ class MainWindow(QMainWindow):
         splitter.setSizes([250, 950])
 
         return splitter
+
+    def _setup_status_bar(self):
+        """Status bar'ı ayarla ve download status widget ekle."""
+        status_bar = self.statusBar()
+
+        # Download status widget oluştur
+        self._download_status_widget = DownloadStatusWidget(self)
+        self._download_status_widget.clicked.connect(
+            self._show_download_detail_dialog
+        )
+
+        # Status bar'a ekle (sağ tarafa)
+        status_bar.addPermanentWidget(self._download_status_widget)
+
+        # Arka plan indirme sinyallerini bağla
+        self._bg_download_manager.progress_updated.connect(
+            self._on_download_progress
+        )
+        self._bg_download_manager.status_changed.connect(
+            self._on_download_status_changed
+        )
+        self._bg_download_manager.download_completed.connect(
+            self._on_download_completed
+        )
 
     def _setup_menus(self):
         """Menü yapısı."""
@@ -543,6 +578,11 @@ class MainWindow(QMainWindow):
             )
             self.statusBar().showMessage(tr.STATUS_READY)
 
+            # Arka plan indirme başlat
+            self._start_background_download(
+                settings["ayahs"], settings["tafsirs"]
+            )
+
     def _quick_doc(self):
         """Proje oluşturmadan hızlı döküman oluştur."""
         wizard = QuickDocWizard(
@@ -708,8 +748,11 @@ class MainWindow(QMainWindow):
                 if panel.tab_count == 0:
                     panel.show_welcome(self._project.name, cover_path)
 
-            # Eksik onbellek kontrolu
-            self._check_and_download_missing()
+            # Arka plan indirme başlat
+            self._start_background_download(
+                self._project.data.get("ayahs", []),
+                self._project.data.get("tafsirs", [])
+            )
 
             self._show_project_workspace()
             self.setWindowTitle(
@@ -1309,25 +1352,6 @@ class MainWindow(QMainWindow):
             self._tefsirs_config
         )
 
-    def _check_and_download_missing(self):
-        """Eksik onbellek kontrolu yap, eksik varsa indirme teklif et."""
-        if not self._project.is_open:
-            return
-
-        items = self._get_download_items()
-        if not items:
-            return
-
-        dialog = CacheCheckDialog(items, self._cache, self)
-        dialog.exec()
-        missing = dialog.get_missing()
-
-        if missing:
-            dl_dialog = DownloadDialog(
-                self._download_manager, missing, self
-            )
-            dl_dialog.exec()
-
     def _detect_crossrefs(self):
         """Capraz referans tespit dialogunu ac."""
         if not self._project.is_open:
@@ -1501,8 +1525,111 @@ class MainWindow(QMainWindow):
 
     # --- Pencere olaylari ---
 
+    # --- Arka plan indirme metodlari ---
+
+    def _start_background_download(self, ayahs: list, tafsirs: list):
+        """Arka plan indirme baslat."""
+        items = self._download_manager.prepare_download_list(
+            ayahs, tafsirs, self._tefsirs_config
+        )
+
+        if not items:
+            return
+
+        # Widget'ı göster
+        self._download_status_widget.setVisible(True)
+
+        # İndirmeyi başlat
+        self._bg_download_manager.start_download(items)
+
+        # İlk kez ise tooltip göster
+        if not self._first_download_tooltip_shown:
+            self._show_first_download_tooltip()
+            self._first_download_tooltip_shown = True
+
+    def _on_download_progress(self, cached: int, downloaded: int,
+                              remaining: int):
+        """İndirme ilerlemesi güncelle."""
+        self._download_status_widget.update_progress(
+            cached, downloaded, remaining
+        )
+
+    def _on_download_status_changed(self, status: str):
+        """İndirme durumu değişti."""
+        self._download_status_widget.update_status(status)
+
+    def _on_download_completed(self):
+        """İndirme tamamlandı."""
+        # Detaylı dialog açıksa kapat
+        if self._download_detail_dialog:
+            self._download_detail_dialog.accept()
+            self._download_detail_dialog = None
+
+    def _show_download_detail_dialog(self):
+        """Detaylı indirme dialogunu göster."""
+        if self._download_detail_dialog:
+            # Zaten açık, öne getir
+            self._download_detail_dialog.raise_()
+            self._download_detail_dialog.activateWindow()
+            return
+
+        # Modeless dialog oluştur
+        from PyQt6.QtCore import Qt as QtCore_Qt
+        self._download_detail_dialog = DownloadDialog(
+            self._download_manager,
+            [],  # Items zaten worker'da
+            self
+        )
+
+        # Modeless yap
+        self._download_detail_dialog.setWindowModality(
+            QtCore_Qt.WindowModality.NonModal
+        )
+
+        # Worker'ı paylaş
+        if self._bg_download_manager._worker:
+            self._download_detail_dialog._worker = (
+                self._bg_download_manager._worker
+            )
+            self._download_detail_dialog._worker.finished.connect(
+                self._download_detail_dialog._on_finished
+            )
+            # Polling başlat
+            self._download_detail_dialog._timer.start(100)
+
+        # Kapatma olayını override et (gizlensin, iptal etmesin)
+        original_close = self._download_detail_dialog.closeEvent
+
+        def custom_close(event):
+            self._download_detail_dialog.hide()
+            self._download_detail_dialog = None
+            event.accept()
+
+        self._download_detail_dialog.closeEvent = custom_close
+
+        self._download_detail_dialog.show()
+
+    def _show_first_download_tooltip(self):
+        """İlk kez proje açıldığında tooltip göster."""
+        from PyQt6.QtWidgets import QToolTip
+        from PyQt6.QtCore import QTimer, QPoint
+
+        # Status bar widget'ının global pozisyonunu al
+        widget = self._download_status_widget
+        pos = widget.mapToGlobal(QPoint(0, -30))
+
+        # Tooltip göster
+        QToolTip.showText(pos, tr.BG_DOWNLOAD_FIRST_TIME_TOOLTIP)
+
+        # 5 saniye sonra gizle
+        QTimer.singleShot(5000, QToolTip.hideText)
+
     def closeEvent(self, event):
         """Pencere kapanirken ayarlari kaydet."""
+        # Arka plan indirmeyi iptal et
+        if self._bg_download_manager.is_active():
+            self._bg_download_manager.cancel()
+
         # Pencere boyutlarini kaydet
         if not self.isMaximized():
             geo = self.geometry()

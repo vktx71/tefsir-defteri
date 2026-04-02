@@ -80,6 +80,7 @@ WIZARD_NEXT = "Sonraki"
 WIZARD_PREVIOUS = "Önceki"
 WIZARD_FINISH = "Bitir"
 WIZARD_CANCEL = "İptal"
+WIZARD_START_PROJECT = "Projeyi Başlat"
 
 # Hızlı Döküman Sihirbazı
 QUICK_DOC_TITLE = "Hızlı Döküman Oluştur"
@@ -319,3 +320,21 @@ NOT: Bu işlemler sadece o an seçili olan sure için geçerlidir."""
 # Font uyarıları
 FONT_WARNING_TITLE = "Eksik Font Uyarısı"
 FONT_WARNING_MSG = "Aşağıdaki fontlar sistemde bulunamadı:\n{}\nArapça metinler düzgün görüntülenemeyebilir."
+
+# Arka plan indirme
+BG_DOWNLOAD_SCANNING = "Taranıyor... 🔍"
+BG_DOWNLOAD_DOWNLOADING = "İndiriliyor... 📥"
+BG_DOWNLOAD_COMPLETED = "İndirme tamamlandı ✅"
+BG_DOWNLOAD_ERROR = "İndirme hatası ⚠️"
+BG_DOWNLOAD_CANCELLED = "İndirme iptal edildi"
+BG_DOWNLOAD_PROGRESS = "İndiriliyor: {}/{} 📥"
+BG_DOWNLOAD_QUEUED_EXPORT = "İndirme bitince export yapılacak 📦"
+BG_DOWNLOAD_TOOLTIP = "İndirme durumunu görmek için tıklayın"
+BG_DOWNLOAD_FIRST_TIME_TOOLTIP = "💡 Ayetler arka planda indiriliyor. Detaylar için buraya tıklayın."
+
+# Export kuyruğa alma
+EXPORT_QUEUE_TITLE = "İndirme Devam Ediyor"
+EXPORT_QUEUE_MESSAGE = "Arka planda {} ayet tefsiri indiriliyor.\n\nİndirme bitince otomatik olarak döküman oluşturulsun mu?"
+EXPORT_QUEUE_YES = "İndirme Bitince Oluştur"
+EXPORT_QUEUE_NO = "İptal"
+EXPORT_QUEUED = "Export kuyruğa alındı. İndirme bitince otomatik başlayacak."

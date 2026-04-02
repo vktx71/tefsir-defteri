@@ -1016,20 +1016,16 @@ class ProjectWizard(QWizard):
         self.tafsir_page = TafsirSelectionPage(
             tefsirs_config, cache, sources_config or {}, surahs_config
         )
-        self.download_page = DownloadPage(
-            download_manager, tefsirs_config
-        )
 
         self.addPage(self.settings_page)
         self.addPage(self.ayah_page)
         self.addPage(self.tafsir_page)
-        self.addPage(self.download_page)
 
         # Wizard butonlarini Turkcelesir
         self.setButtonText(QWizard.WizardButton.NextButton, tr.WIZARD_NEXT)
         self.setButtonText(QWizard.WizardButton.BackButton, tr.WIZARD_PREVIOUS)
         self.setButtonText(QWizard.WizardButton.CancelButton, tr.WIZARD_CANCEL)
-        self.setButtonText(QWizard.WizardButton.FinishButton, tr.WIZARD_FINISH)
+        self.setButtonText(QWizard.WizardButton.FinishButton, tr.WIZARD_START_PROJECT)
 
     def get_project_settings(self) -> dict:
         """Sihirbaz ayarlarini dondur."""

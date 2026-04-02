@@ -67,3 +67,27 @@
 
 **Yapilan Degisiklikler:**
 - `src/i18n/tr.py`: Tum "yoksay" iceren UI metinleri "listeleme" olarak degistirildi
+
+## 2026-04-02 - Arka Plan Indirme Sistemi
+
+**Talep:** Proje olusturma sihirbazinda indirme asamasi kalkacak. Proje olusturulunca veya acilinca eksik ayetler arka planda indirilecek. Kullanici beklemeden projeyi hemen kullanabilecek.
+
+**Detaylar:**
+1. Proje olusturma sihirbazinda 4. adim (indirme) kaldirilacak
+2. Proje olusturulduktan/acildiktan sonra arka planda otomatik indirme baslayacak
+3. Status bar'da ilerleme gosterilecek (tiklanabilir)
+4. Detayli indirme penceresi modeless olacak (X'e tiklarsa gizlenir, indirme devam eder)
+5. Export sirasinda indirme devam ediyorsa, export kuyruga alinacak ve indirme bitince otomatik baslatilacak
+6. Ilk kez proje acildiginda kucuk tooltip gosterilecek
+7. Hizli dokuman olusturma degismeyecek (indirme adimi kalacak)
+
+**Durum:** Devam ediyor
+
+**Yapilacak Degisiklikler:**
+- Yeni dosya: `src/gui/background_download_manager.py` - Arka plan indirme yoneticisi
+- Yeni dosya: `src/gui/download_status_widget.py` - Status bar widget (tiklanabilir)
+- `src/gui/project_wizard.py`: DownloadPage sinifi kaldirilacak, 3 adima inecek
+- `src/gui/main_window.py`: Arka plan indirme entegrasyonu, status bar widget
+- `src/gui/export_dialog.py`: Export kuyruga alma mekanizmasi
+- `src/gui/download_dialog.py`: Modeless yapabilmek icin duzenleme
+- `src/i18n/tr.py`: Yeni stringler

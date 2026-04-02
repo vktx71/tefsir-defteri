@@ -126,6 +126,41 @@ class ExportDialog(QDialog):
 
     def _do_export(self):
         """Disa aktarma islemini baslat."""
+        # Arka plan indirme kontrolü
+        main_win = self.parent()
+        if main_win and hasattr(main_win, '_bg_download_manager'):
+            bg_dl = main_win._bg_download_manager
+            if bg_dl.is_active():
+                # İndirme devam ediyor - kuyruğa al
+                progress = bg_dl.get_progress()
+                remaining = progress.get("remaining", 0)
+
+                # Kullanıcıya sor
+                reply = msgbox.question(
+                    self,
+                    tr.EXPORT_QUEUE_TITLE,
+                    tr.EXPORT_QUEUE_MESSAGE.format(remaining)
+                )
+
+                if not reply:
+                    return  # İptal
+
+                # Export'u kuyruğa al
+                bg_dl.queue_export(self._start_export)
+
+                # Status widget'ına bildir
+                if hasattr(main_win, '_download_status_widget'):
+                    main_win._download_status_widget.show_queued_export()
+
+                # Dialog'u kapat
+                self.accept()
+                return
+
+        # İndirme yok veya tamamlandı, normal export
+        self._start_export()
+
+    def _start_export(self):
+        """Export işlemini başlat (gerçek export kodu)."""
         # Eksik onbellek kontrolu
         if not self._check_missing_before_export():
             return
