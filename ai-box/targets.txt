@@ -156,6 +156,12 @@
 - [>] Aktif indirme sırasında yeni öğeleri kuyruğa ekleme yeteneği
 - [>] QuickDocWizard degismediginin dogrulanmasi
 
+## ASAMA 22: Toolbar ve Tam Ekran Okuma Modu
+- [>] src/gui/main_window.py - QToolBar eklenmesi (E-Kitap, PDF, HTML, Tam Ekran butonları)
+- [>] src/gui/main_window.py - Tam ekran modu: ağaç paneli ve status bar gizlenir
+- [>] src/gui/main_window.py - Görünüm menüsüne Tam Ekran aksiyonu (F11, toggle)
+- [>] src/i18n/tr.py - Toolbar ve tam ekran modu dizeleri
+
 ## ASAMA 21: Final
 - [ ] Tüm testlerin geçmesi
 - [ ] epubcheck ile EPUB validasyonu
