@@ -47,6 +47,7 @@ TOOLBAR_EXPORT_PDF = "PDF Oluştur"
 TOOLBAR_EXPORT_HTML = "HTML Dışa Aktar"
 TOOLBAR_READER_FULLSCREEN = "Tam Ekran"
 TOOLBAR_EXIT_READER_FULLSCREEN = "Normal Mod"
+TOAST_FULLSCREEN_HINT = "Tam ekran modu   |   ESC ile çıkabilirsiniz"
 
 # Menü - Araçlar
 MENU_TOOLS = "A&raçlar"

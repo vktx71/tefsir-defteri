@@ -3,12 +3,12 @@
 import json
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtCore import Qt, QSize, QTimer, QPoint
 from PyQt6.QtWidgets import (
     QMainWindow, QSplitter, QMenuBar, QMenu,
-    QStatusBar, QFileDialog, QMessageBox, QStackedWidget, QToolBar
+    QStatusBar, QFileDialog, QMessageBox, QStackedWidget, QToolBar, QLabel
 )
-from PyQt6.QtGui import QAction, QKeySequence, QActionGroup
+from PyQt6.QtGui import QAction, QKeySequence, QActionGroup, QShortcut
 
 from src.i18n import tr
 from src.core.project import Project
@@ -439,9 +439,12 @@ class MainWindow(QMainWindow):
             self._reader_fullscreen = False
             self._tree_panel.setVisible(True)
             self.statusBar().setVisible(True)
-            self._tb_fullscreen_action.setText(tr.TOOLBAR_READER_FULLSCREEN)
             self._fullscreen_action.setChecked(False)
             self._fullscreen_action.setText(tr.MENU_READER_FULLSCREEN)
+            if hasattr(self, "_esc_shortcut"):
+                self._esc_shortcut.setEnabled(False)
+            if hasattr(self, "_toast_label"):
+                self._toast_label.hide()
 
         self._save_action.setVisible(False)
         self._project_settings_action.setVisible(False)
@@ -497,21 +500,70 @@ class MainWindow(QMainWindow):
         self._reader_fullscreen = not self._reader_fullscreen
 
         if self._reader_fullscreen:
-            # Tam ekran moduna gir: ağaç paneli ve status bar gizle
+            # Tam ekran moduna gir
             self._tree_panel.setVisible(False)
             self.statusBar().setVisible(False)
-            self._tb_fullscreen_action.setText(
-                tr.TOOLBAR_EXIT_READER_FULLSCREEN
-            )
+            self._toolbar.setVisible(False)
             self._fullscreen_action.setChecked(True)
             self._fullscreen_action.setText(tr.MENU_EXIT_READER_FULLSCREEN)
+            # ESC ile çıkış kısayolu
+            if not hasattr(self, "_esc_shortcut"):
+                self._esc_shortcut = QShortcut(
+                    QKeySequence("Escape"), self
+                )
+                self._esc_shortcut.activated.connect(
+                    self._exit_reader_fullscreen
+                )
+            self._esc_shortcut.setEnabled(True)
+            # Toast bildirimi göster
+            self._show_fullscreen_toast()
         else:
             # Normal moda dön
             self._tree_panel.setVisible(True)
             self.statusBar().setVisible(True)
-            self._tb_fullscreen_action.setText(tr.TOOLBAR_READER_FULLSCREEN)
+            self._toolbar.setVisible(True)
             self._fullscreen_action.setChecked(False)
             self._fullscreen_action.setText(tr.MENU_READER_FULLSCREEN)
+            if hasattr(self, "_esc_shortcut"):
+                self._esc_shortcut.setEnabled(False)
+
+    def _exit_reader_fullscreen(self):
+        """Tam ekran modundan çık (ESC ile)."""
+        if self._reader_fullscreen:
+            self._toggle_reader_fullscreen()
+
+    def _show_fullscreen_toast(self):
+        """Tam ekran moduna girildiğinde bildirim göster."""
+        if not hasattr(self, "_toast_label"):
+            self._toast_label = QLabel(self)
+            self._toast_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self._toast_label.setAttribute(
+                Qt.WidgetAttribute.WA_TransparentForMouseEvents
+            )
+            self._toast_label.setStyleSheet(
+                "background-color: rgba(0,0,0,180);"
+                "color: white;"
+                "border-radius: 8px;"
+                "padding: 10px 20px;"
+                "font-size: 14px;"
+            )
+            self._toast_timer = QTimer(self)
+            self._toast_timer.setSingleShot(True)
+            self._toast_timer.timeout.connect(self._toast_label.hide)
+
+        self._toast_label.setText(tr.TOAST_FULLSCREEN_HINT)
+        self._toast_label.adjustSize()
+
+        # Pencerenin ortasına, alt kısmına yerleştir
+        w = self._toast_label.width()
+        h = self._toast_label.height()
+        pw = self.width()
+        ph = self.height()
+        self._toast_label.move((pw - w) // 2, ph - h - 60)
+        self._toast_label.raise_()
+        self._toast_label.show()
+
+        self._toast_timer.start(3000)
 
     def _apply_theme(self):
         """Temayi uygula."""
