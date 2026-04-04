@@ -115,5 +115,438 @@
     "author": "Elmalili Muhammed Hamdi Yazir",
     "language": "tr",
     "complete": true
+  },
+
+  "002-001": {
+    "id": "002-001",
+    "source_id": "002",
+    "source_tefsir_id": "001",
+    "name": "Beydavi Tefsiri (islamilimleri.com)",
+    "author": "Kadi Beydavi",
+    "language": "tr",
+    "complete": true
+  },
+  "002-002": {
+    "id": "002-002",
+    "source_id": "002",
+    "source_tefsir_id": "002",
+    "name": "Celaleyn Tefsiri (islamilimleri.com)",
+    "author": "Celaleddin el-Mahalli, Celaleddin es-Suyuti",
+    "language": "tr",
+    "complete": true
+  },
+  "002-003": {
+    "id": "002-003",
+    "source_id": "002",
+    "source_tefsir_id": "003",
+    "name": "Ebussuud Tefsiri (islamilimleri.com)",
+    "author": "Ebussuud Efendi",
+    "language": "tr",
+    "complete": true
+  },
+  "002-004": {
+    "id": "002-004",
+    "source_id": "002",
+    "source_tefsir_id": "004",
+    "name": "Ed-Durru'l-Mensur (islamilimleri.com)",
+    "author": "Imam Suyuti",
+    "language": "tr",
+    "complete": true
+  },
+  "002-005": {
+    "id": "002-005",
+    "source_id": "002",
+    "source_tefsir_id": "005",
+    "name": "Zadu'l-Mesir (islamilimleri.com)",
+    "author": "Ibnu'l-Cevzi",
+    "language": "tr",
+    "complete": true
+  },
+  "002-006": {
+    "id": "002-006",
+    "source_id": "002",
+    "source_tefsir_id": "006",
+    "name": "Fahreddin Razi Tefsiri (islamilimleri.com)",
+    "author": "Fahreddin er-Razi",
+    "language": "tr",
+    "complete": true
+  },
+  "002-007": {
+    "id": "002-007",
+    "source_id": "002",
+    "source_tefsir_id": "007",
+    "name": "Kurtubi Tefsiri (islamilimleri.com)",
+    "author": "Imam Kurtubi",
+    "language": "tr",
+    "complete": true
+  },
+  "002-008": {
+    "id": "002-008",
+    "source_id": "002",
+    "source_tefsir_id": "008",
+    "name": "Medarik / Nesefi Tefsiri (islamilimleri.com)",
+    "author": "Nesefi",
+    "language": "tr",
+    "complete": true
+  },
+  "002-009": {
+    "id": "002-009",
+    "source_id": "002",
+    "source_tefsir_id": "009",
+    "name": "Ruhu'l-Beyan Tefsiri (islamilimleri.com)",
+    "author": "Ismail Hakki Bursevi",
+    "language": "tr",
+    "complete": true
+  },
+  "002-010": {
+    "id": "002-010",
+    "source_id": "002",
+    "source_tefsir_id": "010",
+    "name": "Semerkandi Tefsiri (islamilimleri.com)",
+    "author": "Ebu'l-Leys es-Semerkandi",
+    "language": "tr",
+    "complete": true
+  },
+  "002-011": {
+    "id": "002-011",
+    "source_id": "002",
+    "source_tefsir_id": "011",
+    "name": "Taberi Tefsiri (islamilimleri.com)",
+    "author": "Imam Taberi",
+    "language": "tr",
+    "complete": true
+  },
+  "002-012": {
+    "id": "002-012",
+    "source_id": "002",
+    "source_tefsir_id": "012",
+    "name": "Elmalili Tefsiri Asil (islamilimleri.com)",
+    "author": "Elmalili Muhammed Hamdi Yazir",
+    "language": "tr",
+    "complete": true
+  },
+  "002-013": {
+    "id": "002-013",
+    "source_id": "002",
+    "source_tefsir_id": "013",
+    "name": "Elmalili Tefsiri Sadeleştirilmiş (islamilimleri.com)",
+    "author": "Elmalili Muhammed Hamdi Yazir",
+    "language": "tr",
+    "complete": true
+  },
+
+  "003-001": {
+    "id": "003-001",
+    "source_id": "003",
+    "source_tefsir_id": "001",
+    "name": "Kur'an Yolu Tefsiri (Diyanet)",
+    "author": "Diyanet Isleri Baskanligi",
+    "language": "tr",
+    "complete": true,
+    "note": "Kaynak henüz desteklenmiyor (ID tabanlı URL)."
+  },
+
+  "004-001": {
+    "id": "004-001",
+    "source_id": "004",
+    "source_tefsir_id": "001",
+    "name": "Omer Nasuhi Bilmen Tefsiri (tahavi.com)",
+    "author": "Omer Nasuhi Bilmen",
+    "language": "tr",
+    "complete": true,
+    "note": "Kaynak henüz desteklenmiyor (bölüm tabanlı URL)."
+  },
+
+  "005-001": {
+    "id": "005-001",
+    "source_id": "005",
+    "source_tefsir_id": "1",
+    "name": "Camiu'l-Beyan (Taberi)",
+    "author": "Ibn Cerir et-Taberi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-002": {
+    "id": "005-002",
+    "source_id": "005",
+    "source_tefsir_id": "4",
+    "name": "Mefatihu'l-Gayb (Fahreddin Razi)",
+    "author": "Fahreddin er-Razi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-003": {
+    "id": "005-003",
+    "source_id": "005",
+    "source_tefsir_id": "5",
+    "name": "el-Cami' li-Ahkam (Kurtubi)",
+    "author": "Imam Kurtubi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-004": {
+    "id": "005-004",
+    "source_id": "005",
+    "source_tefsir_id": "6",
+    "name": "Envaru't-Tenzil (Beydavi)",
+    "author": "Kadi Beydavi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-005": {
+    "id": "005-005",
+    "source_id": "005",
+    "source_tefsir_id": "7",
+    "name": "Tefsirul-Kur'anil-Azim (Ibn Kesir)",
+    "author": "Ibn Kesir",
+    "language": "ar",
+    "complete": true
+  },
+  "005-006": {
+    "id": "005-006",
+    "source_id": "005",
+    "source_tefsir_id": "8",
+    "name": "Celaleyn (Mahalli, Suyuti)",
+    "author": "Celaleddin el-Mahalli, Celaleddin es-Suyuti",
+    "language": "ar",
+    "complete": true
+  },
+  "005-007": {
+    "id": "005-007",
+    "source_id": "005",
+    "source_tefsir_id": "9",
+    "name": "el-Fethu'l-Kadir (Sevkani)",
+    "author": "Sevkani",
+    "language": "ar",
+    "complete": true
+  },
+  "005-008": {
+    "id": "005-008",
+    "source_id": "005",
+    "source_tefsir_id": "10",
+    "name": "Tenvirul-Mikbas (Ibn Abbas)",
+    "author": "Firuzabadi (Ibn Abbas rivayeti)",
+    "language": "ar",
+    "complete": true
+  },
+  "005-009": {
+    "id": "005-009",
+    "source_id": "005",
+    "source_tefsir_id": "11",
+    "name": "Bahru'l-Ulum (Semerkandi)",
+    "author": "Ebul-Leys es-Semerkandi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-010": {
+    "id": "005-010",
+    "source_id": "005",
+    "source_tefsir_id": "12",
+    "name": "en-Nuket vel-Uyun (Maverdi)",
+    "author": "Maverdi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-011": {
+    "id": "005-011",
+    "source_id": "005",
+    "source_tefsir_id": "13",
+    "name": "Mealimut-Tenzil (Begavi)",
+    "author": "Begavi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-012": {
+    "id": "005-012",
+    "source_id": "005",
+    "source_tefsir_id": "14",
+    "name": "el-Muharrerul-Veciz (Ibn Atiyye)",
+    "author": "Ibn Atiyye",
+    "language": "ar",
+    "complete": true
+  },
+  "005-013": {
+    "id": "005-013",
+    "source_id": "005",
+    "source_tefsir_id": "15",
+    "name": "Zadul-Mesir (Ibnul-Cevzi)",
+    "author": "Ibnul-Cevzi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-014": {
+    "id": "005-014",
+    "source_id": "005",
+    "source_tefsir_id": "16",
+    "name": "Tefsirul-Kuran (Ibn Abdusselam)",
+    "author": "Izzuddin Ibn Abdusselam",
+    "language": "ar",
+    "complete": true
+  },
+  "005-015": {
+    "id": "005-015",
+    "source_id": "005",
+    "source_tefsir_id": "17",
+    "name": "Medariküt-Tenzil (Nesefi)",
+    "author": "Nesefi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-016": {
+    "id": "005-016",
+    "source_id": "005",
+    "source_tefsir_id": "22",
+    "name": "Tefsir (Ibn Teymiyye)",
+    "author": "Ibn Teymiyye",
+    "language": "ar",
+    "complete": true
+  },
+  "005-017": {
+    "id": "005-017",
+    "source_id": "005",
+    "source_tefsir_id": "26",
+    "name": "ed-Durrul-Mensur (Suyuti)",
+    "author": "Celaleddin es-Suyuti",
+    "language": "ar",
+    "complete": true
+  },
+  "005-018": {
+    "id": "005-018",
+    "source_id": "005",
+    "source_tefsir_id": "31",
+    "name": "Letaiful-Isarat (Kuseyri)",
+    "author": "Imam Kuseyri",
+    "language": "ar",
+    "complete": true
+  },
+  "005-019": {
+    "id": "005-019",
+    "source_id": "005",
+    "source_tefsir_id": "36",
+    "name": "Ruhul-Beyan (Bursevi)",
+    "author": "Ismail Hakki Bursevi",
+    "language": "ar",
+    "complete": true
+  },
+  "005-020": {
+    "id": "005-020",
+    "source_id": "005",
+    "source_tefsir_id": "37",
+    "name": "el-Bahrul-Medid (Ibn Acibe)",
+    "author": "Ibn Acibe",
+    "language": "ar",
+    "complete": true
+  },
+
+  "006-001": {
+    "id": "006-001",
+    "source_id": "006",
+    "source_tefsir_id": "15",
+    "name": "Taberi Tefsiri (quran.com)",
+    "author": "Ibn Cerir et-Taberi",
+    "language": "ar",
+    "complete": true
+  },
+  "006-002": {
+    "id": "006-002",
+    "source_id": "006",
+    "source_tefsir_id": "14",
+    "name": "Ibn Kesir Tefsiri (quran.com)",
+    "author": "Ibn Kesir",
+    "language": "ar",
+    "complete": true
+  },
+  "006-003": {
+    "id": "006-003",
+    "source_id": "006",
+    "source_tefsir_id": "169",
+    "name": "Ibn Kesir (Kisa, Ingilizce) (quran.com)",
+    "author": "Ibn Kesir",
+    "language": "en",
+    "complete": true
+  },
+  "006-004": {
+    "id": "006-004",
+    "source_id": "006",
+    "source_tefsir_id": "90",
+    "name": "Kurtubi Tefsiri (quran.com)",
+    "author": "Imam Kurtubi",
+    "language": "ar",
+    "complete": true
+  },
+  "006-005": {
+    "id": "006-005",
+    "source_id": "006",
+    "source_tefsir_id": "94",
+    "name": "Begavi Tefsiri (quran.com)",
+    "author": "Begavi",
+    "language": "ar",
+    "complete": true
+  },
+  "006-006": {
+    "id": "006-006",
+    "source_id": "006",
+    "source_tefsir_id": "91",
+    "name": "Sa'di Tefsiri (quran.com)",
+    "author": "Sa'di",
+    "language": "ar",
+    "complete": true
+  },
+  "006-007": {
+    "id": "006-007",
+    "source_id": "006",
+    "source_tefsir_id": "16",
+    "name": "el-Muyesser (quran.com)",
+    "author": "Suudi Kuran Arastirmalari Merkezi",
+    "language": "ar",
+    "complete": true
+  },
+  "006-008": {
+    "id": "006-008",
+    "source_id": "006",
+    "source_tefsir_id": "93",
+    "name": "el-Vasit Tantavi (quran.com)",
+    "author": "Muhammed Seyyid Tantavi",
+    "language": "ar",
+    "complete": true
+  },
+  "006-009": {
+    "id": "006-009",
+    "source_id": "006",
+    "source_tefsir_id": "168",
+    "name": "Ma'riful-Kuran / Mufti Safi (quran.com)",
+    "author": "Mufti Muhammed Safi",
+    "language": "en",
+    "complete": true
+  },
+
+  "007-001": {
+    "id": "007-001",
+    "source_id": "007",
+    "source_tefsir_id": "ibn-kathir",
+    "name": "Ibn Kesir Tefsiri (alim.org)",
+    "author": "Ibn Kesir",
+    "language": "en",
+    "complete": true
+  },
+  "007-002": {
+    "id": "007-002",
+    "source_id": "007",
+    "source_tefsir_id": "maududi",
+    "name": "Mevdudi - Tafhimul-Kuran (alim.org)",
+    "author": "Mevdudi",
+    "language": "en",
+    "complete": true
+  },
+
+  "008-001": {
+    "id": "008-001",
+    "source_id": "008",
+    "source_tefsir_id": "001",
+    "name": "Mevdudi - Tafhimul-Kuran (englishtafsir.com)",
+    "author": "Mevdudi",
+    "language": "en",
+    "complete": true,
+    "note": "Kaynak henüz desteklenmiyor (sure tabanlı URL)."
   }
 }

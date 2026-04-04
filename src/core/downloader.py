@@ -51,19 +51,26 @@ class DownloadManager:
                    surah: int, ayah: int) -> str:
         """İndirme URL'si oluştur."""
         pattern = source_config["url_pattern"]
+        # String slug'lar (örn. alim.org) için int dönüşümü denenip geri düşülür
+        try:
+            tefsir_no_val = int(tefsir_no)
+        except (ValueError, TypeError):
+            tefsir_no_val = tefsir_no
         return pattern.format(
-            tefsir_no=int(tefsir_no),
+            tefsir_no=tefsir_no_val,
             sure_no=surah,
             ayet_no=ayah
         )
 
-    def _download_raw(self, url: str) -> tuple:
+    def _download_raw(self, url: str, verify_ssl: bool = True) -> tuple:
         """URL'den raw bytes olarak indir.
 
         Returns: (content_bytes veya None, is_not_found)
         """
         try:
-            response = self._session.get(url, timeout=30)
+            response = self._session.get(
+                url, timeout=30, verify=verify_ssl
+            )
             if response.status_code == 200:
                 return response.content, False
             elif response.status_code == 404:
@@ -72,6 +79,37 @@ class DownloadManager:
                 return None, False
         except requests.RequestException:
             return None, False
+
+    def _extract_json_content(self, raw_bytes: bytes,
+                              source_config: dict) -> Optional[str]:
+        """JSON API yanıtından HTML içeriğini çıkart.
+
+        json_content_path örneği: "verse.tafsirs.0.text"
+        """
+        import json as _json
+        try:
+            data = _json.loads(raw_bytes.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return None
+
+        key_path = source_config.get("json_content_path", "")
+        if not key_path:
+            return None
+
+        # Nokta ile ayrılmış yolu gez; sayı ise list index kullan
+        parts = key_path.split(".")
+        obj = data
+        try:
+            for part in parts:
+                if part.isdigit():
+                    obj = obj[int(part)]
+                else:
+                    obj = obj[part]
+        except (KeyError, IndexError, TypeError):
+            return None
+
+        content = str(obj) if obj else None
+        return content if content else None
 
     def _decode_content(self, raw_bytes: bytes,
                         source_id: str) -> Optional[str]:
@@ -108,11 +146,20 @@ class DownloadManager:
         if not source_config:
             return None
 
+        # URL pattern gerektirmeyen kaynak tipleri henüz desteklenmiyor
+        source_type = source_config.get("source_type", "html")
+        if source_type in ("diyanet", "page_based", "sure_based"):
+            return None
+
+        if not source_config.get("url_pattern"):
+            return None
+
+        verify_ssl = source_config.get("verify_ssl", True)
         url = self._build_url(source_config, tefsir_id, surah, ayah)
 
         for attempt in range(max_retries):
             # Indir
-            raw, is_not_found = self._download_raw(url)
+            raw, is_not_found = self._download_raw(url, verify_ssl=verify_ssl)
             if is_not_found:
                 self.cache.save_not_found(
                     source_id, surah, tefsir_id, ayah
@@ -123,8 +170,12 @@ class DownloadManager:
                     time.sleep(1)
                 continue
 
-            # Kodlama çözümle
-            content = self._decode_content(raw, source_id)
+            # İçerik tipine göre işle
+            if source_type == "json_api":
+                content = self._extract_json_content(raw, source_config)
+            else:
+                content = self._decode_content(raw, source_id)
+
             if content is None:
                 if attempt < max_retries - 1:
                     time.sleep(1)

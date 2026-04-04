@@ -10,5 +10,77 @@
     "request_delay": [3, 7],
     "enabled": true,
     "cross_ref_keyword": "bkz:"
+  },
+  "002": {
+    "id": "002",
+    "name": "İslam İlimleri (islamilimleri.com)",
+    "url_pattern": "http://islamilimleri.com/Tefsir/Tefsir/{sure_no:03d}/T{tefsir_no:03d}/Turkce/{ayet_no:03d}.htm",
+    "language": "tr",
+    "file_extensions": [".htm", ".html"],
+    "request_delay": [3, 7],
+    "enabled": true,
+    "cross_ref_keyword": "bkz:"
+  },
+  "003": {
+    "id": "003",
+    "name": "Diyanet Kur'an Yolu (kuran.diyanet.gov.tr)",
+    "language": "tr",
+    "source_type": "diyanet",
+    "request_delay": [2, 5],
+    "enabled": false,
+    "cross_ref_keyword": "bkz:",
+    "note": "ID tabanlı URL yapısı — henüz desteklenmiyor. ID haritası çıkarılması gerekiyor."
+  },
+  "004": {
+    "id": "004",
+    "name": "Tahavi Tefsiri (tahavi.com)",
+    "language": "tr",
+    "source_type": "page_based",
+    "request_delay": [2, 5],
+    "enabled": false,
+    "cross_ref_keyword": "bkz:",
+    "note": "Bölüm tabanlı URL yapısı (20-30 ayet/bölüm) — henüz desteklenmiyor."
+  },
+  "005": {
+    "id": "005",
+    "name": "Altafsir.com (Arapça)",
+    "url_pattern": "https://www.altafsir.com/Tafasir.asp?tSoraNo={sure_no}&tAyahNo={ayet_no}&tTafsirNo={tefsir_no}&tMadhNo=0&tDisplay=yes&LanguageID=1",
+    "language": "ar",
+    "file_extensions": [".html"],
+    "request_delay": [2, 5],
+    "enabled": true,
+    "cross_ref_keyword": "انظر"
+  },
+  "006": {
+    "id": "006",
+    "name": "Quran.com API",
+    "url_pattern": "https://api.qurancdn.com/api/qdc/verses/by_key/{sure_no}:{ayet_no}?tafsirs={tefsir_no}",
+    "language": "ar",
+    "source_type": "json_api",
+    "json_content_path": "verse.tafsirs.0.text",
+    "file_extensions": [".html"],
+    "request_delay": [1, 3],
+    "enabled": true,
+    "cross_ref_keyword": ""
+  },
+  "007": {
+    "id": "007",
+    "name": "Alim.org (İngilizce)",
+    "url_pattern": "https://www.alim.org/quran/tafsir/{tefsir_no}/surah/{sure_no}/{ayet_no}/",
+    "language": "en",
+    "file_extensions": [".html"],
+    "request_delay": [2, 5],
+    "enabled": true,
+    "cross_ref_keyword": "see"
+  },
+  "008": {
+    "id": "008",
+    "name": "English Tafsir (englishtafsir.com)",
+    "language": "en",
+    "source_type": "sure_based",
+    "request_delay": [2, 5],
+    "enabled": false,
+    "cross_ref_keyword": "",
+    "note": "Sure tabanlı URL yapısı — henüz desteklenmiyor."
   }
 }
