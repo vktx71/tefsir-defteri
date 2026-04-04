@@ -37,6 +37,16 @@ MENU_ORIENTATION_VERTICAL = "&Dikey"
 MENU_THEME = "&Tema"
 MENU_THEME_LIGHT = "&Açık"
 MENU_THEME_DARK = "&Koyu"
+MENU_READER_FULLSCREEN = "Tam Ekran Okuma &Modu\tF11"
+MENU_EXIT_READER_FULLSCREEN = "Tam Ekran Okuma Modundan &Çık\tF11"
+
+# Toolbar
+TOOLBAR_MAIN = "Ana Araç Çubuğu"
+TOOLBAR_EXPORT_EPUB = "E-Kitap Oluştur"
+TOOLBAR_EXPORT_PDF = "PDF Oluştur"
+TOOLBAR_EXPORT_HTML = "HTML Dışa Aktar"
+TOOLBAR_READER_FULLSCREEN = "Tam Ekran"
+TOOLBAR_EXIT_READER_FULLSCREEN = "Normal Mod"
 
 # Menü - Araçlar
 MENU_TOOLS = "A&raçlar"

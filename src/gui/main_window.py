@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtWidgets import (
     QMainWindow, QSplitter, QMenuBar, QMenu,
-    QStatusBar, QFileDialog, QMessageBox, QStackedWidget
+    QStatusBar, QFileDialog, QMessageBox, QStackedWidget, QToolBar
 )
 from PyQt6.QtGui import QAction, QKeySequence, QActionGroup
 
@@ -62,6 +62,7 @@ class MainWindow(QMainWindow):
         # Proje
         self._project = Project()
         self._restoring_state = False
+        self._reader_fullscreen = False
 
         # Önbellek ve indirme
         cache_dir = Path(self._settings.get(
@@ -92,6 +93,7 @@ class MainWindow(QMainWindow):
         self._apply_geometry()
         self._setup_ui()
         self._setup_menus()
+        self._setup_toolbar()
         self._setup_status_bar()  # Status bar'ı ayarla
         self._apply_theme()
 
@@ -374,6 +376,18 @@ class MainWindow(QMainWindow):
         else:
             self._light_theme_action.setChecked(True)
 
+        self._view_menu.addSeparator()
+
+        # Tam ekran okuma modu
+        self._fullscreen_action = self._view_menu.addAction(
+            tr.MENU_READER_FULLSCREEN
+        )
+        self._fullscreen_action.setShortcut(QKeySequence("F11"))
+        self._fullscreen_action.setCheckable(True)
+        self._fullscreen_action.triggered.connect(
+            self._toggle_reader_fullscreen
+        )
+
         # Araçlar menüsü (proje gerektiren)
         self._tools_menu = menubar.addMenu(tr.MENU_TOOLS)
 
@@ -420,12 +434,22 @@ class MainWindow(QMainWindow):
 
     def _hide_project_menus(self):
         """Proje gerektiren menuleri gizle."""
+        # Tam ekran modundaysa önce normal moda dön
+        if self._reader_fullscreen:
+            self._reader_fullscreen = False
+            self._tree_panel.setVisible(True)
+            self.statusBar().setVisible(True)
+            self._tb_fullscreen_action.setText(tr.TOOLBAR_READER_FULLSCREEN)
+            self._fullscreen_action.setChecked(False)
+            self._fullscreen_action.setText(tr.MENU_READER_FULLSCREEN)
+
         self._save_action.setVisible(False)
         self._project_settings_action.setVisible(False)
         self._close_action.setVisible(False)
         self._edit_menu.menuAction().setVisible(False)
         self._view_menu.menuAction().setVisible(False)
         self._tools_menu.menuAction().setVisible(False)
+        self._toolbar.setVisible(False)
 
     def _show_project_menus(self):
         """Proje menulerini goster."""
@@ -435,6 +459,59 @@ class MainWindow(QMainWindow):
         self._edit_menu.menuAction().setVisible(True)
         self._view_menu.menuAction().setVisible(True)
         self._tools_menu.menuAction().setVisible(True)
+        self._toolbar.setVisible(True)
+
+    def _setup_toolbar(self):
+        """Ana araç çubuğunu oluştur."""
+        self._toolbar = QToolBar(tr.TOOLBAR_MAIN)
+        self._toolbar.setMovable(False)
+        self.addToolBar(self._toolbar)
+
+        # E-Kitap Oluştur
+        self._tb_epub_action = self._toolbar.addAction(tr.TOOLBAR_EXPORT_EPUB)
+        self._tb_epub_action.triggered.connect(lambda: self._export("epub"))
+
+        # PDF Oluştur
+        self._tb_pdf_action = self._toolbar.addAction(tr.TOOLBAR_EXPORT_PDF)
+        self._tb_pdf_action.triggered.connect(lambda: self._export("pdf"))
+
+        # HTML Dışa Aktar
+        self._tb_html_action = self._toolbar.addAction(tr.TOOLBAR_EXPORT_HTML)
+        self._tb_html_action.triggered.connect(lambda: self._export("html"))
+
+        self._toolbar.addSeparator()
+
+        # Tam Ekran Toggle
+        self._tb_fullscreen_action = self._toolbar.addAction(
+            tr.TOOLBAR_READER_FULLSCREEN
+        )
+        self._tb_fullscreen_action.triggered.connect(
+            self._toggle_reader_fullscreen
+        )
+
+        # Başlangıçta gizli (proje açılınca görünür)
+        self._toolbar.setVisible(False)
+
+    def _toggle_reader_fullscreen(self):
+        """Tam ekran okuma modunu aç/kapat."""
+        self._reader_fullscreen = not self._reader_fullscreen
+
+        if self._reader_fullscreen:
+            # Tam ekran moduna gir: ağaç paneli ve status bar gizle
+            self._tree_panel.setVisible(False)
+            self.statusBar().setVisible(False)
+            self._tb_fullscreen_action.setText(
+                tr.TOOLBAR_EXIT_READER_FULLSCREEN
+            )
+            self._fullscreen_action.setChecked(True)
+            self._fullscreen_action.setText(tr.MENU_EXIT_READER_FULLSCREEN)
+        else:
+            # Normal moda dön
+            self._tree_panel.setVisible(True)
+            self.statusBar().setVisible(True)
+            self._tb_fullscreen_action.setText(tr.TOOLBAR_READER_FULLSCREEN)
+            self._fullscreen_action.setChecked(False)
+            self._fullscreen_action.setText(tr.MENU_READER_FULLSCREEN)
 
     def _apply_theme(self):
         """Temayi uygula."""
