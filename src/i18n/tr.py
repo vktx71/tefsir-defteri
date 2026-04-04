@@ -174,6 +174,7 @@ SETTINGS_PANEL_ORIENTATION = "Bölme Yönü:"
 
 # Tefsir/Ayet yönetimi
 MANAGER_TAFSIR_TITLE = "Tefsir Ekle/Çıkar"
+MANAGER_OTHER_TAFSIRS = "─── Diğer Tefsirler ───"
 MANAGER_AYAH_TITLE = "Ayet Ekle/Çıkar"
 MANAGER_IGNORED_AYAHS = "Listelenmeyenler"
 MANAGER_RESTORE = "Geri Al"

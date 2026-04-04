@@ -1060,6 +1060,7 @@ class MainWindow(QMainWindow):
             self._tefsirs_config,
             self._project.data.get("tafsirs", []),
             self._project.data.get("tafsir_order", []),
+            self._sources_config,
             self
         )
 

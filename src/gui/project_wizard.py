@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
     QGroupBox, QComboBox, QCheckBox, QListWidget, QListWidgetItem,
     QFileDialog, QProgressBar, QButtonGroup, QScrollArea, QWidget
 )
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QPixmap, QFont, QColor, QBrush
 
 from src.i18n import tr
 from src.utils.file_utils import get_default_project_dir, get_resource_path
@@ -588,15 +588,9 @@ class TafsirSelectionPage(QWizardPage):
         btn_layout.addStretch()
         layout.addLayout(btn_layout)
 
-        # Tefsir listesi
+        # Tefsir listesi — kaynağa göre gruplandırılmış
         self.tafsir_list = QListWidget()
-        for tid, info in sorted(tefsirs_config.items()):
-            item = QListWidgetItem(
-                f"{info['name']} ({info.get('author', '')})"
-            )
-            item.setCheckState(Qt.CheckState.Checked)
-            item.setData(Qt.ItemDataRole.UserRole, tid)
-            self.tafsir_list.addItem(item)
+        self._build_grouped_list(tefsirs_config, sources_config)
         layout.addWidget(self.tafsir_list)
 
         # Siralama butonlari
@@ -654,35 +648,88 @@ class TafsirSelectionPage(QWizardPage):
         self._snippet_view.setVisible(False)
         layout.addWidget(self._snippet_view)
 
+    def _build_grouped_list(self, tefsirs_config: dict, sources_config: dict):
+        """Tefsirleri kaynağa göre gruplandırarak listeler."""
+        from collections import OrderedDict
+        groups = OrderedDict()
+        for tid, info in sorted(tefsirs_config.items()):
+            src_id = info['source_id']
+            if src_id not in groups:
+                groups[src_id] = []
+            groups[src_id].append((tid, info))
+
+        for src_id, items in groups.items():
+            src_name = sources_config.get(src_id, {}).get('name', f'Kaynak {src_id}')
+            # Kaynak ayracı
+            sep_item = QListWidgetItem(src_name)
+            sep_item.setFlags(Qt.ItemFlag.NoItemFlags)
+            sep_item.setData(Qt.ItemDataRole.UserRole, None)
+            sep_font = QFont()
+            sep_font.setBold(True)
+            sep_item.setFont(sep_font)
+            sep_item.setForeground(QBrush(QColor("#888888")))
+            self.tafsir_list.addItem(sep_item)
+
+            for tid, info in items:
+                item = QListWidgetItem(
+                    f"  {info['name']} ({info.get('author', '')})"
+                )
+                item.setCheckState(Qt.CheckState.Checked)
+                item.setData(Qt.ItemDataRole.UserRole, tid)
+                self.tafsir_list.addItem(item)
+
+    def _is_separator(self, item) -> bool:
+        return item is not None and item.data(Qt.ItemDataRole.UserRole) is None
+
     def _select_all(self):
         for i in range(self.tafsir_list.count()):
-            self.tafsir_list.item(i).setCheckState(Qt.CheckState.Checked)
+            item = self.tafsir_list.item(i)
+            if not self._is_separator(item):
+                item.setCheckState(Qt.CheckState.Checked)
 
     def _deselect_all(self):
         for i in range(self.tafsir_list.count()):
-            self.tafsir_list.item(i).setCheckState(Qt.CheckState.Unchecked)
+            item = self.tafsir_list.item(i)
+            if not self._is_separator(item):
+                item.setCheckState(Qt.CheckState.Unchecked)
 
     def _move_up(self):
         row = self.tafsir_list.currentRow()
-        if row > 0:
-            item = self.tafsir_list.takeItem(row)
-            self.tafsir_list.insertItem(row - 1, item)
-            self.tafsir_list.setCurrentRow(row - 1)
+        if row <= 0:
+            return
+        # Üstündeki ayracı atla
+        prev_row = row - 1
+        if self._is_separator(self.tafsir_list.item(prev_row)):
+            prev_row -= 1
+        if prev_row < 0:
+            return
+        item = self.tafsir_list.takeItem(row)
+        self.tafsir_list.insertItem(prev_row, item)
+        self.tafsir_list.setCurrentRow(prev_row)
 
     def _move_down(self):
         row = self.tafsir_list.currentRow()
-        if row < self.tafsir_list.count() - 1:
-            item = self.tafsir_list.takeItem(row)
-            self.tafsir_list.insertItem(row + 1, item)
-            self.tafsir_list.setCurrentRow(row + 1)
+        count = self.tafsir_list.count()
+        if row >= count - 1:
+            return
+        # Altındaki ayracı atla
+        next_row = row + 1
+        if self._is_separator(self.tafsir_list.item(next_row)):
+            next_row += 1
+        if next_row >= count:
+            return
+        item = self.tafsir_list.takeItem(row)
+        self.tafsir_list.insertItem(next_row, item)
+        self.tafsir_list.setCurrentRow(next_row)
 
     def get_selected_tafsirs(self) -> list:
         """Secili tefsirleri sirasiyla dondur."""
         result = []
         for i in range(self.tafsir_list.count()):
             item = self.tafsir_list.item(i)
-            if item.checkState() == Qt.CheckState.Checked:
-                result.append(item.data(Qt.ItemDataRole.UserRole))
+            tid = item.data(Qt.ItemDataRole.UserRole)
+            if tid is not None and item.checkState() == Qt.CheckState.Checked:
+                result.append(tid)
         return result
 
     def _check_crossrefs(self):
