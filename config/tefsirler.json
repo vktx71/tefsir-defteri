@@ -528,25 +528,5 @@
     "author": "Ibn Kesir",
     "language": "en",
     "complete": true
-  },
-  "007-002": {
-    "id": "007-002",
-    "source_id": "007",
-    "source_tefsir_id": "maududi",
-    "name": "Mevdudi - Tafhimul-Kuran (alim.org)",
-    "author": "Mevdudi",
-    "language": "en",
-    "complete": true
-  },
-
-  "008-001": {
-    "id": "008-001",
-    "source_id": "008",
-    "source_tefsir_id": "001",
-    "name": "Mevdudi - Tafhimul-Kuran (englishtafsir.com)",
-    "author": "Mevdudi",
-    "language": "en",
-    "complete": true,
-    "note": "Kaynak henüz desteklenmiyor (sure tabanlı URL)."
   }
 }

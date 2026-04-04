@@ -72,15 +72,5 @@
     "request_delay": [2, 5],
     "enabled": true,
     "cross_ref_keyword": "see"
-  },
-  "008": {
-    "id": "008",
-    "name": "English Tafsir (englishtafsir.com)",
-    "language": "en",
-    "source_type": "sure_based",
-    "request_delay": [2, 5],
-    "enabled": false,
-    "cross_ref_keyword": "",
-    "note": "Sure tabanlı URL yapısı — henüz desteklenmiyor."
   }
 }

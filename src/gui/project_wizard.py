@@ -648,11 +648,15 @@ class TafsirSelectionPage(QWizardPage):
         self._snippet_view.setVisible(False)
         layout.addWidget(self._snippet_view)
 
+    _LANG_LABELS = {"tr": "Türkçe", "ar": "Arapça", "en": "İngilizce"}
+
     def _build_grouped_list(self, tefsirs_config: dict, sources_config: dict):
         """Tefsirleri kaynağa göre gruplandırarak listeler."""
         from collections import OrderedDict
         groups = OrderedDict()
         for tid, info in sorted(tefsirs_config.items()):
+            if info is None:
+                continue
             src_id = info['source_id']
             if src_id not in groups:
                 groups[src_id] = []
@@ -671,10 +675,12 @@ class TafsirSelectionPage(QWizardPage):
             self.tafsir_list.addItem(sep_item)
 
             for tid, info in items:
+                lang = info.get('language', '')
+                lang_label = self._LANG_LABELS.get(lang, lang)
                 item = QListWidgetItem(
-                    f"  {info['name']} ({info.get('author', '')})"
+                    f"  {info['name']} ({info.get('author', '')}) [{lang_label}]"
                 )
-                item.setCheckState(Qt.CheckState.Checked)
+                item.setCheckState(Qt.CheckState.Unchecked)
                 item.setData(Qt.ItemDataRole.UserRole, tid)
                 self.tafsir_list.addItem(item)
 
