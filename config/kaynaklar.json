@@ -16,6 +16,8 @@
     "name": "İslam İlimleri (islamilimleri.com)",
     "url_pattern": "http://islamilimleri.com/Tefsir/Tefsir/{sure_no:03d}/T{tefsir_no:03d}/Turkce/{ayet_no:03d}.htm",
     "language": "tr",
+    "requires_iframe_extraction": true,
+    "iframe_name": "SolTefsir",
     "file_extensions": [".htm", ".html"],
     "request_delay": [3, 7],
     "enabled": true,
@@ -36,10 +38,11 @@
     "name": "Tahavi Tefsiri (tahavi.com)",
     "language": "tr",
     "source_type": "page_based",
-    "request_delay": [2, 5],
-    "enabled": false,
+    "url_template": "https://www.tahavi.com/{slug}-suresi/",
+    "request_delay": [3, 7],
+    "enabled": true,
     "cross_ref_keyword": "bkz:",
-    "note": "Bölüm tabanlı URL yapısı (20-30 ayet/bölüm) — henüz desteklenmiyor."
+    "note": "Sure bazlı indirme — tüm ayetler aynı sure sayfasını gösterir."
   },
   "005": {
     "id": "005",

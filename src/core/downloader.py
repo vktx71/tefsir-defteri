@@ -2,11 +2,14 @@
 
 import json
 import random
+import re
 import time
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, List, Optional
+from urllib.parse import urljoin, urlparse
 
 import requests
+from bs4 import BeautifulSoup
 
 from src.core.cache import CacheManager, NOT_FOUND_MARKER
 from src.i18n import tr
@@ -37,7 +40,8 @@ def detect_encoding(raw_bytes: bytes) -> str:
 class DownloadManager:
     """Tefsir indirme yöneticisi."""
 
-    def __init__(self, cache: CacheManager, sources_config: dict = None):
+    def __init__(self, cache: CacheManager, sources_config: dict = None,
+                 sureler_config: list = None):
         self.cache = cache
         self.delay_range = (2.25, 5.25)
         self.sources_config = sources_config or {}
@@ -46,6 +50,27 @@ class DownloadManager:
         self._session.headers.update({
             "User-Agent": "TefsirDizini/1.0"
         })
+        # Sayfa tabanlı kaynaklar için sure slug haritası
+        self._surah_slug_map: dict = {}
+        if sureler_config:
+            for s in sureler_config:
+                self._surah_slug_map[s['no']] = self._make_slug(s['name'])
+
+    @staticmethod
+    def _make_slug(name: str) -> str:
+        """Sure adını URL slug'ına çevir (tahavi.com formatı)."""
+        s = name.lower().replace("'", "").replace("\u2019", "")
+        s = s.replace(" ", "-")
+        s = re.sub(r'[^a-z0-9-]', '', s)
+        return s
+
+    @staticmethod
+    def make_slug_for_surah(surah_no: int, surahs_config: list) -> str:
+        """Sure numarasından URL slug döndür. GUI kodu da kullanabilir."""
+        for s in surahs_config:
+            if s.get('no') == surah_no:
+                return DownloadManager._make_slug(s['name'])
+        return ""
 
     def _build_url(self, source_config: dict, tefsir_no: str,
                    surah: int, ayah: int) -> str:
@@ -111,6 +136,68 @@ class DownloadManager:
         content = str(obj) if obj else None
         return content if content else None
 
+    def _extract_iframe_content(self, html: str,
+                                source_config: dict) -> str:
+        """Sayfadaki iframe içeriğini HTTP ile çekip döndür.
+
+        iframe bulunamazsa veya indirme başarısız olursa orijinal html döner.
+        """
+        soup = BeautifulSoup(html, "lxml")
+
+        iframe_name = source_config.get("iframe_name")
+        iframe = (
+            soup.find("iframe", {"name": iframe_name})
+            if iframe_name
+            else soup.find("iframe")
+        )
+
+        if not iframe or not iframe.get("src"):
+            return html
+
+        src = iframe["src"]
+        if not src.startswith("http"):
+            pattern = source_config.get("url_pattern", "")
+            if pattern:
+                parsed = urlparse(pattern)
+                base = f"{parsed.scheme}://{parsed.netloc}"
+            else:
+                return html
+            src = urljoin(base + "/", src.lstrip("/"))
+
+        verify_ssl = source_config.get("verify_ssl", True)
+        try:
+            response = self._session.get(src, timeout=30, verify=verify_ssl)
+            if response.status_code == 200:
+                return self._decode_content(
+                    response.content, source_config["id"]
+                )
+        except requests.RequestException:
+            pass
+
+        return html
+
+    def _download_page_based(self, source_config: dict,
+                             surah: int) -> Optional[str]:
+        """Sayfa tabanlı kaynaktan sure sayfasını indir (tahavi.com vb.)."""
+        url_template = source_config.get("url_template", "")
+        if not url_template:
+            return None
+
+        slug = self._surah_slug_map.get(surah)
+        if not slug:
+            return None
+
+        url = url_template.format(slug=slug)
+        verify_ssl = source_config.get("verify_ssl", True)
+
+        raw, is_not_found = self._download_raw(url, verify_ssl=verify_ssl)
+        if is_not_found:
+            return NOT_FOUND_MARKER
+        if raw is None:
+            return None
+
+        return self._decode_content(raw, source_config["id"])
+
     def _decode_content(self, raw_bytes: bytes,
                         source_id: str) -> Optional[str]:
         """İçerik kodlamasını çözümle."""
@@ -146,15 +233,34 @@ class DownloadManager:
         if not source_config:
             return None
 
-        # URL pattern gerektirmeyen kaynak tipleri henüz desteklenmiyor
         source_type = source_config.get("source_type", "html")
-        if source_type in ("diyanet", "page_based", "sure_based"):
+
+        # Henüz desteklenmeyen kaynak tipleri
+        if source_type in ("diyanet", "sure_based"):
             return None
+
+        # Sayfa tabanlı kaynak (tahavi.com vb.): slug ile indir
+        if source_type == "page_based":
+            content = self._download_page_based(source_config, surah)
+            if content is None:
+                return None
+            if content == NOT_FOUND_MARKER:
+                self.cache.save_not_found(source_id, surah, tefsir_id, ayah)
+                return NOT_FOUND_MARKER
+            self.cache.save_to_cache(
+                source_id, surah, tefsir_id, ayah, content
+            )
+            return (
+                content
+                if self.cache.is_cached(source_id, surah, tefsir_id, ayah)
+                else None
+            )
 
         if not source_config.get("url_pattern"):
             return None
 
         verify_ssl = source_config.get("verify_ssl", True)
+        requires_iframe = source_config.get("requires_iframe_extraction", False)
         url = self._build_url(source_config, tefsir_id, surah, ayah)
 
         for attempt in range(max_retries):
@@ -175,6 +281,10 @@ class DownloadManager:
                 content = self._extract_json_content(raw, source_config)
             else:
                 content = self._decode_content(raw, source_id)
+                if content and requires_iframe:
+                    content = self._extract_iframe_content(
+                        content, source_config
+                    )
 
             if content is None:
                 if attempt < max_retries - 1:

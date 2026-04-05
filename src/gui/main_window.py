@@ -71,7 +71,7 @@ class MainWindow(QMainWindow):
         ))
         self._cache = CacheManager(cache_dir)
         self._download_manager = DownloadManager(
-            self._cache, self._sources_config
+            self._cache, self._sources_config, self._surahs_config
         )
 
         # Export
@@ -1180,7 +1180,7 @@ class MainWindow(QMainWindow):
             if new_cache_dir and str(self._cache.cache_dir) != new_cache_dir:
                 self._cache = CacheManager(Path(new_cache_dir))
                 self._download_manager = DownloadManager(
-                    self._cache, self._sources_config
+                    self._cache, self._sources_config, self._surahs_config
                 )
 
             # Panel ayarlari proje bazli - settings dialog'dan etkilenmez
@@ -1370,6 +1370,8 @@ class MainWindow(QMainWindow):
                         tafsir_id: str) -> str:
         """Tefsir ID'sinden kaynak URL'sini olustur."""
         tafsir_info = self._tefsirs_config.get(tafsir_id, {})
+        if not tafsir_info:
+            return ""
         source_id = tafsir_info.get("source_id")
         source_tefsir_id = tafsir_info.get("source_tefsir_id")
         if not source_id or not source_tefsir_id:
@@ -1377,10 +1379,29 @@ class MainWindow(QMainWindow):
         source_config = self._sources_config.get(source_id)
         if not source_config:
             return ""
+
+        # Sayfa tabanlı kaynaklar (tahavi.com vb.): sure slug URL'si
+        if source_config.get("source_type") == "page_based":
+            url_template = source_config.get("url_template", "")
+            if url_template:
+                slug = DownloadManager.make_slug_for_surah(
+                    surah, self._surahs_config
+                )
+                if slug:
+                    return url_template.format(slug=slug)
+            return ""
+
+        # Standart URL pattern
         pattern = source_config.get("url_pattern", "")
+        if not pattern:
+            return ""
+        try:
+            tefsir_no = int(source_tefsir_id)
+        except (ValueError, TypeError):
+            tefsir_no = source_tefsir_id
         try:
             return pattern.format(
-                tefsir_no=int(source_tefsir_id),
+                tefsir_no=tefsir_no,
                 sure_no=surah,
                 ayet_no=ayah
             )
