@@ -51,7 +51,7 @@
     "url_pattern": "https://www.altafsir.com/Tafasir.asp?tSoraNo={sure_no}&tAyahNo={ayet_no}&tTafsirNo={tefsir_no}&tMadhNo=0&tDisplay=yes&LanguageID=1",
     "language": "ar",
     "encoding": "windows-1256",
-    "content_selector": "div#Tafasir",
+    "content_selector": "div#SearchResults",
     "file_extensions": [".html"],
     "request_delay": [2, 5],
     "enabled": true,
