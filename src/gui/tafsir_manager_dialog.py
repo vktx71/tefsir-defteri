@@ -93,40 +93,25 @@ class TafsirManagerDialog(QDialog):
         return item is not None and item.data(Qt.ItemDataRole.UserRole) is None
 
     def _build_list(self, tefsirs_config: dict):
-        """Listeyi oluştur: aktif tefsirler, ardından kaynağa göre gruplanmış diğerleri."""
-        # Aktif tefsirler (mevcut sırayla)
-        added_ids = set()
-        for tid in self._tafsir_order:
-            if tid in tefsirs_config and tefsirs_config[tid] is not None:
-                info = tefsirs_config[tid]
-                item = QListWidgetItem(_tafsir_label(info))
-                item.setCheckState(Qt.CheckState.Checked)
-                item.setData(Qt.ItemDataRole.UserRole, tid)
-                self.tafsir_list.addItem(item)
-                added_ids.add(tid)
-
-        # Kalan tefsirler kaynağa göre gruplandırılmış
+        """Listeyi oluştur: tüm tefsirler kaynağa göre gruplanmış, aktif olanlar işaretli."""
         groups = OrderedDict()
         for tid, info in sorted(tefsirs_config.items()):
-            if info is None or tid in added_ids:
+            if info is None:
                 continue
             src_id = info['source_id']
             if src_id not in groups:
                 groups[src_id] = []
             groups[src_id].append((tid, info))
 
-        if not groups:
-            return
-
-        # Ayraç: "Diğer Tefsirler"
-        self.tafsir_list.addItem(self._make_separator(tr.MANAGER_OTHER_TAFSIRS))
-
         for src_id, items in groups.items():
             src_name = self._sources_config.get(src_id, {}).get('name', f'Kaynak {src_id}')
             self.tafsir_list.addItem(self._make_separator(src_name))
             for tid, info in items:
                 item = QListWidgetItem(f"  {_tafsir_label(info)}")
-                item.setCheckState(Qt.CheckState.Unchecked)
+                is_active = tid in self._current
+                item.setCheckState(
+                    Qt.CheckState.Checked if is_active else Qt.CheckState.Unchecked
+                )
                 item.setData(Qt.ItemDataRole.UserRole, tid)
                 self.tafsir_list.addItem(item)
 
@@ -172,12 +157,24 @@ class TafsirManagerDialog(QDialog):
         self.tafsir_list.setCurrentRow(next_row)
 
     def get_selected(self) -> list:
-        """Seçili tefsir ID'lerini döndür."""
-        result = []
+        """Seçili tefsir ID'lerini döndür.
+
+        Mevcut aktif tefsirler kendi sıralarını korur, yeni eklenenler sona gelir.
+        """
+        checked = []
         for i in range(self.tafsir_list.count()):
             item = self.tafsir_list.item(i)
             tid = item.data(Qt.ItemDataRole.UserRole)
             if tid is not None and item.checkState() == Qt.CheckState.Checked:
+                checked.append(tid)
+        checked_set = set(checked)
+
+        # Mevcut sırayı koru, hâlâ seçili olanları al
+        result = [tid for tid in self._tafsir_order if tid in checked_set]
+        # Yeni eklenenler (listede göründükleri sırayla) ekle
+        existing = set(result)
+        for tid in checked:
+            if tid not in existing:
                 result.append(tid)
         return result
 

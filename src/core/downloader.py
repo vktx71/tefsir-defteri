@@ -15,7 +15,7 @@ from src.core.cache import CacheManager, NOT_FOUND_MARKER
 from src.i18n import tr
 
 
-ENCODINGS_TO_TRY = ["utf-8", "windows-1254", "iso-8859-9", "latin-1"]
+ENCODINGS_TO_TRY = ["utf-8", "windows-1256", "windows-1254", "iso-8859-9", "latin-1"]
 TURKISH_CHARS = set("sgiouccSGIOUCC")
 
 
@@ -247,6 +247,12 @@ class DownloadManager:
     def _decode_content(self, raw_bytes: bytes,
                         source_id: str) -> Optional[str]:
         """İçerik kodlamasını çözümle."""
+        # Kaynakta sabit kodlama tanımlanmışsa doğrudan kullan
+        source_config = self.sources_config.get(source_id, {})
+        forced_encoding = source_config.get("encoding")
+        if forced_encoding:
+            return raw_bytes.decode(forced_encoding, errors="replace")
+
         if source_id in self._detected_encoding:
             encoding = self._detected_encoding[source_id]
             try:
@@ -331,6 +337,14 @@ class DownloadManager:
                     content = self._extract_iframe_content(
                         content, source_config
                     )
+                elif content:
+                    selector = source_config.get("content_selector", "")
+                    if selector:
+                        extracted = self._extract_content_by_selector(
+                            content, selector
+                        )
+                        if extracted:
+                            content = extracted
 
             if content is None:
                 if attempt < max_retries - 1:
