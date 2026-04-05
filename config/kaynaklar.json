@@ -39,6 +39,7 @@
     "language": "tr",
     "source_type": "page_based",
     "url_template": "https://www.tahavi.com/{slug}-suresi/",
+    "content_selector": "div.entry-content",
     "request_delay": [3, 7],
     "enabled": true,
     "cross_ref_keyword": "bkz:",

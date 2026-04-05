@@ -176,6 +176,41 @@ class DownloadManager:
 
         return html
 
+    def _extract_content_by_selector(self, html: str,
+                                     selector: str) -> Optional[str]:
+        """CSS benzeri seçiciyle içerik bloğunu çıkart.
+
+        Desteklenen format: "tag.class1.class2" veya "tag#id"
+        Eşleşme bulunamazsa None döner.
+        """
+        soup = BeautifulSoup(html, "lxml")
+
+        # "tag.class" ya da "tag#id" ayrıştır
+        tag_name = None
+        css_class = None
+        css_id = None
+
+        if "#" in selector:
+            parts = selector.split("#", 1)
+            tag_name = parts[0] or None
+            css_id = parts[1]
+        elif "." in selector:
+            parts = selector.split(".", 1)
+            tag_name = parts[0] or None
+            css_class = parts[1].replace(".", " ")
+
+        kwargs = {}
+        if css_class:
+            kwargs["class_"] = css_class
+        if css_id:
+            kwargs["id"] = css_id
+
+        el = soup.find(tag_name, **kwargs) if kwargs else soup.find(tag_name)
+        if el is None:
+            return None
+
+        return "".join(str(c) for c in el.children)
+
     def _download_page_based(self, source_config: dict,
                              surah: int) -> Optional[str]:
         """Sayfa tabanlı kaynaktan sure sayfasını indir (tahavi.com vb.)."""
@@ -196,7 +231,18 @@ class DownloadManager:
         if raw is None:
             return None
 
-        return self._decode_content(raw, source_config["id"])
+        content = self._decode_content(raw, source_config["id"])
+        if content is None:
+            return None
+
+        # İçerik seçicisi varsa menü/header/footer'ı ayıkla
+        selector = source_config.get("content_selector", "")
+        if selector:
+            extracted = self._extract_content_by_selector(content, selector)
+            if extracted:
+                return extracted
+
+        return content
 
     def _decode_content(self, raw_bytes: bytes,
                         source_id: str) -> Optional[str]:
