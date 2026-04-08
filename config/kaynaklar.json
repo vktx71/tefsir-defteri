@@ -28,11 +28,11 @@
     "name": "Diyanet Kur'an Yolu (kuran.diyanet.gov.tr)",
     "language": "tr",
     "source_type": "diyanet",
+    "content_selector": "div.tefsir-text",
     "fallback_url": "https://kuran.diyanet.gov.tr/tefsir",
     "request_delay": [2, 5],
-    "enabled": false,
-    "cross_ref_keyword": "bkz:",
-    "note": "ID tabanlı URL yapısı — henüz desteklenmiyor. ID haritası çıkarılması gerekiyor."
+    "enabled": true,
+    "cross_ref_keyword": "bkz:"
   },
   "004": {
     "id": "004",

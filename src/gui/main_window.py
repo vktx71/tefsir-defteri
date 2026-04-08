@@ -1393,9 +1393,9 @@ class MainWindow(QMainWindow):
                     return url_template.format(slug=slug)
             return ""
 
-        # Desteklenmeyen kaynak tipleri: fallback URL varsa kullan
-        if source_type in ("diyanet",):
-            return source_config.get("fallback_url", "")
+        # Diyanet: sure tefsir sayfasına yönlendir
+        if source_type == "diyanet":
+            return f"https://kuran.diyanet.gov.tr/tefsir/sure/{surah}"
 
         # Standart URL pattern
         pattern = source_config.get("url_pattern", "")

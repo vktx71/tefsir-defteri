@@ -169,7 +169,7 @@
 - [>] src/core/downloader.py - JSON API destegi (quran.com)
 - [>] src/core/downloader.py - verify_ssl destegi (kaynak bazli)
 - [>] src/core/downloader.py - Pasif kaynak tipleri icin erken cikis (diyanet, page_based, sure_based)
-- [ ] Diyanet (003) indirme destegi - ID haritasi gerekiyor
+- [>] Diyanet (003) indirme destegi - sure sayfasindan ayet-tefsir ID haritasi otomatik cikarilir
 - [ ] tahavi.com (004) indirme destegi - bolum bazli
 - [ ] englishtafsir.com (008) indirme destegi - sure bazli
 
