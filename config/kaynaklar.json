@@ -28,6 +28,7 @@
     "name": "Diyanet Kur'an Yolu (kuran.diyanet.gov.tr)",
     "language": "tr",
     "source_type": "diyanet",
+    "fallback_url": "https://kuran.diyanet.gov.tr/tefsir",
     "request_delay": [2, 5],
     "enabled": false,
     "cross_ref_keyword": "bkz:",

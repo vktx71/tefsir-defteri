@@ -1380,8 +1380,10 @@ class MainWindow(QMainWindow):
         if not source_config:
             return ""
 
+        source_type = source_config.get("source_type", "html")
+
         # Sayfa tabanlı kaynaklar (tahavi.com vb.): sure slug URL'si
-        if source_config.get("source_type") == "page_based":
+        if source_type == "page_based":
             url_template = source_config.get("url_template", "")
             if url_template:
                 slug = DownloadManager.make_slug_for_surah(
@@ -1390,6 +1392,10 @@ class MainWindow(QMainWindow):
                 if slug:
                     return url_template.format(slug=slug)
             return ""
+
+        # Desteklenmeyen kaynak tipleri: fallback URL varsa kullan
+        if source_type in ("diyanet",):
+            return source_config.get("fallback_url", "")
 
         # Standart URL pattern
         pattern = source_config.get("url_pattern", "")
