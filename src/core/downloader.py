@@ -240,6 +240,16 @@ class DownloadManager:
         result = "".join(str(c) for c in container.children)
         return result.strip() if result.strip() else None
 
+    def _clean_stale_altafsir_cache(self, html: str) -> Optional[str]:
+        """Eski önbellekteki temizlenmemiş altafsir içeriğini temizle."""
+        soup = BeautifulSoup(
+            f"<div>{html}</div>", "lxml"
+        )
+        container = soup.find("div")
+        if container is None:
+            return None
+        return self._clean_altafsir_content(container)
+
     def _get_diyanet_ayah_map(self, surah: int) -> dict:
         """Diyanet sure sayfasından ayet-tefsir ID haritasını al.
 
@@ -396,6 +406,14 @@ class DownloadManager:
             source_id, surah, tefsir_id, ayah
         )
         if cached is not None:
+            # Altafsir (005): eski önbellekte temizlenmemiş içerik olabilir
+            if source_id == "005" and "AyahMenu" in cached:
+                cleaned = self._clean_stale_altafsir_cache(cached)
+                if cleaned:
+                    self.cache.save_to_cache(
+                        source_id, surah, tefsir_id, ayah, cleaned
+                    )
+                    return cleaned
             return cached
 
         # URL oluştur
