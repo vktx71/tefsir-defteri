@@ -18,7 +18,9 @@ FORBIDDEN_ATTRS = {
     "width", "height", "valign", "background",
     # EPUBCheck ek yasaklar
     "bordercolor", "cellpadding", "cellspacing",
-    "frameborder", "marginheight", "marginwidth", "scrolling", "target"
+    "frameborder", "marginheight", "marginwidth", "scrolling", "target",
+    # Tarayıcı uzantıları tarafından eklenen özellikler
+    "_lpchecked",
 }
 
 
@@ -122,6 +124,12 @@ def sanitize_html_for_epub(html_content: str) -> str:
 
     soup = BeautifulSoup(html_content, "lxml")
 
+    # Script etiketlerini tamamen kaldır (scripted property sorununu önler)
+    for script in soup.find_all("script"):
+        script.decompose()
+    for noscript in soup.find_all("noscript"):
+        noscript.decompose()
+
     # Yasaklı etiketleri unwrap et (içeriği koru)
     for tag_name in FORBIDDEN_TAGS:
         for tag in soup.find_all(tag_name):
@@ -141,21 +149,32 @@ def sanitize_html_for_epub(html_content: str) -> str:
         for url_attr in ["href", "src", "data"]:
             url = tag.get(url_attr, "")
             if url:
-                # file:// URL'leri
-                if url.startswith("file://"):
+                bad_url = (
+                    url.startswith("file://")
+                    or url.startswith("../")
+                    or ":\\" in url
+                    or ":/" in url
+                )
+                if bad_url:
+                    # img/object/embed src silinirse geçersiz olur, tamamen kaldır
+                    if tag.name in ("img", "object", "embed", "audio", "video"):
+                        tag.decompose()
+                        break
                     del tag[url_attr]
-                # Dışarı sızan relative URL'ler (../ ile başlayan)
-                elif url.startswith("../"):
-                    del tag[url_attr]
-                # Windows yolu içeren URL'ler
-                elif ":\\" in url or ":/" in url:
-                    del tag[url_attr]
+
+    # src özelliği olmayan img etiketlerini kaldır
+    for img in soup.find_all("img"):
+        if not img.get("src"):
+            img.decompose()
 
     # Yasaklı özellikleri kaldır
     for tag in soup.find_all(True):
         attrs_to_remove = []
         for attr in tag.attrs:
-            if attr.lower() in FORBIDDEN_ATTRS or attr == "id":
+            attr_lower = attr.lower()
+            if (attr_lower in FORBIDDEN_ATTRS
+                    or attr == "id"
+                    or attr_lower.startswith("_")):
                 attrs_to_remove.append(attr)
         for attr in attrs_to_remove:
             del tag[attr]

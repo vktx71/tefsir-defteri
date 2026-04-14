@@ -48,7 +48,8 @@ class EpubExporter(BaseExporter):
         book.set_language("tr")
 
         description = project.data.get("description", "")
-        book.add_author(description)
+        if description:
+            book.add_author(description)
         if description:
             book.add_metadata('DC', 'description', description)
 
