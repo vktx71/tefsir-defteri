@@ -110,6 +110,23 @@ def wrap_arabic_text(html_content: str) -> str:
     return str(soup)
 
 
+def fix_encoding_artifacts(html_content: str) -> str:
+    """Kaynak HTML'deki yanlış kodlanmış karakterleri düzelt.
+
+    tefsirsitesi.com gibi kaynaklarda bazı Türkçe karakterler
+    Unicode bidireksiyonel kontrol karakterleriyle yer değiştirir:
+      U+200E (LRM) → ı  (ince i)
+      U+200F (RLM) → ş  (s ile cedilla)
+      U+FEFF (BOM) → kaldır
+    """
+    if not html_content:
+        return html_content
+    html_content = html_content.replace('\u200e', 'ı')
+    html_content = html_content.replace('\u200f', 'ş')
+    html_content = html_content.replace('\ufeff', '')
+    return html_content
+
+
 def sanitize_html_for_epub(html_content: str) -> str:
     """EPUB validasyonu için HTML temizle.
 
