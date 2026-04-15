@@ -396,6 +396,11 @@ class MainWindow(QMainWindow):
         )
         crossref_action.triggered.connect(self._detect_crossrefs)
 
+        redownload_all_action = self._tools_menu.addAction(
+            tr.MENU_REDOWNLOAD_ALL
+        )
+        redownload_all_action.triggered.connect(self._redownload_all_project)
+
         self._tools_menu.addSeparator()
 
         epub_action = self._tools_menu.addAction(tr.MENU_EXPORT_EPUB)
@@ -1444,6 +1449,42 @@ class MainWindow(QMainWindow):
         }]
         dialog = DownloadDialog(self._download_manager, items, self)
         dialog.exec()
+
+    def _redownload_all_project(self):
+        """Projedeki tüm tefsirlerin önbelleğini silip yeniden indir."""
+        if not self._project.is_open:
+            return
+
+        ayahs = self._project.data.get("ayahs", [])
+        tafsirs = self._project.data.get("tafsirs", [])
+
+        if not ayahs or not tafsirs:
+            return
+
+        reply = QMessageBox.question(
+            self,
+            tr.REDOWNLOAD_ALL_TITLE,
+            tr.REDOWNLOAD_ALL_CONFIRM,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        # Tüm proje önbelleğini temizle
+        for tafsir_id in tafsirs:
+            tafsir_info = self._tefsirs_config.get(tafsir_id, {})
+            source_id = tafsir_info.get("source_id")
+            source_tefsir_id = tafsir_info.get("source_tefsir_id")
+            if not source_id or not source_tefsir_id:
+                continue
+            for ayah in ayahs:
+                self._cache.delete_cached(
+                    source_id, ayah["surah"], source_tefsir_id, ayah["ayah"]
+                )
+
+        # Arka planda yeniden indir
+        self._start_background_download(ayahs, tafsirs)
 
     def _ensure_cover_exists(self):
         """Kapak dosyasi yoksa otomatik olustur."""
