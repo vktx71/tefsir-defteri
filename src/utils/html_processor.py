@@ -113,17 +113,49 @@ def wrap_arabic_text(html_content: str) -> str:
 def fix_encoding_artifacts(html_content: str) -> str:
     """Kaynak HTML'deki yanlış kodlanmış karakterleri düzelt.
 
-    tefsirsitesi.com gibi kaynaklarda bazı Türkçe karakterler
-    Unicode bidireksiyonel kontrol karakterleriyle yer değiştirir:
-      U+200E (LRM) → ı  (ince i)
-      U+200F (RLM) → ş  (s ile cedilla)
-      U+FEFF (BOM) → kaldır
+    tefsirsitesi.com (kaynak 001) gibi kaynaklarda bazı Türkçe karakterler
+    Unicode bidireksiyonel kontrol karakterleriyle veya Arapça karakterlerle
+    yer değiştirir. Windows-1254 → Windows-1256 yanlış kod çözümünden kaynaklı.
+
+    Koşulsuz değiştirmeler:
+      U+200E (LRM)      → ı  (ince i)
+      U+200F (RLM)      → ş  (s ile cedilla)
+      U+FEFF (BOM)      → kaldır
+
+    Bağlama duyarlı değiştirmeler (sadece Latin/Türkçe harf önünde):
+      U+0650 (kasra)    → ö   (örn. gِre → göre)
+      U+064B (fathatan) → ğ   (örn. deًildir → değildir)
+      U+0641 (fa)       → İ   (örn. فnsan → İnsan)
+      U+0627 (alif)     → ç   (örn. اünkü → çünkü)
+      U+0622 (alif+med) → Â   (örn. آyetteki → Âyetteki)
+      U+0642 (qaf)      → Ş   (örn. قeytan → Şeytan)
+      U+0640 (tatweel)  → ü   (örn. ـçüncüsü → üçüncüsü)
+      U+0636 (dad)      → Ö   (örn. ضzellikle → Özellikle)
     """
     if not html_content:
         return html_content
+
+    # Koşulsuz değiştirmeler
     html_content = html_content.replace('\u200e', 'ı')
     html_content = html_content.replace('\u200f', 'ş')
     html_content = html_content.replace('\ufeff', '')
+
+    # Bağlama duyarlı değiştirmeler: sadece Latin/Türkçe harf önünde
+    _LATIN = r'(?=[a-zA-ZğüşıöçĞÜŞİÖÇâîûÂÎÛ])'
+
+    # Önce hareke/diyakritikler (kasra, fathatan) — ardışık artifact'larda
+    # önce bunların çözülmesi gerekiyor (örn. قِyle → Şöyle)
+    html_content = re.sub(r'\u0650' + _LATIN, 'ö', html_content)
+    html_content = re.sub(r'\u064b' + _LATIN, 'ğ', html_content)
+
+    # Sonra harf artifact'ları
+    html_content = re.sub(r'\u0641' + _LATIN, 'İ', html_content)
+    html_content = re.sub(r'\u0627' + _LATIN, 'ç', html_content)
+    html_content = re.sub(r'\u0622' + _LATIN, 'Â', html_content)
+    html_content = re.sub(r'\u0642' + _LATIN, 'Ş', html_content)
+    html_content = re.sub(r'\u0640' + _LATIN, 'ü', html_content)
+    html_content = re.sub(r'\u0636' + _LATIN, 'Ö', html_content)
+
     return html_content
 
 
