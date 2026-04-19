@@ -346,15 +346,18 @@ class DownloadManager:
     def _download_page_based(self, source_config: dict,
                              surah: int) -> Optional[str]:
         """Sayfa tabanlı kaynaktan sure sayfasını indir (tahavi.com vb.)."""
-        url_template = source_config.get("url_template", "")
-        if not url_template:
-            return None
+        # Önce sure bazlı URL geçersizliği varsa kullan
+        overrides = source_config.get("surah_url_overrides", {})
+        url = overrides.get(str(surah))
 
-        slug = self._surah_slug_map.get(surah)
-        if not slug:
-            return None
-
-        url = url_template.format(slug=slug)
+        if not url:
+            url_template = source_config.get("url_template", "")
+            if not url_template:
+                return None
+            slug = self._surah_slug_map.get(surah)
+            if not slug:
+                return None
+            url = url_template.format(slug=slug)
         verify_ssl = source_config.get("verify_ssl", True)
         # Yönlendirme kontrolü: istek başka bir URL'ye (örn. anasayfa) yönlendiyse
         # sayfa bulunamadı olarak işle
