@@ -51,9 +51,6 @@ class _TafsirRowWidget(QWidget):
         layout.setSpacing(4)
 
         self.checkbox = QCheckBox()
-        self.checkbox.setChecked(is_checked)
-        layout.addWidget(self.checkbox)
-
         self.pin_btn = QToolButton()
         self.pin_btn.setCheckable(True)
         self.pin_btn.setChecked(is_pinned)
@@ -61,6 +58,9 @@ class _TafsirRowWidget(QWidget):
         self._update_pin_appearance(is_pinned)
         self.pin_btn.toggled.connect(self._on_pin_toggled)
         layout.addWidget(self.pin_btn)
+
+        self.checkbox.setChecked(is_checked)
+        layout.addWidget(self.checkbox)
 
         self.lbl = QLabel(label)
         layout.addWidget(self.lbl)
