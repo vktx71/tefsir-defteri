@@ -84,6 +84,10 @@ WIZARD_COVER_CUSTOM = "Elle Yükle"
 
 WIZARD_SELECT_ALL = "Tümünü Seç"
 WIZARD_DESELECT_ALL = "Tümünü Kaldır"
+
+TAFSIR_PINNED_SECTION = "── Sabit Tefsirler ──────────────────"
+TAFSIR_PIN_TOOLTIP = "Sabitle (varsayılan seçili)"
+TAFSIR_UNPIN_TOOLTIP = "Sabitlemeyi Kaldır"
 WIZARD_SELECT_SURAH = "Sure:"
 WIZARD_ALL_SURAHS = "Tümü"
 WIZARD_ALL_AYAHS = "Tümü"

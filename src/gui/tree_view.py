@@ -65,6 +65,7 @@ class TreeViewPanel(QWidget):
         self._project_data = None
         self._tefsirs_config = {}
         self._surahs_config = []
+        self._sources_config = {}
         self._not_found_checker = None
 
         self._setup_ui()
@@ -138,10 +139,12 @@ class TreeViewPanel(QWidget):
 
         layout.addWidget(self._tree)
 
-    def set_config(self, tefsirs_config: dict, surahs_config: list):
+    def set_config(self, tefsirs_config: dict, surahs_config: list,
+                   sources_config: dict = None):
         """Yapilandirma verilerini ayarla."""
         self._tefsirs_config = tefsirs_config
         self._surahs_config = surahs_config
+        self._sources_config = sources_config or {}
 
     def set_not_found_checker(self, checker):
         """Tefsir bulunamadi kontrol fonksiyonunu ayarla.
@@ -246,7 +249,7 @@ class TreeViewPanel(QWidget):
 
         for tafsir_id in tafsir_order:
             tafsir_info = self._tefsirs_config.get(tafsir_id, {})
-            tafsir_name = tafsir_info.get("name", tafsir_id)
+            tafsir_name = self._tafsir_label(tafsir_info, tafsir_id)
 
             tafsir_item = QTreeWidgetItem([tafsir_name])
             tafsir_item.setData(0, Qt.ItemDataRole.UserRole, {
@@ -338,15 +341,13 @@ class TreeViewPanel(QWidget):
 
                 for tafsir_id in visible_tafsirs:
                     tafsir_info = self._tefsirs_config.get(tafsir_id, {})
-                    tafsir_name = tafsir_info.get("name", tafsir_id)
-
                     not_found = (
                         self._not_found_checker
                         and self._not_found_checker(
                             tafsir_id, surah_no, ayah_no
                         )
                     )
-                    label = tafsir_name
+                    label = self._tafsir_label(tafsir_info, tafsir_id)
                     if not_found:
                         label += tr.TREE_NOT_FOUND_MARK
 
@@ -366,6 +367,15 @@ class TreeViewPanel(QWidget):
             # Sure sadece icerik varsa ekle
             if surah_has_content:
                 self._tree.addTopLevelItem(surah_item)
+
+    def _tafsir_label(self, info: dict, tafsir_id: str) -> str:
+        """Ağaçta görüntülenecek tefsir etiketi: 'Ad (Kaynak)'."""
+        name = info.get("name", tafsir_id)
+        src_id = info.get("source_id", "")
+        src_name = self._sources_config.get(src_id, {}).get("name", "")
+        if src_name:
+            return f"{name} ({src_name})"
+        return name
 
     def _is_ignored(self, tafsir_id: str, surah: int, ayah: int) -> bool:
         """Yoksayilmis mi kontrol et."""

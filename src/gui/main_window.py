@@ -159,7 +159,7 @@ class MainWindow(QMainWindow):
         # Sol panel: Treeview
         self._tree_panel = TreeViewPanel()
         self._tree_panel.set_config(
-            self._tefsirs_config, self._surahs_config
+            self._tefsirs_config, self._surahs_config, self._sources_config
         )
         self._tree_panel.set_not_found_checker(
             self._is_tafsir_not_found
