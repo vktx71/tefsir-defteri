@@ -86,8 +86,12 @@ class DownloadManager:
             ayet_no=ayah
         )
 
-    def _download_raw(self, url: str, verify_ssl: bool = True) -> tuple:
+    def _download_raw(self, url: str, verify_ssl: bool = True,
+                      check_redirect: bool = False) -> tuple:
         """URL'den raw bytes olarak indir.
+
+        check_redirect=True ise istek hedef URL'den farklı bir yere yönlendiyse
+        is_not_found=True döner (örn. tahavi.com olmayan sure sayfası → anasayfa).
 
         Returns: (content_bytes veya None, is_not_found)
         """
@@ -96,6 +100,8 @@ class DownloadManager:
                 url, timeout=30, verify=verify_ssl
             )
             if response.status_code == 200:
+                if check_redirect and response.url.rstrip("/") != url.rstrip("/"):
+                    return None, True
                 return response.content, False
             elif response.status_code == 404:
                 return None, True
@@ -350,8 +356,11 @@ class DownloadManager:
 
         url = url_template.format(slug=slug)
         verify_ssl = source_config.get("verify_ssl", True)
-
-        raw, is_not_found = self._download_raw(url, verify_ssl=verify_ssl)
+        # Yönlendirme kontrolü: istek başka bir URL'ye (örn. anasayfa) yönlendiyse
+        # sayfa bulunamadı olarak işle
+        raw, is_not_found = self._download_raw(
+            url, verify_ssl=verify_ssl, check_redirect=True
+        )
         if is_not_found:
             return NOT_FOUND_MARKER
         if raw is None:
@@ -367,8 +376,10 @@ class DownloadManager:
             extracted = self._extract_content_by_selector(
                 content, selector, source_id=source_config.get("id")
             )
+            # Seçici tanımlı ama içerik bulunamazsa → sayfa bulunamadı
             if extracted:
                 return extracted
+            return NOT_FOUND_MARKER
 
         return content
 
