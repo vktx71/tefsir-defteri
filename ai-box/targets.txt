@@ -170,8 +170,8 @@
 - [>] src/core/downloader.py - verify_ssl destegi (kaynak bazli)
 - [>] src/core/downloader.py - Pasif kaynak tipleri icin erken cikis (diyanet, page_based, sure_based)
 - [>] Diyanet (003) indirme destegi - sure sayfasindan ayet-tefsir ID haritasi otomatik cikarilir
-- [ ] tahavi.com (004) indirme destegi - bolum bazli
-- [ ] englishtafsir.com (008) indirme destegi - sure bazli
+- [>] tahavi.com (004) indirme destegi - bolum bazli (paginated: /2/, /3/ ... otomatik tarama)
+- [>] englishtafsir.com (008) indirme destegi - sure bazli (sure_based tip, verify_ssl=false)
 
 ## ASAMA 21: Final
 - [ ] Tüm testlerin geçmesi

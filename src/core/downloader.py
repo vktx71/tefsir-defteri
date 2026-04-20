@@ -343,24 +343,12 @@ class DownloadManager:
 
         return content
 
-    def _download_page_based(self, source_config: dict,
-                             surah: int) -> Optional[str]:
-        """Sayfa tabanlı kaynaktan sure sayfasını indir (tahavi.com vb.)."""
-        # Önce sure bazlı URL geçersizliği varsa kullan
-        overrides = source_config.get("surah_url_overrides", {})
-        url = overrides.get(str(surah))
+    def _fetch_page_content(self, url: str, source_config: dict) -> Optional[str]:
+        """Tek bir URL'den içeriği indir ve content_selector ile ayıkla.
 
-        if not url:
-            url_template = source_config.get("url_template", "")
-            if not url_template:
-                return None
-            slug = self._surah_slug_map.get(surah)
-            if not slug:
-                return None
-            url = url_template.format(slug=slug)
+        Yönlendirme veya 404 durumunda NOT_FOUND_MARKER döner.
+        """
         verify_ssl = source_config.get("verify_ssl", True)
-        # Yönlendirme kontrolü: istek başka bir URL'ye (örn. anasayfa) yönlendiyse
-        # sayfa bulunamadı olarak işle
         raw, is_not_found = self._download_raw(
             url, verify_ssl=verify_ssl, check_redirect=True
         )
@@ -373,18 +361,72 @@ class DownloadManager:
         if content is None:
             return None
 
-        # İçerik seçicisi varsa menü/header/footer'ı ayıkla
         selector = source_config.get("content_selector", "")
         if selector:
             extracted = self._extract_content_by_selector(
                 content, selector, source_id=source_config.get("id")
             )
-            # Seçici tanımlı ama içerik bulunamazsa → sayfa bulunamadı
             if extracted:
                 return extracted
             return NOT_FOUND_MARKER
 
         return content
+
+    def _download_page_based(self, source_config: dict,
+                             surah: int) -> Optional[str]:
+        """Sayfa tabanlı kaynaktan sure içeriğini indir (tahavi.com vb.).
+
+        paginated=true ise /2/, /3/, ... alt sayfaları da indirir ve
+        tüm bölüm içeriklerini birleştirir.
+        """
+        overrides = source_config.get("surah_url_overrides", {})
+        base_url = overrides.get(str(surah))
+
+        if not base_url:
+            url_template = source_config.get("url_template", "")
+            if not url_template:
+                return None
+            slug = self._surah_slug_map.get(surah)
+            if not slug:
+                return None
+            base_url = url_template.format(slug=slug)
+
+        # İlk sayfayı indir
+        first = self._fetch_page_content(base_url, source_config)
+        if first is None or first == NOT_FOUND_MARKER:
+            return first
+
+        # Sayfalama desteği yoksa tek sayfayı döndür
+        if not source_config.get("paginated"):
+            return first
+
+        # Tüm bölümleri birleştir: /2/, /3/, ...
+        parts = [first]
+        page_num = 2
+        base = base_url.rstrip("/")
+        delay_range = source_config.get("request_delay", self.delay_range)
+        while page_num <= 50:  # Güvenlik sınırı
+            time.sleep(random.uniform(*delay_range))
+            page_url = f"{base}/{page_num}/"
+            page_content = self._fetch_page_content(page_url, source_config)
+            if page_content is None or page_content == NOT_FOUND_MARKER:
+                break
+            parts.append(page_content)
+            page_num += 1
+
+        return "\n".join(parts)
+
+    def _download_sure_based(self, source_config: dict,
+                             surah: int) -> Optional[str]:
+        """Sure bazlı kaynaktan tüm sure sayfasını indir (englishtafsir.com vb.).
+
+        Tüm ayetler aynı sayfayı paylaşır; URL'de {sure_no} kullanılır.
+        """
+        url_template = source_config.get("url_template", "")
+        if not url_template:
+            return None
+        url = url_template.format(sure_no=surah)
+        return self._fetch_page_content(url, source_config)
 
     def _decode_content(self, raw_bytes: bytes,
                         source_id: str) -> Optional[str]:
@@ -437,9 +479,22 @@ class DownloadManager:
 
         source_type = source_config.get("source_type", "html")
 
-        # Henüz desteklenmeyen kaynak tipleri
+        # Sure bazlı kaynak (englishtafsir.com vb.)
         if source_type == "sure_based":
-            return None
+            content = self._download_sure_based(source_config, surah)
+            if content is None:
+                return None
+            if content == NOT_FOUND_MARKER:
+                self.cache.save_not_found(source_id, surah, tefsir_id, ayah)
+                return NOT_FOUND_MARKER
+            self.cache.save_to_cache(
+                source_id, surah, tefsir_id, ayah, content
+            )
+            return (
+                content
+                if self.cache.is_cached(source_id, surah, tefsir_id, ayah)
+                else None
+            )
 
         # Diyanet kaynağı
         if source_type == "diyanet":
