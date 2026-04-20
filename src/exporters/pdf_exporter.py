@@ -6,8 +6,7 @@ from pathlib import Path
 from src.core.cache import CacheManager
 from src.exporters.base import BaseExporter
 from src.i18n import tr
-from src.utils.arabic_transliterator import transliterate_arabic
-from src.utils.html_processor import clean_ayah_markers, sanitize_html_for_epub
+from src.utils.html_processor import clean_ayah_markers, sanitize_html_for_epub, wrap_arabic_text
 
 
 class PdfExporter(BaseExporter):
@@ -78,7 +77,7 @@ class PdfExporter(BaseExporter):
                 toc_entries.append((title, anchor))
 
                 content = clean_ayah_markers(content)
-                content = transliterate_arabic(content)
+                content = wrap_arabic_text(content)
                 html_parts.append(
                     f'<div class="section" id="{anchor}">'
                     f'<h2>{title}</h2>'
