@@ -581,7 +581,9 @@ class MainWindow(QMainWindow):
         self._welcome_widget.set_theme(theme)
         self._reader_area.set_theme(theme)
         self._settings["theme"] = theme
-        save_settings(self._settings)
+        s = load_settings()
+        s.update(self._settings)
+        save_settings(s)
         self._update_theme_menu(theme)
 
     def _update_theme_menu(self, theme: str):
@@ -1815,7 +1817,9 @@ class MainWindow(QMainWindow):
         else:
             self._settings["window_geometry"]["maximized"] = True
 
-        save_settings(self._settings)
+        s = load_settings()
+        s.update(self._settings)
+        save_settings(s)
 
         # Projeyi kaydet
         if self._project.is_open:
