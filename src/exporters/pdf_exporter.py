@@ -6,7 +6,10 @@ from pathlib import Path
 from src.core.cache import CacheManager
 from src.exporters.base import BaseExporter
 from src.i18n import tr
-from src.utils.html_processor import clean_ayah_markers, sanitize_html_for_epub, wrap_arabic_text
+from src.utils.html_processor import (
+    clean_ayah_markers, fix_encoding_artifacts, sanitize_html_for_epub,
+    wrap_arabic_text,
+)
 
 
 class PdfExporter(BaseExporter):
@@ -76,6 +79,7 @@ class PdfExporter(BaseExporter):
 
                 toc_entries.append((title, anchor))
 
+                content = fix_encoding_artifacts(content)
                 content = clean_ayah_markers(content)
                 content = wrap_arabic_text(content)
                 html_parts.append(
