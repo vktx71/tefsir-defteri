@@ -18,6 +18,7 @@ from src.gui.themes import get_webview_css
 from src.i18n import tr
 from src.utils.arabic_transliterator import transliterate_arabic
 from src.utils.html_processor import wrap_arabic_text
+from src.utils.color_adjuster import adjust_html_colors
 
 
 class WebReaderWidget(QWidget):
@@ -45,6 +46,10 @@ class WebReaderWidget(QWidget):
         if html_content:
             processed = transliterate_arabic(html_content)
             processed = wrap_arabic_text(processed)
+            # Koyu temada kaynak HTML'deki koyu renkler görünmez olabiliyor;
+            # lightness'i [MIN_L, 1.0] aralığına sıkıştır
+            if theme == "dark":
+                processed = adjust_html_colors(processed, min_lightness=0.20)
 
         full_html = f"""<!DOCTYPE html>
 <html lang="tr">

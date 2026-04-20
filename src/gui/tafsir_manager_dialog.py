@@ -1,26 +1,13 @@
 """Tefsir ekle/çıkar dialogu."""
 
-from collections import OrderedDict
-
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont, QColor, QBrush
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout,
-    QListWidget, QListWidgetItem,
     QPushButton
 )
 
+from src.gui.widgets.tafsir_pin_list import TafsirPinListWidget
 from src.i18n import tr
-
-
-_LANG_LABELS = {"tr": "Türkçe", "ar": "Arapça", "en": "İngilizce"}
-
-
-def _tafsir_label(info: dict) -> str:
-    """Tefsir için görüntü etiketi oluştur."""
-    lang = info.get('language', '')
-    lang_label = _LANG_LABELS.get(lang, lang)
-    return f"{info['name']} ({info.get('author', '')}) [{lang_label}]"
 
 
 class TafsirManagerDialog(QDialog):
@@ -51,10 +38,13 @@ class TafsirManagerDialog(QDialog):
         btn_layout.addStretch()
         layout.addLayout(btn_layout)
 
-        # Tefsir listesi
-        self.tafsir_list = QListWidget()
-        self._build_list(tefsirs_config)
-        layout.addWidget(self.tafsir_list)
+        # Tefsir listesi — pin + checkbox destekli
+        self._pin_list = TafsirPinListWidget(
+            tefsirs_config, self._sources_config,
+            current_selected=self._current
+        )
+        self.tafsir_list = self._pin_list.list_widget
+        layout.addWidget(self._pin_list)
 
         # Sıralama butonları
         order_layout = QHBoxLayout()
@@ -78,57 +68,16 @@ class TafsirManagerDialog(QDialog):
         ok_layout.addWidget(cancel_btn)
         layout.addLayout(ok_layout)
 
-    def _make_separator(self, label: str) -> QListWidgetItem:
-        """Kaynak ayracı öğesi oluştur."""
-        sep = QListWidgetItem(label)
-        sep.setFlags(Qt.ItemFlag.NoItemFlags)
-        sep.setData(Qt.ItemDataRole.UserRole, None)
-        font = QFont()
-        font.setBold(True)
-        sep.setFont(font)
-        sep.setForeground(QBrush(QColor("#888888")))
-        return sep
-
     def _is_separator(self, item) -> bool:
         return item is not None and item.data(Qt.ItemDataRole.UserRole) is None
 
-    def _build_list(self, tefsirs_config: dict):
-        """Listeyi oluştur: tüm tefsirler kaynağa göre gruplanmış, aktif olanlar işaretli."""
-        groups = OrderedDict()
-        for tid, info in sorted(tefsirs_config.items()):
-            if info is None:
-                continue
-            src_id = info['source_id']
-            if src_id not in groups:
-                groups[src_id] = []
-            groups[src_id].append((tid, info))
-
-        for src_id, items in groups.items():
-            src_name = self._sources_config.get(src_id, {}).get('name', f'Kaynak {src_id}')
-            self.tafsir_list.addItem(self._make_separator(src_name))
-            for tid, info in items:
-                item = QListWidgetItem(f"  {_tafsir_label(info)}")
-                is_active = tid in self._current
-                item.setCheckState(
-                    Qt.CheckState.Checked if is_active else Qt.CheckState.Unchecked
-                )
-                item.setData(Qt.ItemDataRole.UserRole, tid)
-                self.tafsir_list.addItem(item)
-
     def _select_all(self):
-        for i in range(self.tafsir_list.count()):
-            item = self.tafsir_list.item(i)
-            if not self._is_separator(item):
-                item.setCheckState(Qt.CheckState.Checked)
+        self._pin_list.select_all()
 
     def _deselect_all(self):
-        for i in range(self.tafsir_list.count()):
-            item = self.tafsir_list.item(i)
-            if not self._is_separator(item):
-                item.setCheckState(Qt.CheckState.Unchecked)
+        self._pin_list.deselect_all()
 
     def _move_up(self):
-        """Seçili tefsiri yukarı taşı."""
         row = self.tafsir_list.currentRow()
         if row <= 0:
             return
@@ -142,7 +91,6 @@ class TafsirManagerDialog(QDialog):
         self.tafsir_list.setCurrentRow(prev_row)
 
     def _move_down(self):
-        """Seçili tefsiri aşağı taşı."""
         row = self.tafsir_list.currentRow()
         count = self.tafsir_list.count()
         if row >= count - 1:
@@ -161,12 +109,7 @@ class TafsirManagerDialog(QDialog):
 
         Mevcut aktif tefsirler kendi sıralarını korur, yeni eklenenler sona gelir.
         """
-        checked = []
-        for i in range(self.tafsir_list.count()):
-            item = self.tafsir_list.item(i)
-            tid = item.data(Qt.ItemDataRole.UserRole)
-            if tid is not None and item.checkState() == Qt.CheckState.Checked:
-                checked.append(tid)
+        checked = self._pin_list.get_selected_ordered()
         checked_set = set(checked)
 
         # Mevcut sırayı koru, hâlâ seçili olanları al

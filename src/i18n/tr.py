@@ -53,6 +53,7 @@ TOAST_FULLSCREEN_HINT = "Tam ekran modu   |   ESC ile çıkabilirsiniz"
 MENU_TOOLS = "A&raçlar"
 MENU_CACHE_MANAGEMENT = "Önbellek &Yönetimi..."
 MENU_DETECT_CROSSREFS = "Çapraz &Referansları Tespit Et..."
+MENU_REDOWNLOAD_ALL = "Projedeki Tüm Ayet Tefsirlerini Yeniden &İndir..."
 MENU_EXPORT_EPUB = "&E-Kitap Oluştur (EPUB)..."
 MENU_EXPORT_PDF = "&PDF Oluştur..."
 MENU_EXPORT_HTML = "&HTML Olarak Dışa Aktar..."
@@ -83,6 +84,10 @@ WIZARD_COVER_CUSTOM = "Elle Yükle"
 
 WIZARD_SELECT_ALL = "Tümünü Seç"
 WIZARD_DESELECT_ALL = "Tümünü Kaldır"
+
+TAFSIR_PINNED_SECTION = "── Sabit Tefsirler ──────────────────"
+TAFSIR_PIN_TOOLTIP = "Sabitle (varsayılan seçili)"
+TAFSIR_UNPIN_TOOLTIP = "Sabitlemeyi Kaldır"
 WIZARD_SELECT_SURAH = "Sure:"
 WIZARD_ALL_SURAHS = "Tümü"
 WIZARD_ALL_AYAHS = "Tümü"
@@ -239,6 +244,10 @@ CACHE_CHECK_MESSAGE = "Önbellek kontrol ediliyor..."
 
 # Önbellek silme onay
 CACHE_DELETE_CONFIRM = "Tüm önbellek dosyaları silinecek. Emin misiniz?"
+
+# Yeniden indirme onay
+REDOWNLOAD_ALL_CONFIRM = "Projedeki tüm tefsirlerin önbelleği silinip yeniden indirilecek.\n\nDevam etmek istiyor musunuz?"
+REDOWNLOAD_ALL_TITLE = "Tüm Tefsirleri Yeniden İndir"
 
 # Önbellek taşıma
 CACHE_MOVE_ERROR = "Önbellek dosyaları taşınırken hata oluştu: {}"

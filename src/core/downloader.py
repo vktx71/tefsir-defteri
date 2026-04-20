@@ -55,7 +55,6 @@ class DownloadManager:
         if sureler_config:
             for s in sureler_config:
                 self._surah_slug_map[s['no']] = self._make_slug(s['name'])
-
     @staticmethod
     def _make_slug(name: str) -> str:
         """Sure adını URL slug'ına çevir (tahavi.com formatı)."""
@@ -87,8 +86,12 @@ class DownloadManager:
             ayet_no=ayah
         )
 
-    def _download_raw(self, url: str, verify_ssl: bool = True) -> tuple:
+    def _download_raw(self, url: str, verify_ssl: bool = True,
+                      check_redirect: bool = False) -> tuple:
         """URL'den raw bytes olarak indir.
+
+        check_redirect=True ise istek hedef URL'den farklı bir yere yönlendiyse
+        is_not_found=True döner (örn. tahavi.com olmayan sure sayfası → anasayfa).
 
         Returns: (content_bytes veya None, is_not_found)
         """
@@ -97,6 +100,8 @@ class DownloadManager:
                 url, timeout=30, verify=verify_ssl
             )
             if response.status_code == 200:
+                if check_redirect and response.url.rstrip("/") != url.rstrip("/"):
+                    return None, True
                 return response.content, False
             elif response.status_code == 404:
                 return None, True
@@ -177,7 +182,8 @@ class DownloadManager:
         return html
 
     def _extract_content_by_selector(self, html: str,
-                                     selector: str) -> Optional[str]:
+                                     selector: str,
+                                     source_id: str = None) -> Optional[str]:
         """CSS benzeri seçiciyle içerik bloğunu çıkart.
 
         Desteklenen format: "tag.class1.class2" veya "tag#id"
@@ -209,23 +215,143 @@ class DownloadManager:
         if el is None:
             return None
 
+        # Altafsir (005): menü, ayet başlığı ve sayfalama elementlerini kaldır
+        if source_id == "005":
+            return self._clean_altafsir_content(el)
+
         return "".join(str(c) for c in el.children)
 
-    def _download_page_based(self, source_config: dict,
-                             surah: int) -> Optional[str]:
-        """Sayfa tabanlı kaynaktan sure sayfasını indir (tahavi.com vb.)."""
-        url_template = source_config.get("url_template", "")
-        if not url_template:
+    @staticmethod
+    def _clean_altafsir_content(container) -> Optional[str]:
+        """Altafsir.com SearchResults div'inden sadece tefsir metnini çıkart.
+
+        Menü (h2#AyahMenu), navigasyon tablosu, ayet başlığı (h2#AyahText),
+        sayfalama ve label elementlerini kaldırır.
+        """
+        # Kaldırılacak elementler
+        for sel in [
+            ("h2", {"id": "AyahMenu"}),
+            ("h2", {"id": "AyahText"}),
+            ("label", {}),
+            ("center", {}),
+        ]:
+            for tag in container.find_all(sel[0], sel[1]):
+                tag.decompose()
+
+        # Navigasyon tablosu (ilk tablo, class=TextArabic, link içeren)
+        for table in container.find_all("table", class_="TextArabic"):
+            if table.find("a", href=True):
+                table.decompose()
+
+        result = "".join(str(c) for c in container.children)
+        return result.strip() if result.strip() else None
+
+    def _clean_stale_altafsir_cache(self, html: str) -> Optional[str]:
+        """Eski önbellekteki temizlenmemiş altafsir içeriğini temizle."""
+        soup = BeautifulSoup(
+            f"<div>{html}</div>", "lxml"
+        )
+        container = soup.find("div")
+        if container is None:
+            return None
+        return self._clean_altafsir_content(container)
+
+    def _get_diyanet_ayah_map(self, surah: int) -> dict:
+        """Diyanet sure sayfasından ayet-tefsir ID haritasını al.
+
+        Haritayı cache dizininde saklar, tekrar çekmez.
+        Returns: {ayet_no: tefsir_id, ...}
+        """
+        # Onbellekte var mı kontrol et
+        map_dir = self.cache.cache_dir / "sources" / "003" / "_ayah_maps"
+        map_file = map_dir / f"{surah:03d}.json"
+        if map_file.exists():
+            with open(map_file, "r", encoding="utf-8") as f:
+                return json.load(f)
+
+        # Sure sayfasını indir
+        url = f"https://kuran.diyanet.gov.tr/tefsir/sure/{surah}"
+        raw, _ = self._download_raw(url)
+        if raw is None:
+            return {}
+
+        html = raw.decode("utf-8", errors="replace")
+        soup = BeautifulSoup(html, "lxml")
+
+        ayah_map = {}
+        for a in soup.find_all("a", href=True):
+            href = a["href"]
+            if "ayet-tefsiri" not in href:
+                continue
+            match = re.search(
+                r'/tefsir/([^/]+)/(\d+)/(\d+)(?:-(\d+))?-ayet-tefsiri',
+                href
+            )
+            if not match:
+                continue
+            sure_slug = match.group(1)
+            tefsir_id = match.group(2)
+            start = int(match.group(3))
+            end = int(match.group(4)) if match.group(4) else start
+            for ayah_no in range(start, end + 1):
+                ayah_map[str(ayah_no)] = {
+                    "tefsir_id": tefsir_id,
+                    "slug": sure_slug
+                }
+
+        # Haritayı cache'e kaydet
+        if ayah_map:
+            map_dir.mkdir(parents=True, exist_ok=True)
+            with open(map_file, "w", encoding="utf-8") as f:
+                json.dump(ayah_map, f, ensure_ascii=False)
+
+        return ayah_map
+
+    def _download_diyanet(self, source_config: dict,
+                          surah: int, ayah: int) -> Optional[str]:
+        """Diyanet Kur'an Yolu tefsirini indir."""
+        ayah_map = self._get_diyanet_ayah_map(surah)
+        if not ayah_map:
             return None
 
-        slug = self._surah_slug_map.get(surah)
-        if not slug:
+        ayah_info = ayah_map.get(str(ayah))
+        if not ayah_info:
+            return NOT_FOUND_MARKER
+
+        tefsir_id = ayah_info["tefsir_id"]
+        sure_slug = ayah_info["slug"]
+        url = (
+            f"https://kuran.diyanet.gov.tr/tefsir/"
+            f"{sure_slug}/{tefsir_id}/{ayah}-ayet-tefsiri"
+        )
+
+        raw, is_not_found = self._download_raw(url)
+        if is_not_found:
+            return NOT_FOUND_MARKER
+        if raw is None:
             return None
 
-        url = url_template.format(slug=slug)
+        content = raw.decode("utf-8", errors="replace")
+
+        selector = source_config.get("content_selector", "")
+        if selector:
+            extracted = self._extract_content_by_selector(
+                content, selector, source_id=source_config.get("id")
+            )
+            if extracted:
+                return extracted
+
+        return content
+
+    def _fetch_page_content(self, url: str, source_config: dict) -> Optional[str]:
+        """Tek bir URL'den içeriği indir ve content_selector ile ayıkla.
+
+        Yönlendirme veya 404 durumunda NOT_FOUND_MARKER döner.
+        """
         verify_ssl = source_config.get("verify_ssl", True)
-
-        raw, is_not_found = self._download_raw(url, verify_ssl=verify_ssl)
+        raw, is_not_found = self._download_raw(
+            url, verify_ssl=verify_ssl, check_redirect=True
+        )
         if is_not_found:
             return NOT_FOUND_MARKER
         if raw is None:
@@ -235,14 +361,72 @@ class DownloadManager:
         if content is None:
             return None
 
-        # İçerik seçicisi varsa menü/header/footer'ı ayıkla
         selector = source_config.get("content_selector", "")
         if selector:
-            extracted = self._extract_content_by_selector(content, selector)
+            extracted = self._extract_content_by_selector(
+                content, selector, source_id=source_config.get("id")
+            )
             if extracted:
                 return extracted
+            return NOT_FOUND_MARKER
 
         return content
+
+    def _download_page_based(self, source_config: dict,
+                             surah: int) -> Optional[str]:
+        """Sayfa tabanlı kaynaktan sure içeriğini indir (tahavi.com vb.).
+
+        paginated=true ise /2/, /3/, ... alt sayfaları da indirir ve
+        tüm bölüm içeriklerini birleştirir.
+        """
+        overrides = source_config.get("surah_url_overrides", {})
+        base_url = overrides.get(str(surah))
+
+        if not base_url:
+            url_template = source_config.get("url_template", "")
+            if not url_template:
+                return None
+            slug = self._surah_slug_map.get(surah)
+            if not slug:
+                return None
+            base_url = url_template.format(slug=slug)
+
+        # İlk sayfayı indir
+        first = self._fetch_page_content(base_url, source_config)
+        if first is None or first == NOT_FOUND_MARKER:
+            return first
+
+        # Sayfalama desteği yoksa tek sayfayı döndür
+        if not source_config.get("paginated"):
+            return first
+
+        # Tüm bölümleri birleştir: /2/, /3/, ...
+        parts = [first]
+        page_num = 2
+        base = base_url.rstrip("/")
+        delay_range = source_config.get("request_delay", self.delay_range)
+        while page_num <= 50:  # Güvenlik sınırı
+            time.sleep(random.uniform(*delay_range))
+            page_url = f"{base}/{page_num}/"
+            page_content = self._fetch_page_content(page_url, source_config)
+            if page_content is None or page_content == NOT_FOUND_MARKER:
+                break
+            parts.append(page_content)
+            page_num += 1
+
+        return "\n".join(parts)
+
+    def _download_sure_based(self, source_config: dict,
+                             surah: int) -> Optional[str]:
+        """Sure bazlı kaynaktan tüm sure sayfasını indir (englishtafsir.com vb.).
+
+        Tüm ayetler aynı sayfayı paylaşır; URL'de {sure_no} kullanılır.
+        """
+        url_template = source_config.get("url_template", "")
+        if not url_template:
+            return None
+        url = url_template.format(sure_no=surah)
+        return self._fetch_page_content(url, source_config)
 
     def _decode_content(self, raw_bytes: bytes,
                         source_id: str) -> Optional[str]:
@@ -278,6 +462,14 @@ class DownloadManager:
             source_id, surah, tefsir_id, ayah
         )
         if cached is not None:
+            # Altafsir (005): eski önbellekte temizlenmemiş içerik olabilir
+            if source_id == "005" and "AyahMenu" in cached:
+                cleaned = self._clean_stale_altafsir_cache(cached)
+                if cleaned:
+                    self.cache.save_to_cache(
+                        source_id, surah, tefsir_id, ayah, cleaned
+                    )
+                    return cleaned
             return cached
 
         # URL oluştur
@@ -287,9 +479,39 @@ class DownloadManager:
 
         source_type = source_config.get("source_type", "html")
 
-        # Henüz desteklenmeyen kaynak tipleri
-        if source_type in ("diyanet", "sure_based"):
-            return None
+        # Sure bazlı kaynak (englishtafsir.com vb.)
+        if source_type == "sure_based":
+            content = self._download_sure_based(source_config, surah)
+            if content is None:
+                return None
+            if content == NOT_FOUND_MARKER:
+                self.cache.save_not_found(source_id, surah, tefsir_id, ayah)
+                return NOT_FOUND_MARKER
+            self.cache.save_to_cache(
+                source_id, surah, tefsir_id, ayah, content
+            )
+            return (
+                content
+                if self.cache.is_cached(source_id, surah, tefsir_id, ayah)
+                else None
+            )
+
+        # Diyanet kaynağı
+        if source_type == "diyanet":
+            content = self._download_diyanet(source_config, surah, ayah)
+            if content is None:
+                return None
+            if content == NOT_FOUND_MARKER:
+                self.cache.save_not_found(source_id, surah, tefsir_id, ayah)
+                return NOT_FOUND_MARKER
+            self.cache.save_to_cache(
+                source_id, surah, tefsir_id, ayah, content
+            )
+            return (
+                content
+                if self.cache.is_cached(source_id, surah, tefsir_id, ayah)
+                else None
+            )
 
         # Sayfa tabanlı kaynak (tahavi.com vb.): slug ile indir
         if source_type == "page_based":
@@ -341,7 +563,8 @@ class DownloadManager:
                     selector = source_config.get("content_selector", "")
                     if selector:
                         extracted = self._extract_content_by_selector(
-                            content, selector
+                            content, selector,
+                            source_id=source_id
                         )
                         if extracted:
                             content = extracted

@@ -28,11 +28,11 @@
     "name": "Diyanet Kur'an Yolu (kuran.diyanet.gov.tr)",
     "language": "tr",
     "source_type": "diyanet",
+    "content_selector": "div.tefsir-text",
     "fallback_url": "https://kuran.diyanet.gov.tr/tefsir",
     "request_delay": [2, 5],
-    "enabled": false,
-    "cross_ref_keyword": "bkz:",
-    "note": "ID tabanlı URL yapısı — henüz desteklenmiyor. ID haritası çıkarılması gerekiyor."
+    "enabled": true,
+    "cross_ref_keyword": "bkz:"
   },
   "004": {
     "id": "004",
@@ -40,11 +40,15 @@
     "language": "tr",
     "source_type": "page_based",
     "url_template": "https://www.tahavi.com/{slug}-suresi/",
+    "surah_url_overrides": {
+      "4": "https://www.tahavi.com/nisa_suresi/"
+    },
     "content_selector": "div.entry-content",
+    "paginated": true,
     "request_delay": [3, 7],
     "enabled": true,
     "cross_ref_keyword": "bkz:",
-    "note": "Sure bazlı indirme — tüm ayetler aynı sure sayfasını gösterir."
+    "note": "Bölüm bazlı indirme — uzun sureler /2/, /3/ gibi alt sayfalara bölünür."
   },
   "005": {
     "id": "005",
@@ -80,5 +84,18 @@
     "request_delay": [2, 5],
     "enabled": true,
     "cross_ref_keyword": "see"
+  },
+  "008": {
+    "id": "008",
+    "name": "English Tafsir (englishtafsir.com)",
+    "language": "en",
+    "source_type": "sure_based",
+    "url_template": "http://www.englishtafsir.com/quran/{sure_no}/index.html",
+    "verify_ssl": false,
+    "content_selector": "div.entry-content",
+    "request_delay": [3, 7],
+    "enabled": true,
+    "cross_ref_keyword": "see",
+    "note": "Sure bazlı indirme — tüm ayetler aynı sure sayfasını paylaşır. SSL sertifikası süresi dolmuş."
   }
 }

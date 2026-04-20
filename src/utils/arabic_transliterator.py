@@ -201,14 +201,47 @@ def _transliterate_segment(text: str) -> str:
         return _spell_letter_names(text)
 
 
-def transliterate_arabic(html_content: str) -> str:
+def _arabic_ratio(html_content: str) -> float:
+    """HTML içeriğindeki Arapça karakter oranını hesapla.
+
+    Boşluk ve HTML etiketleri hariç, sadece metin karakterlerini
+    sayar. Arapça karakter sayısı / toplam karakter sayısı döner.
+    """
+    soup = BeautifulSoup(html_content, "lxml")
+    text = soup.get_text()
+
+    # Boşluk ve noktalama hariç harf karakterlerini say
+    total = 0
+    arabic = 0
+    for ch in text:
+        if ch.isspace():
+            continue
+        total += 1
+        if ARABIC_PATTERN.match(ch):
+            arabic += 1
+
+    if total == 0:
+        return 0.0
+    return arabic / total
+
+
+def transliterate_arabic(html_content: str,
+                         threshold: float = 0.9) -> str:
     """HTML içeriğindeki Arapça metinlere transliterasyon ekle.
 
     Her Arapça parçadan sonra parantez içinde Latin
     transliterasyonunu ekler. TTS uyumluluğu için.
+
+    İçeriğin Arapça karakter oranı threshold'u aşarsa
+    (varsayılan %90) transliterasyon uygulanmaz. Latin harfli
+    metinlerde gömülü Arapça için tasarlanmıştır.
     """
     if not html_content:
         return ""
+
+    # Arapça oran kontrolü: metin ağırlıklı Arapça ise transliterasyon yapma
+    if _arabic_ratio(html_content) >= threshold:
+        return html_content
 
     soup = BeautifulSoup(html_content, "lxml")
 
