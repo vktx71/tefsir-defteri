@@ -9,8 +9,21 @@ from bs4 import BeautifulSoup, NavigableString
 # Arapça Unicode aralığı
 ARABIC_PATTERN = re.compile(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+')
 
-# EPUB'da yasaklı etiketler
-FORBIDDEN_TAGS = {"font", "center", "marquee", "blink", "iframe"}
+# EPUB'da tamamen kaldırılacak etiketler (içeriğiyle birlikte)
+DECOMPOSE_TAGS = {
+    "script", "noscript", "style",
+    "iframe",
+    "svg", "math",
+    "form", "select", "option", "optgroup", "input", "button", "textarea",
+    "fieldset", "legend", "label",
+    "audio", "video", "source", "canvas",
+    "map", "area",
+    "nav",
+    "object", "embed",
+}
+
+# EPUB'da sarmalayıcısı kaldırılacak etiketler (içerik korunur)
+UNWRAP_TAGS = {"font", "center", "marquee", "blink"}
 
 # EPUB'da yasaklı özellikler
 FORBIDDEN_ATTRS = {
@@ -19,6 +32,7 @@ FORBIDDEN_ATTRS = {
     # EPUBCheck ek yasaklar
     "bordercolor", "cellpadding", "cellspacing",
     "frameborder", "marginheight", "marginwidth", "scrolling", "target",
+    "language",
     # Tarayıcı uzantıları tarafından eklenen özellikler
     "_lpchecked",
 }
@@ -162,71 +176,73 @@ def fix_encoding_artifacts(html_content: str) -> str:
 def sanitize_html_for_epub(html_content: str) -> str:
     """EPUB validasyonu için HTML temizle.
 
-    - Yasaklı etiketler: font, center, iframe -> kaldır (içerik korunur)
-    - Yasaklı özellikler: align, bgcolor, border, face, size, color vb.
+    - Tehlikeli etiketler: script, form, svg, audio vb. → tamamen kaldır
+    - Sunum etiketleri: font, center → sarmalayıcıyı kaldır, içeriği koru
+    - Yasaklı özellikler: align, bgcolor, on*, language vb. → kaldır
     - Tüm id özelliklerini kaldır
     - Linkleri unwrap et
-    - file:// ve dışarı sızan relative URL'leri temizle
+    - İçerikteki img etiketlerini kaldır (EPUB'a dahil edilmezler)
     """
     if not html_content:
         return ""
 
     soup = BeautifulSoup(html_content, "lxml")
 
-    # Script etiketlerini tamamen kaldır (scripted property sorununu önler)
-    for script in soup.find_all("script"):
-        script.decompose()
-    for noscript in soup.find_all("noscript"):
-        noscript.decompose()
+    # Tamamen kaldırılacak etiketler (içeriğiyle birlikte)
+    for tag in soup.find_all(DECOMPOSE_TAGS):
+        tag.decompose()
 
-    # Yasaklı etiketleri unwrap et (içeriği koru)
-    for tag_name in FORBIDDEN_TAGS:
+    # Sarmalayıcısı kaldırılacak etiketler (içerik korunur)
+    for tag_name in UNWRAP_TAGS:
         for tag in soup.find_all(tag_name):
-            # iframe tamamen kaldır (decompose), diğer etiketler unwrap
-            if tag_name == "iframe":
-                tag.decompose()
-            else:
-                tag.unwrap()
+            tag.unwrap()
 
     # Linkleri unwrap et
     for link in soup.find_all("a"):
         link.unwrap()
 
-    # Sorunlu URL içeren elementleri temizle (img, object, embed vb.)
-    for tag in soup.find_all(True):
-        # href ve src kontrolü
-        for url_attr in ["href", "src", "data"]:
-            url = tag.get(url_attr, "")
-            if url:
-                bad_url = (
-                    url.startswith("file://")
-                    or url.startswith("../")
-                    or ":\\" in url
-                    or ":/" in url
-                )
-                if bad_url:
-                    # img/object/embed src silinirse geçersiz olur, tamamen kaldır
-                    if tag.name in ("img", "object", "embed", "audio", "video"):
-                        tag.decompose()
-                        break
-                    del tag[url_attr]
-
-    # src özelliği olmayan img etiketlerini kaldır
+    # İçerikteki tüm img etiketlerini kaldır
+    # (EPUB exporter kaynak içeriklerindeki görselleri dahil etmez,
+    # bu yüzden img etiketleri her zaman kırık referans olur)
     for img in soup.find_all("img"):
-        if not img.get("src"):
-            img.decompose()
+        img.decompose()
 
-    # Yasaklı özellikleri kaldır
+    # ul/ol içindeki geçersiz çocuk elementleri temizle
+    # (XHTML'de ul/ol içinde sadece li olabilir)
+    for list_tag in soup.find_all(["ul", "ol"]):
+        for child in list(list_tag.children):
+            if hasattr(child, "name") and child.name and child.name != "li":
+                child.decompose()
+            elif isinstance(child, NavigableString) and child.strip():
+                child.extract()
+
+    # Yasaklı ve event handler özelliklerini kaldır
     for tag in soup.find_all(True):
         attrs_to_remove = []
         for attr in tag.attrs:
             attr_lower = attr.lower()
             if (attr_lower in FORBIDDEN_ATTRS
                     or attr == "id"
-                    or attr_lower.startswith("_")):
+                    or attr_lower.startswith("_")
+                    or attr_lower.startswith("on")):
                 attrs_to_remove.append(attr)
         for attr in attrs_to_remove:
             del tag[attr]
+
+    # style özelliğindeki background-image url() referanslarını temizle
+    # (EPUB'da dahil edilmeyen görsellere kırık referans oluşturur)
+    _BG_URL_RE = re.compile(
+        r'background(?:-image)?\s*:\s*url\([^)]*\)\s*;?\s*',
+        re.IGNORECASE
+    )
+    for tag in soup.find_all(True, style=True):
+        style = tag.get("style", "")
+        if "url(" in style.lower():
+            style = _BG_URL_RE.sub("", style)
+            if style.strip():
+                tag["style"] = style.strip()
+            else:
+                del tag["style"]
 
     body = soup.find("body")
     if body:
