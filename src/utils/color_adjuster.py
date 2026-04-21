@@ -220,5 +220,8 @@ def adjust_html_colors(html: str, min_lightness: float = 0.20) -> str:
             for style_tag in head.find_all('style'):
                 result_parts.append(str(style_tag))
         result_parts.append(''.join(str(c) for c in body.children))
-        return ''.join(result_parts)
-    return str(soup)
+        final = ''.join(result_parts)
+    else:
+        final = str(soup)
+
+    return final
