@@ -25,13 +25,29 @@ def truncate_text(text: str, max_length: int = 50) -> str:
     return text[:max_length - 3] + "..."
 
 
+# Ehl-i Sünnet itikadı sayılan çizgiler; bunların dışındaki itikadlar
+# (Selefi, Mutezile, Şii vb.) etikette açıkça işaretlenir
+EHLI_SUNNET_ITIKAD = {"Maturidi", "Eş'ari", "Eseri", "Ehl-i Sünnet"}
+
+
 def mezhep_label(tafsir_info: dict) -> str:
-    """Tefsirin mezhep etiketi: 'itikad, amel' (boş alanlar atlanır).
+    """Tefsirin mezhep etiketi (boş alanlar atlanır).
 
     tefsirler.json'daki 'itikad' (itikadi mezhep) ve 'amel' (ameli mezhep)
     alanlarından oluşturulur. İkisi de boşsa boş string döner.
+
+    İtikadı Ehl-i Sünnet çizgisinde olanlar sade gösterilir:
+    'Maturidi, Hanefi'. İtikadı Ehl-i Sünnet dışında olanlar açıkça
+    belirtilir: 'itikadda Selefi - Ehl-i Sünnet dışı, amelde Hanbeli'.
     """
     itikad = (tafsir_info.get("itikad") or "").strip()
     amel = (tafsir_info.get("amel") or "").strip()
+
+    if itikad and itikad not in EHLI_SUNNET_ITIKAD:
+        parts = [f"itikadda {itikad} - Ehl-i Sünnet dışı"]
+        if amel:
+            parts.append(f"amelde {amel}")
+        return ", ".join(parts)
+
     parts = [p for p in (itikad, amel) if p]
     return ", ".join(parts)
