@@ -146,3 +146,14 @@
 - Maverdi: Es'ari yazildi; bazi gorusleri Mutezile'ye yakin bulunur (tartismali).
 - Ibnu'l-Cevzi: Hanbeli fakih; itikadda tesbihe karsi tevilci cizgide, "Eseri" yazildi.
 - Kur'an Yolu ve el-Muyesser: heyet calismasi.
+
+## 2026-07-03 - Ehl-i Sunnet Disi Itikad Isareti
+
+**Talep:** Onemli olan Ehl-i Sunnet tefsirleri ve onlarin kabul ettigi mustakil tefsirler. Itikadi Ehl-i Sunnet disinda olanlar (Sii, Mutezile, Vahhabi/Selefi) acikca belirtilmeli. Ornek: Ibn Teymiyye amelde Hanbeli ama itikadda Maturidi/Es'ari degil.
+
+**Durum:** Tamamlandi
+
+**Yapilan:**
+- text_utils.mezhep_label(): itikadi EHLI_SUNNET_ITIKAD kumesinde (Maturidi, Es'ari, Eseri, Ehl-i Sunnet) olmayanlar "itikadda X - Ehl-i Sunnet disi, amelde Y" bicimiyle isaretlenir.
+- Su an isaretlenenler: Ibn Teymiyye, Sevkani, Sa'di, el-Muyesser (dordu de Selefi itikadli).
+- 5 yeni test (136/136 gecti).
