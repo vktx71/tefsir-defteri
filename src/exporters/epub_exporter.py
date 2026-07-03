@@ -234,7 +234,11 @@ class EpubExporter(BaseExporter):
                     lang="tr"
                 )
 
-                body = f"<h2>{title}</h2>\n{sanitized}"
+                # Başlık yalnızca ilk parçada; devam parçalarında tekrar etmez
+                if part_idx == 0:
+                    body = f"<h2>{title}</h2>\n{sanitized}"
+                else:
+                    body = sanitized
                 chapter.content = body.encode("utf-8")
                 chapter.add_item(style)
 

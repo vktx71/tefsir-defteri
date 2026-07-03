@@ -25,7 +25,9 @@ sorun oluyor. bunun için kullanıcının işletim sistemine
 göre ilgili fontları kırmayı teklif eden bir
 modül oluşturmamız gerekiyor.
 
-# çok uzun htmlleri birden fazla parçaya bölme
+# çok uzun htmlleri birden fazla parçaya bölme ✓
+Çözüldü (2026-07-03): epub_exporter'da başlık artık yalnızca ilk parçaya ekleniyor.
+
 uzun htmlleri tek xhtmle aktarmak cihazların kasmasına
 sebep olabiliyor. bu nedenle bunları küçük
 xhtmllere bölen bir modül kodladık. ama
