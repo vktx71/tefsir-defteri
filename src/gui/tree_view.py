@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QAction, QIcon, QActionGroup, QBrush, QColor, QDrag
 
 from src.i18n import tr
+from src.utils.text_utils import mezhep_label
 
 
 class DraggableTreeWidget(QTreeWidget):
@@ -369,10 +370,13 @@ class TreeViewPanel(QWidget):
                 self._tree.addTopLevelItem(surah_item)
 
     def _tafsir_label(self, info: dict, tafsir_id: str) -> str:
-        """Ağaçta görüntülenecek tefsir etiketi: 'Ad (Kaynak)'."""
+        """Ağaçta görüntülenecek tefsir etiketi: 'Ad (itikad, amel) (Kaynak)'."""
         name = info.get("name", tafsir_id)
         src_id = info.get("source_id", "")
         src_name = self._sources_config.get(src_id, {}).get("name", "")
+        mezhep = mezhep_label(info)
+        if mezhep:
+            name = f"{name} ({mezhep})"
         if src_name:
             return f"{name} ({src_name})"
         return name

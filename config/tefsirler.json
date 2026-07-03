@@ -5,6 +5,8 @@
     "source_tefsir_id": "001",
     "name": "Beydavi Tefsiri",
     "author": "Kadi Beydavi",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "tr",
     "complete": true
   },
@@ -14,6 +16,8 @@
     "source_tefsir_id": "002",
     "name": "Celaleyn Tefsiri",
     "author": "Celaleddin el-Mahalli, Celaleddin es-Suyuti",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "tr",
     "complete": true
   },
@@ -23,6 +27,8 @@
     "source_tefsir_id": "003",
     "name": "Ebussuud Tefsiri",
     "author": "Ebussuud Efendi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -32,6 +38,8 @@
     "source_tefsir_id": "004",
     "name": "Ed-Durru'l-Mensur",
     "author": "Imam Suyuti",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "tr",
     "complete": true
   },
@@ -41,6 +49,8 @@
     "source_tefsir_id": "005",
     "name": "Zadu'l-Mesir",
     "author": "Ibnu'l-Cevzi",
+    "itikad": "Eseri",
+    "amel": "Hanbeli",
     "language": "tr",
     "complete": true
   },
@@ -50,6 +60,8 @@
     "source_tefsir_id": "006",
     "name": "Fahreddin Razi Tefsiri",
     "author": "Fahreddin er-Razi",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "tr",
     "complete": true
   },
@@ -59,6 +71,8 @@
     "source_tefsir_id": "007",
     "name": "Kurtubi Tefsiri",
     "author": "Imam Kurtubi",
+    "itikad": "Eş'ari",
+    "amel": "Maliki",
     "language": "tr",
     "complete": true
   },
@@ -68,6 +82,8 @@
     "source_tefsir_id": "008",
     "name": "Medarik / Nesefi Tefsiri",
     "author": "Nesefi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -77,6 +93,8 @@
     "source_tefsir_id": "009",
     "name": "Ruhu'l-Beyan Tefsiri",
     "author": "Ismail Hakki Bursevi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -86,6 +104,8 @@
     "source_tefsir_id": "010",
     "name": "Semerkandi Tefsiri",
     "author": "Ebu'l-Leys es-Semerkandi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -95,6 +115,8 @@
     "source_tefsir_id": "011",
     "name": "Taberi Tefsiri",
     "author": "Imam Taberi",
+    "itikad": "Eseri",
+    "amel": "müstakil (Ceririyye)",
     "language": "tr",
     "complete": true
   },
@@ -104,6 +126,8 @@
     "source_tefsir_id": "012",
     "name": "Elmalili Tefsiri (Asil)",
     "author": "Elmalili Muhammed Hamdi Yazir",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -113,16 +137,19 @@
     "source_tefsir_id": "013",
     "name": "Elmalili Tefsiri (Sadelestirismis)",
     "author": "Elmalili Muhammed Hamdi Yazir",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
-
   "002-001": {
     "id": "002-001",
     "source_id": "002",
     "source_tefsir_id": "001",
     "name": "Beydavi Tefsiri (islamilimleri.com)",
     "author": "Kadi Beydavi",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "tr",
     "complete": true
   },
@@ -132,6 +159,8 @@
     "source_tefsir_id": "002",
     "name": "Celaleyn Tefsiri (islamilimleri.com)",
     "author": "Celaleddin el-Mahalli, Celaleddin es-Suyuti",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "tr",
     "complete": true
   },
@@ -141,6 +170,8 @@
     "source_tefsir_id": "003",
     "name": "Ebussuud Tefsiri (islamilimleri.com)",
     "author": "Ebussuud Efendi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -150,6 +181,8 @@
     "source_tefsir_id": "004",
     "name": "Ed-Durru'l-Mensur (islamilimleri.com)",
     "author": "Imam Suyuti",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "tr",
     "complete": true
   },
@@ -159,6 +192,8 @@
     "source_tefsir_id": "005",
     "name": "Zadu'l-Mesir (islamilimleri.com)",
     "author": "Ibnu'l-Cevzi",
+    "itikad": "Eseri",
+    "amel": "Hanbeli",
     "language": "tr",
     "complete": true
   },
@@ -168,6 +203,8 @@
     "source_tefsir_id": "006",
     "name": "Fahreddin Razi Tefsiri (islamilimleri.com)",
     "author": "Fahreddin er-Razi",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "tr",
     "complete": true
   },
@@ -177,6 +214,8 @@
     "source_tefsir_id": "007",
     "name": "Kurtubi Tefsiri (islamilimleri.com)",
     "author": "Imam Kurtubi",
+    "itikad": "Eş'ari",
+    "amel": "Maliki",
     "language": "tr",
     "complete": true
   },
@@ -186,6 +225,8 @@
     "source_tefsir_id": "008",
     "name": "Medarik / Nesefi Tefsiri (islamilimleri.com)",
     "author": "Nesefi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -195,6 +236,8 @@
     "source_tefsir_id": "009",
     "name": "Ruhu'l-Beyan Tefsiri (islamilimleri.com)",
     "author": "Ismail Hakki Bursevi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -204,6 +247,8 @@
     "source_tefsir_id": "010",
     "name": "Semerkandi Tefsiri (islamilimleri.com)",
     "author": "Ebu'l-Leys es-Semerkandi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -213,6 +258,8 @@
     "source_tefsir_id": "011",
     "name": "Taberi Tefsiri (islamilimleri.com)",
     "author": "Imam Taberi",
+    "itikad": "Eseri",
+    "amel": "müstakil (Ceririyye)",
     "language": "tr",
     "complete": true
   },
@@ -222,6 +269,8 @@
     "source_tefsir_id": "012",
     "name": "Elmalili Tefsiri Asil (islamilimleri.com)",
     "author": "Elmalili Muhammed Hamdi Yazir",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
@@ -231,38 +280,43 @@
     "source_tefsir_id": "013",
     "name": "Elmalili Tefsiri Sadeleştirilmiş (islamilimleri.com)",
     "author": "Elmalili Muhammed Hamdi Yazir",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true
   },
-
   "003-001": {
     "id": "003-001",
     "source_id": "003",
     "source_tefsir_id": "001",
     "name": "Kur'an Yolu Tefsiri (Diyanet)",
     "author": "Diyanet Isleri Baskanligi",
+    "itikad": "Ehl-i Sünnet",
+    "amel": "heyet",
     "language": "tr",
     "complete": true,
     "note": "Kaynak henüz desteklenmiyor (ID tabanlı URL)."
   },
-
   "004-001": {
     "id": "004-001",
     "source_id": "004",
     "source_tefsir_id": "001",
     "name": "Omer Nasuhi Bilmen Tefsiri (tahavi.com)",
     "author": "Omer Nasuhi Bilmen",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "tr",
     "complete": true,
     "note": "Kaynak henüz desteklenmiyor (bölüm tabanlı URL)."
   },
-
   "005-001": {
     "id": "005-001",
     "source_id": "005",
     "source_tefsir_id": "1",
     "name": "Camiu'l-Beyan (Taberi)",
     "author": "Ibn Cerir et-Taberi",
+    "itikad": "Eseri",
+    "amel": "müstakil (Ceririyye)",
     "language": "ar",
     "complete": true
   },
@@ -272,6 +326,8 @@
     "source_tefsir_id": "4",
     "name": "Mefatihu'l-Gayb (Fahreddin Razi)",
     "author": "Fahreddin er-Razi",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -281,6 +337,8 @@
     "source_tefsir_id": "5",
     "name": "el-Cami' li-Ahkam (Kurtubi)",
     "author": "Imam Kurtubi",
+    "itikad": "Eş'ari",
+    "amel": "Maliki",
     "language": "ar",
     "complete": true
   },
@@ -290,6 +348,8 @@
     "source_tefsir_id": "6",
     "name": "Envaru't-Tenzil (Beydavi)",
     "author": "Kadi Beydavi",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -299,6 +359,8 @@
     "source_tefsir_id": "7",
     "name": "Tefsirul-Kur'anil-Azim (Ibn Kesir)",
     "author": "Ibn Kesir",
+    "itikad": "Eseri",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -308,6 +370,8 @@
     "source_tefsir_id": "8",
     "name": "Celaleyn (Mahalli, Suyuti)",
     "author": "Celaleddin el-Mahalli, Celaleddin es-Suyuti",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -317,6 +381,8 @@
     "source_tefsir_id": "9",
     "name": "el-Fethu'l-Kadir (Sevkani)",
     "author": "Sevkani",
+    "itikad": "Selefi",
+    "amel": "müstakil (Zeydi kökenli)",
     "language": "ar",
     "complete": true
   },
@@ -326,6 +392,8 @@
     "source_tefsir_id": "10",
     "name": "Tenvirul-Mikbas (Ibn Abbas)",
     "author": "Firuzabadi (Ibn Abbas rivayeti)",
+    "itikad": "",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -335,6 +403,8 @@
     "source_tefsir_id": "11",
     "name": "Bahru'l-Ulum (Semerkandi)",
     "author": "Ebul-Leys es-Semerkandi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "ar",
     "complete": true
   },
@@ -344,6 +414,8 @@
     "source_tefsir_id": "12",
     "name": "en-Nuket vel-Uyun (Maverdi)",
     "author": "Maverdi",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -353,6 +425,8 @@
     "source_tefsir_id": "13",
     "name": "Mealimut-Tenzil (Begavi)",
     "author": "Begavi",
+    "itikad": "Eseri",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -362,6 +436,8 @@
     "source_tefsir_id": "14",
     "name": "el-Muharrerul-Veciz (Ibn Atiyye)",
     "author": "Ibn Atiyye",
+    "itikad": "Eş'ari",
+    "amel": "Maliki",
     "language": "ar",
     "complete": true
   },
@@ -371,6 +447,8 @@
     "source_tefsir_id": "15",
     "name": "Zadul-Mesir (Ibnul-Cevzi)",
     "author": "Ibnul-Cevzi",
+    "itikad": "Eseri",
+    "amel": "Hanbeli",
     "language": "ar",
     "complete": true
   },
@@ -380,6 +458,8 @@
     "source_tefsir_id": "16",
     "name": "Tefsirul-Kuran (Ibn Abdusselam)",
     "author": "Izzuddin Ibn Abdusselam",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -389,6 +469,8 @@
     "source_tefsir_id": "17",
     "name": "Medariküt-Tenzil (Nesefi)",
     "author": "Nesefi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "ar",
     "complete": true
   },
@@ -398,6 +480,8 @@
     "source_tefsir_id": "22",
     "name": "Tefsir (Ibn Teymiyye)",
     "author": "Ibn Teymiyye",
+    "itikad": "Selefi",
+    "amel": "Hanbeli",
     "language": "ar",
     "complete": true
   },
@@ -407,6 +491,8 @@
     "source_tefsir_id": "26",
     "name": "ed-Durrul-Mensur (Suyuti)",
     "author": "Celaleddin es-Suyuti",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -416,6 +502,8 @@
     "source_tefsir_id": "31",
     "name": "Letaiful-Isarat (Kuseyri)",
     "author": "Imam Kuseyri",
+    "itikad": "Eş'ari",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -425,6 +513,8 @@
     "source_tefsir_id": "36",
     "name": "Ruhul-Beyan (Bursevi)",
     "author": "Ismail Hakki Bursevi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "ar",
     "complete": true
   },
@@ -434,16 +524,19 @@
     "source_tefsir_id": "37",
     "name": "el-Bahrul-Medid (Ibn Acibe)",
     "author": "Ibn Acibe",
+    "itikad": "Eş'ari",
+    "amel": "Maliki",
     "language": "ar",
     "complete": true
   },
-
   "006-001": {
     "id": "006-001",
     "source_id": "006",
     "source_tefsir_id": "15",
     "name": "Taberi Tefsiri (quran.com)",
     "author": "Ibn Cerir et-Taberi",
+    "itikad": "Eseri",
+    "amel": "müstakil (Ceririyye)",
     "language": "ar",
     "complete": true
   },
@@ -453,6 +546,8 @@
     "source_tefsir_id": "14",
     "name": "Ibn Kesir Tefsiri (quran.com)",
     "author": "Ibn Kesir",
+    "itikad": "Eseri",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -462,6 +557,8 @@
     "source_tefsir_id": "169",
     "name": "Ibn Kesir (Kisa, Ingilizce) (quran.com)",
     "author": "Ibn Kesir",
+    "itikad": "Eseri",
+    "amel": "Şafii",
     "language": "en",
     "complete": true
   },
@@ -471,6 +568,8 @@
     "source_tefsir_id": "90",
     "name": "Kurtubi Tefsiri (quran.com)",
     "author": "Imam Kurtubi",
+    "itikad": "Eş'ari",
+    "amel": "Maliki",
     "language": "ar",
     "complete": true
   },
@@ -480,6 +579,8 @@
     "source_tefsir_id": "94",
     "name": "Begavi Tefsiri (quran.com)",
     "author": "Begavi",
+    "itikad": "Eseri",
+    "amel": "Şafii",
     "language": "ar",
     "complete": true
   },
@@ -489,6 +590,8 @@
     "source_tefsir_id": "91",
     "name": "Sa'di Tefsiri (quran.com)",
     "author": "Sa'di",
+    "itikad": "Selefi",
+    "amel": "Hanbeli",
     "language": "ar",
     "complete": true
   },
@@ -498,6 +601,8 @@
     "source_tefsir_id": "16",
     "name": "el-Muyesser (quran.com)",
     "author": "Suudi Kuran Arastirmalari Merkezi",
+    "itikad": "Selefi",
+    "amel": "heyet",
     "language": "ar",
     "complete": true
   },
@@ -507,6 +612,8 @@
     "source_tefsir_id": "93",
     "name": "el-Vasit Tantavi (quran.com)",
     "author": "Muhammed Seyyid Tantavi",
+    "itikad": "Eş'ari",
+    "amel": "",
     "language": "ar",
     "complete": true
   },
@@ -516,26 +623,19 @@
     "source_tefsir_id": "168",
     "name": "Ma'riful-Kuran / Mufti Safi (quran.com)",
     "author": "Mufti Muhammed Safi",
+    "itikad": "Maturidi",
+    "amel": "Hanefi",
     "language": "en",
     "complete": true
   },
-
   "007-001": {
     "id": "007-001",
     "source_id": "007",
     "source_tefsir_id": "ibn-kathir",
     "name": "Ibn Kesir Tefsiri (alim.org)",
     "author": "Ibn Kesir",
-    "language": "en",
-    "complete": true
-  },
-
-  "008-001": {
-    "id": "008-001",
-    "source_id": "008",
-    "source_tefsir_id": "1",
-    "name": "Tafhimul-Kuran / Mevdudi (englishtafsir.com)",
-    "author": "Seyyid Ebul-Ala Mevdudi",
+    "itikad": "Eseri",
+    "amel": "Şafii",
     "language": "en",
     "complete": true
   }

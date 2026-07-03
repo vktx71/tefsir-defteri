@@ -122,3 +122,27 @@
 - tafsir_pin_list: devre disi kaynaklarin tefsirleri secim listelerinde gizlenir (enabled filtresi ilk kez isler hale geldi).
 
 **Durum:** Tamamlandi
+
+## 2026-07-03 - Mezhep Bilgisi ve 008 Kaynaginin Kaldirilmasi
+
+**Talep:**
+1. Tefsirlerin itikadi ve ameli mezhebi tefsir adindan sonra parantez icinde gosterilsin.
+2. englishtafsir.com (008) sadece Mevdudi tefsiri verdigi icin kaynak tamamen kaldirilsin (kullanici karari: Mevdudi itibar edilecek bir tefsir degil).
+
+**Durum:** Tamamlandi (manuel test bekleniyor)
+
+**Yapilan Degisiklikler:**
+- config/kaynaklar.json: 008 kaynagi tamamen kaldirildi.
+- config/tefsirler.json: 008-001 kaldirildi; kalan 58 tefsire "itikad" ve "amel" alanlari eklendi.
+- src/utils/text_utils.py: mezhep_label() yardimcisi.
+- src/gui/widgets/tafsir_pin_list.py ve src/gui/tree_view.py: etiketler "Ad (itikad, amel) (Kaynak)" bicimine guncellendi.
+
+**Mezhep Bilgisi Notlari:**
+- Siralama: once itikadi, sonra ameli mezhep.
+- Taberi: kendi mezhebinin (Ceririyye) kurucusu, "mustakil" yazildi.
+- Sevkani: Zeydi kokenli, ictihada yonelmis; "mustakil (Zeydi kokenli)".
+- Tenvirul-Mikbas: Ibn Abbas rivayeti derlemesi (derleyen Firuzabadi, Safii); itikad alani bos birakildi.
+- Tantavi: Ezher gelenegi geregi Es'ari; sahsi fikih mezhebi kaynaklarda net degil, amel alani bos.
+- Maverdi: Es'ari yazildi; bazi gorusleri Mutezile'ye yakin bulunur (tartismali).
+- Ibnu'l-Cevzi: Hanbeli fakih; itikadda tesbihe karsi tevilci cizgide, "Eseri" yazildi.
+- Kur'an Yolu ve el-Muyesser: heyet calismasi.
