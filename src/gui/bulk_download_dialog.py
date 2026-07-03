@@ -1,43 +1,41 @@
 """Topluca tefsir indirme secim penceresi."""
 
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QListWidget, QListWidgetItem, QPushButton
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
 )
 
 from src.i18n import tr
+from src.gui.widgets.tafsir_pin_list import TafsirPinListWidget
 
 
 class BulkDownloadDialog(QDialog):
-    """Indirilecek tefsirleri secme penceresi."""
+    """Indirilecek tefsirleri secme penceresi.
 
-    def __init__(self, tefsirs_config: dict, parent=None):
+    Sabitlenmis tefsirler listenin en ustunde gosterilir ve varsayilan
+    olarak secili gelir; diger tefsirler kaynaga gore gruplanir.
+    """
+
+    def __init__(self, tefsirs_config: dict, sources_config: dict,
+                 parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr.BULK_DOWNLOAD_TITLE)
-        self.setMinimumSize(400, 400)
+        self.setMinimumSize(480, 480)
 
-        self._tefsirs_config = tefsirs_config
         self._selected_ids = []
 
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(tr.BULK_DOWNLOAD_SELECT))
 
-        # Tefsir listesi (checkable)
-        self._list = QListWidget()
-        for tid, info in tefsirs_config.items():
-            item = QListWidgetItem(info.get("name", tid))
-            item.setData(Qt.ItemDataRole.UserRole, tid)
-            item.setCheckState(Qt.CheckState.Unchecked)
-            self._list.addItem(item)
+        # Tefsir listesi: sabitliler ustte, kaynak gruplari altta
+        self._list = TafsirPinListWidget(tefsirs_config, sources_config)
         layout.addWidget(self._list)
 
         # Sec / Kaldir butonlari
         select_layout = QHBoxLayout()
         select_all_btn = QPushButton(tr.BULK_DOWNLOAD_SELECT_ALL)
-        select_all_btn.clicked.connect(self._select_all)
+        select_all_btn.clicked.connect(self._list.select_all)
         deselect_all_btn = QPushButton(tr.BULK_DOWNLOAD_DESELECT_ALL)
-        deselect_all_btn.clicked.connect(self._deselect_all)
+        deselect_all_btn.clicked.connect(self._list.deselect_all)
         select_layout.addWidget(select_all_btn)
         select_layout.addWidget(deselect_all_btn)
         select_layout.addStretch()
@@ -54,22 +52,8 @@ class BulkDownloadDialog(QDialog):
         btn_layout.addWidget(cancel_btn)
         layout.addLayout(btn_layout)
 
-    def _select_all(self):
-        for i in range(self._list.count()):
-            self._list.item(i).setCheckState(Qt.CheckState.Checked)
-
-    def _deselect_all(self):
-        for i in range(self._list.count()):
-            self._list.item(i).setCheckState(Qt.CheckState.Unchecked)
-
     def _on_accept(self):
-        self._selected_ids = []
-        for i in range(self._list.count()):
-            item = self._list.item(i)
-            if item.checkState() == Qt.CheckState.Checked:
-                self._selected_ids.append(
-                    item.data(Qt.ItemDataRole.UserRole)
-                )
+        self._selected_ids = self._list.get_selected_ordered()
         self.accept()
 
     def get_selected_ids(self) -> list:

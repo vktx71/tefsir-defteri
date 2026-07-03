@@ -48,7 +48,8 @@
     "request_delay": [3, 7],
     "enabled": true,
     "cross_ref_keyword": "bkz:",
-    "note": "Bölüm bazlı indirme — uzun sureler /2/, /3/ gibi alt sayfalara bölünür."
+    "split_by_ayah": true,
+    "note": "Bölüm bazlı indirme — uzun sureler /2/, /3/ gibi alt sayfalara bölünür. split_by_ayah: sure içeriği ayet başlıklarına göre bölünerek önbelleğe kaydedilir."
   },
   "005": {
     "id": "005",

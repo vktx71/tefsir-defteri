@@ -177,3 +177,12 @@
 - [ ] Tüm testlerin geçmesi
 - [ ] epubcheck ile EPUB validasyonu
 - [ ] Kod review ve düzenleme
+
+## ASAMA 24: Ayet Bolme ve Indirme Iyilestirmeleri (2026-07-03)
+- [>] src/utils/ayah_splitter.py - Sure HTML'ini ayet bolumlerine ayirma motoru
+- [>] src/core/downloader.py - page_based indirmede ayet bazli bolme ve toplu onbellekleme
+- [>] src/core/cache.py - Eski cok ayetli onbellegin okuma aninda onarilmasi
+- [>] config/kaynaklar.json - 004 kaynagina split_by_ayah bayragi
+- [>] tests/test_ayah_splitter.py - 10 yeni test
+- [>] src/gui/bulk_download_dialog.py - Sabitli tefsir listesi (TafsirPinListWidget)
+- [>] src/exporters/epub_exporter.py - Bolunmus parcalarda baslik tekrarinin kaldirilmasi

@@ -130,14 +130,17 @@ class SettingsDialog(QDialog):
         config_path = Path(__file__).parent.parent.parent / "config"
         tefsirs_path = config_path / "tefsirler.json"
         surahs_path = config_path / "sureler.json"
+        sources_path = config_path / "kaynaklar.json"
 
         with open(tefsirs_path, encoding="utf-8") as f:
             tefsirs_config = json.load(f)
         with open(surahs_path, encoding="utf-8") as f:
             surahs_config = json.load(f)
+        with open(sources_path, encoding="utf-8") as f:
+            sources_config = json.load(f)
 
-        # Tefsir secim dialogu
-        bulk_dialog = BulkDownloadDialog(tefsirs_config, self)
+        # Tefsir secim dialogu (sabitliler ustte, kaynak gruplari altta)
+        bulk_dialog = BulkDownloadDialog(tefsirs_config, sources_config, self)
         if bulk_dialog.exec() != BulkDownloadDialog.DialogCode.Accepted:
             return
 
@@ -157,11 +160,6 @@ class SettingsDialog(QDialog):
                     "surah": surah["no"],
                     "ayah": ayah_no
                 })
-
-        # Kaynaklari yukle
-        sources_path = config_path / "kaynaklar.json"
-        with open(sources_path, encoding="utf-8") as f:
-            sources_config = json.load(f)
 
         # Indirme listesini hazirla
         cache = CacheManager(Path(self.cache_edit.text()))
