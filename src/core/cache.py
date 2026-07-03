@@ -52,7 +52,28 @@ class CacheManager:
             return None
 
         with open(path, "r", encoding="utf-8") as f:
-            return f.read()
+            content = f.read()
+
+        return self._maybe_resplit(source_id, surah, tefsir_id, ayah, content)
+
+    def _maybe_resplit(self, source_id: str, surah: int, tefsir_id: str,
+                       ayah: int, content: str) -> str:
+        """Eski önbellekteki çok ayetli içeriği ayet bölümlerine ayır.
+
+        split_by_ayah özelliği eklenmeden önce indirilen sayfa tabanlı
+        kaynaklarda (örn. tahavi.com) her ayet dosyası surenin tamamını
+        içerir. Böyle bir içerik tespit edilirse bölünür, tüm ayetler
+        önbelleğe yeniden yazılır ve istenen ayetin bölümü döndürülür.
+        """
+        from src.utils.ayah_splitter import split_for_source
+
+        sections = split_for_source(source_id, content)
+        if not sections or ayah not in sections:
+            return content
+
+        for sec_ayah, sec_html in sections.items():
+            self.save_to_cache(source_id, surah, tefsir_id, sec_ayah, sec_html)
+        return sections[ayah]
 
     def save_to_cache(self, source_id: str, surah: int,
                       tefsir_id: str, ayah: int, content: str):

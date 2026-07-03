@@ -12,6 +12,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from src.core.cache import CacheManager, NOT_FOUND_MARKER
+from src.utils.ayah_splitter import split_for_source
 from src.i18n import tr
 
 
@@ -521,9 +522,23 @@ class DownloadManager:
             if content == NOT_FOUND_MARKER:
                 self.cache.save_not_found(source_id, surah, tefsir_id, ayah)
                 return NOT_FOUND_MARKER
-            self.cache.save_to_cache(
-                source_id, surah, tefsir_id, ayah, content
-            )
+
+            # split_by_ayah: sure sayfası ayet bölümlerine ayrılır, her
+            # ayet kendi bölümüyle önbelleğe yazılır. Böylece hem her ayet
+            # yalnızca kendi tefsirini içerir hem de surenin diğer ayetleri
+            # için yeniden indirme gerekmez.
+            sections = split_for_source(source_id, content)
+            if sections:
+                for sec_ayah, sec_html in sections.items():
+                    self.cache.save_to_cache(
+                        source_id, surah, tefsir_id, sec_ayah, sec_html
+                    )
+                content = sections.get(ayah, content)
+
+            if ayah not in (sections or {}):
+                self.cache.save_to_cache(
+                    source_id, surah, tefsir_id, ayah, content
+                )
             return (
                 content
                 if self.cache.is_cached(source_id, surah, tefsir_id, ayah)
