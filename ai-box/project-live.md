@@ -157,3 +157,25 @@
 - text_utils.mezhep_label(): itikadi EHLI_SUNNET_ITIKAD kumesinde (Maturidi, Es'ari, Eseri, Ehl-i Sunnet) olmayanlar "itikadda X - Ehl-i Sunnet disi, amelde Y" bicimiyle isaretlenir.
 - Su an isaretlenenler: Ibn Teymiyye, Sevkani, Sa'di, el-Muyesser (dordu de Selefi itikadli).
 - 5 yeni test (136/136 gecti).
+
+## 2026-07-03 - Thread Kapanis Cokmesi Duzeltmesi
+
+**Talep:** Ayarlardan toplu tefsir indirmesi sirasinda Iptal'e basinca uygulama coktu: "QThread: Destroyed while thread is still running" (SIGABRT). Diger threadlerde de ayni sorun var mi bakilsin.
+
+**Bulgular (denetim):**
+- download_dialog: Iptal, thread'i beklemeden dialogu kapatiyordu (cokme burada).
+- export_dialog: Iptal/Escape ayni gizli cokmeye sahipti.
+- crossref_dialog: Kapat/Escape tarama thread'ini beklemiyordu.
+- cache_check_dialog ve cache_move_progress_dialog: Escape ayni risk (taşimada dosya kaybi riski de var).
+- background_download_manager: saglamdi (durdururken bekliyor).
+- Ek sorun: indirici cok sayfali kaynaklarda (tahavi) sayfa arasi 3-7 sn uykuda iptali kontrol etmiyordu; iptal dakikalarca surebilirdi.
+
+**Yapilan:**
+- downloader: download_ayah'a cancel_check parametresi; sayfalama dongusu ve uyku kesilebilir (_interruptible_sleep). Iptalde eksik birlesik icerik onbellege yazilmaz.
+- download_dialog: Iptal/Escape/X thread'e iptal iletir, "Iptal ediliyor..." gosterir, worker bitince kapanir.
+- export_dialog ve crossref_dialog: done() override ile kapanmadan once worker beklenir.
+- cache_check ve cache_move dialoglari: islem surerken Escape yoksayilir.
+- background_download_manager: cancel_check baglantisi (daha hizli iptal).
+- 2 yeni test + offscreen iptal simulasyonu (138/138 gecti).
+
+**Durum:** Tamamlandi (manuel test bekleniyor)

@@ -64,3 +64,11 @@ class CacheCheckDialog(QDialog):
     def _on_finished(self, missing: list):
         self._missing = missing
         self.accept()
+
+    def reject(self):
+        """Escape ile kapanmayi engelle: tarama bitmeden dialog yok
+        edilirse calisan QThread uygulamayi cokertir. Tarama kisa surer,
+        bitince _on_finished dialogu kendisi kapatir."""
+        if self._worker and self._worker.isRunning():
+            return
+        super().reject()

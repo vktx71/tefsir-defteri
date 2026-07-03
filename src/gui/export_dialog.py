@@ -277,6 +277,16 @@ class ExportDialog(QDialog):
         dl_dialog.exec()
         return True
 
+    def done(self, result):
+        """Kapanmadan once calisan worker'i bekle.
+
+        QThread calisirken dialog yok edilirse uygulama coker. Export
+        iptal edilemez ama yerel ve kisa surdugunden beklemek guvenlidir.
+        """
+        if self._worker and self._worker.isRunning():
+            self._worker.wait()
+        super().done(result)
+
     def closeEvent(self, event):
         if self._worker and self._worker.isRunning():
             self._worker.wait()

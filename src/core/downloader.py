@@ -373,12 +373,27 @@ class DownloadManager:
 
         return content
 
-    def _download_page_based(self, source_config: dict,
-                             surah: int) -> Optional[str]:
+    @staticmethod
+    def _interruptible_sleep(seconds: float,
+                             cancel_check: Optional[Callable] = None) -> bool:
+        """Kısa adımlarla uyu; iptal edilirse False döndür."""
+        elapsed = 0.0
+        while elapsed < seconds:
+            if cancel_check and cancel_check():
+                return False
+            step = min(0.25, seconds - elapsed)
+            time.sleep(step)
+            elapsed += step
+        return True
+
+    def _download_page_based(self, source_config: dict, surah: int,
+                             cancel_check: Optional[Callable] = None
+                             ) -> Optional[str]:
         """Sayfa tabanlı kaynaktan sure içeriğini indir (tahavi.com vb.).
 
         paginated=true ise /2/, /3/, ... alt sayfaları da indirir ve
-        tüm bölüm içeriklerini birleştirir.
+        tüm bölüm içeriklerini birleştirir. cancel_check True dönerse
+        işlem yarıda kesilir ve None döner (eksik içerik kaydedilmez).
         """
         overrides = source_config.get("surah_url_overrides", {})
         base_url = overrides.get(str(surah))
@@ -407,7 +422,11 @@ class DownloadManager:
         base = base_url.rstrip("/")
         delay_range = source_config.get("request_delay", self.delay_range)
         while page_num <= 50:  # Güvenlik sınırı
-            time.sleep(random.uniform(*delay_range))
+            if not self._interruptible_sleep(
+                random.uniform(*delay_range), cancel_check
+            ):
+                # İptal edildi: eksik birleştirilmiş içerik döndürme
+                return None
             page_url = f"{base}/{page_num}/"
             page_content = self._fetch_page_content(page_url, source_config)
             if page_content is None or page_content == NOT_FOUND_MARKER:
@@ -451,13 +470,18 @@ class DownloadManager:
 
     def download_ayah(self, source_id: str, tefsir_id: str,
                       surah: int, ayah: int,
-                      max_retries: int = 3) -> Optional[str]:
+                      max_retries: int = 3,
+                      cancel_check: Optional[Callable] = None
+                      ) -> Optional[str]:
         """Tek bir ayet tefsirini indir.
 
         Önbellekte varsa oradan döndürür. Yoksa indirir ve kaydeder.
         İndirme sonrası dosyanın diske yazıldığını doğrular.
         Başarısız olursa max_retries kadar yeniden dener.
+        cancel_check verilirse ve True dönerse indirme kesilir (None).
         """
+        if cancel_check and cancel_check():
+            return None
         # Önbellek kontrolü
         cached = self.cache.get_cached_content(
             source_id, surah, tefsir_id, ayah
@@ -516,7 +540,9 @@ class DownloadManager:
 
         # Sayfa tabanlı kaynak (tahavi.com vb.): slug ile indir
         if source_type == "page_based":
-            content = self._download_page_based(source_config, surah)
+            content = self._download_page_based(
+                source_config, surah, cancel_check
+            )
             if content is None:
                 return None
             if content == NOT_FOUND_MARKER:
@@ -553,6 +579,8 @@ class DownloadManager:
         url = self._build_url(source_config, tefsir_id, surah, ayah)
 
         for attempt in range(max_retries):
+            if cancel_check and cancel_check():
+                return None
             # Indir
             raw, is_not_found = self._download_raw(url, verify_ssl=verify_ssl)
             if is_not_found:
