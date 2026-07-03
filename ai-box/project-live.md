@@ -91,3 +91,19 @@
 - `src/gui/export_dialog.py`: Export kuyruga alma mekanizmasi
 - `src/gui/download_dialog.py`: Modeless yapabilmek icin duzenleme
 - `src/i18n/tr.py`: Yeni stringler
+
+## 2026-07-03 - Ayet Bolme ve Indirme Iyilestirmeleri
+
+**Talep:**
+1. Bazi kaynaklarda (orn. Omer Nasuhi Bilmen / tahavi.com) her ayet icin surenin tamami geliyor; Secde 7-9 istenirken 30 ayetin tamami gorunuyordu. Yazilimsal cozum istendi.
+2. Ayarlar > Tefsirleri Indir bolumunde sabitlenmis tefsirler ustte gelsin, secilerek indirilsin.
+3. Genel proje incelemesi ve gorulen sorunlarin duzeltilmesi.
+
+**Durum:** Tamamlandi (manuel test bekleniyor)
+
+**Yapilan Degisiklikler:**
+- src/utils/ayah_splitter.py (yeni): "N. Ayet" basliklarina gore icerigi ayet bolumlerine ayirir. Aralikli basliklar (7-9. Ayet) ve kaynak yazim hatalari (81. Ayet -> 8) desteklenir.
+- src/core/downloader.py: page_based kaynaklarda sure bir kez indirilir, tum ayetler kendi bolumleriyle onbellege yazilir.
+- src/core/cache.py: Eski onbellekteki cok ayetli icerik okuma aninda bolunup onarilir (yeniden indirme gerekmez).
+- src/gui/bulk_download_dialog.py: TafsirPinListWidget kullanimi - sabitliler ustte ve varsayilan secili.
+- src/exporters/epub_exporter.py: Bolunmus xhtml parcalarinda baslik yalnizca ilk parcada (to-do.md sorunu).
