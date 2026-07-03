@@ -23,3 +23,15 @@ def truncate_text(text: str, max_length: int = 50) -> str:
     if len(text) <= max_length:
         return text
     return text[:max_length - 3] + "..."
+
+
+def mezhep_label(tafsir_info: dict) -> str:
+    """Tefsirin mezhep etiketi: 'itikad, amel' (boş alanlar atlanır).
+
+    tefsirler.json'daki 'itikad' (itikadi mezhep) ve 'amel' (ameli mezhep)
+    alanlarından oluşturulur. İkisi de boşsa boş string döner.
+    """
+    itikad = (tafsir_info.get("itikad") or "").strip()
+    amel = (tafsir_info.get("amel") or "").strip()
+    parts = [p for p in (itikad, amel) if p]
+    return ", ".join(parts)

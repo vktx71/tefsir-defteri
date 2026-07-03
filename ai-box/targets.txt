@@ -191,3 +191,9 @@
 - [>] Tum kaynaklarin onbellek iceriklerinin denetimi (ayni-icerik taramasi)
 - [>] config/kaynaklar.json - 008 devre disi (secici bozuk, bolme imkansiz)
 - [>] src/gui/widgets/tafsir_pin_list.py - devre disi kaynak filtresi
+
+## ASAMA 26: Mezhep Bilgisi (2026-07-03)
+- [>] config/tefsirler.json - 58 tefsire itikad/amel alanlari
+- [>] config: 008 kaynagi ve Mevdudi tefsiri kaldirildi (kullanici karari)
+- [>] src/utils/text_utils.py - mezhep_label() yardimcisi
+- [>] tafsir_pin_list ve tree_view etiketlerinde mezhep gosterimi

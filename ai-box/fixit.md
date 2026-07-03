@@ -15,3 +15,4 @@
 - Sayfalarda ayet numarası işaretli değil, tefsir dipnotlarda (Tefhim E.N. yapısı)
 - Ayet bazlı bölme teknik olarak mümkün değil; ayet bazlı alt sayfa da yok
 - Mevdudi Tefhim için ayet bazlı veren alternatif bir kaynak bulunursa yeniden eklenebilir
+- GÜNCELLEME (2026-07-03): Kullanıcı kararıyla kaynak yapılandırmadan tamamen kaldırıldı (yalnızca Mevdudi tefsiri veriyordu)

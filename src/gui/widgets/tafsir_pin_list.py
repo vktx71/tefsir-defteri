@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
 
 from src.i18n import tr
 from src.utils.file_utils import load_settings, save_settings
+from src.utils.text_utils import mezhep_label
 
 _LANG_LABELS = {"tr": "Türkçe", "ar": "Arapça", "en": "İngilizce"}
 
@@ -30,9 +31,12 @@ def save_pinned(pinned: set):
 
 
 def tafsir_display_label(info: dict, sources_config: dict) -> str:
-    """Tefsir için liste/ağaç görüntü etiketi: 'Ad (Kaynak Adı)'."""
+    """Tefsir için liste/ağaç görüntü etiketi: 'Ad (itikad, amel) (Kaynak Adı)'."""
     src_id = info.get("source_id", "")
     src_name = sources_config.get(src_id, {}).get("name", f"Kaynak {src_id}")
+    mezhep = mezhep_label(info)
+    if mezhep:
+        return f"{info['name']} ({mezhep}) ({src_name})"
     return f"{info['name']} ({src_name})"
 
 
