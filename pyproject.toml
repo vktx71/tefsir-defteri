@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tefsir-dizini"
-version = "0.3.0"
+version = "0.3.1"
 description = "Kur'an-ı Kerim tefsirlerini indirip, düzenleyip, e-kitap olarak dışa aktaran masaüstü uygulaması"
 license = "GPL-3.0-only"
 requires-python = ">=3.11"
