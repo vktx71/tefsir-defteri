@@ -94,3 +94,11 @@ class CacheMoveProgressDialog(QDialog):
     def get_result(self) -> tuple[bool, str]:
         """Sonucu döndür: (success, error_message)."""
         return self._success, self._error_message
+
+    def reject(self):
+        """Escape ile kapanmayı engelle: taşıma bitmeden dialog yok
+        edilirse çalışan QThread uygulamayı çökertir; ayrıca taşıma
+        yarıda kalır. İşlem bitince _on_finished dialogu kapatır."""
+        if self._worker and self._worker.isRunning():
+            return
+        super().reject()

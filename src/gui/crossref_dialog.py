@@ -318,6 +318,15 @@ class CrossRefDialog(QDialog):
                     else tr.CROSSREF_STATUS_MISSING
                 )
 
+    def done(self, result):
+        """Kapat/Escape ile kapanmadan once calisan taramayi bekle.
+
+        QThread calisirken dialog yok edilirse uygulama coker.
+        """
+        if self._worker and self._worker.isRunning():
+            self._worker.wait()
+        super().done(result)
+
     def closeEvent(self, event):
         if self._worker and self._worker.isRunning():
             self._worker.wait()

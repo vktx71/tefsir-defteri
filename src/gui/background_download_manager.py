@@ -107,7 +107,8 @@ class BackgroundDownloadWorker(QThread):
             item = self._uncached[i]
             content = manager.download_ayah(
                 item["source_id"], item["tefsir_id"],
-                item["surah"], item["ayah"]
+                item["surah"], item["ayah"],
+                cancel_check=lambda: self._cancelled
             )
 
             with self.lock:

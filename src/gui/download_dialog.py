@@ -76,7 +76,8 @@ class DownloadWorker(QThread):
 
             content = manager.download_ayah(
                 item["source_id"], item["tefsir_id"],
-                item["surah"], item["ayah"]
+                item["surah"], item["ayah"],
+                cancel_check=lambda: self._cancelled
             )
 
             with self.lock:
@@ -126,6 +127,7 @@ class DownloadDialog(QDialog):
         self._total = len(items)
         self._worker = None
         self._finished = False
+        self._cancelling = False
 
         layout = QVBoxLayout(self)
 
@@ -217,18 +219,38 @@ class DownloadDialog(QDialog):
         self._timer.stop()
         self._poll_progress()  # son durumu goster
         self._finished = True
-        self.status_label.setText(tr.DOWNLOAD_COMPLETE)
-        self.accept()
+        if self._cancelling:
+            # Iptal istenmisti; thread bittigine gore artik kapanabiliriz
+            super().reject()
+        else:
+            self.status_label.setText(tr.DOWNLOAD_COMPLETE)
+            self.accept()
 
     def _cancel(self):
-        self._timer.stop()
-        if self._worker:
-            self._worker.cancel()
         self.reject()
 
-    def closeEvent(self, event):
-        self._timer.stop()
+    def reject(self):
+        """Iptal/Escape: thread calisiyorsa once iptal iste, bitince kapan.
+
+        QThread calisirken dialogu kapatmak (ve dolayisiyla thread nesnesini
+        yok etmek) uygulamayi cokertir. Bu yuzden dialog, worker'in
+        finished sinyalini bekler; kapanma _on_finished icinde olur.
+        """
         if self._worker and self._worker.isRunning():
-            self._worker.cancel()
-            self._worker.wait()
+            if not self._cancelling:
+                self._cancelling = True
+                self._worker.cancel()
+                self.cancel_btn.setEnabled(False)
+                self.status_label.setText(tr.DOWNLOAD_CANCELLING)
+            return
+        self._timer.stop()
+        super().reject()
+
+    def closeEvent(self, event):
+        if self._worker and self._worker.isRunning():
+            # X'e basildi: iptal surecini baslat, pencereyi acik tut
+            self.reject()
+            event.ignore()
+            return
+        self._timer.stop()
         super().closeEvent(event)

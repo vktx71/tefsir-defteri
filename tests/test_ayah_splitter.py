@@ -144,3 +144,33 @@ class TestCacheResplit(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDownloadCancel(unittest.TestCase):
+    """download_ayah cancel_check ile erken çıkmalı (ağa hiç çıkmadan)."""
+
+    def test_iptal_edilmis_indirme_none_doner(self):
+        import tempfile
+        from pathlib import Path
+        from src.core.cache import CacheManager
+        from src.core.downloader import DownloadManager
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = CacheManager(Path(tmp))
+            manager = DownloadManager(cache, {
+                "004": {"id": "004", "source_type": "page_based",
+                        "url_template": "https://example.invalid/{slug}/"}
+            })
+            result = manager.download_ayah(
+                "004", "001", 32, 7, cancel_check=lambda: True
+            )
+            self.assertIsNone(result)
+
+    def test_interruptible_sleep_iptalde_kesilir(self):
+        import time
+        from src.core.downloader import DownloadManager
+        start = time.monotonic()
+        ok = DownloadManager._interruptible_sleep(10.0, lambda: True)
+        elapsed = time.monotonic() - start
+        self.assertFalse(ok)
+        self.assertLess(elapsed, 1.0)

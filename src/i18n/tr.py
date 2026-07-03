@@ -120,6 +120,7 @@ DOWNLOAD_ERROR = "İndirme hatası: {}"
 DOWNLOAD_SCAN_PHASE = "Önbellek taranıyor..."
 DOWNLOAD_DL_PHASE = "İndiriliyor..."
 DOWNLOAD_SCANNED = "Taranan: {}/{}"
+DOWNLOAD_CANCELLING = "İptal ediliyor, devam eden indirme bitiriliyor..."
 
 # Karşılama Ekranı
 WELCOME_TITLE = "Tefsir Dizini"
