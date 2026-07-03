@@ -95,8 +95,8 @@
     "verify_ssl": false,
     "content_selector": "div.entry-content",
     "request_delay": [3, 7],
-    "enabled": true,
+    "enabled": false,
     "cross_ref_keyword": "see",
-    "note": "Sure bazlı indirme — tüm ayetler aynı sure sayfasını paylaşır. SSL sertifikası süresi dolmuş."
+    "note": "2026-07-03 devre dışı bırakıldı: div.entry-content seçicisi sitede hiç yok (indirme hiç çalışmamıştı). Sayfalarda ayet numarası işaretli değil, tefsir dipnotlarda; ayet bazlı bölme mümkün değil. Uygun kaynak yapısı bulunursa yeniden etkinleştirilebilir."
   }
 }

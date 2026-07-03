@@ -186,3 +186,8 @@
 - [>] tests/test_ayah_splitter.py - 10 yeni test
 - [>] src/gui/bulk_download_dialog.py - Sabitli tefsir listesi (TafsirPinListWidget)
 - [>] src/exporters/epub_exporter.py - Bolunmus parcalarda baslik tekrarinin kaldirilmasi
+
+## ASAMA 25: Kaynak Denetimi (2026-07-03)
+- [>] Tum kaynaklarin onbellek iceriklerinin denetimi (ayni-icerik taramasi)
+- [>] config/kaynaklar.json - 008 devre disi (secici bozuk, bolme imkansiz)
+- [>] src/gui/widgets/tafsir_pin_list.py - devre disi kaynak filtresi
