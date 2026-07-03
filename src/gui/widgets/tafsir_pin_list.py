@@ -143,6 +143,11 @@ class TafsirPinListWidget(QWidget):
         widget.pin_toggled.connect(self._on_pin_toggled)
         return item, widget
 
+    def _source_enabled(self, info: dict) -> bool:
+        """Tefsirin kaynağı etkin mi (kaynaklar.json 'enabled' alanı)."""
+        src = self._sources.get(info.get("source_id", ""), {})
+        return src.get("enabled", True)
+
     def _populate(self, checked_ids: set):
         """Listeyi oluştur."""
         self.list_widget.clear()
@@ -152,6 +157,7 @@ class TafsirPinListWidget(QWidget):
             (tid, self._tefsirs[tid])
             for tid in sorted(self._pinned)
             if tid in self._tefsirs and self._tefsirs[tid] is not None
+            and self._source_enabled(self._tefsirs[tid])
         ]
         if pinned_in_config:
             self.list_widget.addItem(self._make_separator(tr.TAFSIR_PINNED_SECTION))
@@ -167,6 +173,8 @@ class TafsirPinListWidget(QWidget):
         groups: OrderedDict = OrderedDict()
         for tid, info in sorted(self._tefsirs.items()):
             if info is None or tid in self._pinned:
+                continue
+            if not self._source_enabled(info):
                 continue
             src_id = info["source_id"]
             if src_id not in groups:

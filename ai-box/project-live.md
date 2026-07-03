@@ -107,3 +107,18 @@
 - src/core/cache.py: Eski onbellekteki cok ayetli icerik okuma aninda bolunup onarilir (yeniden indirme gerekmez).
 - src/gui/bulk_download_dialog.py: TafsirPinListWidget kullanimi - sabitliler ustte ve varsayilan secili.
 - src/exporters/epub_exporter.py: Bolunmus xhtml parcalarinda baslik yalnizca ilk parcada (to-do.md sorunu).
+
+## 2026-07-03 - Kaynak Denetimi (tum ayetler sorunu)
+
+**Talep:** tahavi.com disindaki kaynaklarda da tum ayetlerin gelip gelmedigi kontrol edilsin.
+
+**Bulgular:**
+- 001, 002, 003, 007: ayet bazli, temiz.
+- 005 (Altafsir) ve 006 (Quran.com): birkac ayetlik grup tefsiri (normal uygulama, icerikler kucuk). Dokunulmadi.
+- 008 (englishtafsir.com): secici sitede yok, kaynak hic calismamis; ayet numaralari sayfada isaretli olmadigi icin bolme de mumkun degil.
+
+**Yapilan:**
+- kaynaklar.json: 008 enabled=false, gerekce not alanina yazildi.
+- tafsir_pin_list: devre disi kaynaklarin tefsirleri secim listelerinde gizlenir (enabled filtresi ilk kez isler hale geldi).
+
+**Durum:** Tamamlandi
