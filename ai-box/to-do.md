@@ -16,3 +16,22 @@ QuickDocWizard ile proje oluşturmadan hızlı döküman çıktısı alınabiliy
 
 ## referans kontrolü ✓
 Proje oluşturma sihirbazında tefsir seçim adımında çapraz referans kontrolü yapılabiliyor. Toggle butonla ayet ekle/kaldır ve referanstan eklenen ayetler sadece ilgili tefsirde görünüyor (ignore mekanizması). Araçlar menüsündeki çapraz referans dialogu da aynı davranışa sahip.
+
+# font yükleyici
+bazı dökümanlarda şapkalı a, şapkalı u gibi karakterler
+olabiliyor. bu karakterlere destekleyen font sistemde
+yoksa sorun oluyor. yine arapca karakterlere destekleyen ont yoksa da
+sorun oluyor. bunun için kullanıcının işletim sistemine
+göre ilgili fontları kırmayı teklif eden bir
+modül oluşturmamız gerekiyor.
+
+# çok uzun htmlleri birden fazla parçaya bölme
+uzun htmlleri tek xhtmle aktarmak cihazların kasmasına
+sebep olabiliyor. bu nedenle bunları küçük
+xhtmllere bölen bir modül kodladık. ama
+onda küçük bir pürüz var. her xhtmlin başına
+başlık ekliyor. buna gerek yok. sadece ilk xhtmlde başlık olsa yeterli. 
+ÖRneğin Fatiha 1.Ayet - Fahrettin Razi tefsiri
+yaklaşık 20 parçaya bölünüyor. her parça başında
+Fatiha 1.Ayet FAhrettin razi tefsiri diye yazıuor.
+ilk parça olan xhtmlede bu başlık olsa yeterli.
