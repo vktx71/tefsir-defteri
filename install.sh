@@ -1,0 +1,343 @@
+#!/usr/bin/env bash
+#
+# Tefsir Dizini - Arch tabanli (CachyOS) sistem kurulum ve guncelleme betigi
+#
+# Bu betik uygulamayi /opt altina kurar, izole bir Python sanal ortami
+# olusturur, sistem menusune ekler ve /usr/bin altina baslatici koyar.
+# Uygulama zaten kuruluysa kaynaklari ve bagimliliklari gunceller.
+#
+# Kullanim:
+#   ./install.sh            Kurulum veya guncelleme yapar
+#   ./install.sh --uninstall   Uygulamayi sistemden kaldirir
+#
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Ayarlar
+# ---------------------------------------------------------------------------
+APP_ID="tefsir-dizini"
+APP_NAME="Tefsir Dizini"
+INSTALL_DIR="/opt/${APP_ID}"
+VENV_DIR="${INSTALL_DIR}/venv"
+LAUNCHER="/usr/bin/${APP_ID}"
+DESKTOP_FILE="/usr/share/applications/${APP_ID}.desktop"
+ICON_TARGET="${INSTALL_DIR}/icon.png"
+
+# Betigin bulundugu dizin (kaynak proje koku)
+SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Sistem bagimliliklari (pacman)
+#  - weasyprint icin: pango cairo gdk-pixbuf2 libffi fontconfig
+#  - Qt6 / WebEngine calisma zamani icin: nss ve X kutuphaneleri
+SYS_PACKAGES=(
+  python
+  pango cairo gdk-pixbuf2 libffi fontconfig
+  nss libxkbcommon libxcomposite libxdamage libxrandr
+  libxcursor libxi libxtst alsa-lib dbus
+)
+
+# Python bagimliliklari (pyproject.toml ile ayni)
+PY_PACKAGES=(
+  PyQt6 PyQt6-WebEngine beautifulsoup4 lxml
+  ebooklib weasyprint requests Pillow
+)
+
+# ---------------------------------------------------------------------------
+# Ciktilar (ekran okuyucu dostu, sade metin)
+# ---------------------------------------------------------------------------
+say()  { printf '%s\n' "$*"; }
+info() { printf '[bilgi] %s\n' "$*"; }
+ok()   { printf '[tamam] %s\n' "$*"; }
+warn() { printf '[uyari] %s\n' "$*"; }
+err()  { printf '[hata] %s\n' "$*" >&2; }
+
+# ---------------------------------------------------------------------------
+# Yetki hazirligi
+#   Once mevcut sudo yetkisi var mi diye bakar. Yoksa kullaniciya
+#   parolanin istenecegini haber verir, evet/hayir onayi alir, ardindan
+#   parolayi bir kez ister ve arka planda canli tutar. Boylece kurulum
+#   boyunca zaman asimi olmaz ve parola tekrar sorulmaz.
+# ---------------------------------------------------------------------------
+SUDO_KEEPALIVE_PID=""
+
+ensure_sudo() {
+  # Root olarak calisiyorsak sudo gerekmez
+  if [ "$(id -u)" -eq 0 ]; then
+    return 0
+  fi
+
+  # Onbellekte gecerli bir yetki zaten varsa dogrudan devam
+  if sudo -n true 2>/dev/null; then
+    info "Yonetici yetkisi zaten mevcut, parola istenmeyecek."
+    start_sudo_keepalive
+    return 0
+  fi
+
+  say ""
+  say "Kurulumun bazi adimlari yonetici (sudo) yetkisi gerektiriyor:"
+  say "  - sistem paketlerinin kurulmasi"
+  say "  - dosyalarin /opt ve /usr altina yazilmasi"
+  say ""
+  say "Birazdan sistem parolaniz bir kez istenecek. Hazir misiniz? (evet/hayir)"
+
+  local cevap
+  read -r cevap
+  case "$cevap" in
+    e|E|evet|Evet|EVET|h|H|hi|hii|yes|y|Y)
+      ;;
+    *)
+      err "Onay alinamadi. Kurulum iptal edildi."
+      exit 1
+      ;;
+  esac
+
+  say "Lutfen parolanizi girin:"
+  if ! sudo -v; then
+    err "Yonetici yetkisi alinamadi. Kurulum iptal edildi."
+    exit 1
+  fi
+  ok "Yetki alindi."
+  start_sudo_keepalive
+}
+
+# Sudo onbellegini kurulum bitene kadar canli tutar
+start_sudo_keepalive() {
+  [ "$(id -u)" -eq 0 ] && return 0
+  ( while true; do
+      sudo -n true 2>/dev/null || exit
+      sleep 50
+      kill -0 "$$" 2>/dev/null || exit
+    done ) &
+  SUDO_KEEPALIVE_PID=$!
+}
+
+stop_sudo_keepalive() {
+  if [ -n "${SUDO_KEEPALIVE_PID}" ]; then
+    kill "${SUDO_KEEPALIVE_PID}" 2>/dev/null || true
+    SUDO_KEEPALIVE_PID=""
+  fi
+}
+
+# Yetkili komut calistirici
+run_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$@"
+  else
+    sudo "$@"
+  fi
+}
+
+cleanup() {
+  stop_sudo_keepalive
+}
+trap cleanup EXIT
+
+# ---------------------------------------------------------------------------
+# Surum okuma
+# ---------------------------------------------------------------------------
+read_version() {
+  # $1: src/__init__.py yolu -> __version__ degerini yazar
+  local f="$1"
+  [ -f "$f" ] || { echo ""; return; }
+  sed -n 's/^__version__ *= *"\(.*\)"/\1/p' "$f" | head -n1
+}
+
+# ---------------------------------------------------------------------------
+# Kaldirma
+# ---------------------------------------------------------------------------
+uninstall() {
+  if [ ! -d "$INSTALL_DIR" ] && [ ! -f "$LAUNCHER" ] && [ ! -f "$DESKTOP_FILE" ]; then
+    warn "Uygulama zaten kurulu degil."
+    exit 0
+  fi
+  say "Kaldirilacak: $APP_NAME"
+  ensure_sudo
+  run_root rm -rf "$INSTALL_DIR"
+  run_root rm -f "$LAUNCHER"
+  run_root rm -f "$DESKTOP_FILE"
+  run_root update-desktop-database /usr/share/applications 2>/dev/null || true
+  ok "$APP_NAME sistemden kaldirildi."
+  exit 0
+}
+
+# ---------------------------------------------------------------------------
+# Sistem bagimliliklari
+# ---------------------------------------------------------------------------
+install_system_deps() {
+  if ! command -v pacman >/dev/null 2>&1; then
+    err "pacman bulunamadi. Bu betik Arch tabanli sistemler icindir."
+    exit 1
+  fi
+  info "Sistem paketleri denetleniyor ve gerekliler kuruluyor..."
+  run_root pacman -S --needed --noconfirm "${SYS_PACKAGES[@]}"
+  ok "Sistem paketleri hazir."
+}
+
+# ---------------------------------------------------------------------------
+# Kaynaklari /opt altina kopyalama
+# ---------------------------------------------------------------------------
+copy_sources() {
+  info "Uygulama dosyalari ${INSTALL_DIR} altina kopyalaniyor..."
+  run_root mkdir -p "$INSTALL_DIR"
+
+  local excludes=(
+    --exclude 'venv/'
+    --exclude '.git/'
+    --exclude '__pycache__/'
+    --exclude '*.pyc'
+    --exclude '.pytest_cache/'
+    --exclude 'tests/'
+    --exclude '.vscode/'
+    --exclude '.devcontainer/'
+    --exclude 'packaging/build/'
+    --exclude 'packaging/dist/'
+  )
+
+  if command -v rsync >/dev/null 2>&1; then
+    # venv haric mevcut icerigi silerek senkronize et (--delete),
+    # ama /opt/.../venv korunur cunku exclude edildi.
+    run_root rsync -a --delete "${excludes[@]}" "${SRC_DIR}/" "${INSTALL_DIR}/"
+  else
+    # rsync yoksa cp ile: once eski kaynaklari temizle (venv haric)
+    run_root find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 \
+      ! -name 'venv' ! -name 'icon.png' -exec rm -rf {} +
+    run_root cp -a "${SRC_DIR}/src"     "${INSTALL_DIR}/"
+    run_root cp -a "${SRC_DIR}/config"  "${INSTALL_DIR}/"
+    run_root cp -a "${SRC_DIR}/resources" "${INSTALL_DIR}/"
+    [ -f "${SRC_DIR}/pyproject.toml" ] && run_root cp -a "${SRC_DIR}/pyproject.toml" "${INSTALL_DIR}/"
+    [ -f "${SRC_DIR}/LICENSE" ] && run_root cp -a "${SRC_DIR}/LICENSE" "${INSTALL_DIR}/"
+  fi
+  ok "Dosyalar kopyalandi."
+}
+
+# ---------------------------------------------------------------------------
+# Python sanal ortami ve bagimliliklar
+# ---------------------------------------------------------------------------
+setup_venv() {
+  if [ ! -x "${VENV_DIR}/bin/python" ]; then
+    info "Python sanal ortami olusturuluyor..."
+    run_root python -m venv "$VENV_DIR"
+  else
+    info "Mevcut sanal ortam kullanilacak."
+  fi
+
+  info "pip guncelleniyor..."
+  run_root "${VENV_DIR}/bin/python" -m pip install --upgrade pip wheel >/dev/null
+
+  info "Python bagimliliklari kuruluyor (biraz surebilir)..."
+  run_root "${VENV_DIR}/bin/python" -m pip install --upgrade "${PY_PACKAGES[@]}"
+  ok "Bagimliliklar kuruldu."
+}
+
+# ---------------------------------------------------------------------------
+# Baslatici, ikon ve masaustu girdisi
+# ---------------------------------------------------------------------------
+install_launcher() {
+  info "Baslatici olusturuluyor: ${LAUNCHER}"
+  local tmp
+  tmp="$(mktemp)"
+  cat > "$tmp" <<EOF
+#!/usr/bin/env bash
+# ${APP_NAME} baslatici
+cd "${INSTALL_DIR}" || exit 1
+exec "${VENV_DIR}/bin/python" -m src.main "\$@"
+EOF
+  run_root install -Dm755 "$tmp" "$LAUNCHER"
+  rm -f "$tmp"
+  ok "Baslatici hazir. Terminalden '${APP_ID}' komutuyla calistirabilirsiniz."
+}
+
+install_icon() {
+  local source_icon=""
+  [ -f "${SRC_DIR}/resources/cover.png" ] && source_icon="${SRC_DIR}/resources/cover.png"
+  [ -z "$source_icon" ] && [ -f "${SRC_DIR}/cover.png" ] && source_icon="${SRC_DIR}/cover.png"
+  [ -z "$source_icon" ] && { warn "Ikon bulunamadi, atlaniyor."; return; }
+
+  # Menude hizli yuklensin diye ikonu kucultmeyi dene (ImageMagick varsa)
+  if command -v magick >/dev/null 2>&1; then
+    local tmp; tmp="$(mktemp --suffix=.png)"
+    magick "$source_icon" -resize 256x256 "$tmp" 2>/dev/null \
+      && run_root install -Dm644 "$tmp" "$ICON_TARGET" \
+      || run_root install -Dm644 "$source_icon" "$ICON_TARGET"
+    rm -f "$tmp"
+  else
+    run_root install -Dm644 "$source_icon" "$ICON_TARGET"
+  fi
+  ok "Ikon yerlestirildi."
+}
+
+install_desktop() {
+  info "Masaustu menusu girdisi olusturuluyor..."
+  local tmp; tmp="$(mktemp)"
+  cat > "$tmp" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=${APP_NAME}
+GenericName=Tefsir e-kitap araci
+Comment=Kur'an tefsirlerini indirip e-kitap olarak disa aktarir
+Exec=${LAUNCHER} %U
+Icon=${ICON_TARGET}
+Terminal=false
+Categories=Office;Education;Viewer;
+StartupWMClass=${APP_NAME}
+Keywords=tefsir;kuran;epub;e-kitap;
+EOF
+  run_root install -Dm644 "$tmp" "$DESKTOP_FILE"
+  rm -f "$tmp"
+  run_root update-desktop-database /usr/share/applications 2>/dev/null || true
+  ok "Menu girdisi eklendi."
+}
+
+# ---------------------------------------------------------------------------
+# Ana akis
+# ---------------------------------------------------------------------------
+main() {
+  if [ "${1:-}" = "--uninstall" ] || [ "${1:-}" = "-u" ]; then
+    uninstall
+  fi
+
+  say "==============================================="
+  say " ${APP_NAME} - kurulum ve guncelleme"
+  say "==============================================="
+
+  # Kaynak dogrulama
+  if [ ! -f "${SRC_DIR}/src/__init__.py" ]; then
+    err "Kaynak dosyalari bulunamadi. Betigi proje kok dizininden calistirin."
+    exit 1
+  fi
+
+  local new_ver cur_ver
+  new_ver="$(read_version "${SRC_DIR}/src/__init__.py")"
+  cur_ver="$(read_version "${INSTALL_DIR}/src/__init__.py")"
+
+  local mode="Kurulum"
+  if [ -n "$cur_ver" ]; then
+    mode="Guncelleme"
+    say "Kurulu surum : ${cur_ver}"
+    say "Yeni surum   : ${new_ver}"
+    if [ "$cur_ver" = "$new_ver" ]; then
+      warn "Ayni surum zaten kurulu (${cur_ver}). Yine de dosyalar yenilenecek."
+    fi
+  else
+    say "Kurulacak surum: ${new_ver}"
+  fi
+  say "Islem turu: ${mode}"
+  say ""
+
+  # Yetkiyi burada, herhangi bir sudo isleminden ONCE hazirla
+  ensure_sudo
+
+  install_system_deps
+  copy_sources
+  setup_venv
+  install_icon
+  install_launcher
+  install_desktop
+
+  say ""
+  ok "${mode} tamamlandi. ${APP_NAME} ${new_ver} kullanima hazir."
+  say "Baslatmak icin: uygulama menusu ya da terminalde '${APP_ID}'"
+}
+
+main "$@"
