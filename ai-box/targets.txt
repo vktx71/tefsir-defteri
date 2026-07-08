@@ -205,3 +205,16 @@
 - [>] color_adjuster: bgcolor ozelligi destegi
 - [>] tests/test_color_adjuster.py - 17 yeni test (155/155)
 - [>] ai-box/hot-fix.md olusturuldu, eskimis kayitlar guncellendi
+
+## ASAMA 28: Ajan Uyumlu CLI (2026-07-08)
+- [>] src/cli.py - sources, tafsirs, surahs listeleme komutlari (--json)
+- [>] src/cli.py - pin list/add/remove (sabit tefsir listesi)
+- [>] src/cli.py - project alt komutlari (info, set, add/remove-ayahs,
+      add/remove-tafsirs, order, ignore, unignore, download)
+- [>] src/cli.py - crossref --apply (GUI ile ayni ignore mantigi)
+- [>] src/cli.py - cover komutu (otomatik/ozel kapak)
+- [>] src/cli.py - ortak ayet belirtimi cozumleyici (parse_ayah_spec)
+- [>] src/cli.py - export --output/--no-toc/--no-cover duzeltmesi
+- [>] src/utils/file_utils.py - load_pinned/save_pinned tasindi (GUI'siz)
+- [>] docs/cli-manual.md - kapsamli komut kilavuzu + manual komutu
+- [>] tests/test_cli.py - 45 test (183/183 gecti)

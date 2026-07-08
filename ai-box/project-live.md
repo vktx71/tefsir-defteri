@@ -201,3 +201,27 @@
 - src/gui/reader_panel.py: yeni max_bg_lightness parametresi kullanimi.
 - tests/test_color_adjuster.py: 17 yeni test (155/155 gecti).
 - ai-box/hot-fix.md olusturuldu; targets.txt eskimis kayitlari guncellendi.
+
+## 2026-07-08 - Ajan Uyumlu CLI Genisletmesi
+
+**Talep:** CLI gelistirilsin; bir yapay zeka ajani (orn. Telegram botuna
+bagli) terminal komutlariyla tefsir projesi olusturabilsin. Gereksinimler:
+proje olusturma (ayarlariyla birlikte), tefsir ekleme/cikarma, capraz
+referans kontrolu, sabit tefsir listesi yonetimi (ekle/cikar/gor),
+kaynak ve tefsir listeleri, kapak ayari (otomatik olusturma dahil),
+tum komutlari aciklayan bir kilavuz. Varsayilan proje yeri
+Belgeler/Tefsir Dizini Projeleri; komutta baska yer belirtilebilmeli.
+
+**Durum:** Tamamlandi (manuel test bekleniyor)
+
+**Yapilan Degisiklikler:**
+- src/cli.py bastan genisletildi: sources, tafsirs, surahs, pin,
+  project (9 alt komut), crossref, cover, manual komutlari eklendi.
+- Ortak ayet belirtimi: "1;2:255;112:1-4" bicimi, dogrulamali.
+- new: --grouping, --cover, --no-download, --path; --tafsirs bos
+  birakilirsa sabit liste kullanilir.
+- export: --output, --no-toc, --no-cover artik islevsel.
+- CLI ayarlardaki cache_dir'i kullanir (GUI ile ortak onbellek).
+- load_pinned/save_pinned file_utils'e tasindi (CLI PyQt6 gerektirmez).
+- docs/cli-manual.md: ajan is akisi ornekli kapsamli kilavuz.
+- Liste komutlarinda --json ciktisi (ajan entegrasyonu icin).
