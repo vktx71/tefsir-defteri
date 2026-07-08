@@ -1,7 +1,12 @@
-"""CLI arayüzü."""
+"""CLI arayüzü.
+
+Tüm komutların ayrıntılı açıklaması için: tefsir-dizini manual
+veya docs/cli-manual.md dosyası.
+"""
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -10,10 +15,15 @@ from src.core.project import Project
 from src.core.cache import CacheManager
 from src.core.downloader import DownloadManager
 from src.core.exporter import ExportManager
+from src.core.crossref_detector import CrossRefDetector
 from src.exporters.epub_exporter import EpubExporter
 from src.exporters.pdf_exporter import PdfExporter
 from src.exporters.html_exporter import HtmlExporter
-from src.utils.file_utils import load_json, get_resource_path, get_default_project_dir
+from src.utils.file_utils import (
+    load_json, get_resource_path, get_default_project_dir,
+    load_pinned, save_pinned, load_settings
+)
+from src.utils.text_utils import mezhep_label
 from src.utils.cover_generator import generate_cover
 
 
@@ -26,187 +36,144 @@ def get_configs():
     return sources, tefsirs, surahs
 
 
-def cmd_new(args):
-    """Yeni proje oluştur."""
-    sources, tefsirs, surahs = get_configs()
+def get_cache() -> CacheManager:
+    """Ayarlardaki önbellek dizinini kullanan CacheManager oluştur."""
+    cache_dir = load_settings().get("cache_dir")
+    if cache_dir:
+        return CacheManager(Path(cache_dir).expanduser())
+    return CacheManager()
 
-    # Ayetleri hazırla
+
+def fail(message: str):
+    """Hata mesajı yaz ve çık."""
+    print(f"HATA: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def print_json(data):
+    """JSON çıktısı yaz (ajan entegrasyonu için)."""
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+# ---------------------------------------------------------------
+# Ayet belirtimi (spec) çözümleme
+# ---------------------------------------------------------------
+
+def parse_ayah_spec(spec: str, surahs: list) -> list:
+    """Ayet belirtimini {"surah", "ayah"} listesine çevir.
+
+    Biçim: noktalı virgülle ayrılmış sure bölümleri.
+      "1"            → Fâtiha'nın tüm ayetleri
+      "1:*"          → aynı
+      "2:255"        → Bakara 255
+      "2:1-5,255"    → Bakara 1-5 ve 255
+      "1;2:255;112"  → Fâtiha tamamı, Bakara 255, İhlâs tamamı
+
+    Geçersiz sure/ayet numarasında ValueError fırlatır.
+    """
+    surah_map = {s["no"]: s for s in surahs}
     ayahs = []
-    if args.ayahs == "*":
-        surah_no = args.surah
-        surah_info = next(
-            (s for s in surahs if s["no"] == surah_no), None
-        )
-        if surah_info:
-            for i in range(1, surah_info["ayah_count"] + 1):
-                ayahs.append({"surah": surah_no, "ayah": i})
-    else:
-        surah_no = args.surah
-        for a in args.ayahs.split(","):
-            a = a.strip()
-            if "-" in a:
-                start, end = a.split("-")
-                for i in range(int(start), int(end) + 1):
-                    ayahs.append({"surah": surah_no, "ayah": i})
-            else:
-                ayahs.append({"surah": surah_no, "ayah": int(a)})
+    seen = set()
 
-    # Tefsirleri hazırla
-    tafsir_ids = [t.strip() for t in args.tafsirs.split(",")]
+    for segment in spec.split(";"):
+        segment = segment.strip()
+        if not segment:
+            continue
 
-    # Proje oluştur
-    project = Project()
-    project_dir = Path(args.path) if args.path else get_default_project_dir()
+        if ":" in segment:
+            surah_part, ayah_part = segment.split(":", 1)
+        else:
+            surah_part, ayah_part = segment, "*"
 
-    tdp_path = project.create(
-        name=args.name,
-        description=args.description or "",
-        project_dir=project_dir,
-        ayahs=ayahs,
-        tafsirs=tafsir_ids
-    )
+        try:
+            surah_no = int(surah_part)
+        except ValueError:
+            raise ValueError(f"Geçersiz sure numarası: {surah_part!r}")
 
-    print(f"Proje oluşturuldu: {tdp_path}")
+        surah_info = surah_map.get(surah_no)
+        if not surah_info:
+            raise ValueError(f"Sure bulunamadı: {surah_no} (1-114 arası olmalı)")
 
-    # Kapak oluştur
-    cover_template = get_resource_path("resources/cover.png")
-    auto_cover = project.project_dir / "auto_cover.png"
-    generate_cover(
-        cover_template, auto_cover,
-        args.name, args.description or "",
-        project.project_dir
-    )
+        max_ayah = surah_info["ayah_count"]
 
-    # İndirme
-    cache = CacheManager()
-    dm = DownloadManager(cache, sources)
-    items = dm.prepare_download_list(ayahs, tafsir_ids, tefsirs)
-
-    if items:
-        print(f"{len(items)} ayet indiriliyor...")
-
-        def progress(cached, downloaded, remaining, item):
-            total = cached + downloaded + remaining
-            done = cached + downloaded
-            if item:
-                print(
-                    f"  [{done}/{total}] "
-                    f"{item.get('tafsir_name', '')} - "
-                    f"Sure {item.get('surah', '')}, "
-                    f"Ayet {item.get('ayah', '')}"
-                )
-
-        stats = dm.download_with_progress(items, progress)
-        print(
-            f"Tamamlandı: {stats['cached']} önbellekten, "
-            f"{stats['downloaded']} indirildi, "
-            f"{stats['errors']} hata"
-        )
-
-
-def cmd_export(args):
-    """Projeyi dışa aktar."""
-    sources, tefsirs, surahs = get_configs()
-
-    project = Project()
-    project.open(Path(args.project))
-
-    cache = CacheManager()
-    export_manager = ExportManager(project, cache)
-    export_manager.register_exporter(EpubExporter())
-    export_manager.register_exporter(PdfExporter())
-    export_manager.register_exporter(HtmlExporter())
-
-    exporter = export_manager.get_exporter(args.format)
-    if not exporter:
-        print(f"Bilinmeyen format: {args.format}")
-        sys.exit(1)
-
-    output_path = (
-        project.project_dir / "exports"
-        / f"{project.name}{exporter.file_extension}"
-    )
-
-    # İçerik listesi
-    content_list = export_manager.build_ordered_content(tefsirs, surahs)
-
-    # Kapak
-    cover_path = None
-    cover_settings = project.data.get("cover_settings", {})
-    if cover_settings.get("type") == "auto":
-        auto_cover = project.project_dir / "auto_cover.png"
-        if auto_cover.exists():
-            cover_path = auto_cover
-
-    success = exporter.export(
-        project, output_path,
-        content_list=content_list,
-        cover_path=cover_path
-    )
-
-    if success:
-        print(f"Dışa aktarıldı: {output_path}")
-    else:
-        print("Dışa aktarma başarısız.")
-        sys.exit(1)
-
-
-def cmd_cache(args):
-    """Önbellek işlemleri."""
-    sources, tefsirs, surahs = get_configs()
-    cache = CacheManager()
-
-    if args.info:
-        count = cache.get_cached_count()
-        size = cache.get_cache_size()
-        size_mb = size / (1024 * 1024)
-        print(f"Önbellek: {count} dosya, {size_mb:.1f} MB")
-        return
-
-    if args.clear:
-        cache.clear_cache()
-        print("Önbellek temizlendi.")
-        return
-
-    # İndirme
-    dm = DownloadManager(cache, sources)
-
-    if args.all:
-        # Tüm tefsirlerin tüm ayetlerini indir
-        ayahs = []
-        for s in surahs:
-            for i in range(1, s["ayah_count"] + 1):
-                ayahs.append({"surah": s["no"], "ayah": i})
-        tafsir_ids = list(tefsirs.keys())
-    else:
-        # Belirtilen tefsir ve süreleri indir
-        tafsir_ids = [t.strip() for t in args.tafsirs.split(",")]
-        ayahs = []
-
-        if args.surahs:
-            for part in args.surahs.split(","):
+        if ayah_part.strip() == "*":
+            numbers = range(1, max_ayah + 1)
+        else:
+            numbers = []
+            for part in ayah_part.split(","):
                 part = part.strip()
+                if not part:
+                    continue
                 if "-" in part:
-                    start, end = part.split("-")
-                    surah_range = range(int(start), int(end) + 1)
+                    start_s, end_s = part.split("-", 1)
+                    start, end = int(start_s), int(end_s)
                 else:
-                    surah_range = [int(part)]
-
-                for surah_no in surah_range:
-                    surah_info = next(
-                        (s for s in surahs if s["no"] == surah_no),
-                        None
+                    start = end = int(part)
+                if start < 1 or end > max_ayah or start > end:
+                    raise ValueError(
+                        f"Geçersiz ayet aralığı: {surah_no}:{part} "
+                        f"(sure {surah_info['name']} {max_ayah} ayettir)"
                     )
-                    if surah_info:
-                        for i in range(
-                            1, surah_info["ayah_count"] + 1
-                        ):
-                            ayahs.append({
-                                "surah": surah_no, "ayah": i
-                            })
+                numbers.extend(range(start, end + 1))
 
+        for n in numbers:
+            key = (surah_no, n)
+            if key not in seen:
+                seen.add(key)
+                ayahs.append({"surah": surah_no, "ayah": n})
+
+    if not ayahs:
+        raise ValueError(f"Ayet belirtimi boş: {spec!r}")
+    return ayahs
+
+
+def resolve_tafsir_ids(arg: str, tefsirs: dict) -> list:
+    """Tefsir ID listesini çöz; boşsa sabit (pinned) liste kullanılır."""
+    if arg:
+        ids = [t.strip() for t in arg.split(",") if t.strip()]
+    else:
+        ids = sorted(load_pinned())
+        if not ids:
+            fail("Tefsir belirtilmedi ve sabit tefsir listesi boş. "
+                 "--tafsirs verin veya önce 'pin add' ile tefsir sabitleyin.")
+
+    unknown = [t for t in ids if t not in tefsirs]
+    if unknown:
+        fail(f"Bilinmeyen tefsir ID'leri: {', '.join(unknown)}. "
+             f"Geçerli liste için: tefsir-dizini tafsirs")
+    return ids
+
+
+def open_project(tdp_arg: str) -> Project:
+    """TDP dosyasını aç; yoksa hata ver."""
+    tdp_path = Path(tdp_arg).expanduser()
+    if tdp_path.is_dir():
+        # Dizin verildiyse içindeki .tdp dosyasını bul
+        tdps = list(tdp_path.glob("*.tdp"))
+        if len(tdps) == 1:
+            tdp_path = tdps[0]
+        else:
+            fail(f"Dizinde tek bir .tdp dosyası bulunamadı: {tdp_path}")
+    if not tdp_path.exists():
+        fail(f"Proje dosyası bulunamadı: {tdp_path}")
+    project = Project()
+    project.open(tdp_path)
+    return project
+
+
+def download_items(ayahs: list, tafsir_ids: list, quiet: bool = False):
+    """Eksik ayet tefsirlerini indir."""
+    sources, tefsirs, _ = get_configs()
+    cache = get_cache()
+    dm = DownloadManager(cache, sources)
     items = dm.prepare_download_list(ayahs, tafsir_ids, tefsirs)
-    print(f"{len(items)} ayet önbelleğe alınıyor...")
+
+    if not items:
+        if not quiet:
+            print("İndirilecek öge yok.")
+        return
+
+    print(f"{len(items)} ayet tefsiri kontrol ediliyor / indiriliyor...")
 
     def progress(cached, downloaded, remaining, item):
         total = cached + downloaded + remaining
@@ -227,11 +194,569 @@ def cmd_cache(args):
     )
 
 
+def apply_cover_setting(project: Project, cover_arg: str):
+    """Kapak ayarını uygula: 'auto', 'yok' veya resim dosyası yolu."""
+    if cover_arg == "yok":
+        project.data["cover_settings"] = {"type": "none", "custom_path": None}
+        return
+
+    if cover_arg == "auto":
+        template = get_resource_path("resources/cover.png")
+        output = project.project_dir / "auto_cover.png"
+        generate_cover(
+            template, output,
+            project.data.get("name", ""),
+            project.data.get("description", ""),
+            project.project_dir
+        )
+        project.data["cover_settings"] = {"type": "auto", "custom_path": None}
+        print(f"Otomatik kapak oluşturuldu: {output}")
+        return
+
+    # Özel kapak dosyası
+    src_path = Path(cover_arg).expanduser()
+    if not src_path.exists():
+        fail(f"Kapak dosyası bulunamadı: {src_path}")
+    dest = project.project_dir / f"custom_cover{src_path.suffix}"
+    shutil.copy2(src_path, dest)
+    project.data["cover_settings"] = {
+        "type": "custom", "custom_path": str(dest)
+    }
+    print(f"Özel kapak yüklendi: {dest}")
+
+
+def get_cover_path(project: Project):
+    """Projenin geçerli kapak dosyası yolunu getir (yoksa None)."""
+    cover_settings = project.data.get("cover_settings", {})
+    ctype = cover_settings.get("type")
+    if ctype == "auto":
+        auto_cover = project.project_dir / "auto_cover.png"
+        if auto_cover.exists():
+            return auto_cover
+    elif ctype == "custom":
+        custom = cover_settings.get("custom_path")
+        if custom and Path(custom).exists():
+            return Path(custom)
+    return None
+
+
+# ---------------------------------------------------------------
+# Komutlar
+# ---------------------------------------------------------------
+
+def cmd_new(args):
+    """Yeni proje oluştur."""
+    sources, tefsirs, surahs = get_configs()
+
+    # Ayetleri hazırla (eski --surah biçimi ile geriye uyumlu)
+    if args.surah is not None:
+        if args.ayahs == "*":
+            spec = f"{args.surah}:*"
+        else:
+            spec = f"{args.surah}:{args.ayahs}"
+    else:
+        spec = args.ayahs
+        if spec == "*":
+            fail("Ayet belirtin. Örnek: --ayahs \"1\" (Fâtiha tamamı) "
+                 "veya --ayahs \"2:255;112\"")
+
+    try:
+        ayahs = parse_ayah_spec(spec, surahs)
+    except ValueError as e:
+        fail(str(e))
+
+    tafsir_ids = resolve_tafsir_ids(args.tafsirs, tefsirs)
+
+    if args.grouping == "ayet":
+        grouping_mode = "ayah_based"
+    else:
+        grouping_mode = "tafsir_based"
+
+    project = Project()
+    project_dir = (
+        Path(args.path).expanduser() if args.path
+        else get_default_project_dir()
+    )
+
+    if (project_dir / args.name).exists():
+        fail(f"Bu isimde bir proje dizini zaten var: "
+             f"{project_dir / args.name}")
+
+    cover_type = "auto"
+    if args.cover == "yok":
+        cover_type = "none"
+    elif args.cover != "auto":
+        cover_type = "custom"
+
+    tdp_path = project.create(
+        name=args.name,
+        description=args.description or "",
+        project_dir=project_dir,
+        grouping_mode=grouping_mode,
+        cover_type=cover_type,
+        ayahs=ayahs,
+        tafsirs=tafsir_ids
+    )
+
+    print(f"Proje oluşturuldu: {tdp_path}")
+    print(f"  Ayet sayısı: {len(ayahs)}, tefsir sayısı: {len(tafsir_ids)}")
+    print(f"  Gruplama: {args.grouping} bazlı")
+
+    apply_cover_setting(project, args.cover)
+    project.save()
+
+    if not args.no_download:
+        download_items(ayahs, tafsir_ids, quiet=True)
+
+
+def cmd_sources(args):
+    """Kaynak listesini göster."""
+    sources, _, _ = get_configs()
+
+    if args.json:
+        print_json(sources)
+        return
+
+    print("Kaynaklar:")
+    for sid, info in sorted(sources.items()):
+        status = "aktif" if info.get("enabled", True) else "devre dışı"
+        print(f"  {sid}  {info.get('name', '?')}  "
+              f"[{info.get('language', '?')}] ({status})")
+
+
+def cmd_tafsirs(args):
+    """Tefsir listesini göster."""
+    sources, tefsirs, _ = get_configs()
+    pinned = load_pinned()
+
+    result = {}
+    for tid, info in sorted(tefsirs.items()):
+        source = sources.get(info.get("source_id", ""), {})
+        if args.source and info.get("source_id") != args.source:
+            continue
+        if args.pinned and tid not in pinned:
+            continue
+        if not source.get("enabled", True):
+            continue
+        result[tid] = info
+
+    if args.json:
+        for tid in result:
+            result[tid] = dict(result[tid])
+            result[tid]["pinned"] = tid in pinned
+        print_json(result)
+        return
+
+    print("Tefsirler:")
+    for tid, info in result.items():
+        source_name = sources.get(
+            info.get("source_id", ""), {}
+        ).get("name", "?")
+        mezhep = mezhep_label(info)
+        mezhep_str = f" ({mezhep})" if mezhep else ""
+        pin_str = " [sabit]" if tid in pinned else ""
+        print(f"  {tid}  {info.get('name', '?')}{mezhep_str}"
+              f" - {info.get('author', '?')} ({source_name})"
+              f" [{info.get('language', '?')}]{pin_str}")
+
+
+def cmd_surahs(args):
+    """Sure listesini göster."""
+    _, _, surahs = get_configs()
+
+    if args.json:
+        print_json(surahs)
+        return
+
+    print("Sureler:")
+    for s in surahs:
+        print(f"  {s['no']:3d}  {s['name']}  ({s['ayah_count']} ayet, "
+              f"{s['revelation']})")
+
+
+def cmd_pin(args):
+    """Sabit tefsir listesi işlemleri."""
+    _, tefsirs, _ = get_configs()
+    pinned = load_pinned()
+
+    if args.pin_command == "list" or args.pin_command is None:
+        if getattr(args, "json", False):
+            print_json(sorted(pinned))
+            return
+        if not pinned:
+            print("Sabit tefsir listesi boş.")
+            return
+        print("Sabit tefsirler:")
+        for tid in sorted(pinned):
+            name = tefsirs.get(tid, {}).get("name", "(bilinmeyen)")
+            print(f"  {tid}  {name}")
+        return
+
+    ids = [t.strip() for t in args.ids.split(",") if t.strip()]
+    unknown = [t for t in ids if t not in tefsirs]
+    if unknown:
+        fail(f"Bilinmeyen tefsir ID'leri: {', '.join(unknown)}")
+
+    if args.pin_command == "add":
+        pinned.update(ids)
+        save_pinned(pinned)
+        print(f"Sabitlendi: {', '.join(ids)}")
+    elif args.pin_command == "remove":
+        missing = [t for t in ids if t not in pinned]
+        if missing:
+            fail(f"Zaten sabit değil: {', '.join(missing)}")
+        pinned.difference_update(ids)
+        save_pinned(pinned)
+        print(f"Sabitten çıkarıldı: {', '.join(ids)}")
+
+
+def cmd_project(args):
+    """Proje işlemleri."""
+    sources, tefsirs, surahs = get_configs()
+    project = open_project(args.project)
+    sub = args.project_command
+
+    if sub == "info":
+        data = project.data
+        if args.json:
+            info = {
+                "path": str(project.path),
+                "name": data.get("name"),
+                "description": data.get("description"),
+                "grouping_mode": data.get("grouping_mode"),
+                "cover_settings": data.get("cover_settings"),
+                "ayah_count": len(data.get("ayahs", [])),
+                "ayahs": data.get("ayahs", []),
+                "tafsirs": data.get("tafsir_order", []),
+                "ignores": data.get("ignores", {}),
+            }
+            print_json(info)
+            return
+        print(f"Proje: {data.get('name')}")
+        print(f"  Dosya: {project.path}")
+        print(f"  Açıklama: {data.get('description') or '(yok)'}")
+        grouping = data.get("grouping_mode")
+        grouping_tr = "tefsir bazlı" if grouping == "tafsir_based" \
+            else "ayet bazlı"
+        print(f"  Gruplama: {grouping_tr}")
+        print(f"  Kapak: {data.get('cover_settings', {}).get('type')}")
+        print(f"  Ayet sayısı: {len(data.get('ayahs', []))}")
+        print("  Tefsirler:")
+        for tid in data.get("tafsir_order", []):
+            name = tefsirs.get(tid, {}).get("name", "(bilinmeyen)")
+            print(f"    {tid}  {name}")
+        ignores = data.get("ignores", {})
+        if ignores:
+            print("  Listeleme dışı kayıtlar:")
+            for tid, surah_map in ignores.items():
+                for surah_no, ayah_list in surah_map.items():
+                    val = "tüm sure" if ayah_list == "*" \
+                        else ", ".join(str(a) for a in ayah_list)
+                    print(f"    {tid} - Sure {surah_no}: {val}")
+        return
+
+    if sub == "set":
+        changed = False
+        if args.name is not None:
+            project.data["name"] = args.name
+            changed = True
+            print(f"Ad güncellendi: {args.name}")
+        if args.description is not None:
+            project.data["description"] = args.description
+            changed = True
+            print("Açıklama güncellendi.")
+        if args.grouping is not None:
+            mode = "ayah_based" if args.grouping == "ayet" \
+                else "tafsir_based"
+            project.set_grouping_mode(mode)
+            changed = True
+            print(f"Gruplama modu: {args.grouping} bazlı")
+        if args.cover is not None:
+            apply_cover_setting(project, args.cover)
+            changed = True
+        if not changed:
+            fail("Değiştirilecek bir ayar verilmedi. "
+                 "--name, --description, --grouping veya --cover kullanın.")
+        project.save()
+        print("Proje kaydedildi.")
+        return
+
+    if sub in ("add-ayahs", "remove-ayahs"):
+        try:
+            ayahs = parse_ayah_spec(args.ayahs, surahs)
+        except ValueError as e:
+            fail(str(e))
+        if sub == "add-ayahs":
+            project.add_ayahs(ayahs)
+            project.save()
+            print(f"{len(ayahs)} ayet eklendi.")
+            if not args.no_download:
+                download_items(
+                    ayahs, project.data.get("tafsir_order", []), quiet=True
+                )
+        else:
+            project.remove_ayahs(ayahs)
+            # İlgili listeleme dışı kayıtları da temizle
+            for tid in project.data.get("tafsir_order", []):
+                for a in ayahs:
+                    project.remove_ignore(tid, a["surah"], ayahs=[a["ayah"]])
+            project.save()
+            print(f"{len(ayahs)} ayet çıkarıldı.")
+        return
+
+    if sub in ("add-tafsirs", "remove-tafsirs"):
+        ids = resolve_tafsir_ids(args.tafsirs, tefsirs)
+        if sub == "add-tafsirs":
+            project.add_tafsirs(ids)
+            project.save()
+            print(f"Eklendi: {', '.join(ids)}")
+            if not args.no_download:
+                download_items(
+                    project.data.get("ayahs", []), ids, quiet=True
+                )
+        else:
+            project.remove_tafsirs(ids)
+            project.save()
+            print(f"Çıkarıldı: {', '.join(ids)}")
+        return
+
+    if sub == "order":
+        ids = [t.strip() for t in args.tafsirs.split(",") if t.strip()]
+        current = set(project.data.get("tafsir_order", []))
+        if set(ids) != current:
+            fail("Sıralama listesi projedeki tefsirlerin tamamını "
+                 f"içermeli. Projedekiler: {', '.join(sorted(current))}")
+        project.set_tafsir_order(ids)
+        project.save()
+        print("Tefsir sıralaması güncellendi.")
+        return
+
+    if sub in ("ignore", "unignore"):
+        if args.tafsir not in project.data.get("tafsir_order", []):
+            fail(f"Tefsir projede yok: {args.tafsir}")
+        try:
+            ayahs = parse_ayah_spec(args.ayahs, surahs)
+        except ValueError as e:
+            fail(str(e))
+        by_surah = {}
+        for a in ayahs:
+            by_surah.setdefault(a["surah"], []).append(a["ayah"])
+        for surah_no, ayah_list in by_surah.items():
+            if sub == "ignore":
+                project.set_ignore(args.tafsir, surah_no, ayahs=ayah_list)
+            else:
+                project.remove_ignore(args.tafsir, surah_no, ayahs=ayah_list)
+        project.save()
+        action = "listeleme dışı bırakıldı" if sub == "ignore" \
+            else "tekrar listelenecek"
+        print(f"{len(ayahs)} ayet {args.tafsir} için {action}.")
+        return
+
+    if sub == "download":
+        download_items(
+            project.data.get("ayahs", []),
+            project.data.get("tafsir_order", [])
+        )
+        return
+
+    fail("Proje alt komutu belirtin. Yardım: tefsir-dizini project -h")
+
+
+def cmd_crossref(args):
+    """Çapraz referans tarama ve uygulama."""
+    sources, tefsirs, surahs = get_configs()
+    project = open_project(args.project)
+    cache = get_cache()
+
+    detector = CrossRefDetector(cache, tefsirs, sources)
+    ayahs = project.data.get("ayahs", [])
+    tafsirs = project.data.get("tafsir_order", [])
+
+    print("Çapraz referanslar taranıyor...")
+    refs = detector.scan(
+        ayahs, tafsirs,
+        ignored_checker=project.is_ignored
+    )
+
+    missing = [r for r in refs if not r.in_project]
+
+    if args.json:
+        print_json([
+            {
+                "tafsir_id": r.tafsir_id,
+                "tafsir_name": r.tafsir_name,
+                "surah": r.surah,
+                "ayah": r.ayah,
+                "ref_ayah": r.ref_ayah,
+                "in_project": r.in_project,
+                "snippet": r.snippet,
+            }
+            for r in refs
+        ])
+    else:
+        if not refs:
+            print("Çapraz referans bulunamadı.")
+            return
+        print(f"{len(refs)} referans bulundu "
+              f"({len(missing)} tanesi projede yok):")
+        for r in refs:
+            durum = "projede" if r.in_project else "EKSİK"
+            print(f"  {r.tafsir_name}: Sure {r.surah} Ayet {r.ayah} → "
+                  f"Ayet {r.ref_ayah} [{durum}]")
+            if r.snippet:
+                print(f"    \"{r.snippet}\"")
+
+    if not args.apply:
+        if missing:
+            print("Eksik ayetleri eklemek için --apply kullanın.")
+        return
+
+    if not missing:
+        print("Eklenecek eksik referans yok.")
+        return
+
+    # Aynı ayete birden çok tefsir referans verebilir:
+    # ayet, yalnızca referans veren tefsirlerde listelenir.
+    grouped = {}
+    for r in missing:
+        grouped.setdefault((r.surah, r.ref_ayah), set()).add(r.tafsir_id)
+
+    added = 0
+    for (surah_no, ayah_no), referring in grouped.items():
+        project.add_ayahs([{"surah": surah_no, "ayah": ayah_no}])
+        for tid in project.data.get("tafsir_order", []):
+            if tid not in referring:
+                project.set_ignore(tid, surah_no, ayahs=[ayah_no])
+        added += 1
+    project.save()
+    print(f"{added} referans ayeti eklendi "
+          f"(yalnızca referans veren tefsirlerde listelenir).")
+
+    new_ayahs = [
+        {"surah": s, "ayah": a} for (s, a) in grouped
+    ]
+    if not args.no_download:
+        download_items(new_ayahs, project.data.get("tafsir_order", []),
+                       quiet=True)
+
+
+def cmd_cover(args):
+    """Proje kapağını oluştur veya değiştir."""
+    project = open_project(args.project)
+    if args.image:
+        apply_cover_setting(project, args.image)
+    else:
+        apply_cover_setting(project, "auto")
+    project.save()
+
+
+def cmd_export(args):
+    """Projeyi dışa aktar."""
+    sources, tefsirs, surahs = get_configs()
+    project = open_project(args.project)
+
+    cache = get_cache()
+    export_manager = ExportManager(project, cache)
+    export_manager.register_exporter(EpubExporter())
+    export_manager.register_exporter(PdfExporter())
+    export_manager.register_exporter(HtmlExporter())
+
+    exporter = export_manager.get_exporter(args.format)
+    if not exporter:
+        fail(f"Bilinmeyen format: {args.format}")
+
+    if args.output:
+        output_path = Path(args.output).expanduser()
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        output_path = (
+            project.project_dir / "exports"
+            / f"{project.name}{exporter.file_extension}"
+        )
+
+    content_list = export_manager.build_ordered_content(tefsirs, surahs)
+
+    cover_path = None if args.no_cover else get_cover_path(project)
+
+    success = exporter.export(
+        project, output_path,
+        content_list=content_list,
+        cover_path=cover_path,
+        include_toc=not args.no_toc
+    )
+
+    if success:
+        print(f"Dışa aktarıldı: {output_path}")
+    else:
+        fail("Dışa aktarma başarısız.")
+
+
+def cmd_cache(args):
+    """Önbellek işlemleri."""
+    sources, tefsirs, surahs = get_configs()
+    cache = get_cache()
+
+    if args.info:
+        count = cache.get_cached_count()
+        size = cache.get_cache_size()
+        size_mb = size / (1024 * 1024)
+        print(f"Önbellek: {count} dosya, {size_mb:.1f} MB")
+        return
+
+    if args.clear:
+        cache.clear_cache()
+        print("Önbellek temizlendi.")
+        return
+
+    if args.all:
+        ayahs = []
+        for s in surahs:
+            for i in range(1, s["ayah_count"] + 1):
+                ayahs.append({"surah": s["no"], "ayah": i})
+        tafsir_ids = list(tefsirs.keys())
+    else:
+        if not args.tafsirs:
+            fail("--tafsirs, --all, --info veya --clear belirtin.")
+        tafsir_ids = resolve_tafsir_ids(args.tafsirs, tefsirs)
+        ayahs = []
+        if args.surahs:
+            surah_map = {s["no"]: s for s in surahs}
+            for part in args.surahs.split(","):
+                part = part.strip()
+                if "-" in part:
+                    start, end = part.split("-")
+                    surah_range = range(int(start), int(end) + 1)
+                else:
+                    surah_range = [int(part)]
+                for surah_no in surah_range:
+                    surah_info = surah_map.get(surah_no)
+                    if surah_info:
+                        for i in range(1, surah_info["ayah_count"] + 1):
+                            ayahs.append({"surah": surah_no, "ayah": i})
+
+    download_items(ayahs, tafsir_ids)
+
+
+def cmd_manual(args):
+    """Komut kılavuzunu göster."""
+    manual_path = get_resource_path("docs/cli-manual.md")
+    if not manual_path.exists():
+        fail(f"Kılavuz dosyası bulunamadı: {manual_path}")
+    print(manual_path.read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------
+# Argüman ayrıştırıcı
+# ---------------------------------------------------------------
+
 def create_parser() -> argparse.ArgumentParser:
     """CLI argüman ayrıştırıcı oluştur."""
     parser = argparse.ArgumentParser(
         prog="tefsir-dizini",
-        description="Tefsir Dizini - Kur'an tefsirlerini e-kitap olarak dışa aktar"
+        description=(
+            "Tefsir Dizini - Kur'an tefsirlerini e-kitap olarak dışa aktar. "
+            "Ayrıntılı kılavuz: tefsir-dizini manual"
+        )
     )
     parser.add_argument(
         "--version", action="version",
@@ -244,16 +769,167 @@ def create_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command")
 
-    # new komutu
-    new_parser = subparsers.add_parser("new", help="Yeni proje oluştur")
+    # new
+    new_parser = subparsers.add_parser(
+        "new", help="Yeni proje oluştur"
+    )
     new_parser.add_argument("--name", required=True, help="Proje adı")
-    new_parser.add_argument("--surah", type=int, required=True)
-    new_parser.add_argument("--ayahs", default="*")
-    new_parser.add_argument("--tafsirs", required=True)
-    new_parser.add_argument("--description", default="")
-    new_parser.add_argument("--path", default=None)
+    new_parser.add_argument(
+        "--ayahs", default="*",
+        help='Ayet belirtimi. Örnek: "1" veya "2:255;112:1-4"'
+    )
+    new_parser.add_argument(
+        "--surah", type=int, default=None,
+        help="(Eski biçim) Tek sure numarası; --ayahs o sure içinde yorumlanır"
+    )
+    new_parser.add_argument(
+        "--tafsirs", default=None,
+        help="Tefsir ID listesi (virgüllü). Boşsa sabit liste kullanılır"
+    )
+    new_parser.add_argument("--description", default="", help="Proje açıklaması")
+    new_parser.add_argument(
+        "--path", default=None,
+        help="Proje dizini (varsayılan: Belgeler/Tefsir Dizini Projeleri)"
+    )
+    new_parser.add_argument(
+        "--grouping", choices=["tefsir", "ayet"], default="tefsir",
+        help="Gruplama modu (varsayılan: tefsir)"
+    )
+    new_parser.add_argument(
+        "--cover", default="auto",
+        help='Kapak: "auto", "yok" veya resim dosyası yolu (varsayılan: auto)'
+    )
+    new_parser.add_argument(
+        "--no-download", action="store_true",
+        help="Oluşturduktan sonra indirme yapma"
+    )
 
-    # export komutu
+    # sources / tafsirs / surahs
+    sources_parser = subparsers.add_parser(
+        "sources", help="Kaynak listesini göster"
+    )
+    sources_parser.add_argument("--json", action="store_true")
+
+    tafsirs_parser = subparsers.add_parser(
+        "tafsirs", help="Tefsir listesini göster"
+    )
+    tafsirs_parser.add_argument("--source", default=None,
+                                help="Yalnızca bu kaynağın tefsirleri")
+    tafsirs_parser.add_argument("--pinned", action="store_true",
+                                help="Yalnızca sabit tefsirler")
+    tafsirs_parser.add_argument("--json", action="store_true")
+
+    surahs_parser = subparsers.add_parser(
+        "surahs", help="Sure listesini göster"
+    )
+    surahs_parser.add_argument("--json", action="store_true")
+
+    # pin
+    pin_parser = subparsers.add_parser(
+        "pin", help="Sabit tefsir listesi işlemleri"
+    )
+    pin_sub = pin_parser.add_subparsers(dest="pin_command")
+    pin_list = pin_sub.add_parser("list", help="Sabit tefsirleri göster")
+    pin_list.add_argument("--json", action="store_true")
+    pin_add = pin_sub.add_parser("add", help="Tefsir sabitle")
+    pin_add.add_argument("ids", help="Tefsir ID listesi (virgüllü)")
+    pin_remove = pin_sub.add_parser("remove", help="Sabitten çıkar")
+    pin_remove.add_argument("ids", help="Tefsir ID listesi (virgüllü)")
+
+    # project
+    project_parser = subparsers.add_parser(
+        "project", help="Proje işlemleri"
+    )
+    project_sub = project_parser.add_subparsers(dest="project_command")
+
+    def add_project_arg(p):
+        p.add_argument("--project", required=True, help="TDP dosya yolu")
+
+    p_info = project_sub.add_parser("info", help="Proje bilgilerini göster")
+    add_project_arg(p_info)
+    p_info.add_argument("--json", action="store_true")
+
+    p_set = project_sub.add_parser("set", help="Proje ayarlarını değiştir")
+    add_project_arg(p_set)
+    p_set.add_argument("--name", default=None, help="Yeni proje adı")
+    p_set.add_argument("--description", default=None, help="Yeni açıklama")
+    p_set.add_argument("--grouping", choices=["tefsir", "ayet"], default=None)
+    p_set.add_argument(
+        "--cover", default=None,
+        help='"auto", "yok" veya resim dosyası yolu'
+    )
+
+    p_add_ayahs = project_sub.add_parser("add-ayahs", help="Ayet ekle")
+    add_project_arg(p_add_ayahs)
+    p_add_ayahs.add_argument("--ayahs", required=True, help="Ayet belirtimi")
+    p_add_ayahs.add_argument("--no-download", action="store_true")
+
+    p_rm_ayahs = project_sub.add_parser("remove-ayahs", help="Ayet çıkar")
+    add_project_arg(p_rm_ayahs)
+    p_rm_ayahs.add_argument("--ayahs", required=True, help="Ayet belirtimi")
+
+    p_add_taf = project_sub.add_parser("add-tafsirs", help="Tefsir ekle")
+    add_project_arg(p_add_taf)
+    p_add_taf.add_argument(
+        "--tafsirs", default=None,
+        help="Tefsir ID listesi (boşsa sabit liste)"
+    )
+    p_add_taf.add_argument("--no-download", action="store_true")
+
+    p_rm_taf = project_sub.add_parser("remove-tafsirs", help="Tefsir çıkar")
+    add_project_arg(p_rm_taf)
+    p_rm_taf.add_argument("--tafsirs", required=True,
+                          help="Tefsir ID listesi")
+
+    p_order = project_sub.add_parser("order", help="Tefsir sıralaması")
+    add_project_arg(p_order)
+    p_order.add_argument("--tafsirs", required=True,
+                         help="Tüm proje tefsirleri, istenen sırada")
+
+    p_ignore = project_sub.add_parser(
+        "ignore", help="Ayetleri bir tefsir için listeleme dışı bırak"
+    )
+    add_project_arg(p_ignore)
+    p_ignore.add_argument("--tafsir", required=True, help="Tefsir ID")
+    p_ignore.add_argument("--ayahs", required=True, help="Ayet belirtimi")
+
+    p_unignore = project_sub.add_parser(
+        "unignore", help="Listeleme dışı kaydını geri al"
+    )
+    add_project_arg(p_unignore)
+    p_unignore.add_argument("--tafsir", required=True, help="Tefsir ID")
+    p_unignore.add_argument("--ayahs", required=True, help="Ayet belirtimi")
+
+    p_download = project_sub.add_parser(
+        "download", help="Projenin eksik içeriklerini indir"
+    )
+    add_project_arg(p_download)
+
+    # crossref
+    crossref_parser = subparsers.add_parser(
+        "crossref", help="Çapraz referansları tara"
+    )
+    crossref_parser.add_argument("--project", required=True,
+                                 help="TDP dosya yolu")
+    crossref_parser.add_argument(
+        "--apply", action="store_true",
+        help="Eksik referans ayetlerini projeye ekle"
+    )
+    crossref_parser.add_argument("--no-download", action="store_true")
+    crossref_parser.add_argument("--json", action="store_true")
+
+    # cover
+    cover_parser = subparsers.add_parser(
+        "cover", help="Proje kapağını oluştur veya değiştir"
+    )
+    cover_parser.add_argument("--project", required=True,
+                              help="TDP dosya yolu")
+    cover_parser.add_argument(
+        "--image", default=None,
+        help="Özel kapak resmi yolu (boşsa otomatik kapak yenilenir)"
+    )
+
+    # export
     export_parser = subparsers.add_parser(
         "export", help="Projeyi dışa aktar"
     )
@@ -264,10 +940,14 @@ def create_parser() -> argparse.ArgumentParser:
         "--format", required=True,
         choices=["epub", "pdf", "html"]
     )
-    export_parser.add_argument("--no-toc", action="store_true")
-    export_parser.add_argument("--no-cover", action="store_true")
+    export_parser.add_argument("--output", default=None,
+                               help="Çıktı dosya yolu")
+    export_parser.add_argument("--no-toc", action="store_true",
+                               help="İçindekiler ekleme")
+    export_parser.add_argument("--no-cover", action="store_true",
+                               help="Kapak ekleme")
 
-    # cache komutu
+    # cache
     cache_parser = subparsers.add_parser(
         "cache", help="Önbellek işlemleri"
     )
@@ -277,7 +957,25 @@ def create_parser() -> argparse.ArgumentParser:
     cache_parser.add_argument("--info", action="store_true")
     cache_parser.add_argument("--clear", action="store_true")
 
+    # manual
+    subparsers.add_parser("manual", help="Komut kılavuzunu göster")
+
     return parser
+
+
+_COMMANDS = {
+    "new": cmd_new,
+    "sources": cmd_sources,
+    "tafsirs": cmd_tafsirs,
+    "surahs": cmd_surahs,
+    "pin": cmd_pin,
+    "project": cmd_project,
+    "crossref": cmd_crossref,
+    "cover": cmd_cover,
+    "export": cmd_export,
+    "cache": cmd_cache,
+    "manual": cmd_manual,
+}
 
 
 def run_cli():
@@ -285,11 +983,8 @@ def run_cli():
     parser = create_parser()
     args = parser.parse_args()
 
-    if args.command == "new":
-        cmd_new(args)
-    elif args.command == "export":
-        cmd_export(args)
-    elif args.command == "cache":
-        cmd_cache(args)
+    handler = _COMMANDS.get(args.command)
+    if handler:
+        handler(args)
     else:
         parser.print_help()
