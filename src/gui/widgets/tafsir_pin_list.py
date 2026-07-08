@@ -10,24 +10,10 @@ from PyQt6.QtWidgets import (
 )
 
 from src.i18n import tr
-from src.utils.file_utils import load_settings, save_settings
+from src.utils.file_utils import load_pinned, save_pinned
 from src.utils.text_utils import mezhep_label
 
 _LANG_LABELS = {"tr": "Türkçe", "ar": "Arapça", "en": "İngilizce"}
-
-_PINNED_KEY = "pinned_tafsirs"
-
-
-def load_pinned() -> set:
-    """Sabitlenmiş tefsir ID'lerini ayarlardan yükle."""
-    return set(load_settings().get(_PINNED_KEY, []))
-
-
-def save_pinned(pinned: set):
-    """Sabitlenmiş tefsir ID'lerini ayarlara kaydet."""
-    s = load_settings()
-    s[_PINNED_KEY] = sorted(pinned)
-    save_settings(s)
 
 
 def tafsir_display_label(info: dict, sources_config: dict) -> str:

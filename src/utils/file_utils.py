@@ -108,6 +108,21 @@ def remove_recent_project(path: str):
     save_recent_projects(data)
 
 
+_PINNED_KEY = "pinned_tafsirs"
+
+
+def load_pinned() -> set:
+    """Sabitlenmiş tefsir ID'lerini ayarlardan yükle."""
+    return set(load_settings().get(_PINNED_KEY, []))
+
+
+def save_pinned(pinned: set):
+    """Sabitlenmiş tefsir ID'lerini ayarlara kaydet."""
+    s = load_settings()
+    s[_PINNED_KEY] = sorted(pinned)
+    save_settings(s)
+
+
 def open_file_manager(path: Path):
     """Dosya gezginini aç."""
     system = platform.system()
