@@ -72,14 +72,14 @@
 ## AŞAMA 11: Kaynaklar (Resources)
 - [>] resources/icons/ dizini
 - [>] resources/styles/ dizini
-- [ ] resources/cover.png (Kapak şablonu)
+- [>] resources/cover.png (Kapak şablonu)
 
 ## AŞAMA 12: Testler
 - [>] tests/__init__.py
-- [ ] tests/test_html_processor.py
-- [ ] tests/test_project.py
+- [>] tests/test_html_processor.py
+- [>] tests/test_project.py
 - [ ] tests/test_exporter.py
-- [ ] tests/test_cli.py
+- [>] tests/test_cli.py
 
 ## AŞAMA 13: Paketleme
 - [>] packaging/ dizini
@@ -197,3 +197,11 @@
 - [>] config: 008 kaynagi ve Mevdudi tefsiri kaldirildi (kullanici karari)
 - [>] src/utils/text_utils.py - mezhep_label() yardimcisi
 - [>] tafsir_pin_list ve tree_view etiketlerinde mezhep gosterimi
+
+## ASAMA 27: Test Tekillestirme ve Koyu Tema Filtresi (2026-07-08)
+- [>] run_tests.py ve run_tests_full.py kaldirildi, pytest tek test kapisi
+- [>] Test belgeleri TESTING.md altinda birlestirildi
+- [>] color_adjuster: arka plan renkleri koyulastirma (max_bg_lightness)
+- [>] color_adjuster: bgcolor ozelligi destegi
+- [>] tests/test_color_adjuster.py - 17 yeni test (155/155)
+- [>] ai-box/hot-fix.md olusturuldu, eskimis kayitlar guncellendi

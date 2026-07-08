@@ -12,8 +12,12 @@ EPUB test edildi, sorun gözlemlenmedi. Sorun çıkarsa incelenecek.
 # ai desteği
 bu projeye ai desteği eklemeyi
 bir düşünelim.
-# okuma için renk filitreleme
-dark modda okuma panelindeki bazı metinlerin
+# okuma için renk filitreleme ✓
+Çözüldü (2026-07-08): color_adjuster güncellendi. Yazı renkleri
+açıklaştırılıyor, açık arka planlar koyulaştırılıyor, bgcolor
+özelliği de işleniyor. Manuel test bekleniyor.
+
+Eski not: dark modda okuma panelindeki bazı metinlerin
 rengi görünmüyor. web engine de bir renk
 aralığı belirleyim renkleri bu aralığa
 sıkıştırmayı bir düşünelim.

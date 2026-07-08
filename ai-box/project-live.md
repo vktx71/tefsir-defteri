@@ -179,3 +179,25 @@
 - 2 yeni test + offscreen iptal simulasyonu (138/138 gecti).
 
 **Durum:** Tamamlandi (manuel test bekleniyor)
+
+## 2026-07-08 - Test Tekillestirme ve Koyu Tema Arka Plan Filtresi
+
+**Talep:**
+1. Test onerisinin uygulanmasi: pytest tek test kapisi olsun, eskimis run_tests betikleri ve dagitik test belgeleri kaldirilsin.
+2. README beklesin (proje bitince yazilacak, kullanici karari).
+3. Diger duzenleme onerileri uygulansin (hot-fix.md, eskimis targets kayitlari).
+4. Koyu tema renk filtresi yetersizse guncellensin.
+
+**Durum:** Tamamlandi (renk filtresi icin manuel test bekleniyor)
+
+**Yapilan Degisiklikler:**
+- run_tests.py, run_tests_full.py, README_TESTS.md, TEST_INDEX.md, TEST_STRATEGY.md, TEST_RESULTS.md silindi; yerine TESTING.md.
+- src/utils/color_adjuster.py: Filtre ozellik turune duyarli hale geldi.
+  Onceki surum TUM renkleri aciyordu; kaynaktan acik zemin gelirse
+  acilan yazi zeminde kayboluyordu. Artik yazi renkleri acilir
+  (min_lightness=0.65), arka plan renkleri koyulasir (max_bg_lightness=0.25).
+  Eski usul bgcolor ozelligi de islenir. font-family gibi renk tasimayan
+  ozelliklere ve a:hover gibi secicilere dokunulmaz.
+- src/gui/reader_panel.py: yeni max_bg_lightness parametresi kullanimi.
+- tests/test_color_adjuster.py: 17 yeni test (155/155 gecti).
+- ai-box/hot-fix.md olusturuldu; targets.txt eskimis kayitlari guncellendi.
