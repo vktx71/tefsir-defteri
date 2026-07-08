@@ -1,17 +1,22 @@
 """Koyu tema için HTML içeriğindeki renkleri ayarla.
 
 Strateji: HSL renk uzayında lightness (parlaklık) değerini
-[MIN_L, 1.0] aralığına sıkıştır.
+özelliğin türüne göre iki yönde sıkıştır:
 
-Formül: new_L = MIN_L + old_L * (1.0 - MIN_L)
+- Yazı renkleri (color, border-color vb.):
+  [MIN_L, 1.0] aralığına AÇIKLAŞTIRILIR.
+  Formül: new_L = MIN_L + old_L * (1.0 - MIN_L)
+  Örnek (MIN_L=0.65): siyah → açık gri, beyaz → beyaz.
 
-Örnek (MIN_L=0.20):
-  - Siyah (L=0.00) → L=0.20  (koyu gri, görünür)
-  - Orta  (L=0.50) → L=0.60  (açık gri)
-  - Beyaz (L=1.00) → L=1.00  (değişmez)
+- Arka plan renkleri (background, background-color, bgcolor):
+  [0.0, MAX_BG_L] aralığına KOYULAŞTIRILIR.
+  Formül: new_L = old_L * MAX_BG_L
+  Örnek (MAX_BG_L=0.30): beyaz → koyu gri, siyah → siyah.
 
-Bu sayede koyu temadaki koyu arka plan üzerinde hiçbir renk
-MIN_L değerinin altına düşmez.
+Böylece koyu temada hem koyu yazılar görünür hale gelir hem de
+kaynaktan gelen açık zeminler, açıklaştırılmış yazıları yutmaz.
+Renk ayarı yalnızca gerçekten bir renk değiştiğinde uygulanır;
+renk içermeyen CSS bildirimleri olduğu gibi bırakılır.
 """
 
 import re
@@ -105,15 +110,21 @@ _CSS_NAMED_COLORS: dict[str, tuple[int, int, int]] = {
 }
 
 
-def _remap(lightness: float, min_l: float) -> float:
-    """Lightness değerini [min_l, 1.0] aralığına sıkıştır."""
+def _remap_fg(lightness: float, min_l: float) -> float:
+    """Yazı rengi: lightness'ı [min_l, 1.0] aralığına sıkıştır."""
     return min_l + lightness * (1.0 - min_l)
 
 
-def _adjust_rgb(r: int, g: int, b: int, alpha: str | None, min_l: float) -> str:
+def _remap_bg(lightness: float, max_l: float) -> float:
+    """Arka plan rengi: lightness'ı [0.0, max_l] aralığına sıkıştır."""
+    return lightness * max_l
+
+
+def _adjust_rgb(r: int, g: int, b: int, alpha: str | None,
+                limit: float, is_bg: bool) -> str:
     """RGB değerlerini ayarlayıp CSS rengi olarak döndür."""
     h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
-    new_l = _remap(l, min_l)
+    new_l = _remap_bg(l, limit) if is_bg else _remap_fg(l, limit)
     nr, ng, nb = colorsys.hls_to_rgb(h, new_l, s)
     rr = round(nr * 255)
     gg = round(ng * 255)
@@ -123,57 +134,78 @@ def _adjust_rgb(r: int, g: int, b: int, alpha: str | None, min_l: float) -> str:
     return f'#{rr:02x}{gg:02x}{bb:02x}'
 
 
-# CSS'de renk özelliği sonrasındaki isimli renk keyword'lerini eşleştir.
-# Örn: "color:black", "color: ForestGreen", "background-color:red"
-_NAMED_COLOR_RE = re.compile(
-    r'((?:^|(?<=;)|(?<=\{))\s*(?:color|background-color|border-color'
-    r'|outline-color|text-decoration-color|column-rule-color)\s*:\s*)'
-    r'([a-zA-Z]+)',
-    re.IGNORECASE | re.MULTILINE
-)
+# CSS bildirimi: "özellik: değer" (değer ; veya blok sınırına kadar)
+_DECL_RE = re.compile(r'([-a-zA-Z]+)(\s*:\s*)([^;{}]+)')
+
+# Değer içindeki isimli renk adayları (yalnızca sözlükte olanlar değişir)
+_WORD_RE = re.compile(r'\b[a-zA-Z]+\b')
 
 
-def _adjust_css_text(css: str, min_l: float) -> str:
-    """CSS metni içindeki tüm renkleri tek geçişte ayarla."""
+def _adjust_color_value(value: str, limit: float, is_bg: bool) -> str:
+    """Bir CSS değeri içindeki hex/rgb ve isimli renkleri ayarla."""
     def replacer(m: re.Match) -> str:
         if m.group(1) is not None:
-            # rgb / rgba
             r, g, b = int(m.group(1)), int(m.group(2)), int(m.group(3))
             alpha = m.group(4)
-            return _adjust_rgb(r, g, b, alpha, min_l)
-        else:
-            # hex #RGB veya #RRGGBB
-            hex_str = m.group(5)
-            if len(hex_str) == 3:
-                hex_str = ''.join(c * 2 for c in hex_str)
-            r = int(hex_str[0:2], 16)
-            g = int(hex_str[2:4], 16)
-            b = int(hex_str[4:6], 16)
-            return _adjust_rgb(r, g, b, None, min_l)
+            return _adjust_rgb(r, g, b, alpha, limit, is_bg)
+        hex_str = m.group(5)
+        if len(hex_str) == 3:
+            hex_str = ''.join(c * 2 for c in hex_str)
+        r = int(hex_str[0:2], 16)
+        g = int(hex_str[2:4], 16)
+        b = int(hex_str[4:6], 16)
+        return _adjust_rgb(r, g, b, None, limit, is_bg)
 
-    # Önce hex / rgb renkleri ayarla
-    result = _COLOR_RE.sub(replacer, css)
+    result = _COLOR_RE.sub(replacer, value)
 
-    # Sonra isimli renkleri ayarla (örn. color:black, background-color:red)
     def named_replacer(m: re.Match) -> str:
-        prop_prefix = m.group(1)
-        name = m.group(2)
-        rgb = _CSS_NAMED_COLORS.get(name.lower())
+        rgb = _CSS_NAMED_COLORS.get(m.group(0).lower())
         if rgb is None:
-            return m.group(0)  # Tanınmayan keyword, dokunma
-        adjusted = _adjust_rgb(rgb[0], rgb[1], rgb[2], None, min_l)
-        return prop_prefix + adjusted
+            return m.group(0)  # Renk adı değil (solid, url vb.), dokunma
+        return _adjust_rgb(rgb[0], rgb[1], rgb[2], None, limit, is_bg)
 
-    return _NAMED_COLOR_RE.sub(named_replacer, result)
+    return _WORD_RE.sub(named_replacer, result)
 
 
-def adjust_html_colors(html: str, min_lightness: float = 0.20) -> str:
+def _adjust_css_text(css: str, min_l: float, max_bg_l: float) -> str:
+    """CSS metnindeki renkleri özellik türüne göre ayarla.
+
+    Arka plan özellikleri (background*) koyulaştırılır,
+    diğer renk taşıyan özellikler açıklaştırılır.
+    Renk içermeyen bildirimler (ve a:hover gibi seçiciler)
+    olduğu gibi bırakılır.
+    """
+    def decl_replacer(m: re.Match) -> str:
+        prop = m.group(1).lower()
+        value = m.group(3)
+        is_bg = prop.startswith('background')
+        is_fg = (prop == 'color'
+                 or prop.startswith(('border', 'outline', 'text-decoration',
+                                     'column-rule'))
+                 or prop in ('caret-color', 'text-shadow', 'box-shadow'))
+        if not is_bg and not is_fg:
+            return m.group(0)  # Renk taşımayan özellik (font-family vb.)
+        limit = max_bg_l if is_bg else min_l
+        new_value = _adjust_color_value(value, limit, is_bg)
+        if new_value == value:
+            return m.group(0)  # Renk yok, hiç dokunma
+        return m.group(1) + m.group(2) + new_value
+
+    return _DECL_RE.sub(decl_replacer, css)
+
+
+def adjust_html_colors(html: str, min_lightness: float = 0.20,
+                       max_bg_lightness: float = 0.30) -> str:
     """HTML içindeki inline style ve <style> bloklarındaki renkleri ayarla.
 
     Args:
         html: İşlenecek HTML string (tam sayfa veya parça olabilir).
-        min_lightness: İzin verilen minimum lightness değeri (0.0-1.0).
-                       Varsayılan 0.20 → koyu arka planda metin görünür olur.
+        min_lightness: Yazı renkleri için izin verilen minimum lightness
+                       (0.0-1.0). Varsayılan 0.20 → koyu arka planda
+                       metin görünür olur.
+        max_bg_lightness: Arka plan renkleri için izin verilen maksimum
+                          lightness. Varsayılan 0.30 → açık zeminler
+                          koyulaştırılır, açık yazılar zeminde kaybolmaz.
 
     Returns:
         Renkleri ayarlanmış HTML string.
@@ -187,27 +219,28 @@ def adjust_html_colors(html: str, min_lightness: float = 0.20) -> str:
     for style_tag in soup.find_all('style'):
         if style_tag.string:
             style_tag.string.replace_with(
-                _adjust_css_text(style_tag.string, min_lightness)
+                _adjust_css_text(style_tag.string,
+                                 min_lightness, max_bg_lightness)
             )
 
     # 2) Inline style özelliklerini işle
     for tag in soup.find_all(style=True):
         original = tag['style']
-        adjusted = _adjust_css_text(original, min_lightness)
+        adjusted = _adjust_css_text(original, min_lightness, max_bg_lightness)
         if adjusted != original:
             tag['style'] = adjusted
 
-    # 3) Eski usul color= özelliklerini işle (HTML4 attribute)
-    for tag in soup.find_all(color=True):
-        color_val = tag['color'].strip()
-        # İsimli renk (örn. "black", "Forestgreen") ise önce hex'e çevir
-        named = _CSS_NAMED_COLORS.get(color_val.lower())
-        if named:
-            color_val = '#{:02x}{:02x}{:02x}'.format(*named)
-        temp = f'color:{color_val}'
-        adjusted = _adjust_css_text(temp, min_lightness)
-        new_val = adjusted.replace('color:', '', 1).strip()
-        tag['color'] = new_val
+    # 3) Eski usul color= ve bgcolor= özelliklerini işle (HTML4 attribute)
+    for attr, is_bg in (('color', False), ('bgcolor', True)):
+        limit = max_bg_lightness if is_bg else min_lightness
+        for tag in soup.find_all(**{attr: True}):
+            color_val = tag[attr].strip()
+            # İsimli renk (örn. "black", "Forestgreen") ise önce hex'e çevir
+            named = _CSS_NAMED_COLORS.get(color_val.lower())
+            if named:
+                color_val = '#{:02x}{:02x}{:02x}'.format(*named)
+            adjusted = _adjust_color_value(color_val, limit, is_bg)
+            tag[attr] = adjusted.strip()
 
     # Girdi genellikle tam sayfa değil HTML parçasıdır;
     # body varsa içeriğini, yoksa tümünü döndür

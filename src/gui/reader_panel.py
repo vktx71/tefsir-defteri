@@ -47,9 +47,10 @@ class WebReaderWidget(QWidget):
             processed = transliterate_arabic(html_content)
             processed = wrap_arabic_text(processed)
             # Koyu temada kaynak HTML'deki koyu renkler görünmez olabiliyor;
-            # lightness'i [MIN_L, 1.0] aralığına sıkıştır
+            # yazı renkleri açıklaştırılır, açık arka planlar koyulaştırılır
             if theme == "dark":
-                processed = adjust_html_colors(processed, min_lightness=0.65)
+                processed = adjust_html_colors(
+                    processed, min_lightness=0.65, max_bg_lightness=0.25)
 
         full_html = f"""<!DOCTYPE html>
 <html lang="tr">
