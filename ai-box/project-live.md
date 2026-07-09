@@ -231,3 +231,14 @@ Belgeler/Tefsir Dizini Projeleri; komutta baska yer belirtilebilmeli.
 - CLI'a proje silme ozelligi eklensin (project delete).
 - Hosgeldin ekrani silinmis (diskte olmayan) projeleri hic listelemesin;
   tiklaninca "dosya bulunamadi" hatasi veriyordu.
+
+## 2026-07-09: Son Projeler Senkronu ve Paralel İndirme
+
+- CLI'da oluşturulan projeler GUI'nin son projeler listesinde görünsün;
+  iki taraf da aynı son projeler kaydını kullansın. CLI'dan son projeler
+  listelenebilsin.
+- İndirme sistemi kaynak bazında paralel çalışsın: her kaynak kendi
+  indirme kuyruğunu kendi bekleme süresiyle işlesin, kaynaklar
+  birbirini beklemesin. Bot algılamasına karşı kaynak içi bekleme korunur.
+- CLI aynı ayarları ve önbellek (kaynak) dizinini kullanmalı; CLI'dan
+  indirme ve paralel indirme yapılabilmeli.

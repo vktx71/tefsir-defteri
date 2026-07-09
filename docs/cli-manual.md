@@ -77,6 +77,20 @@ Kapak `auto` iken proje adı ve açıklamasından otomatik kapak resmi
 Eski tek sure biçimi de çalışır:
 `new --name X --surah 1 --ayahs "1-7" --tafsirs ...`
 
+Oluşturulan proje son projeler listesine eklenir; GUI karşılama
+ekranında da görünür.
+
+### recent — Son Projeler
+
+```bash
+tefsir-dizini recent
+tefsir-dizini recent --json
+```
+
+GUI ile ortak son projeler listesini gösterir. Her satırda proje adı,
+`.tdp` dosya yolu ve son açılış tarihi bulunur. Diskte artık olmayan
+projeler listelenmez.
+
 ### sources — Kaynak Listesi
 
 ```bash

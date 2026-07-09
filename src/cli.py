@@ -21,7 +21,8 @@ from src.exporters.pdf_exporter import PdfExporter
 from src.exporters.html_exporter import HtmlExporter
 from src.utils.file_utils import (
     load_json, get_resource_path, get_default_project_dir,
-    load_pinned, save_pinned, load_settings, remove_recent_project
+    load_pinned, save_pinned, load_settings, remove_recent_project,
+    add_recent_project, load_recent_projects
 )
 from src.utils.text_utils import mezhep_label
 from src.utils.cover_generator import generate_cover
@@ -304,9 +305,27 @@ def cmd_new(args):
 
     apply_cover_setting(project, args.cover)
     project.save()
+    add_recent_project(args.name, str(tdp_path))
 
     if not args.no_download:
         download_items(ayahs, tafsir_ids, quiet=True)
+
+
+def cmd_recent(args):
+    """Son projeleri listele."""
+    projects = load_recent_projects().get("projects", [])
+
+    if getattr(args, "json", False):
+        print(json.dumps(projects, ensure_ascii=False, indent=2))
+        return
+
+    if not projects:
+        print("Son proje kaydı yok.")
+        return
+
+    for p in projects:
+        opened = (p.get("last_opened") or "")[:10]
+        print(f"{p.get('name', '?')}  {p.get('path', '')}  {opened}")
 
 
 def cmd_sources(args):
@@ -822,6 +841,12 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     # sources / tafsirs / surahs
+    recent_parser = subparsers.add_parser(
+        "recent", help="Son projeleri listele"
+    )
+    recent_parser.add_argument("--json", action="store_true",
+                               help="JSON çıktı")
+
     sources_parser = subparsers.add_parser(
         "sources", help="Kaynak listesini göster"
     )
@@ -990,6 +1015,7 @@ def create_parser() -> argparse.ArgumentParser:
 
 _COMMANDS = {
     "new": cmd_new,
+    "recent": cmd_recent,
     "sources": cmd_sources,
     "tafsirs": cmd_tafsirs,
     "surahs": cmd_surahs,

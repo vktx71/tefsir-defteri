@@ -225,3 +225,15 @@
 - [>] src/utils/file_utils.py - remove_recent_project yol cozerek karsilastirir
 - [>] docs/cli-manual.md - delete komutu belgesi
 - [>] tests - 6 yeni test (189/189 gecti)
+
+## ASAMA 30: Son Projeler Senkronu (2026-07-09)
+- [>] src/cli.py - cmd_new sonrasi add_recent_project cagrisi
+- [>] src/cli.py - recent komutu (son projeleri listele, --json)
+- [>] docs/cli-manual.md - recent komutu belgesi
+- [>] tests/test_cli.py - yeni testler
+
+## ASAMA 31: Kaynak Bazinda Paralel Indirme (2026-07-09)
+- [ ] src/core/downloader.py - thread-local session
+- [ ] src/core/downloader.py - download_with_progress kaynak bazinda paralel
+- [ ] src/gui/background_download_manager.py - kaynak basina worker thread
+- [ ] tests - paralel indirme testleri
