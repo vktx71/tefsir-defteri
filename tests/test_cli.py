@@ -247,6 +247,32 @@ class TestProjeAkisi:
         assert data["tafsir_order"] == ["001-001", "001-006"]
         assert data["cover_settings"]["type"] == "none"
 
+    def test_new_son_projelere_eklenir(self, project_path):
+        data = file_utils.load_recent_projects()
+        paths = [p["path"] for p in data["projects"]]
+        assert str(project_path) in paths
+        assert data["projects"][0]["name"] == "TestProje"
+
+    def test_recent_komutu(self, project_path, monkeypatch, capsys):
+        monkeypatch.setattr("sys.argv", ["tefsir-dizini", "recent"])
+        run_cli()
+        out = capsys.readouterr().out
+        assert "TestProje" in out
+        assert str(project_path) in out
+
+    def test_recent_komutu_json(self, project_path, monkeypatch, capsys):
+        monkeypatch.setattr(
+            "sys.argv", ["tefsir-dizini", "recent", "--json"]
+        )
+        run_cli()
+        projects = json.loads(capsys.readouterr().out)
+        assert projects[0]["path"] == str(project_path)
+
+    def test_recent_bos_liste(self, isolated_config, monkeypatch, capsys):
+        monkeypatch.setattr("sys.argv", ["tefsir-dizini", "recent"])
+        run_cli()
+        assert "Son proje kaydı yok" in capsys.readouterr().out
+
     def test_ayet_ekle_cikar(self, project_path, monkeypatch):
         monkeypatch.setattr("sys.argv", [
             "tefsir-dizini", "project", "add-ayahs",
