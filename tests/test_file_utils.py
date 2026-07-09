@@ -118,60 +118,80 @@ class TestRecentProjects:
         assert isinstance(recent["projects"], list)
         assert len(recent["projects"]) == 0
 
+    def _tdp(self, temp_dir, name):
+        """Gerçek bir .tdp dosyası oluştur (süzgeç diskte arar)."""
+        path = temp_dir / name
+        path.write_text("{}", encoding="utf-8")
+        return str(path)
+
     def test_add_recent_project(self, temp_dir, monkeypatch):
         """Son projelere proje ekle."""
         monkeypatch.setenv("HOME", str(temp_dir))
-        
-        add_recent_project("Proje 1", "/path/to/project1.tdp")
+
+        path1 = self._tdp(temp_dir, "project1.tdp")
+        add_recent_project("Proje 1", path1)
         recent = load_recent_projects()
-        
+
         assert len(recent["projects"]) == 1
         assert recent["projects"][0]["name"] == "Proje 1"
-        assert recent["projects"][0]["path"] == "/path/to/project1.tdp"
+        assert recent["projects"][0]["path"] == path1
 
     def test_multiple_recent_projects(self, temp_dir, monkeypatch):
         """Birden fazla proje ekle."""
         monkeypatch.setenv("HOME", str(temp_dir))
-        
-        add_recent_project("Proje 1", "/path1.tdp")
-        add_recent_project("Proje 2", "/path2.tdp")
-        add_recent_project("Proje 3", "/path3.tdp")
-        
+
+        add_recent_project("Proje 1", self._tdp(temp_dir, "path1.tdp"))
+        add_recent_project("Proje 2", self._tdp(temp_dir, "path2.tdp"))
+        add_recent_project("Proje 3", self._tdp(temp_dir, "path3.tdp"))
+
         recent = load_recent_projects()
         assert len(recent["projects"]) == 3
 
     def test_duplicate_project_moves_to_top(self, temp_dir, monkeypatch):
         """Aynı projeyi tekrar ekle - başa taşınır."""
         monkeypatch.setenv("HOME", str(temp_dir))
-        
-        add_recent_project("Proje 1", "/path1.tdp")
-        add_recent_project("Proje 2", "/path2.tdp")
-        add_recent_project("Proje 1", "/path1.tdp")  # Tekrar ekle
-        
+
+        path1 = self._tdp(temp_dir, "path1.tdp")
+        add_recent_project("Proje 1", path1)
+        add_recent_project("Proje 2", self._tdp(temp_dir, "path2.tdp"))
+        add_recent_project("Proje 1", path1)  # Tekrar ekle
+
         recent = load_recent_projects()
         assert len(recent["projects"]) == 2
-        assert recent["projects"][0]["path"] == "/path1.tdp"
+        assert recent["projects"][0]["path"] == path1
 
     def test_max_recent_projects_limit(self, temp_dir, monkeypatch):
         """En fazla 10 son proje tutulmalı."""
         monkeypatch.setenv("HOME", str(temp_dir))
-        
+
         # 15 proje ekle
         for i in range(15):
-            add_recent_project(f"Proje {i}", f"/path{i}.tdp")
-        
+            add_recent_project(f"Proje {i}", self._tdp(temp_dir, f"p{i}.tdp"))
+
         recent = load_recent_projects()
         assert len(recent["projects"]) <= 10
 
     def test_recent_project_timestamp(self, temp_dir, monkeypatch):
         """Proje açılış tarihi kaydedilmeli."""
         monkeypatch.setenv("HOME", str(temp_dir))
-        
-        add_recent_project("Test Proje", "/path/test.tdp")
+
+        add_recent_project("Test Proje", self._tdp(temp_dir, "test.tdp"))
         recent = load_recent_projects()
-        
+
         assert "last_opened" in recent["projects"][0]
         assert recent["projects"][0]["last_opened"] is not None
+
+    def test_silinmis_proje_listelenmez(self, temp_dir, monkeypatch):
+        """Diskte olmayan projeler yüklenirken süzülmeli."""
+        monkeypatch.setenv("HOME", str(temp_dir))
+
+        path1 = self._tdp(temp_dir, "kalan.tdp")
+        add_recent_project("Kalan", path1)
+        add_recent_project("Silinen", self._tdp(temp_dir, "silinen.tdp"))
+        (temp_dir / "silinen.tdp").unlink()
+
+        recent = load_recent_projects()
+        assert [p["path"] for p in recent["projects"]] == [path1]
 
 
 class TestProjectDirectories:

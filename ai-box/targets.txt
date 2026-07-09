@@ -218,3 +218,10 @@
 - [>] src/utils/file_utils.py - load_pinned/save_pinned tasindi (GUI'siz)
 - [>] docs/cli-manual.md - kapsamli komut kilavuzu + manual komutu
 - [>] tests/test_cli.py - 45 test (183/183 gecti)
+
+## ASAMA 29: Proje Silme ve Son Projeler Temizligi (2026-07-09)
+- [>] src/cli.py - project delete komutu (--yes ile onaysiz)
+- [>] src/utils/file_utils.py - load_recent_projects diskte olmayanlari suzer
+- [>] src/utils/file_utils.py - remove_recent_project yol cozerek karsilastirir
+- [>] docs/cli-manual.md - delete komutu belgesi
+- [>] tests - 6 yeni test (189/189 gecti)

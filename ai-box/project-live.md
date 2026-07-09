@@ -225,3 +225,9 @@ Belgeler/Tefsir Dizini Projeleri; komutta baska yer belirtilebilmeli.
 - load_pinned/save_pinned file_utils'e tasindi (CLI PyQt6 gerektirmez).
 - docs/cli-manual.md: ajan is akisi ornekli kapsamli kilavuz.
 - Liste komutlarinda --json ciktisi (ajan entegrasyonu icin).
+
+## 2026-07-09: CLI Proje Silme ve Hosgeldin Ekrani Temizligi
+
+- CLI'a proje silme ozelligi eklensin (project delete).
+- Hosgeldin ekrani silinmis (diskte olmayan) projeleri hic listelemesin;
+  tiklaninca "dosya bulunamadi" hatasi veriyordu.

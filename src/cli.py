@@ -21,7 +21,7 @@ from src.exporters.pdf_exporter import PdfExporter
 from src.exporters.html_exporter import HtmlExporter
 from src.utils.file_utils import (
     load_json, get_resource_path, get_default_project_dir,
-    load_pinned, save_pinned, load_settings
+    load_pinned, save_pinned, load_settings, remove_recent_project
 )
 from src.utils.text_utils import mezhep_label
 from src.utils.cover_generator import generate_cover
@@ -559,6 +559,23 @@ def cmd_project(args):
         )
         return
 
+    if sub == "delete":
+        tdp_path = project.path
+        project_name = project.data.get("name") or tdp_path.stem
+        project_dir = tdp_path.parent
+        if not args.yes:
+            answer = input(
+                f"'{project_name}' projesi ve dizini silinecek: "
+                f"{project_dir}\nOnaylıyor musunuz? [e/H]: "
+            ).strip().lower()
+            if answer not in ("e", "evet"):
+                print("İptal edildi.")
+                return
+        shutil.rmtree(project_dir)
+        remove_recent_project(str(tdp_path))
+        print(f"Proje silindi: {project_name} ({project_dir})")
+        return
+
     fail("Proje alt komutu belirtin. Yardım: tefsir-dizini project -h")
 
 
@@ -904,6 +921,14 @@ def create_parser() -> argparse.ArgumentParser:
         "download", help="Projenin eksik içeriklerini indir"
     )
     add_project_arg(p_download)
+
+    p_delete = project_sub.add_parser(
+        "delete", help="Projeyi ve dizinini kalıcı olarak sil"
+    )
+    add_project_arg(p_delete)
+    p_delete.add_argument(
+        "--yes", action="store_true", help="Onay sormadan sil"
+    )
 
     # crossref
     crossref_parser = subparsers.add_parser(
