@@ -343,6 +343,58 @@ class TestProjeAkisi:
         info = json.loads(capsys.readouterr().out)
         assert info["name"] == "TestProje"
 
+    def test_delete_yes_ile_siler(self, project_path, monkeypatch):
+        file_utils.add_recent_project("TestProje", str(project_path))
+        monkeypatch.setattr("sys.argv", [
+            "tefsir-dizini", "project", "delete",
+            "--project", str(project_path), "--yes"
+        ])
+        run_cli()
+        assert not project_path.parent.exists()
+        recent = file_utils.load_recent_projects()
+        assert recent["projects"] == []
+
+    def test_delete_onay_reddedilirse_silmez(self, project_path,
+                                             monkeypatch):
+        monkeypatch.setattr("sys.argv", [
+            "tefsir-dizini", "project", "delete",
+            "--project", str(project_path)
+        ])
+        monkeypatch.setattr("builtins.input", lambda _: "h")
+        run_cli()
+        assert project_path.exists()
+
+    def test_delete_onay_evet_ile_siler(self, project_path, monkeypatch):
+        monkeypatch.setattr("sys.argv", [
+            "tefsir-dizini", "project", "delete",
+            "--project", str(project_path)
+        ])
+        monkeypatch.setattr("builtins.input", lambda _: "e")
+        run_cli()
+        assert not project_path.parent.exists()
+
+
+class TestSonProjeler:
+    """load_recent_projects diskte olmayan projeleri süzmeli."""
+
+    def test_var_olmayan_proje_listelenmez(self, tmp_path,
+                                           isolated_config):
+        mevcut = tmp_path / "Mevcut.tdp"
+        mevcut.write_text("{}", encoding="utf-8")
+        file_utils.add_recent_project("Silinmis", str(tmp_path / "Yok.tdp"))
+        file_utils.add_recent_project("Mevcut", str(mevcut))
+        projects = file_utils.load_recent_projects()["projects"]
+        assert [p["name"] for p in projects] == ["Mevcut"]
+
+    def test_remove_recent_yolu_cozerek_kaldirir(self, tmp_path,
+                                                 isolated_config):
+        mevcut = tmp_path / "Mevcut.tdp"
+        mevcut.write_text("{}", encoding="utf-8")
+        file_utils.add_recent_project("Mevcut", str(mevcut))
+        # Aynı dosya, farklı yazılmış yol
+        file_utils.remove_recent_project(str(tmp_path / "." / "Mevcut.tdp"))
+        assert file_utils.load_recent_projects()["projects"] == []
+
 
 class TestManuel:
     def test_manual_dosyasi_var(self):

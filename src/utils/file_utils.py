@@ -60,10 +60,18 @@ def save_settings(settings: dict):
 
 
 def load_recent_projects() -> dict:
-    """Son projeleri yükle."""
+    """Son projeleri yükle.
+
+    Diskte artık bulunmayan projeler listeye alınmaz.
+    """
     recent_path = get_config_dir() / "recent_projects.json"
     if recent_path.exists():
-        return load_json(recent_path)
+        data = load_json(recent_path)
+        data["projects"] = [
+            p for p in data.get("projects", [])
+            if p.get("path") and Path(p["path"]).exists()
+        ]
+        return data
 
     return {"projects": [], "max_recent": 10}
 
@@ -101,9 +109,11 @@ def add_recent_project(name: str, path: str):
 
 def remove_recent_project(path: str):
     """Son projeler listesinden kaldır."""
+    target = Path(path).expanduser().resolve()
     data = load_recent_projects()
     data["projects"] = [
-        p for p in data["projects"] if p["path"] != path
+        p for p in data["projects"]
+        if Path(p["path"]).expanduser().resolve() != target
     ]
     save_recent_projects(data)
 

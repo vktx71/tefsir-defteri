@@ -138,6 +138,7 @@ tefsir-dizini project ignore --project Proje.tdp \
 tefsir-dizini project unignore --project Proje.tdp \
     --tafsir 001-001 --ayahs "2:5"
 tefsir-dizini project download --project Proje.tdp
+tefsir-dizini project delete --project Proje.tdp [--yes]
 ```
 
 - **info**: Ad, açıklama, gruplama, kapak, ayetler, tefsirler ve
@@ -152,6 +153,9 @@ tefsir-dizini project download --project Proje.tdp
 - **ignore / unignore**: Belirli ayetleri yalnızca belirli bir tefsir
   için çıktıdan gizler veya geri alır.
 - **download**: Projedeki tüm eksik ayet tefsirlerini indirir.
+- **delete**: Projeyi (`.tdp` dosyasının bulunduğu dizinle birlikte)
+  kalıcı olarak siler ve son projeler listesinden kaldırır. Onay
+  sorar; `--yes` verilirse sormadan siler.
 
 ### crossref — Çapraz Referans Tarama
 
