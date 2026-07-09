@@ -3,6 +3,7 @@
 import json
 import random
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Callable, List, Optional
@@ -47,15 +48,29 @@ class DownloadManager:
         self.delay_range = (2.25, 5.25)
         self.sources_config = sources_config or {}
         self._detected_encoding = {}
-        self._session = requests.Session()
-        self._session.headers.update({
-            "User-Agent": "TefsirDizini/1.0"
-        })
+        # Kaynak bazında paralel indirme için thread'e özel session
+        self._thread_local = threading.local()
         # Sayfa tabanlı kaynaklar için sure slug haritası
         self._surah_slug_map: dict = {}
         if sureler_config:
             for s in sureler_config:
                 self._surah_slug_map[s['no']] = self._make_slug(s['name'])
+    @property
+    def _session(self) -> requests.Session:
+        """Her thread kendi session'ını kullanır (paralel indirme)."""
+        session = getattr(self._thread_local, "session", None)
+        if session is None:
+            session = requests.Session()
+            session.headers.update({"User-Agent": "TefsirDizini/1.0"})
+            self._thread_local.session = session
+        return session
+
+    def get_source_delay(self, source_id: str) -> tuple:
+        """Kaynağa özgü istek arası bekleme aralığını döndür."""
+        source_config = self.sources_config.get(source_id, {})
+        delay = source_config.get("request_delay", self.delay_range)
+        return tuple(delay)
+
     @staticmethod
     def _make_slug(name: str) -> str:
         """Sure adını URL slug'ına çevir (tahavi.com formatı)."""
@@ -637,6 +652,9 @@ class DownloadManager:
                                cancel_check: Callable = None) -> dict:
         """Birden fazla ayeti ilerleme bildirimi ile indir.
 
+        Kaynaklar paralel çalışır: her kaynak kendi kuyruğunu kendi
+        bekleme aralığıyla sıralı indirir, kaynaklar birbirini beklemez.
+
         items: [{"source_id", "tefsir_id", "surah", "ayah"}, ...]
         progress_callback: fn(cached, downloaded, remaining, current_item)
         cancel_check: fn() -> bool (iptal kontrolu)
@@ -670,32 +688,55 @@ class DownloadManager:
                 stats["cached"], 0, len(uncached), None
             )
 
-        # Sadece indirilmesi gereken dosyalari isle
-        for i, item in enumerate(uncached):
-            if cancel_check and cancel_check():
-                break
+        # Kaynak bazında grupla: her kaynak kendi thread'inde sıralı iner
+        queues = {}
+        for item in uncached:
+            queues.setdefault(item["source_id"], []).append(item)
 
-            content = self.download_ayah(
-                item["source_id"], item["tefsir_id"],
-                item["surah"], item["ayah"]
-            )
+        lock = threading.Lock()
+        remaining = {"count": len(uncached)}
 
-            if content is not None:
-                stats["downloaded"] += 1
-            else:
-                stats["errors"] += 1
+        def source_worker(source_id: str, queue: list):
+            delay_range = self.get_source_delay(source_id)
+            for i, item in enumerate(queue):
+                if cancel_check and cancel_check():
+                    return
 
-            remaining = len(uncached) - (i + 1)
-            if progress_callback:
-                progress_callback(
-                    stats["cached"], stats["downloaded"],
-                    remaining, item
+                content = self.download_ayah(
+                    item["source_id"], item["tefsir_id"],
+                    item["surah"], item["ayah"],
+                    cancel_check=cancel_check
                 )
 
-            # Rate limiting
-            if remaining > 0 and content is not None:
-                delay = random.uniform(*self.delay_range)
-                time.sleep(delay)
+                with lock:
+                    if content is not None:
+                        stats["downloaded"] += 1
+                    else:
+                        stats["errors"] += 1
+                    remaining["count"] -= 1
+                    if progress_callback:
+                        progress_callback(
+                            stats["cached"], stats["downloaded"],
+                            remaining["count"], item
+                        )
+
+                # Rate limiting: yalnızca kendi kaynağını bekletir
+                if i < len(queue) - 1 and content is not None:
+                    if not self._interruptible_sleep(
+                        random.uniform(*delay_range), cancel_check
+                    ):
+                        return
+
+        threads = [
+            threading.Thread(
+                target=source_worker, args=(sid, q), daemon=True
+            )
+            for sid, q in queues.items()
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
 
         return stats
 

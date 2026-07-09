@@ -233,7 +233,7 @@
 - [>] tests/test_cli.py - yeni testler
 
 ## ASAMA 31: Kaynak Bazinda Paralel Indirme (2026-07-09)
-- [ ] src/core/downloader.py - thread-local session
-- [ ] src/core/downloader.py - download_with_progress kaynak bazinda paralel
-- [ ] src/gui/background_download_manager.py - kaynak basina worker thread
-- [ ] tests - paralel indirme testleri
+- [>] src/core/downloader.py - thread-local session
+- [>] src/core/downloader.py - download_with_progress kaynak bazinda paralel
+- [>] src/gui/background_download_manager.py - kaynak basina worker thread
+- [>] tests - paralel indirme testleri

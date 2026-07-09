@@ -167,6 +167,9 @@ tefsir-dizini project delete --project Proje.tdp [--yes]
 - **ignore / unignore**: Belirli ayetleri yalnızca belirli bir tefsir
   için çıktıdan gizler veya geri alır.
 - **download**: Projedeki tüm eksik ayet tefsirlerini indirir.
+  İndirme kaynak bazında paraleldir: her kaynak kendi kuyruğunu kendi
+  bekleme süresiyle işler, farklı kaynaklar birbirini beklemez. GUI ile
+  aynı ayarlar ve önbellek dizini kullanılır.
 - **delete**: Projeyi (`.tdp` dosyasının bulunduğu dizinle birlikte)
   kalıcı olarak siler ve son projeler listesinden kaldırır. Onay
   sorar; `--yes` verilirse sormadan siler.
