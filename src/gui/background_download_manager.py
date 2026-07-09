@@ -23,8 +23,13 @@ class BackgroundDownloadWorker(QThread):
         self._items = items
         self._cancelled = False
         self._paused = False
-        self._uncached = []  # İndirilecek öğeler listesi
+        self._uncached = []  # İndirilecek öğeler listesi (tarama fazı)
         self._scanning_done = False  # Tarama tamamlandı mı
+        # Kaynak bazında paralel indirme: her kaynak kendi kuyruğunu
+        # kendi bekleme süresiyle işler, kaynaklar birbirini beklemez
+        self._queues = {}      # source_id -> [item, ...]
+        self._queue_pos = {}   # source_id -> işlenecek sıradaki indeks
+        self._source_threads = {}  # source_id -> threading.Thread
 
         # Paylaşılan durum
         self.lock = threading.Lock()
@@ -89,59 +94,41 @@ class BackgroundDownloadWorker(QThread):
             })
             return
 
-        # Faz 2: İndirme
+        # Faz 2: İndirme - kaynak başına bir thread, her kaynak kendi
+        # kuyruğunu kendi bekleme süresiyle sıralı işler
         self.status_changed.emit("downloading")
         with self.lock:
             self.remaining = len(self._uncached)
+            for item in self._uncached:
+                self._queues.setdefault(item["source_id"], []).append(item)
 
-        # Index tabanlı iterasyon (dinamik liste büyümesi için)
-        i = 0
-        while i < len(self._uncached):
-            if self._cancelled:
-                break
-
-            # Duraklat kontrolü
-            while self._paused and not self._cancelled:
-                time.sleep(0.1)
-
-            item = self._uncached[i]
-            content = manager.download_ayah(
-                item["source_id"], item["tefsir_id"],
-                item["surah"], item["ayah"],
-                cancel_check=lambda: self._cancelled
-            )
-
+        # Süpervizör döngüsü: bekleyen işi olan kaynaklara thread açar,
+        # add_items ile sonradan gelen yeni kaynakları da yakalar
+        while not self._cancelled:
             with self.lock:
-                if content is not None:
-                    self.downloaded += 1
-                    # Log mesajı
-                    if item.get("tafsir_name"):
-                        log_msg = (
-                            f"{item['tafsir_name']} - "
-                            f"Sure {item.get('surah', '')}, "
-                            f"Ayet {item.get('ayah', '')}"
-                        )
-                        self.item_downloaded.emit(log_msg)
-                else:
-                    self.errors += 1
-                self.remaining = len(self._uncached) - (i + 1)
+                pending = [
+                    sid for sid, queue in self._queues.items()
+                    if self._queue_pos.get(sid, 0) < len(queue)
+                ]
+            for sid in pending:
+                thread = self._source_threads.get(sid)
+                if thread is None or not thread.is_alive():
+                    thread = threading.Thread(
+                        target=self._source_loop, args=(sid,),
+                        daemon=True
+                    )
+                    self._source_threads[sid] = thread
+                    thread.start()
 
-            self.progress_updated.emit(
-                self.cached, self.downloaded, self.remaining
+            alive = any(
+                t.is_alive() for t in self._source_threads.values()
             )
+            if not pending and not alive:
+                break
+            time.sleep(0.2)
 
-            # Rate limiting
-            if (content is not None
-                    and i < len(self._uncached) - 1
-                    and not self._cancelled):
-                delay = random.uniform(*manager.delay_range)
-                elapsed = 0.0
-                while elapsed < delay and not self._cancelled and not self._paused:
-                    step = min(0.25, delay - elapsed)
-                    time.sleep(step)
-                    elapsed += step
-
-            i += 1
+        for thread in self._source_threads.values():
+            thread.join()
 
         if self._cancelled:
             self.status_changed.emit("cancelled")
@@ -153,6 +140,61 @@ class BackgroundDownloadWorker(QThread):
             "downloaded": self.downloaded,
             "errors": self.errors
         })
+
+    def _source_loop(self, source_id: str):
+        """Tek kaynağın kuyruğunu sıralı işle (kendi thread'inde)."""
+        manager = self._manager
+        delay_range = manager.get_source_delay(source_id)
+        queue = self._queues[source_id]
+
+        while not self._cancelled:
+            # Duraklat kontrolü
+            while self._paused and not self._cancelled:
+                time.sleep(0.1)
+            if self._cancelled:
+                break
+
+            with self.lock:
+                pos = self._queue_pos.get(source_id, 0)
+                if pos >= len(queue):
+                    break
+                item = queue[pos]
+                self._queue_pos[source_id] = pos + 1
+
+            content = manager.download_ayah(
+                item["source_id"], item["tefsir_id"],
+                item["surah"], item["ayah"],
+                cancel_check=lambda: self._cancelled
+            )
+
+            with self.lock:
+                if content is not None:
+                    self.downloaded += 1
+                    if item.get("tafsir_name"):
+                        log_msg = (
+                            f"{item['tafsir_name']} - "
+                            f"Sure {item.get('surah', '')}, "
+                            f"Ayet {item.get('ayah', '')}"
+                        )
+                        self.item_downloaded.emit(log_msg)
+                else:
+                    self.errors += 1
+                self.remaining -= 1
+                more = self._queue_pos[source_id] < len(queue)
+
+            self.progress_updated.emit(
+                self.cached, self.downloaded, self.remaining
+            )
+
+            # Rate limiting: yalnızca bu kaynağın kuyruğunu bekletir
+            if content is not None and more and not self._cancelled:
+                delay = random.uniform(*delay_range)
+                elapsed = 0.0
+                while (elapsed < delay and not self._cancelled
+                        and not self._paused):
+                    step = min(0.25, delay - elapsed)
+                    time.sleep(step)
+                    elapsed += step
 
     def cancel(self):
         """İndirmeyi iptal et."""
@@ -182,12 +224,16 @@ class BackgroundDownloadWorker(QThread):
 
                 if is_cached:
                     self.cached += 1
+                elif self._scanning_done:
+                    # İndirme fazı: doğrudan kaynak kuyruğuna ekle,
+                    # süpervizör gerekirse yeni thread açar
+                    self._queues.setdefault(
+                        item["source_id"], []
+                    ).append(item)
+                    self.remaining += 1
                 else:
-                    # Uncached listesine ekle
+                    # Tarama fazı: uncached listesine ekle
                     self._uncached.append(item)
-                    if self._scanning_done:
-                        # Tarama tamamlandıysa remaining'i artır
-                        self.remaining += 1
 
         # Progress güncelle
         self.progress_updated.emit(
