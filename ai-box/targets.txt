@@ -237,3 +237,15 @@
 - [>] src/core/downloader.py - download_with_progress kaynak bazinda paralel
 - [>] src/gui/background_download_manager.py - kaynak basina worker thread
 - [>] tests - paralel indirme testleri
+
+## ASAMA 32: GUI Indirme Dialogu Paralel Duzeltmesi (2026-07-10)
+- [>] src/gui/download_dialog.py - DownloadWorker kaynak bazinda paralel indirme
+
+## ASAMA 33: Tahavi (004) Indirme Guvenilirligi ve Ayet Bolme (2026-07-10)
+- [>] src/utils/ayah_splitter.py - numarali baslik zinciri stratejisi (Bakara sablonu)
+- [>] src/utils/ayah_splitter.py - numarali meal paragrafi yedek stratejisi (Taha sablonu)
+- [>] src/utils/ayah_splitter.py - bolum isareti ile yeniden bolme korumasi
+- [>] src/core/downloader.py - _download_raw gecici hatalarda artan bekleme ile retry
+- [>] src/core/downloader.py - page_based ara sayfa hatasinda kismi icerik basari sayilmaz
+- [>] src/core/downloader.py, src/gui - hata durumunda da istekler arasi bekleme
+- [>] tests/test_ayah_splitter.py - yedek bolme stratejisi testleri

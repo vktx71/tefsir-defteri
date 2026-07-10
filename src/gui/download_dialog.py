@@ -23,6 +23,9 @@ class DownloadWorker(QThread):
         self._manager = download_manager
         self._items = items
         self._cancelled = False
+        # Kaynak bazinda paralel indirme: her kaynak kendi kuyrugunu
+        # kendi bekleme suresiyle isler, kaynaklar birbirini beklemez
+        self._queues = {}  # source_id -> [item, ...]
 
         # Paylasilan durum (thread-safe erisim icin lock)
         self.lock = threading.Lock()
@@ -65,12 +68,38 @@ class DownloadWorker(QThread):
             })
             return
 
-        # Faz 2: Indirme
+        # Faz 2: Indirme - kaynak basina bir thread, her kaynak kendi
+        # kuyrugunu kendi bekleme suresiyle sirali isler
         with self.lock:
             self.phase = "download"
             self.remaining = len(uncached)
+            for item in uncached:
+                self._queues.setdefault(item["source_id"], []).append(item)
 
-        for i, item in enumerate(uncached):
+        threads = []
+        for source_id in self._queues:
+            thread = threading.Thread(
+                target=self._source_loop, args=(source_id,), daemon=True
+            )
+            threads.append(thread)
+            thread.start()
+
+        for thread in threads:
+            thread.join()
+
+        self.finished.emit({
+            "cached": self.cached,
+            "downloaded": self.downloaded,
+            "errors": self.errors
+        })
+
+    def _source_loop(self, source_id: str):
+        """Tek kaynagin kuyrugunu sirali isle (kendi thread'inde)."""
+        manager = self._manager
+        delay_range = manager.get_source_delay(source_id)
+        queue = self._queues[source_id]
+
+        for i, item in enumerate(queue):
             if self._cancelled:
                 break
 
@@ -92,25 +121,20 @@ class DownloadWorker(QThread):
                         )
                 else:
                     self.errors += 1
-                self.remaining = len(uncached) - (i + 1)
+                self.remaining -= 1
 
-            # Rate limiting (sadece basarili indirmede)
-            if (content is not None
-                    and i < len(uncached) - 1
-                    and not self._cancelled):
-                delay = random.uniform(*manager.delay_range)
+            # Rate limiting: yalnizca bu kaynagin kuyrugunu bekletir.
+            # Hata durumunda sunucuyu rahatlatmak icin daha uzun bekle
+            if i < len(queue) - 1 and not self._cancelled:
+                delay = random.uniform(*delay_range)
+                if content is None:
+                    delay *= 2
                 # Kisa araliklarla iptal kontrolu
                 elapsed = 0.0
                 while elapsed < delay and not self._cancelled:
                     step = min(0.25, delay - elapsed)
                     time.sleep(step)
                     elapsed += step
-
-        self.finished.emit({
-            "cached": self.cached,
-            "downloaded": self.downloaded,
-            "errors": self.errors
-        })
 
     def cancel(self):
         self._cancelled = True

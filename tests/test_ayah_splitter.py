@@ -78,6 +78,108 @@ class TestSplitSurahHtml(unittest.TestCase):
         self.assertIsNone(split_surah_html(""))
         self.assertIsNone(split_surah_html("<p>Başlıksız içerik</p>"))
 
+    def test_yedek_bolme_numarali_paragraflar(self):
+        # Eski şablon (tahavi.com Taha gibi): ayet başlığı yok,
+        # her ayet "N. meal" paragrafı ile başlar
+        html = (
+            "<p>Bismillâhirrahmânirrahîm</p>"
+            "<p>Bu mübarek sûre Mekke'de nâzil olmuştur.</p>"
+            "<p>1. Tâ, Hâ.</p>"
+            "<p>1. Bu mübarek âyetler Kur'an'ın hikmetini beyan eder.</p>"
+            "<p>2. Kur'an'ı sana meşakkate düşesin diye indirmedik.</p>"
+            "<p>2. Hak Teâlâ Hazretleri buyuruyor ki.</p>"
+            "<p>3. Ancak korkar kimseler için bir öğüt olarak indirdik.</p>"
+            "<p>3. Evet, buyuruluyor ki.</p>"
+            "<p>4. Yeri ve gökleri yaratan zat tarafından indirilmiştir.</p>"
+            "<p>4. Evet, Kur'an-ı Kerim bir mukaddes kitaptır.</p>"
+        )
+        sections = split_surah_html(html)
+        self.assertEqual(sorted(sections.keys()), [1, 2, 3, 4])
+        self.assertIn("Bismillâhirrahmânirrahîm", sections[1])
+        self.assertIn("Tâ, Hâ", sections[1])
+        self.assertIn("meşakkate", sections[2])
+        self.assertNotIn("meşakkate", sections[1])
+        self.assertIn("öğüt", sections[3])
+        self.assertNotIn("öğüt", sections[2])
+
+    def test_yedek_bolme_giris_ozeti_elenir(self):
+        # Giriş bölümündeki "1. ... 2. ..." özet maddeleri ayet
+        # sınırı sanılmamalı (Müzzemmil girişindeki gibi)
+        html = (
+            "<p>Bu sûrenin içeriğinin özeti şöyledir:</p>"
+            "<p>1. Namaz kılmasını emretmek.</p>"
+            "<p>2. Tevekkül edilmesini bildirmek.</p>"
+            "<p>1. Ey örtüsüne bürünüp örtünen!</p>"
+            "<p>1. Bu mübârek âyetler iltifat içerir.</p>"
+            "<p>2. Geceleyin kalk, birazı müstesnâ.</p>"
+            "<p>2. İbâdete, namaza devam et.</p>"
+            "<p>3. Onun yarısı kalk veya ondan biraz eksilt.</p>"
+            "<p>4. Veya onun üzerine artır ve Kur'an'ı tane tane oku.</p>"
+        )
+        sections = split_surah_html(html)
+        self.assertEqual(sorted(sections.keys()), [1, 2, 3, 4])
+        # Özet maddeleri girişle birlikte ilk bölümde kalır
+        self.assertIn("örtüsüne bürünüp", sections[1])
+        self.assertIn("Geceleyin kalk", sections[2])
+        self.assertNotIn("Geceleyin kalk", sections[1])
+        self.assertIn("yarısı kalk", sections[3])
+
+    def test_yedek_bolme_kisa_zincir_bolunmez(self):
+        # Tek ayetlik bölüm içinde kısa bir özet listesi (1., 2., 3.)
+        # yeniden bölmeye yol açmamalı
+        html = (
+            "<p>Bu sûrenin içeriğinin özeti şöyledir:</p>"
+            "<p>1. Namaz kılmasını emretmek.</p>"
+            "<p>2. Tevekkül edilmesini bildirmek.</p>"
+            "<p>3. Kolaylık gösterilmesini bildirmek.</p>"
+            "<p>Ey örtüsüne bürünüp örtünen! Tefsir metni burada.</p>"
+        )
+        self.assertIsNone(split_surah_html(html))
+
+    def test_yedek_bolme_araliklar(self):
+        html = (
+            "<p>1. Birinci ayet meali.</p>"
+            "<p>Tefsir metni.</p>"
+            "<p>2-4. İkiden dörde ayetlerin meali.</p>"
+            "<p>Tefsir metni.</p>"
+            "<p>5. Beşinci ayet meali.</p>"
+        )
+        sections = split_surah_html(html)
+        self.assertEqual(sorted(sections.keys()), [1, 2, 3, 4, 5])
+        self.assertEqual(sections[2], sections[3])
+
+    def test_numarali_baslik_bolme(self):
+        # Bakara şablonu: mealler "Ayet" kelimesi olmadan h2 başlığında,
+        # araya sosyal paylaşım SVG'leri (<path>) girer
+        html = (
+            "<h1>2-BAKARA SÛRESİ</h1>"
+            "<p>Bu mübârek sûre Medine'de inmiştir.</p>"
+            "<h2><strong>1. Elm = Elif, lâm, mîm.</strong></h2>"
+            "<p>1. Bu âyeti kerime hakkında tefsir metni.</p>"
+            "<h2><strong>2. İşte bu kitap ki, bunda bir kuşku yoktur.</strong></h2>"
+            "<p>2. Tefsir metni devam eder.</p>"
+            '<svg><path d="M504 256C504 119 393 8 256 8S8 119 8 256"></path></svg>'
+            "<h2><strong>3. O müttakiler ki, gayba inanırlar.</strong></h2>"
+            "<p>3. Üçüncü ayetin tefsiri.</p>"
+        )
+        sections = split_surah_html(html)
+        self.assertEqual(sorted(sections.keys()), [1, 2, 3])
+        self.assertIn("BAKARA", sections[1])
+        self.assertIn("kuşku yoktur", sections[2])
+        self.assertNotIn("kuşku yoktur", sections[1])
+        self.assertIn("müttakiler", sections[3])
+
+    def test_bolunmus_icerik_tekrar_bolunmez(self):
+        # Bölümler işaretlenir; işaretli içerik ikinci kez bölünmez
+        html = _make_surah_html([
+            "1. Ayet Meal ve Tefsiri",
+            "2. Ayet Meal ve Tefsiri",
+        ])
+        sections = split_surah_html(html)
+        self.assertIsNotNone(sections)
+        for sec in sections.values():
+            self.assertIsNone(split_surah_html(sec))
+
 
 class TestSplitForSource(unittest.TestCase):
 

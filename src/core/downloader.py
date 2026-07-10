@@ -61,7 +61,13 @@ class DownloadManager:
         session = getattr(self._thread_local, "session", None)
         if session is None:
             session = requests.Session()
-            session.headers.update({"User-Agent": "TefsirDizini/1.0"})
+            session.headers.update({
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/120.0.0.0 Safari/537.36"
+                )
+            })
             self._thread_local.session = session
         return session
 
@@ -103,28 +109,43 @@ class DownloadManager:
         )
 
     def _download_raw(self, url: str, verify_ssl: bool = True,
-                      check_redirect: bool = False) -> tuple:
+                      check_redirect: bool = False,
+                      max_retries: int = 1,
+                      cancel_check: Optional[Callable] = None) -> tuple:
         """URL'den raw bytes olarak indir.
 
         check_redirect=True ise istek hedef URL'den farklı bir yere yönlendiyse
         is_not_found=True döner (örn. tahavi.com olmayan sure sayfası → anasayfa).
 
+        Geçici hatalarda (403/429/5xx, ağ hatası) artan bekleme ile
+        max_retries denemeye kadar yeniden dener. 404 ve yönlendirme
+        kalıcı sayılır, yeniden denenmez.
+
         Returns: (content_bytes veya None, is_not_found)
         """
-        try:
-            response = self._session.get(
-                url, timeout=30, verify=verify_ssl
-            )
-            if response.status_code == 200:
-                if check_redirect and response.url.rstrip("/") != url.rstrip("/"):
+        for attempt in range(max_retries):
+            try:
+                response = self._session.get(
+                    url, timeout=30, verify=verify_ssl
+                )
+                if response.status_code == 200:
+                    if (check_redirect
+                            and response.url.rstrip("/") != url.rstrip("/")):
+                        return None, True
+                    return response.content, False
+                if response.status_code == 404:
                     return None, True
-                return response.content, False
-            elif response.status_code == 404:
-                return None, True
-            else:
-                return None, False
-        except requests.RequestException:
-            return None, False
+            except requests.RequestException:
+                pass
+
+            # Geçici hata: artan bekleme ile yeniden dene
+            if attempt < max_retries - 1:
+                if not self._interruptible_sleep(
+                    3.0 * (attempt + 1), cancel_check
+                ):
+                    break
+
+        return None, False
 
     def _extract_json_content(self, raw_bytes: bytes,
                               source_config: dict) -> Optional[str]:
@@ -359,14 +380,19 @@ class DownloadManager:
 
         return content
 
-    def _fetch_page_content(self, url: str, source_config: dict) -> Optional[str]:
+    def _fetch_page_content(self, url: str, source_config: dict,
+                            max_retries: int = 3,
+                            cancel_check: Optional[Callable] = None
+                            ) -> Optional[str]:
         """Tek bir URL'den içeriği indir ve content_selector ile ayıkla.
 
-        Yönlendirme veya 404 durumunda NOT_FOUND_MARKER döner.
+        Yönlendirme veya 404 durumunda NOT_FOUND_MARKER döner. Geçici
+        hatalarda (403/429 vb.) artan bekleme ile yeniden dener.
         """
         verify_ssl = source_config.get("verify_ssl", True)
         raw, is_not_found = self._download_raw(
-            url, verify_ssl=verify_ssl, check_redirect=True
+            url, verify_ssl=verify_ssl, check_redirect=True,
+            max_retries=max_retries, cancel_check=cancel_check
         )
         if is_not_found:
             return NOT_FOUND_MARKER
@@ -402,13 +428,17 @@ class DownloadManager:
         return True
 
     def _download_page_based(self, source_config: dict, surah: int,
-                             cancel_check: Optional[Callable] = None
+                             cancel_check: Optional[Callable] = None,
+                             max_retries: int = 3
                              ) -> Optional[str]:
         """Sayfa tabanlı kaynaktan sure içeriğini indir (tahavi.com vb.).
 
         paginated=true ise /2/, /3/, ... alt sayfaları da indirir ve
         tüm bölüm içeriklerini birleştirir. cancel_check True dönerse
         işlem yarıda kesilir ve None döner (eksik içerik kaydedilmez).
+        Ara sayfalardan biri geçici hatayla inemezse (yeniden denemelere
+        rağmen) indirme bütünüyle başarısız sayılır; kısmi içerik
+        önbelleğe yazılmaz.
         """
         overrides = source_config.get("surah_url_overrides", {})
         base_url = overrides.get(str(surah))
@@ -423,7 +453,10 @@ class DownloadManager:
             base_url = url_template.format(slug=slug)
 
         # İlk sayfayı indir
-        first = self._fetch_page_content(base_url, source_config)
+        first = self._fetch_page_content(
+            base_url, source_config,
+            max_retries=max_retries, cancel_check=cancel_check
+        )
         if first is None or first == NOT_FOUND_MARKER:
             return first
 
@@ -443,9 +476,17 @@ class DownloadManager:
                 # İptal edildi: eksik birleştirilmiş içerik döndürme
                 return None
             page_url = f"{base}/{page_num}/"
-            page_content = self._fetch_page_content(page_url, source_config)
-            if page_content is None or page_content == NOT_FOUND_MARKER:
+            page_content = self._fetch_page_content(
+                page_url, source_config,
+                max_retries=max_retries, cancel_check=cancel_check
+            )
+            if page_content == NOT_FOUND_MARKER:
+                # Sayfalama sonu: /N/ yok, birleştirilen içerik tamam
                 break
+            if page_content is None:
+                # Ara sayfa geçici hatayla inemedi: kısmi içeriği
+                # başarı sayma, tüm indirmeyi hata olarak bildir
+                return None
             parts.append(page_content)
             page_num += 1
 
@@ -556,7 +597,8 @@ class DownloadManager:
         # Sayfa tabanlı kaynak (tahavi.com vb.): slug ile indir
         if source_type == "page_based":
             content = self._download_page_based(
-                source_config, surah, cancel_check
+                source_config, surah, cancel_check,
+                max_retries=max_retries
             )
             if content is None:
                 return None
@@ -720,11 +762,13 @@ class DownloadManager:
                             remaining["count"], item
                         )
 
-                # Rate limiting: yalnızca kendi kaynağını bekletir
-                if i < len(queue) - 1 and content is not None:
-                    if not self._interruptible_sleep(
-                        random.uniform(*delay_range), cancel_check
-                    ):
+                # Rate limiting: yalnızca kendi kaynağını bekletir.
+                # Hata durumunda sunucuyu rahatlatmak için daha uzun bekle
+                if i < len(queue) - 1:
+                    delay = random.uniform(*delay_range)
+                    if content is None:
+                        delay *= 2
+                    if not self._interruptible_sleep(delay, cancel_check):
                         return
 
         threads = [
