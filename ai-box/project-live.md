@@ -242,3 +242,19 @@ Belgeler/Tefsir Dizini Projeleri; komutta baska yer belirtilebilmeli.
   birbirini beklemesin. Bot algılamasına karşı kaynak içi bekleme korunur.
 - CLI aynı ayarları ve önbellek (kaynak) dizinini kullanmalı; CLI'dan
   indirme ve paralel indirme yapılabilmeli.
+
+## 2026-07-10: GUI indirme dialogu paralel calismiyor (hata bildirimi)
+Kaynak bazinda paralel indirme ozelligi eklenmisti; ancak GUI'deki
+DownloadDialog (ayarlar, disa aktarma, ana pencere, proje sihirbazi
+tarafindan kullanilan DownloadWorker) hala eski seri donguyle indiriyordu.
+DownloadWorker da kaynak basina bir thread ile paralel hale getirildi.
+
+## 2026-07-10: tahavi.com (004) indirme guvenilirligi ve ayet bolme
+- Eski sablonlu surelerde (Taha, Bakara) ayet basliklari olmadigi icin
+  bolme calismiyor, her ayete tum sure metni yaziliyordu. Ayet sinirlari
+  artik numarali basliklardan veya numarali meal paragraflarindan da
+  tespit ediliyor; hicbir strateji tutmazsa eski davranis korunuyor.
+- 403/429 ve gecici hatalarda artan bekleme ile yeniden deneme eklendi.
+- Istekler arasi bekleme artik hata durumunda da (iki kat) uygulaniyor.
+- Sayfali indirmede ara sayfa hatasi kismi icerigi basari saymiyor;
+  eksik icerik onbellege yazilmiyor.

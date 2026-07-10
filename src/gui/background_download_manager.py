@@ -186,9 +186,12 @@ class BackgroundDownloadWorker(QThread):
                 self.cached, self.downloaded, self.remaining
             )
 
-            # Rate limiting: yalnızca bu kaynağın kuyruğunu bekletir
-            if content is not None and more and not self._cancelled:
+            # Rate limiting: yalnızca bu kaynağın kuyruğunu bekletir.
+            # Hata durumunda sunucuyu rahatlatmak için daha uzun bekle
+            if more and not self._cancelled:
                 delay = random.uniform(*delay_range)
+                if content is None:
+                    delay *= 2
                 elapsed = 0.0
                 while (elapsed < delay and not self._cancelled
                         and not self._paused):
