@@ -38,6 +38,90 @@ FORBIDDEN_ATTRS = {
 }
 
 
+# Etkin içerik taşıyabilen etiketler (okuyucu ve çıktılar için)
+UNSAFE_TAGS = {
+    "script", "noscript", "iframe", "frame", "frameset",
+    "object", "embed", "applet", "form", "input", "button",
+    "textarea", "select", "option", "base", "meta", "link",
+    "audio", "video", "source", "track", "canvas", "portal",
+}
+
+# Uzak kaynak çeken veya gezinme başlatan özellikler
+_URL_ATTRS = ("href", "src", "srcset", "action", "formaction",
+              "data", "poster", "background", "xlink:href")
+
+_UNSAFE_URL_RE = re.compile(
+    r'^\s*(?:javascript|vbscript|data|file|about|blob)\s*:',
+    re.IGNORECASE
+)
+
+_CSS_URL_RE = re.compile(r'url\s*\(', re.IGNORECASE)
+_CSS_EXPR_RE = re.compile(r'(expression|javascript:|@import)', re.IGNORECASE)
+
+
+def sanitize_html_for_display(html_content: str,
+                              allow_remote_images: bool = False) -> str:
+    """Kaynaktan gelen HTML'i etkin içerikten arındır.
+
+    Okuyucu panelinde, HTML çıktısında ve PDF hazırlamada ortak
+    kullanılır. Script, iframe, olay işleyicileri, tehlikeli URL
+    şemaları ve stil içindeki uzak kaynak çağrıları kaldırılır.
+
+    allow_remote_images False iken uzak sunucuya istek attıran
+    img etiketleri de temizlenir.
+    """
+    if not html_content:
+        return ""
+
+    soup = BeautifulSoup(html_content, "lxml")
+
+    for tag in soup.find_all(lambda t: t.name in UNSAFE_TAGS):
+        tag.decompose()
+
+    for tag in soup.find_all(True):
+        for attr in list(tag.attrs):
+            attr_lower = attr.lower()
+
+            # Olay işleyicileri
+            if attr_lower.startswith("on"):
+                del tag[attr]
+                continue
+
+            # Tehlikeli URL şemaları
+            if attr_lower in _URL_ATTRS:
+                value = tag.get(attr)
+                if isinstance(value, list):
+                    value = " ".join(value)
+                if isinstance(value, str) and _UNSAFE_URL_RE.match(value):
+                    # Gömülü görseller için data: URI'lerine izin ver
+                    is_inline_image = (
+                        attr_lower == "src"
+                        and tag.name == "img"
+                        and value.lower().startswith("data:image/")
+                    )
+                    if not is_inline_image:
+                        del tag[attr]
+                        continue
+
+            # Stil içindeki uzak kaynak ve ifade çağrıları
+            if attr_lower == "style":
+                style = tag.get(attr, "")
+                if _CSS_URL_RE.search(style) or _CSS_EXPR_RE.search(style):
+                    del tag[attr]
+
+    if not allow_remote_images:
+        for img in soup.find_all("img"):
+            src = img.get("src", "")
+            if not (isinstance(src, str)
+                    and src.lower().startswith("data:image/")):
+                img.decompose()
+
+    body = soup.find("body")
+    if body:
+        return "".join(str(c) for c in body.children)
+    return str(soup)
+
+
 def clean_ayah_markers(html_content: str) -> str:
     """Export için ayet numarası işaretlerini temizle.
 

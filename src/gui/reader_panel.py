@@ -1,6 +1,7 @@
 """Sekmeli, bolunebilir okuma paneli."""
 
 import base64
+import html
 import io
 from pathlib import Path
 
@@ -17,7 +18,9 @@ from src.gui.widgets.tab_widget import ClosableTabWidget
 from src.gui.themes import get_webview_css
 from src.i18n import tr
 from src.utils.arabic_transliterator import transliterate_arabic
-from src.utils.html_processor import wrap_arabic_text
+from src.utils.html_processor import (
+    wrap_arabic_text, sanitize_html_for_display
+)
 from src.utils.color_adjuster import adjust_html_colors
 
 
@@ -35,7 +38,38 @@ class WebReaderWidget(QWidget):
         # Drag olaylarini yutmamasi icin devre disi birak
         # boylece ustundeki ReaderPanel/ClosableTabWidget yakalar
         self._web_view.setAcceptDrops(False)
+        self._harden_web_view()
         layout.addWidget(self._web_view)
+
+    def _harden_web_view(self):
+        """Gomulu tarayicida etkin icerigi ve harici erisimi kapat.
+
+        Paylasilan projelerden ya da ele gecirilmis bir kaynaktan
+        gelen HTML'in uygulama baglaminda kod calistirmasini onler.
+        """
+        try:
+            from PyQt6.QtWebEngineCore import QWebEngineSettings
+
+            settings = self._web_view.settings()
+            attr = QWebEngineSettings.WebAttribute
+            for name in (
+                "JavascriptEnabled",
+                "LocalContentCanAccessFileUrls",
+                "LocalContentCanAccessRemoteUrls",
+                "PluginsEnabled",
+                "WebGLEnabled",
+                "AllowRunningInsecureContent",
+                "ScreenCaptureEnabled",
+                "FullScreenSupportEnabled",
+                "JavascriptCanOpenWindows",
+                "JavascriptCanAccessClipboard",
+                "LocalStorageEnabled",
+            ):
+                if hasattr(attr, name):
+                    settings.setAttribute(getattr(attr, name), False)
+        except Exception:
+            # Guvenlik ayarlari uygulanamazsa okuyucu yine calismali
+            pass
 
     def set_content(self, html_content: str, theme: str = "dark"):
         """HTML icerigini goster."""
@@ -44,7 +78,9 @@ class WebReaderWidget(QWidget):
         # Arapca metinleri etiketle ve translitere et
         processed = ""
         if html_content:
-            processed = transliterate_arabic(html_content)
+            # Kaynaktan gelen HTML guvenilmez; etkin icerik temizlenir
+            processed = sanitize_html_for_display(html_content)
+            processed = transliterate_arabic(processed)
             processed = wrap_arabic_text(processed)
             # Koyu temada kaynak HTML'deki koyu renkler görünmez olabiliyor;
             # yazı renkleri açıklaştırılır, açık arka planlar koyulaştırılır
@@ -92,7 +128,8 @@ class WebReaderWidget(QWidget):
 
         name_html = ""
         if project_name:
-            name_html = f"<h2>{project_name}</h2>"
+            # Proje adi guvenilmez veri; etkin HTML olarak yorumlanmamali
+            name_html = f"<h2>{html.escape(project_name)}</h2>"
 
         full_html = f"""<!DOCTYPE html>
 <html lang="tr">

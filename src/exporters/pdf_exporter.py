@@ -1,6 +1,7 @@
 """PDF export modülü (WeasyPrint tabanlı)."""
 
 import base64
+import html
 from pathlib import Path
 
 from src.core.cache import CacheManager
@@ -8,8 +9,21 @@ from src.exporters.base import BaseExporter
 from src.i18n import tr
 from src.utils.html_processor import (
     clean_ayah_markers, fix_encoding_artifacts, sanitize_html_for_epub,
-    wrap_arabic_text,
+    sanitize_html_for_display, wrap_arabic_text,
 )
+
+
+def _offline_url_fetcher(url: str, *args, **kwargs):
+    """WeasyPrint için yalnızca gömülü data: kaynaklarına izin ver.
+
+    Kaynaktan gelen içerik uzak sunucuya veya yerel dosyalara
+    başvuruyorsa istek yapılmaz.
+    """
+    if url.lower().startswith("data:"):
+        from weasyprint.urls import default_url_fetcher
+
+        return default_url_fetcher(url, *args, **kwargs)
+    raise ValueError(f"Harici kaynak engellendi: {url[:80]}")
 
 
 class PdfExporter(BaseExporter):
@@ -50,10 +64,12 @@ class PdfExporter(BaseExporter):
             ))
         else:
             # Kapak yoksa başlık sayfası ekle
-            desc_html = f"<p>{description}</p>" if description else ""
+            desc_html = (
+                f"<p>{html.escape(description)}</p>" if description else ""
+            )
             html_parts.append(
                 f'<div class="cover-page">'
-                f'<h1>{project.name}</h1>'
+                f'<h1>{html.escape(project.name)}</h1>'
                 f'{desc_html}'
                 f'</div>'
             )
@@ -81,10 +97,11 @@ class PdfExporter(BaseExporter):
 
                 content = fix_encoding_artifacts(content)
                 content = clean_ayah_markers(content)
+                content = sanitize_html_for_display(content)
                 content = wrap_arabic_text(content)
                 html_parts.append(
                     f'<div class="section" id="{anchor}">'
-                    f'<h2>{title}</h2>'
+                    f'<h2>{html.escape(title)}</h2>'
                     f'{content}'
                     f'</div>'
                 )
@@ -101,7 +118,9 @@ class PdfExporter(BaseExporter):
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        html_doc = HTML(string=full_html)
+        # Yalnizca gomulu data: kaynaklarina izin veren getirici ile
+        # PDF motorunun uzak veya yerel dosya cozmesi engellenir
+        html_doc = HTML(string=full_html, url_fetcher=_offline_url_fetcher)
         html_doc.write_pdf(str(output_path))
 
         return True
@@ -112,7 +131,7 @@ class PdfExporter(BaseExporter):
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>{title}</title>
+<title>{html.escape(title or "")}</title>
 <style>
 body {{
     font-family: serif;
@@ -184,15 +203,17 @@ h2 {{
         return f"""
 <div class="cover-page">
     {cover_img}
-    <h1>{title}</h1>
-    <p>{description}</p>
+    <h1>{html.escape(title or "")}</h1>
+    <p>{html.escape(description or "")}</p>
 </div>"""
 
     def _build_toc(self, entries: list) -> str:
         """Icindekiler HTML'i."""
         items = ""
         for title, anchor in entries:
-            items += f'<li><a href="#{anchor}">{title}</a></li>\n'
+            items += (
+                f'<li><a href="#{anchor}">{html.escape(title)}</a></li>\n'
+            )
 
         return f"""
 <div class="toc">

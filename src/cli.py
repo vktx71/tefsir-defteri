@@ -25,6 +25,7 @@ from src.utils.file_utils import (
     add_recent_project, load_recent_projects,
     is_owned_project_dir, delete_project
 )
+from src.utils.path_utils import safe_filename, safe_output_path
 from src.utils.text_utils import mezhep_label
 from src.utils.cover_generator import generate_cover
 
@@ -216,30 +217,16 @@ def apply_cover_setting(project: Project, cover_arg: str):
         return
 
     # Özel kapak dosyası
-    src_path = Path(cover_arg).expanduser()
-    if not src_path.exists():
-        fail(f"Kapak dosyası bulunamadı: {src_path}")
-    dest = project.project_dir / f"custom_cover{src_path.suffix}"
-    shutil.copy2(src_path, dest)
-    project.data["cover_settings"] = {
-        "type": "custom", "custom_path": str(dest)
-    }
+    try:
+        dest = project.set_custom_cover(Path(cover_arg).expanduser())
+    except (FileNotFoundError, RuntimeError) as e:
+        fail(str(e))
     print(f"Özel kapak yüklendi: {dest}")
 
 
 def get_cover_path(project: Project):
     """Projenin geçerli kapak dosyası yolunu getir (yoksa None)."""
-    cover_settings = project.data.get("cover_settings", {})
-    ctype = cover_settings.get("type")
-    if ctype == "auto":
-        auto_cover = project.project_dir / "auto_cover.png"
-        if auto_cover.exists():
-            return auto_cover
-    elif ctype == "custom":
-        custom = cover_settings.get("custom_path")
-        if custom and Path(custom).exists():
-            return Path(custom)
-    return None
+    return project.cover_path()
 
 
 # ---------------------------------------------------------------
@@ -280,9 +267,10 @@ def cmd_new(args):
         else get_default_project_dir()
     )
 
-    if (project_dir / args.name).exists():
+    slug = safe_filename(args.name)
+    if (project_dir / slug).exists():
         fail(f"Bu isimde bir proje dizini zaten var: "
-             f"{project_dir / args.name}")
+             f"{project_dir / slug}")
 
     cover_type = "auto"
     if args.cover == "yok":
@@ -713,9 +701,10 @@ def cmd_export(args):
         output_path = Path(args.output).expanduser()
         output_path.parent.mkdir(parents=True, exist_ok=True)
     else:
-        output_path = (
-            project.project_dir / "exports"
-            / f"{project.name}{exporter.file_extension}"
+        output_path = safe_output_path(
+            project.project_dir / "exports",
+            project.name,
+            exporter.file_extension
         )
 
     content_list = export_manager.build_ordered_content(tefsirs, surahs)

@@ -261,12 +261,18 @@
 - [>] Bulgu 7: onbellek tasima hedefteki sources dizinini silmiyor
 - [>] Bulgu 11: kodlama tespiti gercek Turkce karakterler + 1254 onceligi
 - [>] Bulgu 12 (kismi): .attachments gitignore'a eklendi
-- [ ] Bulgu 2: TDP semasi + HTML kacislamasi (ad/aciklama alanlari)
-- [ ] Bulgu 3: merkezi HTML temizleme hatti (okuyucu, HTML/PDF export)
-- [ ] Bulgu 4: SSRF korumasi - iframe/yonlendirme hedef dogrulamasi
-- [ ] Bulgu 5: kapak gorselini proje dizinine kopyala, yol dogrulamasi
-- [ ] Bulgu 6: proje adi slug'lama, yol kacisi engelleme
-- [ ] Bulgu 8: indirme boyut sinirlari, TDP boyut/icerik dogrulamasi
-- [ ] Bulgu 9: bagimlilik surumlerini sabitle (constraints/lock)
-- [ ] Bulgu 10: devcontainer'a GUI sistem kutuphaneleri
-- [ ] Bulgu 12 (kalan): README ve SECURITY dosyalari
+- [>] Bulgu 2: TDP semasi + HTML kacislamasi (ad/aciklama alanlari)
+- [>] Bulgu 3: merkezi HTML temizleme hatti (okuyucu, HTML/PDF export)
+- [>] Bulgu 4: SSRF korumasi - iframe/yonlendirme hedef dogrulamasi
+- [>] Bulgu 5: kapak gorselini proje dizinine kopyala, yol dogrulamasi
+- [>] Bulgu 6: proje adi slug'lama, yol kacisi engelleme
+- [>] Bulgu 8: indirme boyut sinirlari, TDP boyut/icerik dogrulamasi
+- [>] Bulgu 9: bagimlilik surumlerini sabitle (constraints/lock)
+- [>] Bulgu 10: devcontainer'a GUI sistem kutuphaneleri
+- [>] Bulgu 12 (kalan): README ve SECURITY dosyalari
+
+## ASAMA 36: Duzeltme Sonrasi Dogrulama (2026-08-01)
+- [>] Yeni gelistirme imajinda WebEngine calisma zamani dogrulandi
+- [>] 264 otomatik test + derleme + compose + install.sh kontrolleri
+- [ ] Manuel GUI testi (kullanici onayi bekliyor)
+- [ ] Surum 0.6.2 etiketi (manuel test onayindan sonra)

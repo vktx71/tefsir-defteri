@@ -277,6 +277,14 @@ BULK_DOWNLOAD_NO_SELECTION = "Lütfen en az bir tefsir seçin."
 # Hata mesajları
 ERR_PROJECT_NOT_FOUND = "Proje dosyası bulunamadı: {}"
 ERR_PROJECT_LOAD = "Proje yüklenirken hata oluştu: {}"
+ERR_PROJECT_INVALID = "Proje dosyası geçerli bir TDP belgesi değil."
+ERR_PROJECT_INVALID_NAME = "Proje adı geçerli bir dizin adı üretmiyor."
+ERR_COVER_NOT_FOUND = "Kapak dosyası bulunamadı: {}"
+ERR_COVER_FORMAT = "Kapak yalnızca PNG veya JPEG olabilir."
+ERR_COVER_TOO_LARGE = "Kapak dosyası çok büyük. En fazla {} MB olmalı."
+ERR_PROJECT_TOO_LARGE = (
+    "Proje dosyası çok büyük ({} KB). İzin verilen en fazla boyut: {} KB."
+)
 ERR_PROJECT_SAVE = "Proje kaydedilirken hata oluştu: {}"
 ERR_DOWNLOAD = "İndirme sırasında hata oluştu: {}"
 ERR_EXPORT = "Dışa aktarma sırasında hata oluştu: {}"

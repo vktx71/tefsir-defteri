@@ -279,3 +279,17 @@ odakli olarak incelenmesi, bulgularin kalici bir rapora yazilmasi.
 **Durum:** 12 bulgunun tamami kodda dogrulandi. Ilk parti duzeltildi
 (bulgu 1, 7, 11 ve 12'nin gitignore kismi), 10 yeni testle birlikte
 main'e merge edildi. Kalan bulgular ASAMA 35'te listelendi.
+
+## 2026-08-01 - Codex Rapor Duzeltmeleri Tamamlandi
+
+**Durum:** Raporun 12 bulgusunun tamami duzeltildi.
+
+**Yapilan:**
+- Guvenli proje silme, onbellek tasima korumasi, kodlama tespiti.
+- TDP semasi, HTML kacislamasi, merkezi HTML temizleme hatti,
+  QWebEngine sertlestirmesi, CSP, PDF icin cevrimdisi url_fetcher.
+- net_guard modulu ile SSRF korumasi ve yanit boyut sinirlari.
+- Kapak ve proje adi icin yol kapsamlamasi.
+- constraints.txt ile bagimlilik kilidi, Dockerfile.dev, README, SECURITY.
+
+**Bekleyen:** Manuel GUI testi ve ardindan 0.6.2 surum etiketi.

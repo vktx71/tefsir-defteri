@@ -1,12 +1,15 @@
 """HTML export modülü."""
 
+import html
 from pathlib import Path
 
 from src.core.cache import CacheManager
 from src.exporters.base import BaseExporter
 from src.i18n import tr
 from src.utils.arabic_transliterator import transliterate_arabic
-from src.utils.html_processor import clean_ayah_markers
+from src.utils.html_processor import (
+    clean_ayah_markers, sanitize_html_for_display
+)
 
 
 class HtmlExporter(BaseExporter):
@@ -56,10 +59,11 @@ class HtmlExporter(BaseExporter):
                 toc_entries.append((title, anchor))
 
                 content = clean_ayah_markers(content)
+                content = sanitize_html_for_display(content)
                 content = transliterate_arabic(content)
                 parts.append(
                     f'<div class="section" id="{anchor}">'
-                    f'<h2>{title}</h2>'
+                    f'<h2>{html.escape(title)}</h2>'
                     f'{content}'
                     f'</div>\n'
                 )
@@ -83,17 +87,25 @@ class HtmlExporter(BaseExporter):
     def _get_html_header(self, title: str,
                         description: str = "") -> str:
         """HTML başlık."""
+        # Proje adi ve aciklamasi guvenilmez veri olarak kacislanir
+        safe_title = html.escape(title or "")
+        safe_desc = html.escape(description or "")
+
         desc_meta = ""
-        if description:
-            desc_meta = f'\n<meta name="description" content="{description}">'
-        desc_html = f'\n<p class="description">{description}</p>' if description else ""
+        if safe_desc:
+            desc_meta = f'\n<meta name="description" content="{safe_desc}">'
+        desc_html = (
+            f'\n<p class="description">{safe_desc}</p>' if safe_desc else ""
+        )
 
         return f"""<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; \
+img-src data:; style-src 'unsafe-inline'; font-src data:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">{desc_meta}
-<title>{title}</title>
+<title>{safe_title}</title>
 <style>
 body {{
     font-family: Georgia, serif;
@@ -154,13 +166,15 @@ h2 {{
 </style>
 </head>
 <body>
-<h1>{title}</h1>{desc_html}"""
+<h1>{safe_title}</h1>{desc_html}"""
 
     def _build_toc(self, entries: list) -> str:
         """İçindekiler HTML'i."""
         items = ""
         for title, anchor in entries:
-            items += f'<li><a href="#{anchor}">{title}</a></li>\n'
+            items += (
+                f'<li><a href="#{anchor}">{html.escape(title)}</a></li>\n'
+            )
 
         return f"""<div class="toc">
 <h2>Icindekiler</h2>

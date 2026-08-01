@@ -1,6 +1,9 @@
 services:
   dev:
-    image: continuumio/miniconda3:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: tefsir-dizini-dev:0.6.1
     container_name: tefsir-dizini-dev
     volumes:
       - .:/tefsir-dizini

@@ -44,6 +44,7 @@ from src.utils.file_utils import (
     get_resource_path, open_file_manager
 )
 from src.utils.cover_generator import generate_cover
+from src.utils.path_utils import safe_output_path
 
 
 class MainWindow(QMainWindow):
@@ -1494,14 +1495,9 @@ class MainWindow(QMainWindow):
             return
 
         cover_settings = self._project.data.get("cover_settings", {})
-        cover_type = cover_settings.get("type", "auto")
-
-        if cover_type == "custom":
-            custom_path = cover_settings.get("custom_path")
-            if custom_path:
-                cp = self._project.project_dir / custom_path
-                if cp.exists():
-                    return
+        if cover_settings.get("type") == "custom":
+            if self._project.cover_path():
+                return
 
         auto_cover = self._project.project_dir / "auto_cover.png"
         if not auto_cover.exists():
@@ -1521,19 +1517,10 @@ class MainWindow(QMainWindow):
         if not self._project.is_open or not self._project.project_dir:
             return ""
 
-        cover_settings = self._project.data.get("cover_settings", {})
-        cover_type = cover_settings.get("type", "auto")
-
-        if cover_type == "custom":
-            custom_path = cover_settings.get("custom_path")
-            if custom_path:
-                cp = self._project.project_dir / custom_path
-                if cp.exists():
-                    return str(cp)
-
-        auto_cover = self._project.project_dir / "auto_cover.png"
-        if auto_cover.exists():
-            return str(auto_cover)
+        # Proje dizinine kapsamlanmis merkezi cozucu
+        cover = self._project.cover_path()
+        if cover:
+            return str(cover)
 
         # Fallback: sablon kapak
         template = get_resource_path("resources/cover.png")
@@ -1663,32 +1650,21 @@ class MainWindow(QMainWindow):
                 if format_name == "epub":
                     from src.exporters.epub_exporter import EpubExporter
                     exporter = EpubExporter()
-                    output_file = output_dir / f"{project_name}.epub"
                 elif format_name == "pdf":
                     from src.exporters.pdf_exporter import PdfExporter
                     exporter = PdfExporter()
-                    output_file = output_dir / f"{project_name}.pdf"
                 elif format_name == "html":
                     from src.exporters.html_exporter import HtmlExporter
                     exporter = HtmlExporter()
-                    output_file = output_dir / f"{project_name}.html"
                 else:
                     raise ValueError(f"Bilinmeyen format: {format_name}")
 
-                # Kapak yolunu belirle (ExportDialog gibi)
-                cover_path = None
-                cover_settings = temp_project.data.get("cover_settings", {})
-                project_dir = temp_project.project_dir
-                if cover_settings.get("type") == "auto":
-                    auto_cover = project_dir / "auto_cover.png"
-                    if auto_cover.exists():
-                        cover_path = auto_cover
-                elif cover_settings.get("type") == "custom":
-                    custom_path = cover_settings.get("custom_path")
-                    if custom_path:
-                        custom_file = project_dir / custom_path
-                        if custom_file.exists():
-                            cover_path = custom_file
+                output_file = safe_output_path(
+                    output_dir, project_name, exporter.file_extension
+                )
+
+                # Kapak yolu (proje dizinine kapsamlanmış)
+                cover_path = temp_project.cover_path()
 
                 # İçerik listesini oluştur (ExportDialog gibi)
                 export_manager = ExportManager(temp_project, self._cache)
