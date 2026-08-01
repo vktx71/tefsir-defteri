@@ -205,6 +205,7 @@ copy_sources() {
     run_root cp -a "${SRC_DIR}/config"  "${INSTALL_DIR}/"
     run_root cp -a "${SRC_DIR}/resources" "${INSTALL_DIR}/"
     [ -f "${SRC_DIR}/pyproject.toml" ] && run_root cp -a "${SRC_DIR}/pyproject.toml" "${INSTALL_DIR}/"
+    [ -f "${SRC_DIR}/constraints.txt" ] && run_root cp -a "${SRC_DIR}/constraints.txt" "${INSTALL_DIR}/"
     [ -f "${SRC_DIR}/LICENSE" ] && run_root cp -a "${SRC_DIR}/LICENSE" "${INSTALL_DIR}/"
   fi
   ok "Dosyalar kopyalandi."
@@ -225,7 +226,15 @@ setup_venv() {
   run_root "${VENV_DIR}/bin/python" -m pip install --upgrade pip wheel >/dev/null
 
   info "Python bagimliliklari kuruluyor (biraz surebilir)..."
-  run_root "${VENV_DIR}/bin/python" -m pip install --upgrade "${PY_PACKAGES[@]}"
+  # Test edilmis surumler constraints.txt ile sabitlenir; boylece ayni
+  # uygulama surumu her kurulumda ayni bagimliliklarla calisir
+  if [ -f "${INSTALL_DIR}/constraints.txt" ]; then
+    run_root "${VENV_DIR}/bin/python" -m pip install \
+      -c "${INSTALL_DIR}/constraints.txt" "${PY_PACKAGES[@]}"
+  else
+    warn "constraints.txt bulunamadi, surum kilidi olmadan kuruluyor."
+    run_root "${VENV_DIR}/bin/python" -m pip install "${PY_PACKAGES[@]}"
+  fi
   ok "Bagimliliklar kuruldu."
 }
 

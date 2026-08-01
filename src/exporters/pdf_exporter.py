@@ -13,6 +13,19 @@ from src.utils.html_processor import (
 )
 
 
+def _offline_url_fetcher(url: str, *args, **kwargs):
+    """WeasyPrint için yalnızca gömülü data: kaynaklarına izin ver.
+
+    Kaynaktan gelen içerik uzak sunucuya veya yerel dosyalara
+    başvuruyorsa istek yapılmaz.
+    """
+    if url.lower().startswith("data:"):
+        from weasyprint.urls import default_url_fetcher
+
+        return default_url_fetcher(url, *args, **kwargs)
+    raise ValueError(f"Harici kaynak engellendi: {url[:80]}")
+
+
 class PdfExporter(BaseExporter):
     """PDF formatında dışa aktarma."""
 
@@ -105,7 +118,9 @@ class PdfExporter(BaseExporter):
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        html_doc = HTML(string=full_html)
+        # Yalnizca gomulu data: kaynaklarina izin veren getirici ile
+        # PDF motorunun uzak veya yerel dosya cozmesi engellenir
+        html_doc = HTML(string=full_html, url_fetcher=_offline_url_fetcher)
         html_doc.write_pdf(str(output_path))
 
         return True
