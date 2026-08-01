@@ -27,9 +27,10 @@ class CacheMoveWorker(QThread):
             # Yeni dizini oluştur
             self._new_sources.parent.mkdir(parents=True, exist_ok=True)
 
-            # Eğer yeni sources zaten varsa, sil
+            # Hedefte veri varsa üzerine yazıp silmemek için işlemi durdur
             if self._new_sources.exists():
-                shutil.rmtree(self._new_sources)
+                self.finished.emit(False, tr.CACHE_MOVE_TARGET_EXISTS)
+                return
 
             # Taşı
             shutil.move(str(self._old_sources), str(self._new_sources))

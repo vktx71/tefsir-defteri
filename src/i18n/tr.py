@@ -260,6 +260,11 @@ CACHE_MOVE_OPTION_KEEP = "Taşıma, eski önbellek kalsın"
 CACHE_MOVE_PROGRESS_TITLE = "Önbellek Taşınıyor"
 CACHE_MOVE_PROGRESS_MESSAGE = "Önbellek dosyaları yeni dizine taşınıyor. Lütfen bekleyin..."
 CACHE_MOVE_SUCCESS = "Önbellek dosyaları başarıyla taşındı."
+CACHE_MOVE_TARGET_EXISTS = (
+    "Hedef dizinde 'sources' klasörü zaten var. Mevcut verinin "
+    "silinmemesi için taşıma iptal edildi. Boş bir dizin seçin "
+    "veya klasörü elle birleştirin."
+)
 CACHE_DELETE_SUCCESS = "Eski önbellek dosyaları silindi."
 
 # Topluca tefsir indirme
@@ -316,7 +321,7 @@ PROJECT_MENU_REMOVE_FROM_RECENT = "Son Projelerden Kaldır"
 PROJECT_MENU_EXPORT_EPUB = "EPUB Çıktı Al"
 PROJECT_MENU_EXPORT_PDF = "PDF Çıktı Al"
 PROJECT_MENU_EXPORT_HTML = "HTML Çıktı Al"
-PROJECT_DELETE_CONFIRM = "'{name}' projesini silmek istediğinizden emin misiniz?\n\nProje dosyaları kalıcı olarak silinecektir!"
+PROJECT_DELETE_CONFIRM = "'{name}' projesini silmek istediğinizden emin misiniz?\n\nSilinecek: {path}\n\nBu işlem geri alınamaz!"
 PROJECT_DELETED = "Proje silindi."
 PROJECT_REMOVED_FROM_RECENT = "Proje son projelerden kaldırıldı."
 

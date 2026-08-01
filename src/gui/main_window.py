@@ -1582,33 +1582,37 @@ class MainWindow(QMainWindow):
 
     def _delete_project(self, project_path: str):
         """Projeyi sil."""
-        import shutil
-        from src.utils.file_utils import remove_recent_project
+        from src.utils.file_utils import (
+            is_owned_project_dir, delete_project
+        )
 
         # Onay al
+        tdp_path = Path(project_path)
         try:
-            tdp_path = Path(project_path)
             with open(tdp_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
             project_name = data.get("name", "")
         except Exception:
             project_name = tdp_path.stem
 
+        # Dizin uygulamaya ait değilse yalnızca TDP dosyası silinir
+        if is_owned_project_dir(tdp_path):
+            target = tdp_path.resolve().parent
+        else:
+            target = tdp_path.resolve()
+
         confirm = msgbox.question(
             self, tr.APP_NAME,
-            tr.PROJECT_DELETE_CONFIRM.format(name=project_name)
+            tr.PROJECT_DELETE_CONFIRM.format(
+                name=project_name, path=target
+            )
         )
         if not confirm:
             return
 
         try:
-            # Proje dizinini sil
-            project_dir = Path(project_path).parent
-            if project_dir.exists():
-                shutil.rmtree(project_dir)
-
-            # Son projelerden kaldır
-            remove_recent_project(project_path)
+            if tdp_path.exists():
+                delete_project(tdp_path)
 
             # Karşılama ekranını güncelle
             self._welcome_widget.refresh_recent_projects()

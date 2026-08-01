@@ -17,15 +17,15 @@ from src.utils.ayah_splitter import split_for_source
 from src.i18n import tr
 
 
-ENCODINGS_TO_TRY = ["utf-8", "windows-1256", "windows-1254", "iso-8859-9", "latin-1"]
-TURKISH_CHARS = set("sgiouccSGIOUCC")
+ENCODINGS_TO_TRY = ["utf-8", "windows-1254", "iso-8859-9", "windows-1256", "latin-1"]
+TURKISH_CHARS = set("şğıöüçŞĞİÖÜÇ")
 
 
 def detect_encoding(raw_bytes: bytes) -> str:
     """Karakter kodlamasını tespit et.
 
-    Sırasıyla utf-8, windows-1254, iso-8859-9, latin-1 dener.
-    Türkçe karakter doğrulaması yapar.
+    Sırasıyla utf-8, windows-1254, iso-8859-9, windows-1256, latin-1 dener.
+    Türkçeye özgü karakter içeren ilk kodlamayı döndürür.
     """
     for encoding in ENCODINGS_TO_TRY:
         try:

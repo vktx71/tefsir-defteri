@@ -26,3 +26,5 @@ Thumbs.db
 # Paketleme
 packaging/build/
 packaging/dist/
+.claude/settings.local.json
+.attachments
