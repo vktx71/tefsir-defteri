@@ -275,4 +275,6 @@
 - [>] Yeni gelistirme imajinda WebEngine calisma zamani dogrulandi
 - [>] 264 otomatik test + derleme + compose + install.sh kontrolleri
 - [ ] Manuel GUI testi (kullanici onayi bekliyor)
+- [>] Yazi tipi eksikliginde PDF cokmesi duzeltildi (ek bulgu)
+- [>] Duzeltme raporu: ai-box/raporlar/v0.6.1-dev-02-claude.md
 - [ ] Surum 0.6.2 etiketi (manuel test onayindan sonra)
