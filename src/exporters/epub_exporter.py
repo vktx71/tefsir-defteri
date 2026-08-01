@@ -1,5 +1,6 @@
 """EPUB export modulu."""
 
+import html
 from pathlib import Path
 from typing import Optional, Callable
 
@@ -128,12 +129,14 @@ class EpubExporter(BaseExporter):
             lang="tr"
         )
 
-        desc_html = f"<p>{description}</p>" if description else ""
+        desc_html = (
+            f"<p>{html.escape(description)}</p>" if description else ""
+        )
         content = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="tr">
 <head>
-    <title>{title}</title>
+    <title>{html.escape(title or "")}</title>
     <style>
         body {{
             margin: 2em;
@@ -153,7 +156,7 @@ class EpubExporter(BaseExporter):
     </style>
 </head>
 <body>
-    <h1>{title}</h1>
+    <h1>{html.escape(title or "")}</h1>
     {desc_html}
 </body>
 </html>"""
@@ -173,7 +176,7 @@ class EpubExporter(BaseExporter):
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="tr">
 <head>
-    <title>{title}</title>
+    <title>{html.escape(title or "")}</title>
     <style>
         body {{
             margin: 0;
@@ -236,7 +239,7 @@ class EpubExporter(BaseExporter):
 
                 # Başlık yalnızca ilk parçada; devam parçalarında tekrar etmez
                 if part_idx == 0:
-                    body = f"<h2>{title}</h2>\n{sanitized}"
+                    body = f"<h2>{html.escape(title)}</h2>\n{sanitized}"
                 else:
                     body = sanitized
                 chapter.content = body.encode("utf-8")

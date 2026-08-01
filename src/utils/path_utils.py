@@ -1,0 +1,85 @@
+"""Dosya yolu güvenliği yardımcıları.
+
+Görünen proje adı ile dosya sistemi kimliğini ayırır ve paylaşılan
+TDP dosyalarının hedef dizinin dışına çıkmasını engeller.
+"""
+
+import re
+import unicodedata
+from pathlib import Path
+from typing import Optional
+
+# Windows'ta ayrılmış aygıt adları
+_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+_TURKISH_MAP = str.maketrans({
+    "ş": "s", "Ş": "S", "ğ": "g", "Ğ": "G", "ı": "i", "İ": "I",
+    "ö": "o", "Ö": "O", "ü": "u", "Ü": "U", "ç": "c", "Ç": "C",
+})
+
+_UNSAFE = re.compile(r'[^A-Za-z0-9._ -]')
+_DOTS = re.compile(r'\.{2,}')
+
+MAX_NAME_LENGTH = 80
+
+
+def safe_filename(name: str, fallback: str = "proje") -> str:
+    """Görünen addan güvenli bir dosya/dizin adı üret.
+
+    Yol ayıraçlarını, üst dizine çıkan parçaları ve platforma özel
+    tehlikeli adları temizler. Sonuç her zaman tek bir yol parçasıdır.
+    """
+    if not isinstance(name, str):
+        return fallback
+
+    text = unicodedata.normalize("NFC", name).translate(_TURKISH_MAP)
+    text = _UNSAFE.sub("_", text)
+    text = _DOTS.sub(".", text)
+    text = text.strip(" .")
+    text = re.sub(r"[_ ]{2,}", " ", text).strip()
+
+    if not text:
+        return fallback
+    if text.split(".")[0].upper() in _RESERVED_NAMES:
+        text = f"_{text}"
+
+    return text[:MAX_NAME_LENGTH].strip(" .") or fallback
+
+
+def is_within(base: Path, target: Path) -> bool:
+    """target yolunun base dizini içinde kaldığını doğrula."""
+    try:
+        base_resolved = Path(base).resolve()
+        target_resolved = Path(target).resolve()
+    except (OSError, RuntimeError):
+        return False
+    return (
+        target_resolved == base_resolved
+        or base_resolved in target_resolved.parents
+    )
+
+
+def resolve_within(base: Path, relative: str) -> Optional[Path]:
+    """base içindeki göreli yolu çöz; dışarı çıkıyorsa None döndür.
+
+    Mutlak yollar ve `..` içeren yollar reddedilir.
+    """
+    if not relative or not isinstance(relative, str):
+        return None
+    candidate = Path(relative)
+    if candidate.is_absolute():
+        return None
+    resolved = (Path(base) / candidate)
+    if not is_within(base, resolved):
+        return None
+    return resolved
+
+
+def safe_output_path(base_dir: Path, name: str, extension: str) -> Path:
+    """Dışa aktarım için base_dir içinde kalan güvenli çıktı yolu üret."""
+    filename = f"{safe_filename(name, 'disa-aktarim')}{extension}"
+    return Path(base_dir) / filename

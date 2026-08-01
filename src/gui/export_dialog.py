@@ -13,6 +13,7 @@ from src.i18n import tr
 from src.gui import msgbox
 from src.gui.cache_check_dialog import CacheCheckDialog
 from src.utils.file_utils import open_file_manager
+from src.utils.path_utils import safe_output_path
 
 
 class ExportWorker(QThread):
@@ -184,22 +185,14 @@ class ExportDialog(QDialog):
         self.status_label.setText(tr.EXPORT_STEP_PREPARING)
 
         project_dir = self._project.project_dir
-        output_path = (
-            project_dir / "exports"
-            / f"{self._project.name}{exporter.file_extension}"
+        output_path = safe_output_path(
+            project_dir / "exports",
+            self._project.name,
+            exporter.file_extension
         )
 
-        # Kapak yolu
-        cover_path = None
-        cover_settings = self._project.data.get("cover_settings", {})
-        if cover_settings.get("type") == "auto":
-            auto_cover = project_dir / "auto_cover.png"
-            if auto_cover.exists():
-                cover_path = auto_cover
-        elif cover_settings.get("type") == "custom":
-            custom_path = cover_settings.get("custom_path")
-            if custom_path and Path(custom_path).exists():
-                cover_path = Path(custom_path)
+        # Kapak yolu (proje dizinine kapsamlanmış)
+        cover_path = self._project.cover_path()
 
         # Icerik listesini olustur
         content_list = self._export_manager.build_ordered_content(

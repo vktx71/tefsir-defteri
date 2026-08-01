@@ -13,6 +13,9 @@ import requests
 from bs4 import BeautifulSoup
 
 from src.core.cache import CacheManager, NOT_FOUND_MARKER
+from src.core.net_guard import (
+    BlockedRequestError, allowed_hosts_from_pattern, safe_get
+)
 from src.utils.ayah_splitter import split_for_source
 from src.i18n import tr
 
@@ -111,8 +114,12 @@ class DownloadManager:
     def _download_raw(self, url: str, verify_ssl: bool = True,
                       check_redirect: bool = False,
                       max_retries: int = 1,
-                      cancel_check: Optional[Callable] = None) -> tuple:
+                      cancel_check: Optional[Callable] = None,
+                      allowed_hosts=None) -> tuple:
         """URL'den raw bytes olarak indir.
+
+        İstek ve her yönlendirme adımı alan adı, port ve IP açısından
+        doğrulanır; yanıt boyutu sınırlanır.
 
         check_redirect=True ise istek hedef URL'den farklı bir yere yönlendiyse
         is_not_found=True döner (örn. tahavi.com olmayan sure sayfası → anasayfa).
@@ -123,18 +130,25 @@ class DownloadManager:
 
         Returns: (content_bytes veya None, is_not_found)
         """
+        if allowed_hosts is None:
+            allowed_hosts = allowed_hosts_from_pattern(url)
+
         for attempt in range(max_retries):
             try:
-                response = self._session.get(
-                    url, timeout=30, verify=verify_ssl
+                response, final_url = safe_get(
+                    self._session, url, allowed_hosts,
+                    verify_ssl=verify_ssl
                 )
                 if response.status_code == 200:
                     if (check_redirect
-                            and response.url.rstrip("/") != url.rstrip("/")):
+                            and final_url.rstrip("/") != url.rstrip("/")):
                         return None, True
                     return response.content, False
                 if response.status_code == 404:
                     return None, True
+            except BlockedRequestError:
+                # Güvenlik denetiminden geçmeyen adres yeniden denenmez
+                return None, False
             except requests.RequestException:
                 pass
 
@@ -197,8 +211,8 @@ class DownloadManager:
             return html
 
         src = iframe["src"]
+        pattern = source_config.get("url_pattern", "")
         if not src.startswith("http"):
-            pattern = source_config.get("url_pattern", "")
             if pattern:
                 parsed = urlparse(pattern)
                 base = f"{parsed.scheme}://{parsed.netloc}"
@@ -206,14 +220,22 @@ class DownloadManager:
                 return html
             src = urljoin(base + "/", src.lstrip("/"))
 
+        # iframe hedefi kaynağın kendi alan adıyla sınırlanır; aksi
+        # halde kaynak içeriği yerel ağa istek attırabilir
+        allowed_hosts = allowed_hosts_from_pattern(pattern)
+        if not allowed_hosts:
+            return html
+
         verify_ssl = source_config.get("verify_ssl", True)
         try:
-            response = self._session.get(src, timeout=30, verify=verify_ssl)
+            response, _ = safe_get(
+                self._session, src, allowed_hosts, verify_ssl=verify_ssl
+            )
             if response.status_code == 200:
                 return self._decode_content(
                     response.content, source_config["id"]
                 )
-        except requests.RequestException:
+        except (BlockedRequestError, requests.RequestException):
             pass
 
         return html
