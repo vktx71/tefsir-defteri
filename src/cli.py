@@ -711,12 +711,15 @@ def cmd_export(args):
 
     cover_path = None if args.no_cover else get_cover_path(project)
 
-    success = exporter.export(
-        project, output_path,
-        content_list=content_list,
-        cover_path=cover_path,
-        include_toc=not args.no_toc
-    )
+    try:
+        success = exporter.export(
+            project, output_path,
+            content_list=content_list,
+            cover_path=cover_path,
+            include_toc=not args.no_toc
+        )
+    except RuntimeError as e:
+        fail(str(e))
 
     if success:
         print(f"Dışa aktarıldı: {output_path}")

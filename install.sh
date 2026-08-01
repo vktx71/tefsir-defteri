@@ -29,11 +29,14 @@ SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Sistem bagimliliklari (pacman)
 #  - weasyprint icin: pango cairo gdk-pixbuf2 libffi fontconfig
 #  - Qt6 / WebEngine calisma zamani icin: nss ve X kutuphaneleri
+#  - yazi tipleri: fontconfig'te hic yazi tipi yoksa WeasyPrint PDF
+#    uretirken cokuyor; Arapca metin icin de ayri yazi tipi gerekiyor
 SYS_PACKAGES=(
   python
   pango cairo gdk-pixbuf2 libffi fontconfig
   nss libxkbcommon libxcomposite libxdamage libxrandr
   libxcursor libxi libxtst alsa-lib dbus
+  noto-fonts noto-fonts-arabic
 )
 
 # Python bagimliliklari (pyproject.toml ile ayni)

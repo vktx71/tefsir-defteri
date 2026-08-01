@@ -302,3 +302,47 @@ class TestNetGuard:
 
     def test_pattern_without_host(self):
         assert allowed_hosts_from_pattern("") == ()
+
+
+class TestPdfOfflineFetcher:
+    """Bulgu 3: PDF motoru uzak veya yerel kaynak cozmemeli."""
+
+    def test_remote_url_blocked(self):
+        from src.exporters.pdf_exporter import _offline_url_fetcher
+
+        with pytest.raises(ValueError):
+            _offline_url_fetcher("http://uzak.example.com/x.png")
+
+    def test_file_url_blocked(self):
+        from src.exporters.pdf_exporter import _offline_url_fetcher
+
+        with pytest.raises(ValueError):
+            _offline_url_fetcher("file:///etc/passwd")
+
+    def test_data_uri_allowed(self):
+        from src.exporters.pdf_exporter import _offline_url_fetcher
+
+        result = _offline_url_fetcher(
+            "data:image/png;base64,iVBORw0KGgo="
+        )
+        assert result is not None
+
+
+class TestPdfFontGuard:
+    """Yazi tipi olmayan sistemde PDF cokme yerine hata vermeli."""
+
+    def test_missing_fonts_raise_runtime_error(self, temp_dir, monkeypatch):
+        from src.exporters import pdf_exporter
+
+        monkeypatch.setattr(
+            pdf_exporter, "_system_has_fonts", lambda: False
+        )
+
+        project = Project()
+        project.create(name="pdf-test", description="", project_dir=temp_dir)
+
+        exporter = pdf_exporter.PdfExporter()
+        with pytest.raises(RuntimeError, match="yazı tipi"):
+            exporter.export(
+                project, temp_dir / "cikti.pdf", content_list=[]
+            )
