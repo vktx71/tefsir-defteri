@@ -13,6 +13,39 @@ from src.utils.html_processor import (
 )
 
 
+def _system_has_fonts() -> bool:
+    """Fontconfig'in en az bir yazı tipi tanıdığını doğrula."""
+    try:
+        import ctypes
+        import ctypes.util
+
+        lib_name = ctypes.util.find_library("fontconfig")
+        if not lib_name:
+            # Kütüphane bulunamadıysa engelleme; WeasyPrint kendi
+            # hatasını versin
+            return True
+
+        fc = ctypes.CDLL(lib_name)
+        fc.FcInitLoadConfigAndFonts.restype = ctypes.c_void_p
+        config = fc.FcInitLoadConfigAndFonts()
+        if not config:
+            return True
+
+        # FcConfigGetFonts(config, FcSetSystem=0) -> FcFontSet*
+        fc.FcConfigGetFonts.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        fc.FcConfigGetFonts.restype = ctypes.c_void_p
+        font_set = fc.FcConfigGetFonts(config, 0)
+        if not font_set:
+            return False
+
+        # FcFontSet yapısının ilk alanı nfont (int)
+        return ctypes.cast(
+            font_set, ctypes.POINTER(ctypes.c_int)
+        ).contents.value > 0
+    except Exception:
+        return True
+
+
 def _offline_url_fetcher(url: str, *args, **kwargs):
     """WeasyPrint için yalnızca gömülü data: kaynaklarına izin ver.
 
@@ -46,6 +79,11 @@ class PdfExporter(BaseExporter):
 
         if not project.is_open:
             return False
+
+        # Sistemde hic yazi tipi yoksa WeasyPrint cizim asamasinda
+        # cokuyor; kullaniciya anlasilir bir hata vermek daha iyi
+        if not _system_has_fonts():
+            raise RuntimeError(tr.ERR_PDF_NO_FONTS)
 
         pdf_settings = project.get_export_settings("pdf")
         include_cover = pdf_settings.get("include_cover", True)
