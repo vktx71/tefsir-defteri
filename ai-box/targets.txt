@@ -249,3 +249,9 @@
 - [>] src/core/downloader.py - page_based ara sayfa hatasinda kismi icerik basari sayilmaz
 - [>] src/core/downloader.py, src/gui - hata durumunda da istekler arasi bekleme
 - [>] tests/test_ayah_splitter.py - yedek bolme stratejisi testleri
+
+## ASAMA 34: Paylasilabilirlik ve Guvenlik Incelemesi (2026-08-01)
+- [>] Kaynak, yapilandirma, kurulum ve gizli veri yuzeylerini incele
+- [>] Otomatik testleri ve izole bagimlilik taramasini calistir
+- [>] Kritik davranislari guvenli gecici dizinlerde yeniden uret
+- [>] ai-box/raporlar/v0.6.1-dev-01-codex.md inceleme raporunu yaz

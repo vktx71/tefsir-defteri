@@ -258,3 +258,16 @@ DownloadWorker da kaynak basina bir thread ile paralel hale getirildi.
 - Istekler arasi bekleme artik hata durumunda da (iki kat) uygulaniyor.
 - Sayfali indirmede ara sayfa hatasi kismi icerigi basari saymiyor;
   eksik icerik onbellege yazilmiyor.
+
+## 2026-08-01 - Paylasilabilirlik ve Guvenlik Incelemesi
+
+**Talep:** Projenin baskalariyla paylasilmadan once genel ve guvenlik
+odakli olarak incelenmesi, bulgularin kalici bir rapora yazilmasi.
+
+**Durum:** Inceleme ve rapor tamamlandi; bulunan sorunlar duzeltme bekliyor.
+
+**Yapilan:**
+- Kaynak kod, yapilandirma, kurulum, bagimlilik ve gizli veri yuzeyleri incelendi.
+- 204 otomatik test ile derleme ve yapilandirma kontrolleri gecti.
+- Bes guvenlik davranisi gecici dizinlerde hedefli testlerle yeniden uretildi.
+- Rapor: `ai-box/raporlar/v0.6.1-dev-01-codex.md`
