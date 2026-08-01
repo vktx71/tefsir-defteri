@@ -271,3 +271,11 @@ odakli olarak incelenmesi, bulgularin kalici bir rapora yazilmasi.
 - 204 otomatik test ile derleme ve yapilandirma kontrolleri gecti.
 - Bes guvenlik davranisi gecici dizinlerde hedefli testlerle yeniden uretildi.
 - Rapor: `ai-box/raporlar/v0.6.1-dev-01-codex.md`
+
+## 2026-08-01 - Codex Rapor Duzeltmeleri Basladi
+
+**Talep:** Codex raporundaki bulgularin dogrulanmasi ve duzeltilmesi.
+
+**Durum:** 12 bulgunun tamami kodda dogrulandi. Ilk parti duzeltildi
+(bulgu 1, 7, 11 ve 12'nin gitignore kismi), 10 yeni testle birlikte
+main'e merge edildi. Kalan bulgular ASAMA 35'te listelendi.
