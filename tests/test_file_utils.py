@@ -244,3 +244,68 @@ class TestFileUtilsEdgeCases:
         loaded = load_json(json_path)
         
         assert loaded == data
+
+
+class TestSafeProjectDelete:
+    """Güvenli proje silme testleri (codex rapor bulgu 1)."""
+
+    def _make_project(self, base, name, marker=True):
+        from src.utils.file_utils import PROJECT_DIR_MARKER
+        project_dir = base / name
+        project_dir.mkdir(parents=True)
+        tdp = project_dir / f"{name}.tdp"
+        tdp.write_text("{}", encoding="utf-8")
+        (project_dir / "exports").mkdir()
+        if marker:
+            (project_dir / PROJECT_DIR_MARKER).touch()
+        return tdp
+
+    def test_marker_dir_is_owned(self, temp_dir, monkeypatch):
+        from src.utils.file_utils import is_owned_project_dir
+        monkeypatch.setenv("HOME", str(temp_dir / "home"))
+        tdp = self._make_project(temp_dir, "proje1")
+        assert is_owned_project_dir(tdp) is True
+
+    def test_legacy_dir_without_marker_is_owned(self, temp_dir, monkeypatch):
+        from src.utils.file_utils import is_owned_project_dir
+        monkeypatch.setenv("HOME", str(temp_dir / "home"))
+        tdp = self._make_project(temp_dir, "eski", marker=False)
+        assert is_owned_project_dir(tdp) is True
+
+    def test_shared_dir_is_not_owned(self, temp_dir, monkeypatch):
+        from src.utils.file_utils import is_owned_project_dir
+        monkeypatch.setenv("HOME", str(temp_dir / "home"))
+        tdp = self._make_project(temp_dir, "ortak", marker=False)
+        (tdp.parent / "important.txt").write_text("veri", encoding="utf-8")
+        assert is_owned_project_dir(tdp) is False
+
+    def test_home_dir_is_not_owned(self, temp_dir, monkeypatch):
+        from src.utils.file_utils import is_owned_project_dir, \
+            PROJECT_DIR_MARKER
+        home = temp_dir / "home"
+        home.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        tdp = home / "proje.tdp"
+        tdp.write_text("{}", encoding="utf-8")
+        (home / PROJECT_DIR_MARKER).touch()
+        assert is_owned_project_dir(tdp) is False
+
+    def test_delete_owned_removes_dir(self, temp_dir, monkeypatch):
+        from src.utils.file_utils import delete_project
+        monkeypatch.setenv("HOME", str(temp_dir / "home"))
+        tdp = self._make_project(temp_dir, "silinecek")
+        deleted, dir_deleted = delete_project(tdp)
+        assert dir_deleted is True
+        assert not tdp.parent.exists()
+
+    def test_delete_shared_keeps_siblings(self, temp_dir, monkeypatch):
+        from src.utils.file_utils import delete_project
+        monkeypatch.setenv("HOME", str(temp_dir / "home"))
+        tdp = self._make_project(temp_dir, "ortak2", marker=False)
+        sibling = tdp.parent / "important.txt"
+        sibling.write_text("veri", encoding="utf-8")
+        deleted, dir_deleted = delete_project(tdp)
+        assert dir_deleted is False
+        assert not tdp.exists()
+        assert sibling.exists()
+        assert tdp.parent.exists()

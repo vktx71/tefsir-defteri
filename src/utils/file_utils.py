@@ -2,9 +2,56 @@
 
 import json
 import platform
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Optional
+
+# Uygulamanın oluşturduğu proje dizinlerini işaretleyen dosya adı
+PROJECT_DIR_MARKER = ".tefsir-dizini-projesi"
+
+
+def is_owned_project_dir(tdp_path: Path) -> bool:
+    """TDP'nin bulunduğu dizinin uygulamaya ait olduğunu doğrula.
+
+    Proje silme işlemi dizinin tamamını kaldırdığı için ev dizini
+    gibi ortak klasörlerin yanlışlıkla silinmesini önler.
+    """
+    tdp_path = Path(tdp_path).resolve()
+    project_dir = tdp_path.parent
+
+    if project_dir == Path.home().resolve():
+        return False
+    if project_dir == Path(project_dir.anchor):
+        return False
+
+    if (project_dir / PROJECT_DIR_MARKER).exists():
+        return True
+
+    # İşaretçisi olmayan eski projeler: dizin adı TDP adıyla eşleşmeli
+    # ve dizinde yalnızca uygulamanın oluşturduğu girdiler bulunmalı
+    if project_dir.name != tdp_path.stem:
+        return False
+    allowed = {tdp_path.name, "exports", PROJECT_DIR_MARKER}
+    return all(entry.name in allowed for entry in project_dir.iterdir())
+
+
+def delete_project(tdp_path: Path) -> tuple:
+    """Projeyi güvenle sil.
+
+    Dizin uygulamaya ait doğrulanırsa dizinin tamamı, aksi halde
+    yalnızca TDP dosyası silinir.
+
+    Returns: (silinen yol, dizin_silindi)
+    """
+    tdp_path = Path(tdp_path).resolve()
+    remove_recent_project(str(tdp_path))
+    if is_owned_project_dir(tdp_path):
+        project_dir = tdp_path.parent
+        shutil.rmtree(project_dir)
+        return project_dir, True
+    tdp_path.unlink()
+    return tdp_path, False
 
 
 def load_json(file_path: Path) -> dict:

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.i18n import tr
+from src.utils.file_utils import PROJECT_DIR_MARKER
 
 
 DEFAULT_TDP = {
@@ -75,6 +76,7 @@ class Project:
         """Yeni proje oluştur ve TDP dosyasını kaydet."""
         project_dir = Path(project_dir) / name
         project_dir.mkdir(parents=True, exist_ok=True)
+        (project_dir / PROJECT_DIR_MARKER).touch()
 
         exports_dir = project_dir / "exports"
         exports_dir.mkdir(exist_ok=True)
