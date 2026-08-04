@@ -12,6 +12,9 @@ from src.i18n import tr
 class BackgroundDownloadDetailDialog(QDialog):
     """Arka plan indirme durumunu gösteren modeless dialog."""
 
+    LIVE_POLL_MSECS = 100
+    FINAL_POLL_MSECS = 1000
+
     # Isin bittigini gosterebilecek durumlar; nihai sayilmalari icin
     # yoneticinin sonuc sayaclarini yazmis olmasi da gerekir
     _NIHAI_DURUMLAR = ("completed", "completed_with_errors", "cancelled")
@@ -31,7 +34,7 @@ class BackgroundDownloadDetailDialog(QDialog):
         # Polling timer
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._update_progress)
-        self._timer.start(100)  # 100ms
+        self._timer.start(self.LIVE_POLL_MSECS)
 
         # İlk güncelleme
         self._update_progress()
@@ -113,6 +116,12 @@ class BackgroundDownloadDetailDialog(QDialog):
         if durum == "idle":
             return
 
+        # Nihai durumda yavaslatilan yoklamayi yeni is icin hizlandir.
+        if self._timer.interval() != self.LIVE_POLL_MSECS:
+            self._timer.setInterval(self.LIVE_POLL_MSECS)
+        if not self._timer.isActive():
+            self._timer.start()
+
         progress = self._bg_manager.get_progress()
         cached = progress.get("cached", 0)
         downloaded = progress.get("downloaded", 0)
@@ -142,8 +151,13 @@ class BackgroundDownloadDetailDialog(QDialog):
 
     def _show_final_state(self, durum: str):
         """Eksik biten isin nihai sayaclarini goster, pencereyi acik tut."""
-        # Sayaclar donduguna gore yoklamaya devam etmenin anlami yok
-        self._timer.stop()
+        # Yeni bir indirme ayni pencere acikken baslayabilir. Durumu
+        # tamamen dondurmak yerine seyrek yokla; yeni is gorulunce canli
+        # araliga geri donulur.
+        if self._timer.interval() != self.FINAL_POLL_MSECS:
+            self._timer.setInterval(self.FINAL_POLL_MSECS)
+        if not self._timer.isActive():
+            self._timer.start()
 
         self.status_label.setText(
             tr.BG_DOWNLOAD_CANCELLED if durum == "cancelled"
@@ -178,4 +192,6 @@ class BackgroundDownloadDetailDialog(QDialog):
         self._timer.stop()
 
         # İndirmeyi iptal etme, sadece dialog'u kapat
-        event.accept()
+        # QDialog'un varsayilan closeEvent'i reject/finished sinyallerini
+        # uretir; ana pencere bu sinyalle asili referansi temizler.
+        super().closeEvent(event)

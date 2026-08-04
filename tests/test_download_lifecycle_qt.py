@@ -305,8 +305,9 @@ class TestAyrintiPenceresi:
             assert pencere.isVisible() is True
             assert "3" in pencere.info_label.text()
             assert pencere.status_label.text() != ""
-            # Sayaclar dondugu icin yoklama da durur
-            assert pencere._timer.isActive() is False
+            # Yeni isi fark edebilmek icin yoklama seyrek olarak surer
+            assert pencere._timer.isActive() is True
+            assert pencere._timer.interval() == 1000
         finally:
             self._kapat(pencere)
 
@@ -322,11 +323,12 @@ class TestAyrintiPenceresi:
             pencere._update_progress()
 
             assert pencere.isVisible() is True
-            # Nihai sayaclar gosterilmeli, yoklama da durmali
+            # Nihai sayaclar gosterilmeli, yoklama seyrek olarak surmeli
             assert tr.DOWNLOAD_DOWNLOADED.format(1) in \
                 pencere.info_label.text()
             assert tr.DOWNLOAD_FAILED.format(2) in pencere.info_label.text()
-            assert pencere._timer.isActive() is False
+            assert pencere._timer.isActive() is True
+            assert pencere._timer.interval() == 1000
         finally:
             self._kapat(pencere)
 
@@ -381,7 +383,7 @@ class TestAyrintiPenceresi:
         """Gercek QThread: iptal sonrasi pencere worker'i bekler.
 
         Worker calisirken yoklama surmeli; ancak worker bitip sonucunu
-        bildirdikten sonra nihai sayaclar gosterilip yoklama durmali.
+        bildirdikten sonra nihai sayaclar gosterilip yoklama yavaslamali.
         """
         from src.gui.background_download_detail_dialog import (
             BackgroundDownloadDetailDialog
@@ -427,7 +429,8 @@ class TestAyrintiPenceresi:
 
             pencere._update_progress()
             assert pencere.isVisible() is True
-            assert pencere._timer.isActive() is False
+            assert pencere._timer.isActive() is True
+            assert pencere._timer.interval() == 1000
             assert tr.DOWNLOAD_FAILED.format(1) in pencere.info_label.text()
         finally:
             engel.set()
@@ -478,6 +481,67 @@ class TestAyrintiPenceresi:
             pencere._update_progress()
 
             assert pencere.isVisible() is False
+        finally:
+            self._kapat(pencere)
+
+    def test_kapatilan_pencere_yeniden_acilir(self, qt_app):
+        """Kapat dugmesi referansi temizler; sonraki istekte yeni dialog acilir."""
+        if MAIN_WINDOW is None:
+            pytest.skip(
+                "src.gui.main_window kullanilamiyor: "
+                f"{WEBENGINE_HATASI or MAIN_WINDOW_HATASI}"
+            )
+
+        from PyQt6.QtWidgets import QMainWindow
+
+        yonetici = _sahte_yonetici_sinifi()("downloading")
+        ana_pencere = QMainWindow()
+        ana_pencere._bg_download_manager = yonetici
+        ana_pencere._download_detail_dialog = None
+
+        try:
+            MAIN_WINDOW.MainWindow._show_download_detail_dialog(ana_pencere)
+            ilk = ana_pencere._download_detail_dialog
+            qt_app.processEvents()
+            assert ilk.isVisible() is True
+
+            ilk.close_btn.click()
+            qt_app.processEvents()
+            assert ana_pencere._download_detail_dialog is None
+
+            MAIN_WINDOW.MainWindow._show_download_detail_dialog(ana_pencere)
+            ikinci = ana_pencere._download_detail_dialog
+            qt_app.processEvents()
+            assert ikinci is not ilk
+            assert ikinci.isVisible() is True
+        finally:
+            if ana_pencere._download_detail_dialog is not None:
+                self._kapat(ana_pencere._download_detail_dialog)
+            ana_pencere.close()
+
+    def test_nihai_durumdan_sonra_yeni_is_canli_gosterilir(self, qt_app):
+        """Nihai gorunumdeki dialog yeni is baslayinca tekrar canlanir."""
+        from src.i18n import tr
+
+        pencere = self._pencere(
+            "cancelled",
+            {"cached": 0, "downloaded": 0, "errors": 1, "cancelled": True},
+        )
+        yonetici = pencere._test_yonetici
+        try:
+            pencere.show()
+            pencere._update_progress()
+            assert tr.DOWNLOAD_FAILED.format(1) in pencere.info_label.text()
+            assert pencere._timer.isActive() is True
+
+            yonetici._durum = "downloading"
+            yonetici._nihai = False
+            pencere._timer.timeout.emit()
+
+            assert pencere.status_label.text() == tr.DOWNLOAD_DL_PHASE
+            assert tr.DOWNLOAD_FAILED.format(1) not in \
+                pencere.info_label.text()
+            assert pencere._timer.interval() == 100
         finally:
             self._kapat(pencere)
 
