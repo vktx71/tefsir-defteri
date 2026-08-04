@@ -11,6 +11,8 @@ Kapsam: rapor 05'teki 3, 4 ve 15 numarali bulgular.
 - Kapanis beklemesi basarisizken pencere yok edilmemeli; zamanlayici
   worker bitince kapanisi kendisi tamamlamali (bulgu 5'in kalici
   test karsiligi, bulgu 15).
+- Kapatilan ayrinti pencereleri sinyal tuketmemeli ve yok edilmeli;
+  yeni is eski ilerleme cubugu ile gunlugunu tasimamali (bulgu 22/23).
 """
 
 import importlib
@@ -519,6 +521,36 @@ class TestAyrintiPenceresi:
                 self._kapat(ana_pencere._download_detail_dialog)
             ana_pencere.close()
 
+    @pytest.mark.parametrize("bitirme_yolu", ["close", "accept"])
+    def test_kapatilan_pencere_sinyal_tuketmez_ve_yok_edilir(
+        self, qt_app, bitirme_yolu
+    ):
+        """Biten dialog gizli log biriktirmemeli ve Qt nesnesi kalmamali."""
+        from PyQt6 import sip
+        from PyQt6.QtCore import QCoreApplication, QEvent
+        from PyQt6.QtWidgets import QMainWindow
+        from src.gui.background_download_detail_dialog import (
+            BackgroundDownloadDetailDialog
+        )
+
+        yonetici = _sahte_yonetici_sinifi()("downloading")
+        ana_pencere = QMainWindow()
+        pencere = BackgroundDownloadDetailDialog(yonetici, ana_pencere)
+
+        pencere.show()
+        getattr(pencere, bitirme_yolu)()
+
+        # deleteLater islenmeden once bile sinyal baglantisi kesilmis olmali.
+        yonetici.item_downloaded.emit("kapatildiktan sonra")
+        assert pencere.log_list.count() == 0
+
+        QCoreApplication.sendPostedEvents(
+            None, QEvent.Type.DeferredDelete
+        )
+        qt_app.processEvents()
+        assert sip.isdeleted(pencere) is True
+        ana_pencere.close()
+
     def test_nihai_durumdan_sonra_yeni_is_canli_gosterilir(self, qt_app):
         """Nihai gorunumdeki dialog yeni is baslayinca tekrar canlanir."""
         from src.i18n import tr
@@ -542,6 +574,32 @@ class TestAyrintiPenceresi:
             assert tr.DOWNLOAD_FAILED.format(1) not in \
                 pencere.info_label.text()
             assert pencere._timer.interval() == 100
+        finally:
+            self._kapat(pencere)
+
+    def test_yeni_is_onceki_cubugu_ve_gunlugu_temizler(self, qt_app):
+        """Nihai gorunumden canli duruma geciste eski is gorunmemeli."""
+        pencere = self._pencere(
+            "cancelled",
+            {"cached": 98, "downloaded": 0, "errors": 2,
+             "cancelled": True},
+        )
+        yonetici = pencere._test_yonetici
+        try:
+            pencere.show()
+            pencere._update_progress()
+            yonetici.item_downloaded.emit("onceki is")
+
+            assert pencere.progress_bar.value() == 98
+            assert pencere.log_list.count() == 1
+
+            yonetici._durum = "scanning"
+            yonetici._nihai = False
+            pencere._update_progress()
+
+            assert pencere.progress_bar.value() == 0
+            assert pencere.progress_bar.maximum() == 0
+            assert pencere.log_list.count() == 0
         finally:
             self._kapat(pencere)
 

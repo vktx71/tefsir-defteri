@@ -28,6 +28,7 @@ class BackgroundDownloadDetailDialog(QDialog):
         self.setWindowModality(Qt.WindowModality.NonModal)
 
         self._bg_manager = bg_download_manager
+        self._showing_final_state = False
 
         self._setup_ui()
 
@@ -35,6 +36,7 @@ class BackgroundDownloadDetailDialog(QDialog):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._update_progress)
         self._timer.start(self.LIVE_POLL_MSECS)
+        self.finished.connect(self._cleanup)
 
         # İlk güncelleme
         self._update_progress()
@@ -116,6 +118,15 @@ class BackgroundDownloadDetailDialog(QDialog):
         if durum == "idle":
             return
 
+        # Nihai gorunumden sonra baslayan is onceki isin cubugunu ve
+        # gunlugunu tasimamali. Sifir maksimum tarama boyunca belirsiz
+        # ilerleme gorunumu verir; toplam bilindiginde asagida guncellenir.
+        if self._showing_final_state:
+            self._showing_final_state = False
+            self.progress_bar.setMaximum(0)
+            self.progress_bar.setValue(0)
+            self.log_list.clear()
+
         # Nihai durumda yavaslatilan yoklamayi yeni is icin hizlandir.
         if self._timer.interval() != self.LIVE_POLL_MSECS:
             self._timer.setInterval(self.LIVE_POLL_MSECS)
@@ -151,6 +162,8 @@ class BackgroundDownloadDetailDialog(QDialog):
 
     def _show_final_state(self, durum: str):
         """Eksik biten isin nihai sayaclarini goster, pencereyi acik tut."""
+        self._showing_final_state = True
+
         # Yeni bir indirme ayni pencere acikken baslayabilir. Durumu
         # tamamen dondurmak yerine seyrek yokla; yeni is gorulunce canli
         # araliga geri donulur.
@@ -187,11 +200,21 @@ class BackgroundDownloadDetailDialog(QDialog):
         self.log_list.addItem(f"✓ {log_msg}")
         self.log_list.scrollToBottom()
 
-    def closeEvent(self, event):
-        """Dialog kapatılırken timer'ı durdur."""
+    def _cleanup(self, _result=None):
+        """Biten dialogun kaynaklarini butun kapanis yollarinda birak."""
         self._timer.stop()
+        try:
+            self._bg_manager.item_downloaded.disconnect(
+                self._on_item_downloaded
+            )
+        except (TypeError, RuntimeError):
+            # Yonetici yok edilmis veya baglanti daha once kesilmis olabilir.
+            pass
+        self.deleteLater()
 
+    def closeEvent(self, event):
+        """Varsayilan QDialog kapanis ve finished akisini koru."""
         # İndirmeyi iptal etme, sadece dialog'u kapat
         # QDialog'un varsayilan closeEvent'i reject/finished sinyallerini
-        # uretir; ana pencere bu sinyalle asili referansi temizler.
+        # uretir; _cleanup kaynaklari, ana pencere de asili referansi temizler.
         super().closeEvent(event)
