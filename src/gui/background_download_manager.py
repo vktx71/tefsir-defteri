@@ -279,9 +279,15 @@ class BackgroundDownloadManager(QObject):
         super().__init__(parent)
         self._download_manager = download_manager
         self._worker: Optional[BackgroundDownloadWorker] = None
-        self._status = "idle"  # idle, scanning, downloading, completed, error, cancelled
+        # idle, scanning, downloading, cancelling, completed,
+        # completed_with_errors, error, cancelled
+        # "cancelling": iptal istendi ama worker henuz bitmedi; sayaclar
+        # nihai degildir. Nihai "cancelled" yalnizca _on_finished'da verilir.
+        self._status = "idle"
         self._queued_export = None  # Export kuyruğu
         self._last_stats = {}
+        # Nihai sayaclar yazildi mi (worker bitti mi)
+        self._stats_final = False
 
     def start_download(self, items: list) -> bool:
         """Indirme baslat; is gercekten baslatildiysa True dondur.
@@ -298,7 +304,9 @@ class BackgroundDownloadManager(QObject):
         if eski is not None:
             if eski.isRunning():
                 eski.cancel()
-                self._status = "cancelled"
+                # Worker bitene kadar durum ara duruma alinir; "cancelled"
+                # nihai sayaclarla birlikte _on_finished'da verilir
+                self._status = "cancelling"
                 if not eski.wait(self.STOP_WAIT_MSECS):
                     return False
             # Bitmis worker'dan sirada kalmis sinyaller yeni isi
@@ -309,6 +317,11 @@ class BackgroundDownloadManager(QObject):
         if not items:
             self._status = "idle"
             return False
+
+        # Yeni is basliyor: onceki isin sayaclari nihai sonuc gibi
+        # gorunmesin
+        self._last_stats = {}
+        self._stats_final = False
 
         self._worker = BackgroundDownloadWorker(
             self._download_manager, items
@@ -382,6 +395,7 @@ class BackgroundDownloadManager(QObject):
             return
 
         self._last_stats = dict(stats or {})
+        self._stats_final = True
         cancelled = bool(self._last_stats.get("cancelled"))
         try:
             errors = int(self._last_stats.get("errors") or 0)
@@ -428,6 +442,15 @@ class BackgroundDownloadManager(QObject):
         """Son biten işin sonuç sayaçlarını döndür."""
         return dict(self._last_stats)
 
+    def has_final_stats(self) -> bool:
+        """Sayaclar nihai mi (worker bitip sonucunu bildirdi mi)?
+
+        Iptal istegi worker'i aninda durdurmaz. Durum bilgisi tek basina
+        isin bittigini kanitlamaz; arayuz nihai sonucu ancak bu bayrak
+        True iken gostermelidir.
+        """
+        return self._stats_final
+
     def set_download_manager(self, download_manager) -> bool:
         """Indirme yoneticisini degistir (onbellek dizini degisimi).
 
@@ -445,6 +468,9 @@ class BackgroundDownloadManager(QObject):
         self._download_manager = download_manager
         self._worker = None
         self._status = "idle"
+        # Eski yoneticiye ait sonuc yeni baglamda nihai sayilmaz
+        self._last_stats = {}
+        self._stats_final = False
         return True
 
     def is_worker_running(self) -> bool:
@@ -478,10 +504,18 @@ class BackgroundDownloadManager(QObject):
             }
 
     def cancel(self):
-        """İndirmeyi iptal et."""
+        """İndirmeyi iptal et.
+
+        Iptal bayragi worker'i aninda bitirmez; devam eden istek
+        tamamlanana kadar sayaclar degismeye devam eder. Bu yuzden
+        durum ara "cancelling" degerine alinir; nihai "cancelled"
+        sayaclarla birlikte `_on_finished` icinde verilir.
+        """
         if self._worker:
             self._worker.cancel()
-            self._status = "cancelled"
+            self._status = (
+                "cancelling" if self._worker.isRunning() else "cancelled"
+            )
 
     def cancel_and_wait(self, msecs: int = 15000) -> bool:
         """İndirmeyi iptal et ve worker gerçekten bitene kadar bekle.
@@ -497,9 +531,11 @@ class BackgroundDownloadManager(QObject):
             return True
 
         worker.cancel()
-        self._status = "cancelled"
         if not worker.isRunning():
+            self._status = "cancelled"
             return True
+
+        self._status = "cancelling"
         return bool(worker.wait(msecs))
 
     def pause(self):

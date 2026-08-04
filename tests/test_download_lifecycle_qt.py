@@ -13,6 +13,7 @@ Kapsam: rapor 05'teki 3, 4 ve 15 numarali bulgular.
   test karsiligi, bulgu 15).
 """
 
+import importlib
 import os
 import threading
 
@@ -26,6 +27,28 @@ pytest.importorskip(
     exc_type=ImportError,
 )
 
+# Qt WebEngine, herhangi bir QCoreApplication olusturulmadan ONCE ice
+# aktarilmak zorundadir. Bu dosyanin ayrinti penceresi testleri modul
+# kapsaminda bir QApplication olusturur; main_window o noktadan sonra
+# yuklenmeye calisilirsa WebEngine calisir durumdayken bile ImportError
+# alinir. Genis kapsamli bir importorskip bunu "ortam eksik" sanip bes
+# kapanis testini sessizce atlar. Bu yuzden modul, hicbir Qt uygulamasi
+# yokken (toplama asamasinda) burada yuklenir.
+try:
+    importlib.import_module("PyQt6.QtWebEngineWidgets")
+except ImportError as _hata:  # WebEngine gercekten yok
+    WEBENGINE_HATASI = _hata
+    MAIN_WINDOW = None
+    MAIN_WINDOW_HATASI = None
+else:
+    WEBENGINE_HATASI = None
+    MAIN_WINDOW_HATASI = None
+    try:
+        MAIN_WINDOW = importlib.import_module("src.gui.main_window")
+    except ImportError as _hata:  # beklenmeyen: test dusmeli, atlanmamali
+        MAIN_WINDOW = None
+        MAIN_WINDOW_HATASI = _hata
+
 
 @pytest.fixture(scope="module")
 def qt_app():
@@ -34,6 +57,21 @@ def qt_app():
     # argv bos birakilirsa bazi Qt eklentileri baslatilirken duser;
     # program adi zorunlu
     return QApplication.instance() or QApplication(["tefsir-dizini-test"])
+
+
+def test_kapanis_testleri_sessizce_atlanmaz():
+    """Test kapisi: WebEngine varken kapanis testleri atlanmamali.
+
+    Bu dosya tek basina calistirildiginda da main_window yuklenebilmeli;
+    aksi halde bes kapanis testi ortam eksigi sanilarak kapsam disi
+    kalir (bulgu 15).
+    """
+    if WEBENGINE_HATASI is not None:
+        pytest.skip("PyQt6 WebEngine calisma zamani bu ortamda yok")
+    assert MAIN_WINDOW is not None, (
+        "WebEngine var ama src.gui.main_window yuklenemedi: "
+        f"{MAIN_WINDOW_HATASI}"
+    )
 
 
 def _ogeler(adet=1):
@@ -126,8 +164,10 @@ class TestWorkerGecisi:
 
             # Worker takildi: iptal beklemesi zaman asimina ugrar
             assert yonetici.cancel_and_wait(100) is False
-            # Eski hatanin giris yolu: durum "cancelled", is_active False
-            assert yonetici.get_status() == "cancelled"
+            # Is bitmedigi icin durum ara durumda kalir; nihai
+            # "cancelled" ancak worker sonucunu bildirince verilir
+            assert yonetici.get_status() == "cancelling"
+            assert yonetici.has_final_stats() is False
             assert yonetici.is_active() is False
             # ...ama thread gercekte halen calisiyor
             assert yonetici.is_worker_running() is True
@@ -209,10 +249,11 @@ def _sahte_yonetici_sinifi():
     class _SahteYonetici(QObject):
         item_downloaded = pyqtSignal(str)
 
-        def __init__(self, durum, stats=None):
+        def __init__(self, durum, stats=None, nihai=True):
             super().__init__()
             self._durum = durum
             self._stats = stats or {}
+            self._nihai = nihai
 
         def is_active(self):
             return self._durum in ("scanning", "downloading")
@@ -226,17 +267,20 @@ def _sahte_yonetici_sinifi():
         def get_last_stats(self):
             return dict(self._stats)
 
+        def has_final_stats(self):
+            return self._nihai
+
     return _SahteYonetici
 
 
 class TestAyrintiPenceresi:
 
-    def _pencere(self, durum, stats=None):
+    def _pencere(self, durum, stats=None, nihai=True):
         from src.gui.background_download_detail_dialog import (
             BackgroundDownloadDetailDialog
         )
 
-        sahte = _sahte_yonetici_sinifi()(durum, stats)
+        sahte = _sahte_yonetici_sinifi()(durum, stats, nihai)
         pencere = BackgroundDownloadDetailDialog(sahte)
         # Referans tutulmazsa sahte yonetici toplanabilir
         pencere._test_yonetici = sahte
@@ -267,16 +311,160 @@ class TestAyrintiPenceresi:
             self._kapat(pencere)
 
     def test_iptalde_acik_kalir(self, qt_app):
+        from src.i18n import tr
+
         pencere = self._pencere(
             "cancelled",
-            {"cached": 0, "downloaded": 1, "errors": 0, "cancelled": True},
+            {"cached": 0, "downloaded": 1, "errors": 2, "cancelled": True},
         )
         try:
             pencere.show()
             pencere._update_progress()
+
             assert pencere.isVisible() is True
+            # Nihai sayaclar gosterilmeli, yoklama da durmali
+            assert tr.DOWNLOAD_DOWNLOADED.format(1) in \
+                pencere.info_label.text()
+            assert tr.DOWNLOAD_FAILED.format(2) in pencere.info_label.text()
+            assert pencere._timer.isActive() is False
         finally:
             self._kapat(pencere)
+
+    def test_iptal_beklerken_dondurulmaz(self, qt_app):
+        """Sayaclar nihai degilken pencere nihai duruma gecmemeli.
+
+        `cancelled` durumu worker'in bittigini kanitlamaz; sonuc
+        yazilmadan pencere dondurulursa kullanici bos ya da onceki ise
+        ait sayaclari nihai sonuc sanir (bulgu 4).
+        """
+        pencere = self._pencere("cancelled", {}, nihai=False)
+        try:
+            pencere.show()
+            pencere._update_progress()
+
+            assert pencere.isVisible() is True
+            assert pencere._timer.isActive() is True
+        finally:
+            self._kapat(pencere)
+
+    def test_iptal_beklerken_kapanmaz(self, qt_app):
+        """Nihai sonuc yokken `completed` durumu pencereyi kapatmamali."""
+        pencere = self._pencere("completed", {}, nihai=False)
+        try:
+            pencere.show()
+            pencere._update_progress()
+
+            assert pencere.isVisible() is True
+            assert pencere._timer.isActive() is True
+        finally:
+            self._kapat(pencere)
+
+    def test_iptal_asamasinda_canli_sayaclar_gosterilir(self, qt_app):
+        """`cancelling` durumunda yoklama surer ve durum bildirilir."""
+        from src.i18n import tr
+
+        pencere = self._pencere("cancelling", {})
+        try:
+            pencere.show()
+            pencere._update_progress()
+
+            assert pencere.isVisible() is True
+            assert pencere._timer.isActive() is True
+            assert pencere.status_label.text() == tr.DOWNLOAD_CANCELLING
+            # Nihai hata sayaci gosterilmemeli
+            assert tr.DOWNLOAD_FAILED.format(0) not in \
+                pencere.info_label.text()
+        finally:
+            self._kapat(pencere)
+
+    def test_gercek_iptalde_nihai_sayaclar_beklenir(self, qt_app):
+        """Gercek QThread: iptal sonrasi pencere worker'i bekler.
+
+        Worker calisirken yoklama surmeli; ancak worker bitip sonucunu
+        bildirdikten sonra nihai sayaclar gosterilip yoklama durmali.
+        """
+        from src.gui.background_download_detail_dialog import (
+            BackgroundDownloadDetailDialog
+        )
+        from src.gui.background_download_manager import (
+            BackgroundDownloadManager
+        )
+        from src.i18n import tr
+
+        engel = threading.Event()
+        indirici = _BloklayanIndirici(engel)
+        yonetici = BackgroundDownloadManager(indirici)
+        pencere = None
+
+        try:
+            assert yonetici.start_download(_ogeler()) is True
+            assert indirici.basladi.wait(10) is True
+
+            pencere = BackgroundDownloadDetailDialog(yonetici)
+            pencere.show()
+
+            yonetici.cancel()
+
+            # Iptal bayragi kondu ama worker bloke istegin ortasinda
+            assert yonetici.is_worker_running() is True
+            assert yonetici.get_status() == "cancelling"
+            assert yonetici.has_final_stats() is False
+
+            pencere._update_progress()
+            assert pencere._timer.isActive() is True
+            assert tr.DOWNLOAD_FAILED.format(0) not in \
+                pencere.info_label.text()
+
+            # Worker serbest kalir ve sonucunu bildirir
+            engel.set()
+            worker = yonetici._worker
+            assert worker.wait(10000) is True
+            qt_app.processEvents()
+
+            assert yonetici.has_final_stats() is True
+            assert yonetici.get_status() == "cancelled"
+            assert yonetici.get_last_stats().get("errors") == 1
+
+            pencere._update_progress()
+            assert pencere.isVisible() is True
+            assert pencere._timer.isActive() is False
+            assert tr.DOWNLOAD_FAILED.format(1) in pencere.info_label.text()
+        finally:
+            engel.set()
+            worker = yonetici._worker
+            if worker is not None:
+                worker.cancel()
+                worker.wait(10000)
+            if pencere is not None:
+                self._kapat(pencere)
+
+    def test_yeni_is_onceki_sayaclari_tasimaz(self, qt_app):
+        """Yeni is baslarken onceki isin nihai sayaclari silinmeli."""
+        from src.gui.background_download_manager import (
+            BackgroundDownloadManager
+        )
+
+        engel = threading.Event()
+        indirici = _BloklayanIndirici(engel)
+        yonetici = BackgroundDownloadManager(indirici)
+
+        try:
+            # Onceki isin sonucu
+            yonetici._last_stats = {
+                "cached": 9, "downloaded": 9, "errors": 9, "cancelled": True
+            }
+            yonetici._stats_final = True
+
+            assert yonetici.start_download(_ogeler()) is True
+
+            assert yonetici.get_last_stats() == {}
+            assert yonetici.has_final_stats() is False
+        finally:
+            engel.set()
+            worker = yonetici._worker
+            if worker is not None:
+                worker.cancel()
+                worker.wait(10000)
 
     def test_eksiksiz_bitiste_kapanir(self, qt_app):
         pencere = self._pencere(
@@ -349,13 +537,25 @@ class _SahteBgYonetici:
 class TestErtelenmisKapanis:
 
     def _pencere_modulu(self, monkeypatch):
-        mw = pytest.importorskip(
-            "src.gui.main_window",
-            reason="PyQt6 WebEngine calisma zamani bu ortamda yok",
-            exc_type=ImportError,
+        """main_window modulunu ver; yalniz gercek ortam eksiginde atla.
+
+        WebEngine paketi hic yoksa test atlanir. Paket varken modul
+        yuklenemiyorsa bu gercek bir hatadir; atlanmaz, test duser.
+        """
+        if WEBENGINE_HATASI is not None:
+            pytest.skip(
+                "PyQt6 WebEngine calisma zamani bu ortamda yok: "
+                f"{WEBENGINE_HATASI}"
+            )
+        if MAIN_WINDOW is None:
+            pytest.fail(
+                "src.gui.main_window ice aktarilamadi: "
+                f"{MAIN_WINDOW_HATASI}"
+            )
+        monkeypatch.setattr(
+            MAIN_WINDOW.msgbox, "warning", lambda *a, **k: None
         )
-        monkeypatch.setattr(mw.msgbox, "warning", lambda *a, **k: None)
-        return mw
+        return MAIN_WINDOW
 
     def test_bekleme_basarisizsa_kapanis_ertelenir(self, qt_app,
                                                   monkeypatch):

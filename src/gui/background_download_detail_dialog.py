@@ -12,6 +12,10 @@ from src.i18n import tr
 class BackgroundDownloadDetailDialog(QDialog):
     """Arka plan indirme durumunu gösteren modeless dialog."""
 
+    # Isin bittigini gosterebilecek durumlar; nihai sayilmalari icin
+    # yoneticinin sonuc sayaclarini yazmis olmasi da gerekir
+    _NIHAI_DURUMLAR = ("completed", "completed_with_errors", "cancelled")
+
     def __init__(self, bg_download_manager, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr.DOWNLOAD_TITLE)
@@ -68,16 +72,45 @@ class BackgroundDownloadDetailDialog(QDialog):
 
     def _update_progress(self):
         """İlerlemeyi güncelle."""
-        if not self._bg_manager.is_active():
-            durum = self._bg_manager.get_status()
+        durum = self._bg_manager.get_status()
+
+        if self._nihai_sonuc_hazir(durum):
             if durum == "completed":
                 # Eksiksiz biten isten sonra pencereyi kapatmak guvenli
                 self.close()
-            elif durum in ("completed_with_errors", "cancelled"):
+            else:
                 # Is eksik bitti: kullanici hata sayisini ve indirme
                 # gunlugunu inceleyebilsin diye pencere acik kalir,
                 # kapatmayi kullanici secer
                 self._show_final_state(durum)
+            return
+
+        # Is henuz bitmedi (iptal bekleniyor da olabilir): sayaclar
+        # canli kalir, yoklama surer
+        self._show_live_state(durum)
+
+    def _nihai_sonuc_hazir(self, durum: str) -> bool:
+        """Isin bittigi ve sayaclarin nihai oldugu kesin mi?
+
+        Iptal istegi worker'i aninda durdurmaz. Yalnizca duruma bakip
+        pencereyi dondurmak, devam eden isin sayaclarini ya da onceki
+        ise ait degerleri nihai sonuc gibi gosterir. Bu yuzden hem isin
+        aktif olmamasi hem de yoneticinin nihai sayaclari yazmis olmasi
+        aranir.
+        """
+        if durum not in self._NIHAI_DURUMLAR:
+            return False
+        if self._bg_manager.is_active():
+            return False
+        kontrol = getattr(self._bg_manager, "has_final_stats", None)
+        if kontrol is None:
+            # Bu bilgiyi vermeyen yonetici: eski davranis korunur
+            return True
+        return bool(kontrol())
+
+    def _show_live_state(self, durum: str):
+        """Suren isin (ya da iptal beklemesinin) sayaclarini goster."""
+        if durum == "idle":
             return
 
         progress = self._bg_manager.get_progress()
@@ -93,11 +126,12 @@ class BackgroundDownloadDetailDialog(QDialog):
             self.progress_bar.setValue(completed)
 
         # Durum
-        status = self._bg_manager.get_status()
-        if status == "scanning":
+        if durum == "scanning":
             self.status_label.setText(tr.DOWNLOAD_SCAN_PHASE)
-        elif status == "downloading":
+        elif durum == "downloading":
             self.status_label.setText(tr.DOWNLOAD_DL_PHASE)
+        elif durum == "cancelling":
+            self.status_label.setText(tr.DOWNLOAD_CANCELLING)
 
         # Bilgi
         self.info_label.setText(
