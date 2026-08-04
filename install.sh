@@ -225,8 +225,17 @@ setup_venv() {
     info "Mevcut sanal ortam kullanilacak."
   fi
 
-  info "pip guncelleniyor..."
-  run_root "${VENV_DIR}/bin/python" -m pip install --upgrade pip wheel >/dev/null
+  info "Kurulum araclari hazirlaniyor..."
+  # pip ve wheel her kurulumda en yeni surume cekilirse ayni uygulama
+  # etiketi farkli tarihlerde farkli araclarla kurulur; surumler
+  # constraints.txt ile sabitlenir
+  if [ -f "${INSTALL_DIR}/constraints.txt" ]; then
+    run_root "${VENV_DIR}/bin/python" -m pip install --upgrade \
+      -c "${INSTALL_DIR}/constraints.txt" pip wheel setuptools >/dev/null
+  else
+    run_root "${VENV_DIR}/bin/python" -m pip install --upgrade \
+      pip wheel >/dev/null
+  fi
 
   info "Python bagimliliklari kuruluyor (biraz surebilir)..."
   # Test edilmis surumler constraints.txt ile sabitlenir; boylece ayni

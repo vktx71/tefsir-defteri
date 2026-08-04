@@ -181,6 +181,14 @@ class SettingsDialog(QDialog):
         if old_cache_dir and new_cache_dir and old_cache_dir != new_cache_dir:
             old_sources = Path(old_cache_dir) / "sources"
             if old_sources.exists():
+                # Tasima sirasinda arka plan indirmesi eski dizine
+                # yazmaya devam ederse yaris durumu olusur; once durdur
+                main_win = self.parent()
+                if main_win is not None and hasattr(
+                    main_win, "_bg_download_manager"
+                ):
+                    main_win._bg_download_manager.cancel_and_wait()
+
                 # Kullaniciya ne yapmak istedigini sor
                 move_dialog = CacheMoveDialog(self)
                 if move_dialog.exec() == QDialog.DialogCode.Accepted:

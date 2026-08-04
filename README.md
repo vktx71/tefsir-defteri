@@ -55,8 +55,8 @@ tefsir-dizini
 Komut satırı (betiklerden veya yapay zekâ ajanlarından kullanmak için):
 
 ```
-tefsir-dizini project create --name "Bakara Calismasi" \
-    --ayahs "2:1-20" --tafsirs "001,003"
+tefsir-dizini new --name "Bakara Calismasi" \
+    --ayahs "2:1-20" --tafsirs "001-001,001-003"
 tefsir-dizini project download --project <proje.tdp>
 tefsir-dizini export --project <proje.tdp> --format epub
 ```

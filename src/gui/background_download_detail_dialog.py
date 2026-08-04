@@ -70,7 +70,9 @@ class BackgroundDownloadDetailDialog(QDialog):
         """İlerlemeyi güncelle."""
         if not self._bg_manager.is_active():
             # İndirme bitti, dialog'u kapat
-            if self._bg_manager.get_status() == "completed":
+            if self._bg_manager.get_status() in (
+                "completed", "completed_with_errors"
+            ):
                 self.close()
             return
 

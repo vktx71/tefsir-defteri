@@ -80,7 +80,8 @@ class BackgroundDownloadWorker(QThread):
             self.finished.emit({
                 "cached": self.cached,
                 "downloaded": self.downloaded,
-                "errors": self.errors
+                "errors": self.errors,
+                "cancelled": True
             })
             return
 
@@ -90,7 +91,8 @@ class BackgroundDownloadWorker(QThread):
             self.finished.emit({
                 "cached": self.cached,
                 "downloaded": 0,
-                "errors": 0
+                "errors": 0,
+                "cancelled": False
             })
             return
 
@@ -138,7 +140,8 @@ class BackgroundDownloadWorker(QThread):
         self.finished.emit({
             "cached": self.cached,
             "downloaded": self.downloaded,
-            "errors": self.errors
+            "errors": self.errors,
+            "cancelled": self._cancelled
         })
 
     def _source_loop(self, source_id: str):
@@ -161,11 +164,20 @@ class BackgroundDownloadWorker(QThread):
                 item = queue[pos]
                 self._queue_pos[source_id] = pos + 1
 
-            content = manager.download_ayah(
-                item["source_id"], item["tefsir_id"],
-                item["surah"], item["ayah"],
-                cancel_check=lambda: self._cancelled
-            )
+            # Her öğe kendi hata sınırı içinde işlenir; beklenmeyen bir
+            # istisna thread'i öldürüp sayaçları donduramaz
+            try:
+                content = manager.download_ayah(
+                    item["source_id"], item["tefsir_id"],
+                    item["surah"], item["ayah"],
+                    cancel_check=lambda: self._cancelled
+                )
+            except Exception as exc:  # noqa: BLE001
+                print(
+                    f"Arka plan indirme hatasi ({item.get('source_id')} "
+                    f"{item.get('surah')}:{item.get('ayah')}): {exc}"
+                )
+                content = None
 
             with self.lock:
                 if content is not None:
@@ -252,6 +264,9 @@ class BackgroundDownloadManager(QObject):
     status_changed = pyqtSignal(str)  # durum
     item_downloaded = pyqtSignal(str)  # log
     download_completed = pyqtSignal()  # indirme tamamlandı
+    # Kuyruktaki çıktı iptal ya da hata yüzünden otomatik başlatılmadı;
+    # (iptal_edildi, hata_sayisi)
+    queued_export_blocked = pyqtSignal(bool, int)
 
     def __init__(self, download_manager, parent=None):
         super().__init__(parent)
@@ -259,6 +274,7 @@ class BackgroundDownloadManager(QObject):
         self._worker: Optional[BackgroundDownloadWorker] = None
         self._status = "idle"  # idle, scanning, downloading, completed, error, cancelled
         self._queued_export = None  # Export kuyruğu
+        self._last_stats = {}
 
     def start_download(self, items: list):
         """İndirme başlat."""
@@ -288,15 +304,64 @@ class BackgroundDownloadManager(QObject):
         self.status_changed.emit(status)
 
     def _on_finished(self, stats: dict):
-        """İndirme tamamlandı."""
-        self._status = "completed"
+        """Worker bitti; gerçek sonuca göre durumu belirle.
+
+        İptal edilmiş ya da bazı öğeleri indirememiş bir iş
+        "tamamlandı" sayılmaz. Kuyruktaki dışa aktarım yalnızca iş
+        eksiksiz bittiğinde kendiliğinden başlar; aksi halde kuyrukta
+        bekletilir ve arayüze bildirilir.
+        """
+        self._last_stats = dict(stats or {})
+        cancelled = bool(self._last_stats.get("cancelled"))
+        try:
+            errors = int(self._last_stats.get("errors") or 0)
+        except (TypeError, ValueError):
+            errors = 0
+
+        if cancelled:
+            self._status = "cancelled"
+        elif errors:
+            self._status = "completed_with_errors"
+        else:
+            self._status = "completed"
+
         self.download_completed.emit()
 
-        # Kuyrukta export varsa başlat
-        if self._queued_export:
-            callback = self._queued_export
-            self._queued_export = None
+        if not self._queued_export:
+            return
+
+        if cancelled or errors:
+            self.queued_export_blocked.emit(cancelled, errors)
+            return
+
+        self.run_queued_export()
+
+    def run_queued_export(self):
+        """Kuyruktaki dışa aktarımı çalıştır."""
+        callback = self._queued_export
+        self._queued_export = None
+        if callback:
             callback()
+
+    def clear_queued_export(self):
+        """Kuyruktaki dışa aktarımı iptal et."""
+        self._queued_export = None
+
+    def get_last_stats(self) -> dict:
+        """Son biten işin sonuç sayaçlarını döndür."""
+        return dict(self._last_stats)
+
+    def set_download_manager(self, download_manager):
+        """Indirme yoneticisini degistir (onbellek dizini degisimi).
+
+        Calisan bir worker eski yoneticiyi tutmaya devam edecegi icin
+        once isin durdurulmus olmasi gerekir.
+        """
+        if self._worker is not None and self._worker.isRunning():
+            self.cancel_and_wait()
+        self._download_manager = download_manager
+        self._worker = None
+        self._status = "idle"
 
     def is_active(self) -> bool:
         """İndirme aktif mi?"""
@@ -329,6 +394,25 @@ class BackgroundDownloadManager(QObject):
         if self._worker:
             self._worker.cancel()
             self._status = "cancelled"
+
+    def cancel_and_wait(self, msecs: int = 15000) -> bool:
+        """İndirmeyi iptal et ve worker gerçekten bitene kadar bekle.
+
+        Pencere kapanışında çağrılır: çalışan bir QThread sahibiyle
+        birlikte yok edilirse Qt süreci düşürür.
+
+        Returns: worker temiz biçimde bittiyse True
+        """
+        self.clear_queued_export()
+        worker = self._worker
+        if worker is None:
+            return True
+
+        worker.cancel()
+        self._status = "cancelled"
+        if not worker.isRunning():
+            return True
+        return bool(worker.wait(msecs))
 
     def pause(self):
         """İndirmeyi duraklat."""

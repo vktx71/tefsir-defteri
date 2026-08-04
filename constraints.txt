@@ -6,6 +6,17 @@
 #
 # Kullanim:
 #   pip install -e . -c constraints.txt
+#
+# Kapsam notu: burasi surum kilididir, artefakt hash kilidi degildir.
+# Yeniden yayimlanmis bir artefakta karsi tam butunluk icin hash'li bir
+# lock dosyasi ve `--require-hashes` gerekir; hash uretimi platform
+# basina ayri tekerlek indirmeyi gerektirdiginden ayri bir is olarak
+# planlanmistir (bkz. ai-box/fixit.md).
+
+# Kurulum araclari (her kurulumda en yeni surume yukseltilmez)
+pip==26.0.1
+wheel==0.46.3
+setuptools==80.10.2
 
 # Uygulama bagimliliklari
 PyQt6==6.10.2

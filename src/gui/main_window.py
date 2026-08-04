@@ -44,7 +44,12 @@ from src.utils.file_utils import (
     get_resource_path, open_file_manager
 )
 from src.utils.cover_generator import generate_cover
-from src.utils.path_utils import safe_output_path
+from src.utils.path_utils import safe_output_path, unique_output_path
+
+
+# Bu esigin uzerindeki otomatik indirme isleri kullaniciya kapsam
+# gosterilerek onaylatilir
+AUTO_DOWNLOAD_CONFIRM_LIMIT = 2000
 
 
 class MainWindow(QMainWindow):
@@ -246,6 +251,9 @@ class MainWindow(QMainWindow):
         )
         self._bg_download_manager.download_completed.connect(
             self._on_download_completed
+        )
+        self._bg_download_manager.queued_export_blocked.connect(
+            self._on_queued_export_blocked
         )
 
     def _setup_menus(self):
@@ -645,6 +653,18 @@ class MainWindow(QMainWindow):
 
     # --- Proje islemleri ---
 
+    def _close_active_project(self):
+        """Acik projeyi UI durumuyla birlikte guvenle kapat."""
+        if not self._project.is_open:
+            return
+        self._save_ui_state()
+        try:
+            if self._project.modified:
+                self._project.save()
+        except RuntimeError as e:
+            msgbox.warning(self, tr.WARNING, str(e))
+        self._project.close()
+
     def _new_project(self):
         """Yeni proje olustur."""
         wizard = ProjectWizard(
@@ -656,8 +676,13 @@ class MainWindow(QMainWindow):
         if wizard.exec() == ProjectWizard.DialogCode.Accepted:
             settings = wizard.get_project_settings()
 
+            # Yeni proje once ayri bir nesnede olusturulur; ancak
+            # basarili olursa acik proje kaydedilip kapatilir ve etkin
+            # proje degistirilir. Boylece kaydedilmemis degisiklikler
+            # sessizce kaybolmaz.
+            new_project = Project()
             try:
-                tdp_path = self._project.create(
+                tdp_path = new_project.create(
                     name=settings["name"],
                     description=settings["description"],
                     project_dir=Path(settings["path"]),
@@ -670,6 +695,11 @@ class MainWindow(QMainWindow):
                 # Dolu bir dizin sahiplenilemez; kullanıcı başka ad seçmeli
                 msgbox.warning(self, tr.WARNING, str(e))
                 return
+
+            self._close_active_project()
+            self._project.data = new_project.data
+            self._project.path = new_project.path
+            self._project.modified = False
 
             # Referanstan eklenen ayetler için ignores ayarla
             for ayah in settings["ayahs"]:
@@ -744,6 +774,7 @@ class MainWindow(QMainWindow):
         save_dir = Path(settings["save_dir"])
         doc_name = settings["name"]
 
+        tmp_dir = None
         try:
             import tempfile
             from PyQt6.QtWidgets import QProgressDialog, QApplication
@@ -753,7 +784,7 @@ class MainWindow(QMainWindow):
 
             # Bellekte geçici proje oluştur
             temp_project = Project()
-            temp_project.data = dict(DEFAULT_TDP)
+            temp_project.data = json.loads(json.dumps(DEFAULT_TDP))
             temp_project.data["name"] = doc_name
             temp_project.data["description"] = settings["description"]
             temp_project.data["ayahs"] = settings["ayahs"]
@@ -778,8 +809,8 @@ class MainWindow(QMainWindow):
             cover_path = None
             try:
                 cover_template = get_resource_path("resources/cover.png")
-                tmp_dir = tempfile.mkdtemp()
-                cover_path = Path(tmp_dir) / "cover.png"
+                tmp_dir = Path(tempfile.mkdtemp())
+                cover_path = tmp_dir / "cover.png"
                 generate_cover(
                     cover_template, cover_path,
                     doc_name, settings["description"]
@@ -822,7 +853,12 @@ class MainWindow(QMainWindow):
                 else:
                     continue
 
-                output_file = save_dir / f"{doc_name}.{fmt}"
+                # Serbest doküman adı yol ayıracı ya da ".." içerebilir;
+                # hedef her zaman seçilen dizinin içinde kalmalı ve
+                # mevcut bir dosyanın üzerine sessizce yazmamalı
+                output_file = unique_output_path(
+                    safe_output_path(save_dir, doc_name, f".{fmt}")
+                )
 
                 progress.setLabelText(
                     tr.QUICK_DOC_EXPORTING.format(fmt.upper())
@@ -840,11 +876,6 @@ class MainWindow(QMainWindow):
 
             progress.close()
 
-            # Geçici kapak dosyasını temizle
-            if cover_path and cover_path.exists():
-                import shutil
-                shutil.rmtree(cover_path.parent, ignore_errors=True)
-
             # Dosya yöneticisini aç (son oluşturulan dosyanın dizini)
             if last_output:
                 open_file_manager(last_output)
@@ -855,6 +886,11 @@ class MainWindow(QMainWindow):
                 self, tr.ERROR,
                 tr.QUICK_DOC_ERROR.format(str(e))
             )
+        finally:
+            # Geçici kapak dizini hata yollarında da temizlenir
+            if tmp_dir is not None:
+                import shutil
+                shutil.rmtree(tmp_dir, ignore_errors=True)
 
     def _open_project(self):
         """Proje dosyasi ac."""
@@ -870,10 +906,7 @@ class MainWindow(QMainWindow):
         """Belirtilen proje dosyasini ac."""
         try:
             # Onceki projeyi kapat
-            if self._project.is_open:
-                self._save_ui_state()
-                self._project.save()
-                self._project.close()
+            self._close_active_project()
 
             # Panelleri 1'e sifirla, proje acilinca TDP'den ayarlanacak
             self._reader_area.apply_settings(1, "horizontal")
@@ -971,8 +1004,20 @@ class MainWindow(QMainWindow):
             self._project.set_grouping_mode(mode)
 
     def _restore_tabs(self):
-        """Kaydedilmis sekmeleri geri yukle."""
+        """Kaydedilmis sekmeleri geri yukle.
+
+        Bayrak try/finally ile yonetilir; erken donus ya da istisna
+        durumunda _restoring_state takili kalirsa panel durumu bir daha
+        hic kaydedilmez.
+        """
         self._restoring_state = True
+        try:
+            self._restore_tabs_inner()
+        finally:
+            self._restoring_state = False
+
+    def _restore_tabs_inner(self):
+        """Sekme geri yukleme govdesi."""
         ui_state = self._project.data.get("ui_state", {})
         saved_panels = ui_state.get("panels", [])
 
@@ -1042,8 +1087,6 @@ class MainWindow(QMainWindow):
         expanded = ui_state.get("expanded_nodes", [])
         if expanded:
             self._tree_panel.restore_expanded_keys(expanded)
-
-        self._restoring_state = False
 
     def _save_ui_state(self):
         """Panel durumunu TDP'ye kaydet."""
@@ -1176,6 +1219,29 @@ class MainWindow(QMainWindow):
                 f"{tr.APP_NAME} - {self._project.name}"
             )
 
+    def _rebind_cache(self, cache_dir: Path):
+        """Onbellek dizini degistiginde tum tuketicileri yeniden bagla.
+
+        Once calisan arka plan indirmesi durdurulup beklenir; aksi
+        halde eski yolu yeniden olusturup oraya yazmayi surdurur.
+        Ardindan indirme, arka plan indirme ve disa aktarma ayni
+        CacheManager nesnesine baglanir, boylece okuma ve yazma iki
+        ayri onbellege dagilmaz.
+        """
+        self._bg_download_manager.cancel_and_wait()
+
+        self._cache = CacheManager(cache_dir)
+        self._download_manager = DownloadManager(
+            self._cache, self._sources_config, self._surahs_config
+        )
+        self._bg_download_manager.set_download_manager(
+            self._download_manager
+        )
+        self._export_manager.cache = self._cache
+
+        if self._download_status_widget is not None:
+            self._download_status_widget.setVisible(False)
+
     def _show_settings(self):
         """Uygulama ayarlari dialogunu goster."""
         dialog = SettingsDialog(self)
@@ -1191,10 +1257,7 @@ class MainWindow(QMainWindow):
             # Onbellek dizini degistiyse guncelle
             new_cache_dir = self._settings.get("cache_dir", "")
             if new_cache_dir and str(self._cache.cache_dir) != new_cache_dir:
-                self._cache = CacheManager(Path(new_cache_dir))
-                self._download_manager = DownloadManager(
-                    self._cache, self._sources_config, self._surahs_config
-                )
+                self._rebind_cache(Path(new_cache_dir))
 
             # Panel ayarlari proje bazli - settings dialog'dan etkilenmez
 
@@ -1505,7 +1568,9 @@ class MainWindow(QMainWindow):
                 return
 
         auto_cover = self._project.project_dir / "auto_cover.png"
-        if not auto_cover.exists():
+        # Gecerli bir kapak yoksa (symlink, bozuk dosya ya da hic yok)
+        # yeniden uretilir
+        if not self._project.cover_path():
             try:
                 cover_template = get_resource_path("resources/cover.png")
                 generate_cover(
@@ -1721,6 +1786,18 @@ class MainWindow(QMainWindow):
         if not items:
             return
 
+        # Paylasilan bir TDP acildiginda indirme kendiliginden basliyor;
+        # ayet x tefsir carpimi cok buyukse kapsami gosterip onay al
+        if len(items) > AUTO_DOWNLOAD_CONFIRM_LIMIT:
+            if not msgbox.question(
+                self, tr.BG_DOWNLOAD_LARGE_TITLE,
+                tr.BG_DOWNLOAD_LARGE_MESSAGE.format(
+                    ayahs=len(ayahs), tafsirs=len(tafsirs),
+                    items=len(items)
+                )
+            ):
+                return
+
         # Widget'ı göster
         self._download_status_widget.setVisible(True)
 
@@ -1749,6 +1826,19 @@ class MainWindow(QMainWindow):
         if self._download_detail_dialog:
             self._download_detail_dialog.accept()
             self._download_detail_dialog = None
+
+    def _on_queued_export_blocked(self, cancelled: bool, errors: int):
+        """İş eksik bittiğinde kuyruktaki çıktıyı kullanıcıya sor."""
+        message = (
+            tr.EXPORT_QUEUE_BLOCKED_CANCELLED if cancelled
+            else tr.EXPORT_QUEUE_BLOCKED_ERRORS.format(errors)
+        )
+        if msgbox.question(
+            self, tr.EXPORT_QUEUE_BLOCKED_TITLE, message
+        ):
+            self._bg_download_manager.run_queued_export()
+        else:
+            self._bg_download_manager.clear_queued_export()
 
     def _show_download_detail_dialog(self):
         """Detaylı indirme dialogunu göster."""
@@ -1787,9 +1877,18 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         """Pencere kapanirken ayarlari kaydet."""
-        # Arka plan indirmeyi iptal et
+        # Arka plan indirmeyi iptal et ve worker gercekten bitene kadar
+        # bekle; calisan bir QThread sahibiyle yok edilirse Qt sureci
+        # dusurur
         if self._bg_download_manager.is_active():
-            self._bg_download_manager.cancel()
+            from PyQt6.QtWidgets import QApplication
+
+            self.statusBar().showMessage(tr.BG_DOWNLOAD_CLOSE_WAIT)
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                self._bg_download_manager.cancel_and_wait()
+            finally:
+                QApplication.restoreOverrideCursor()
 
         # Pencere boyutlarini kaydet
         if not self.isMaximized():

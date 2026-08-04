@@ -14,6 +14,7 @@ from src.utils.html_processor import sanitize_html_for_display
 from src.utils.path_utils import (
     is_within, resolve_within, safe_filename, safe_output_path
 )
+from tests.helpers import write_png
 
 
 @pytest.fixture
@@ -186,7 +187,7 @@ class TestCoverConfinement:
 
     def test_in_project_cover_accepted(self, temp_dir):
         project = self._project_with_cover(temp_dir, "custom_cover.png")
-        (project.project_dir / "custom_cover.png").write_bytes(b"veri")
+        write_png(project.project_dir / "custom_cover.png")
         assert project.cover_path() is not None
 
     def test_cover_type_none_returns_nothing(self, temp_dir):
@@ -255,6 +256,32 @@ class TestHtmlSanitizer:
 
     def test_empty_input(self):
         assert sanitize_html_for_display("") == ""
+
+    def test_style_block_removed(self):
+        out = sanitize_html_for_display(
+            '<style>@import url("http://uzak/x.css");</style><p>m</p>'
+        )
+        assert "uzak" not in out
+        assert "@import" not in out
+        assert "m" in out
+
+    def test_srcset_removed_from_inline_image(self):
+        out = sanitize_html_for_display(
+            '<img src="data:image/png;base64,iVBORw0KGgo=" '
+            'srcset="http://uzak/x.png 2x">'
+        )
+        assert "uzak" not in out
+        assert "srcset" not in out.lower()
+        assert "data:image/png" in out
+
+    def test_remote_link_address_removed_text_kept(self):
+        out = sanitize_html_for_display('<a href="http://uzak/x">bag</a>')
+        assert "uzak" not in out
+        assert "bag" in out
+
+    def test_fragment_link_kept(self):
+        out = sanitize_html_for_display('<a href="#bolum-1">bolum</a>')
+        assert "#bolum-1" in out
 
 
 class TestNetGuard:

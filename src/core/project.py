@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Optional
 
 from src.i18n import tr
-from src.utils.file_utils import write_project_marker
+from src.utils.file_utils import (
+    atomic_write_json, get_resource_path, load_json, write_project_marker
+)
 from src.utils.path_utils import safe_filename, is_within, resolve_within
 
 
@@ -26,7 +28,8 @@ DEFAULT_TDP = {
     "tafsir_order": [],
     "ignores": {},
     "ui_state": {
-        "panels": []
+        "panels": [],
+        "expanded_nodes": []
     },
     "export_settings": {
         "pdf": {
@@ -53,8 +56,82 @@ MAX_DESCRIPTION_LENGTH = 2000
 MAX_AYAHS = 6236          # Kur'an'daki toplam ayet sayısı
 MAX_TAFSIRS = 200
 SURAH_COUNT = 114
+MAX_PANELS = 8
+MAX_TABS_PER_PANEL = 100
+MAX_EXPANDED_NODES = 2000
 GROUPING_MODES = ("tafsir_based", "ayah_based")
 COVER_TYPES = ("auto", "custom", "none")
+ORIENTATIONS = ("horizontal", "vertical")
+
+# TDP dosyası bozulursa yanına bırakılan son sağlam kopyanın uzantısı
+BACKUP_SUFFIX = ".bak"
+
+_SURAH_AYAH_COUNTS = None
+
+
+def surah_ayah_counts() -> dict:
+    """Sure numarası -> ayet sayısı eşlemesini getir (bir kez okunur).
+
+    Yapılandırma okunamazsa boş sözlük döner; bu durumda doğrulama
+    yalnızca yapısal sınırları uygular.
+    """
+    global _SURAH_AYAH_COUNTS
+    if _SURAH_AYAH_COUNTS is None:
+        counts = {}
+        try:
+            data = load_json(get_resource_path("config/sureler.json"))
+            for item in data:
+                no = item.get("no")
+                count = item.get("ayah_count")
+                if isinstance(no, int) and isinstance(count, int):
+                    counts[no] = count
+        except (OSError, ValueError, TypeError, AttributeError):
+            counts = {}
+        _SURAH_AYAH_COUNTS = counts
+    return _SURAH_AYAH_COUNTS
+
+
+def is_valid_ayah(surah, ayah) -> bool:
+    """Sure/ayet çiftinin gerçekten var olduğunu doğrula."""
+    if not isinstance(surah, int) or isinstance(surah, bool):
+        return False
+    if not isinstance(ayah, int) or isinstance(ayah, bool):
+        return False
+    if not (1 <= surah <= SURAH_COUNT) or ayah < 1:
+        return False
+    limit = surah_ayah_counts().get(surah)
+    return limit is None or ayah <= limit
+
+
+def _as_ayah_number(value):
+    """Ayet numarasını kanonik türe (int) çevir.
+
+    Eski projeler ayet numaralarını metin olarak saklamış olabilir;
+    her iki biçim de kabul edilir, sonuç her zaman int'tir.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value >= 1 else None
+    if isinstance(value, str) and value.strip().isdigit():
+        number = int(value.strip())
+        return number if number >= 1 else None
+    return None
+
+
+def normalize_ayah_numbers(values, surah: int = None) -> list:
+    """Ayet numarası listesini kanonik hale getir: benzersiz, sıralı int."""
+    if not isinstance(values, (list, tuple, set)):
+        return []
+    numbers = set()
+    for value in values:
+        number = _as_ayah_number(value)
+        if number is None:
+            continue
+        if surah is not None and not is_valid_ayah(surah, number):
+            continue
+        numbers.add(number)
+    return sorted(numbers)
 
 
 def _clean_text(value, limit: int, default: str = "") -> str:
@@ -68,6 +145,65 @@ def _clean_text(value, limit: int, default: str = "") -> str:
         if ch == " " or ch.isprintable()
     )
     return text.strip()[:limit]
+
+
+def _validate_ui_state(value) -> dict:
+    """Panel, sekme ve ağaç durumunu iç içe şemaya göre doğrula.
+
+    Bozuk bir eleman yalnızca kendisi elenir; proje açılışını
+    yarıda bırakmaz.
+    """
+    state = {"panels": [], "expanded_nodes": []}
+    if not isinstance(value, dict):
+        return state
+
+    raw_panels = value.get("panels")
+    if isinstance(raw_panels, list):
+        panels = []
+        for raw_panel in raw_panels[:MAX_PANELS]:
+            if not isinstance(raw_panel, dict):
+                continue
+            orientation = raw_panel.get("orientation")
+            panel = {
+                "id": (
+                    _clean_text(raw_panel.get("id"), 32)
+                    or f"panel-{len(panels) + 1}"
+                ),
+                "orientation": (
+                    orientation if orientation in ORIENTATIONS
+                    else "horizontal"
+                ),
+                "tabs": [],
+            }
+            raw_tabs = raw_panel.get("tabs")
+            if isinstance(raw_tabs, list):
+                for raw_tab in raw_tabs[:MAX_TABS_PER_PANEL]:
+                    if not isinstance(raw_tab, dict):
+                        continue
+                    surah = raw_tab.get("surah")
+                    ayah = raw_tab.get("ayah")
+                    tafsir_id = _clean_text(raw_tab.get("tafsir_id"), 64)
+                    if not tafsir_id or not is_valid_ayah(surah, ayah):
+                        continue
+                    panel["tabs"].append({
+                        "surah": surah,
+                        "ayah": ayah,
+                        "tafsir_id": tafsir_id,
+                        "active": bool(raw_tab.get("active")),
+                    })
+            panels.append(panel)
+        state["panels"] = panels
+
+    raw_nodes = value.get("expanded_nodes")
+    if isinstance(raw_nodes, list):
+        nodes = []
+        for node in raw_nodes[:MAX_EXPANDED_NODES]:
+            node = _clean_text(node, 128)
+            if node and node not in nodes:
+                nodes.append(node)
+        state["expanded_nodes"] = nodes
+
+    return state
 
 
 def validate_tdp(data) -> dict:
@@ -113,11 +249,7 @@ def validate_tdp(data) -> dict:
             if not isinstance(item, dict):
                 continue
             surah, ayah = item.get("surah"), item.get("ayah")
-            if not isinstance(surah, int) or isinstance(surah, bool):
-                continue
-            if not isinstance(ayah, int) or isinstance(ayah, bool):
-                continue
-            if not (1 <= surah <= SURAH_COUNT) or ayah < 1:
+            if not is_valid_ayah(surah, ayah):
                 continue
             key = (surah, ayah)
             if key in seen:
@@ -164,20 +296,18 @@ def validate_tdp(data) -> dict:
                 if value == "*":
                     entry[surah_key] = "*"
                 elif isinstance(value, list):
-                    nums = [
-                        n for n in value[:MAX_AYAHS]
-                        if isinstance(n, int) and not isinstance(n, bool)
-                        and n >= 1
-                    ]
+                    # Eski projelerin metin biçimi de kabul edilir,
+                    # kanonik tür int'tir
+                    nums = normalize_ayah_numbers(
+                        value[:MAX_AYAHS], int(surah_key)
+                    )
                     if nums:
                         entry[surah_key] = nums
             if entry:
                 ignores[tid] = entry
     clean["ignores"] = ignores
 
-    ui_state = data.get("ui_state")
-    if isinstance(ui_state, dict) and isinstance(ui_state.get("panels"), list):
-        clean["ui_state"] = {"panels": ui_state["panels"][:MAX_TAFSIRS]}
+    clean["ui_state"] = _validate_ui_state(data.get("ui_state"))
 
     raw_export = data.get("export_settings")
     if isinstance(raw_export, dict):
@@ -227,12 +357,38 @@ class Project:
             return self.path.parent
         return None
 
-    def cover_path(self) -> Optional[Path]:
-        """Geçerli kapak dosyasını proje dizini içinde çöz.
+    def _safe_cover(self, filename: str) -> Optional[Path]:
+        """Proje dizinindeki kapak adayını doğrula.
 
-        Paylaşılan TDP'nin makinedeki başka bir dosyayı kapak olarak
-        göstermesini engellemek için yol proje dizinine kapsamlanır.
+        Yol proje dizinine kapsamlanır, symlink reddedilir, boyut
+        sınırlanır ve dosyanın gerçekten bir resim olduğu denetlenir.
+        Böylece hazırlanmış bir proje klasörü makinedeki başka bir
+        dosyayı okuyucuya ya da çıktıya taşıyamaz.
         """
+        resolved = resolve_within(self.project_dir, filename)
+        if resolved is None:
+            return None
+        try:
+            if resolved.is_symlink() or not resolved.is_file():
+                return None
+            if resolved.stat().st_size > MAX_COVER_BYTES:
+                return None
+        except OSError:
+            return None
+
+        try:
+            from PIL import Image
+
+            with Image.open(resolved) as img:
+                fmt = (img.format or "").upper()
+                img.verify()
+        except Exception:
+            return None
+
+        return resolved if fmt in ("PNG", "JPEG") else None
+
+    def cover_path(self) -> Optional[Path]:
+        """Geçerli kapak dosyasını proje dizini içinde çöz."""
         if not self.is_open or not self.project_dir:
             return None
 
@@ -247,15 +403,10 @@ class Project:
             if custom:
                 # Eski projeler mutlak yol saklamış olabilir; yalnızca
                 # dosya adı proje dizini içinde aranır
-                resolved = resolve_within(
-                    self.project_dir, Path(custom).name
-                )
-                if resolved and resolved.is_file():
-                    return resolved
+                return self._safe_cover(Path(custom).name)
             return None
 
-        auto_cover = self.project_dir / "auto_cover.png"
-        return auto_cover if auto_cover.is_file() else None
+        return self._safe_cover("auto_cover.png")
 
     def set_custom_cover(self, source: Path) -> Path:
         """Özel kapağı proje dizinine kopyala ve TDP'ye dosya adını yaz."""
@@ -329,7 +480,8 @@ class Project:
 
         now = datetime.now(timezone.utc).isoformat()
 
-        self.data = dict(DEFAULT_TDP)
+        # Derin kopya: iç içe varsayılan sözlükler paylaşılmamalı
+        self.data = json.loads(json.dumps(DEFAULT_TDP))
         self.data["name"] = name
         self.data["description"] = description
         self.data["created_at"] = now
@@ -343,8 +495,7 @@ class Project:
         self.data["tafsirs"] = tafsirs or []
         self.data["tafsir_order"] = list(tafsirs) if tafsirs else []
         self.data["ignores"] = {}
-        self.data["ui_state"] = {"panels": []}
-        self.data["export_settings"] = dict(DEFAULT_TDP["export_settings"])
+        self.data["ui_state"] = {"panels": [], "expanded_nodes": []}
 
         tdp_path = project_dir / f"{slug}.tdp"
         self.path = tdp_path
@@ -380,24 +531,53 @@ class Project:
             with open(tdp_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
         except (json.JSONDecodeError, OSError, UnicodeDecodeError) as e:
-            raise RuntimeError(
-                tr.ERR_PROJECT_LOAD.format(str(e))
-            ) from e
+            # Yarım kalmış yazma sonrası dosya bozulmuş olabilir;
+            # yanındaki son sağlam kopya varsa ondan aç
+            data = self._load_backup(tdp_path)
+            if data is None:
+                raise RuntimeError(
+                    tr.ERR_PROJECT_LOAD.format(str(e))
+                ) from e
 
         self.data = validate_tdp(data)
         self.path = tdp_path
         self.modified = False
 
+    @staticmethod
+    def _load_backup(tdp_path: Path):
+        """Yedek TDP dosyasını oku; okunamıyorsa None döner."""
+        backup = Path(str(tdp_path) + BACKUP_SUFFIX)
+        if not backup.is_file():
+            return None
+        try:
+            with open(backup, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+            return None
+
     def save(self):
-        """Projeyi kaydet."""
+        """Projeyi kaydet.
+
+        Yazma atomiktir; ayrıca bir önceki sağlam sürüm `.tdp.bak`
+        olarak saklanır, böylece yarım yazma kullanıcı verisini
+        götürmez.
+        """
         if not self.is_open or not self.path:
             raise RuntimeError(tr.ERR_NO_PROJECT)
 
         self.data["updated_at"] = datetime.now(timezone.utc).isoformat()
 
         try:
-            with open(self.path, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, ensure_ascii=False, indent=2)
+            if self.path.is_file():
+                import shutil
+
+                backup = Path(str(self.path) + BACKUP_SUFFIX)
+                try:
+                    shutil.copy2(self.path, backup)
+                except OSError:
+                    # Yedek alınamazsa kaydetmeyi engelleme
+                    pass
+            atomic_write_json(self.path, self.data)
         except OSError as e:
             raise RuntimeError(
                 tr.ERR_PROJECT_SAVE.format(str(e))
@@ -470,7 +650,10 @@ class Project:
 
     def set_ignore(self, tafsir_id: str, surah: int,
                    ayahs: list = None, whole_surah: bool = False):
-        """Belirli bir tefsir için ayet/süre yoksay."""
+        """Belirli bir tefsir için ayet/süre yoksay.
+
+        Ayet numaraları TDP'de kanonik olarak int saklanır.
+        """
         if not self.is_open:
             return
 
@@ -485,10 +668,9 @@ class Project:
             if existing == "*":
                 return
             if isinstance(existing, list):
-                ayah_set = set(existing)
-                ayah_set.update(str(a) for a in ayahs)
-                self.data["ignores"][tafsir_id][surah_key] = sorted(
-                    ayah_set, key=int
+                merged = list(existing) + list(ayahs)
+                self.data["ignores"][tafsir_id][surah_key] = (
+                    normalize_ayah_numbers(merged)
                 )
 
         self.modified = True
@@ -511,8 +693,11 @@ class Project:
         else:
             existing = self.data["ignores"][tafsir_id].get(surah_key, [])
             if isinstance(existing, list):
-                to_remove = {str(a) for a in ayahs}
-                remaining = [a for a in existing if a not in to_remove]
+                to_remove = set(normalize_ayah_numbers(ayahs))
+                remaining = [
+                    a for a in normalize_ayah_numbers(existing)
+                    if a not in to_remove
+                ]
                 if remaining:
                     self.data["ignores"][tafsir_id][surah_key] = remaining
                 else:
@@ -539,7 +724,8 @@ class Project:
         if value == "*":
             return True
         if isinstance(value, list):
-            return str(ayah) in value
+            # Kanonik tür int; eski projelerin metin kayıtları da okunur
+            return _as_ayah_number(ayah) in normalize_ayah_numbers(value)
 
         return False
 

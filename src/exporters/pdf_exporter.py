@@ -86,8 +86,13 @@ class PdfExporter(BaseExporter):
             raise RuntimeError(tr.ERR_PDF_NO_FONTS)
 
         pdf_settings = project.get_export_settings("pdf")
-        include_cover = pdf_settings.get("include_cover", True)
-        include_toc = pdf_settings.get("include_toc", True)
+        include_cover = self.resolve_option(
+            options, "include_cover",
+            pdf_settings.get("include_cover"), True
+        )
+        include_toc = self.resolve_option(
+            options, "include_toc", pdf_settings.get("include_toc"), True
+        )
         font_size = pdf_settings.get("font_size", 12)
 
         html_parts = []
