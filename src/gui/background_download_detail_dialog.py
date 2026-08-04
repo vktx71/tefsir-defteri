@@ -121,11 +121,7 @@ class BackgroundDownloadDetailDialog(QDialog):
         # Nihai gorunumden sonra baslayan is onceki isin cubugunu ve
         # gunlugunu tasimamali. Sifir maksimum tarama boyunca belirsiz
         # ilerleme gorunumu verir; toplam bilindiginde asagida guncellenir.
-        if self._showing_final_state:
-            self._showing_final_state = False
-            self.progress_bar.setMaximum(0)
-            self.progress_bar.setValue(0)
-            self.log_list.clear()
+        self._prepare_new_job_view()
 
         # Nihai durumda yavaslatilan yoklamayi yeni is icin hizlandir.
         if self._timer.interval() != self.LIVE_POLL_MSECS:
@@ -195,8 +191,23 @@ class BackgroundDownloadDetailDialog(QDialog):
             self.progress_bar.setMaximum(toplam)
             self.progress_bar.setValue(cached + downloaded)
 
+    def _prepare_new_job_view(self):
+        """Nihai gorunumden yeni ise yalnizca bir kez gec."""
+        if not self._showing_final_state:
+            return
+        self._showing_final_state = False
+        self.progress_bar.setMaximum(0)
+        self.progress_bar.setValue(0)
+        self.log_list.clear()
+
     def _on_item_downloaded(self, log_msg: str):
         """İndirilen öğeyi logla."""
+        # Yeni isin ilk satiri, yavas nihai yoklamadan once gelebilir.
+        # Eski gunlugu satiri eklemeden once temizle ki yeni kayit kalici olsun.
+        if self._bg_manager.get_status() in (
+            "scanning", "downloading", "cancelling"
+        ):
+            self._prepare_new_job_view()
         self.log_list.addItem(f"✓ {log_msg}")
         self.log_list.scrollToBottom()
 

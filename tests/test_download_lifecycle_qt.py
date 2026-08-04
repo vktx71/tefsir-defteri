@@ -603,6 +603,36 @@ class TestAyrintiPenceresi:
         finally:
             self._kapat(pencere)
 
+    def test_yeni_is_ilk_gunluk_satirlarini_korur(self, qt_app):
+        """Ilk canli yoklamadan once gelen yeni is satirlari silinmemeli."""
+        pencere = self._pencere(
+            "cancelled",
+            {"cached": 0, "downloaded": 0, "errors": 1,
+             "cancelled": True},
+        )
+        yonetici = pencere._test_yonetici
+        try:
+            pencere.show()
+            pencere._update_progress()
+            yonetici.item_downloaded.emit("onceki is")
+
+            yonetici._durum = "downloading"
+            yonetici._nihai = False
+            for sira in range(3):
+                yonetici.item_downloaded.emit(f"yeni is {sira}")
+
+            pencere._update_progress()
+
+            assert pencere.progress_bar.value() == 0
+            assert pencere.progress_bar.maximum() == 0
+            assert pencere.log_list.count() == 3
+            assert [
+                pencere.log_list.item(sira).text()
+                for sira in range(pencere.log_list.count())
+            ] == [f"✓ yeni is {sira}" for sira in range(3)]
+        finally:
+            self._kapat(pencere)
+
 
 # ---------------------------------------------------------------------
 # Bulgu 5/15: kapanis worker bitmeden tamamlanmaz
