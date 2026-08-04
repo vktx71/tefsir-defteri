@@ -293,3 +293,22 @@ main'e merge edildi. Kalan bulgular ASAMA 35'te listelendi.
 - constraints.txt ile bagimlilik kilidi, Dockerfile.dev, README, SECURITY.
 
 **Bekleyen:** Manuel GUI testi ve ardindan 0.6.2 surum etiketi.
+
+## 2026-08-04 - Claude Duzeltme Raporunun Capraz Incelemesi
+
+**Talep:** `v0.6.1-dev-02-claude.md` raporundaki duzeltmelerin gercekten
+uygulandiginin, mevcut davranislari bozmadiginin ve testlerle dogrulandiginin
+incelenmesi; sonucun yeni bir Codex raporuna yazilmasi. Sonraki Claude yaniti
+geldigi zaman dusuk maliyetli bir alt ajan tarafindan otomatik incelenmesi.
+
+**Durum:** Tamamlandi.
+
+**Sonuc:** Claude'un bes bulguyu tam, alti bulguyu kismen kapattigi;
+belge/hijyen duzeltmesinde yeni bir belge hatasi olustugu belirlendi. On yeni
+bulgu raporlandi: bir kritik, iki yuksek, dort orta ve uc dusuk. GUI harici
+268 test gecti; yeni GUI duman testi kendi fixture hatasi nedeniyle pytest
+surecini SIGABRT ile dusurdu. Rapor:
+`ai-box/raporlar/v0.6.1-dev-03-codex.md`.
+
+Bir sonraki Claude yanitini bekleyip otomatik inceleyecek dusuk maliyetli
+`gpt-5.6-terra` alt ajani baslatildi.

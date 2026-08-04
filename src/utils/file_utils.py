@@ -10,12 +10,52 @@ from typing import Optional
 # Uygulamanın oluşturduğu proje dizinlerini işaretleyen dosya adı
 PROJECT_DIR_MARKER = ".tefsir-dizini-projesi"
 
+# Proje dizininde uygulamanın kendi ürettiği girdiler
+_APP_ENTRIES = {
+    "exports", PROJECT_DIR_MARKER,
+    "auto_cover.png", "custom_cover.png", "custom_cover.jpg",
+}
+
+
+def write_project_marker(project_dir: Path, tdp_name: str):
+    """Proje dizinine sahiplik işaretçisini yaz.
+
+    İşaretçi hangi TDP için oluşturulduğunu kaydeder; silme işlemi
+    bu kaydı TDP dosyasıyla karşılaştırır.
+    """
+    from datetime import datetime, timezone
+
+    marker = Path(project_dir) / PROJECT_DIR_MARKER
+    payload = {
+        "tdp": str(tdp_name),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    with open(marker, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+
+def _marker_tdp_name(marker: Path) -> Optional[str]:
+    """İşaretçide kayıtlı TDP dosya adını oku.
+
+    Eski sürümlerin boş işaretçisi ya da bozuk içerik için None döner.
+    """
+    try:
+        with open(marker, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if isinstance(data, dict) and isinstance(data.get("tdp"), str):
+        return data["tdp"]
+    return None
+
 
 def is_owned_project_dir(tdp_path: Path) -> bool:
     """TDP'nin bulunduğu dizinin uygulamaya ait olduğunu doğrula.
 
     Proje silme işlemi dizinin tamamını kaldırdığı için ev dizini
-    gibi ortak klasörlerin yanlışlıkla silinmesini önler.
+    gibi ortak klasörlerin yanlışlıkla silinmesini önler. İşaretçinin
+    varlığı tek başına yeterli sayılmaz; dizinin gerçekten bu TDP için
+    oluşturulduğu da doğrulanır.
     """
     tdp_path = Path(tdp_path).resolve()
     project_dir = tdp_path.parent
@@ -25,14 +65,19 @@ def is_owned_project_dir(tdp_path: Path) -> bool:
     if project_dir == Path(project_dir.anchor):
         return False
 
-    if (project_dir / PROJECT_DIR_MARKER).exists():
-        return True
+    marker = project_dir / PROJECT_DIR_MARKER
+    if marker.is_file():
+        recorded = _marker_tdp_name(marker)
+        if recorded is not None:
+            return recorded == tdp_path.name
+        # Eski sürümlerin boş işaretçisi: aşağıdaki kimlik denetimine düş
 
-    # İşaretçisi olmayan eski projeler: dizin adı TDP adıyla eşleşmeli
-    # ve dizinde yalnızca uygulamanın oluşturduğu girdiler bulunmalı
+    # İşaretçisi olmayan ya da içeriksiz eski projeler: dizin adı TDP
+    # adıyla eşleşmeli ve dizinde yalnızca uygulamanın ürettiği
+    # girdiler bulunmalı
     if project_dir.name != tdp_path.stem:
         return False
-    allowed = {tdp_path.name, "exports", PROJECT_DIR_MARKER}
+    allowed = {tdp_path.name} | _APP_ENTRIES
     return all(entry.name in allowed for entry in project_dir.iterdir())
 
 

@@ -279,6 +279,11 @@ ERR_PROJECT_NOT_FOUND = "Proje dosyası bulunamadı: {}"
 ERR_PROJECT_LOAD = "Proje yüklenirken hata oluştu: {}"
 ERR_PROJECT_INVALID = "Proje dosyası geçerli bir TDP belgesi değil."
 ERR_PROJECT_INVALID_NAME = "Proje adı geçerli bir dizin adı üretmiyor."
+ERR_PROJECT_DIR_EXISTS = (
+    "Bu adla dolu bir dizin zaten var: {}\n"
+    "Proje yalnızca yeni ya da boş bir dizinde oluşturulabilir. "
+    "Farklı bir ad seçin."
+)
 ERR_COVER_NOT_FOUND = "Kapak dosyası bulunamadı: {}"
 ERR_COVER_FORMAT = "Kapak yalnızca PNG veya JPEG olabilir."
 ERR_COVER_TOO_LARGE = "Kapak dosyası çok büyük. En fazla {} MB olmalı."

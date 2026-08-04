@@ -656,15 +656,20 @@ class MainWindow(QMainWindow):
         if wizard.exec() == ProjectWizard.DialogCode.Accepted:
             settings = wizard.get_project_settings()
 
-            tdp_path = self._project.create(
-                name=settings["name"],
-                description=settings["description"],
-                project_dir=Path(settings["path"]),
-                grouping_mode=settings["grouping_mode"],
-                cover_type=settings["cover_type"],
-                ayahs=settings["ayahs"],
-                tafsirs=settings["tafsirs"]
-            )
+            try:
+                tdp_path = self._project.create(
+                    name=settings["name"],
+                    description=settings["description"],
+                    project_dir=Path(settings["path"]),
+                    grouping_mode=settings["grouping_mode"],
+                    cover_type=settings["cover_type"],
+                    ayahs=settings["ayahs"],
+                    tafsirs=settings["tafsirs"]
+                )
+            except (RuntimeError, OSError) as e:
+                # Dolu bir dizin sahiplenilemez; kullanıcı başka ad seçmeli
+                msgbox.warning(self, tr.WARNING, str(e))
+                return
 
             # Referanstan eklenen ayetler için ignores ayarla
             for ayah in settings["ayahs"]:

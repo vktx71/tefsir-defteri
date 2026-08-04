@@ -278,3 +278,10 @@
 - [>] Yazi tipi eksikliginde PDF cokmesi duzeltildi (ek bulgu)
 - [>] Duzeltme raporu: ai-box/raporlar/v0.6.1-dev-02-claude.md
 - [ ] Surum 0.6.2 etiketi (manuel test onayindan sonra)
+
+## ASAMA 37: Claude Raporu Capraz Incelemesi (2026-08-04)
+- [>] Claude'un 12 bulguya iliskin duzeltmelerini kod ve commitlerle dogrula
+- [>] Guvenlik sinirlari ile gerileme risklerini bagimsiz testlerle denetle
+- [>] Otomatik test, derleme ve yapilandirma kontrollerini calistir
+- [>] ai-box/raporlar/v0.6.1-dev-03-codex.md raporunu yaz
+- [>] Sonraki Claude raporunu izleyecek dusuk maliyetli alt ajani baslat

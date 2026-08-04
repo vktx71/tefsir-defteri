@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.i18n import tr
-from src.utils.file_utils import PROJECT_DIR_MARKER
+from src.utils.file_utils import write_project_marker
 from src.utils.path_utils import safe_filename, is_within, resolve_within
 
 
@@ -311,8 +311,18 @@ class Project:
         project_dir = base_dir / slug
         if not is_within(base_dir, project_dir):
             raise RuntimeError(tr.ERR_PROJECT_INVALID_NAME)
+
+        # Var olan dolu bir dizin sahiplenilirse proje silme işlemi
+        # kullanıcının yabancı dosyalarını da götürür. Proje yalnızca
+        # yeni ya da boş bir dizinde oluşturulabilir.
+        if project_dir.exists():
+            if not project_dir.is_dir() or any(project_dir.iterdir()):
+                raise RuntimeError(
+                    tr.ERR_PROJECT_DIR_EXISTS.format(str(project_dir))
+                )
+
         project_dir.mkdir(parents=True, exist_ok=True)
-        (project_dir / PROJECT_DIR_MARKER).touch()
+        write_project_marker(project_dir, f"{slug}.tdp")
 
         exports_dir = project_dir / "exports"
         exports_dir.mkdir(exist_ok=True)
