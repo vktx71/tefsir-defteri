@@ -10,10 +10,13 @@
 # Kapsam notu: dogrudan ve dolayli tum paketler surumle sabitlenmistir
 # (`pip freeze` ciktisiyla karsilastirilarak dogrulanir). Burasi surum
 # kilididir, artefakt hash kilidi degildir.
-# Yeniden yayimlanmis bir artefakta karsi tam butunluk icin hash'li bir
-# lock dosyasi ve `--require-hashes` gerekir; hash uretimi platform
-# basina ayri tekerlek indirmeyi gerektirdiginden ayri bir is olarak
-# planlanmistir (bkz. ai-box/fixit.md).
+#
+# Artefakt butunlugu ayri dosyalardadir:
+#   requirements-lock-linux.txt        uygulama bagimliliklari
+#   requirements-lock-tools-linux.txt  pip, wheel, setuptools
+# install.sh bu dosyalari `--require-hashes` ile kullanir. Ikisi de
+# `python packaging/hash_kilidi_uret.py` ile uretilir; surum
+# yukseltmesinden sonra kilit yeniden uretilmelidir.
 
 # Kurulum araclari (her kurulumda en yeni surume yukseltilmez)
 pip==26.0.1

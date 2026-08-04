@@ -272,6 +272,9 @@ class BackgroundDownloadManager(QObject):
     # (iptal_edildi, hata_sayisi)
     queued_export_blocked = pyqtSignal(bool, int)
 
+    # Yeni is baslatilirken eski worker icin beklenecek en uzun sure
+    STOP_WAIT_MSECS = 15000
+
     def __init__(self, download_manager, parent=None):
         super().__init__(parent)
         self._download_manager = download_manager
@@ -280,30 +283,90 @@ class BackgroundDownloadManager(QObject):
         self._queued_export = None  # Export kuyruğu
         self._last_stats = {}
 
-    def start_download(self, items: list):
-        """İndirme başlat."""
-        if self.is_active():
-            # Zaten çalışıyor, iptal et ve yeniden başlat
-            self.cancel()
-            if self._worker:
-                self._worker.wait()
+    def start_download(self, items: list) -> bool:
+        """Indirme baslat; is gercekten baslatildiysa True dondur.
+
+        Calisan bir worker varsa once gercekten durmus olmasi gerekir.
+        Bildirilen durum ("cancelled") thread'in bittigini gostermez;
+        yalnizca `isRunning()` gosterir. Durdurulamayan bir worker'in
+        referansi birakilirsa gec gelen sinyaller yeni isin durumunu
+        bozar ve QThread sahibiyle birlikte yok edilirse surec coker.
+        Bu yuzden bekleme basarisizsa yeni worker olusturulmaz ve
+        mevcut referans korunur.
+        """
+        eski = self._worker
+        if eski is not None:
+            if eski.isRunning():
+                eski.cancel()
+                self._status = "cancelled"
+                if not eski.wait(self.STOP_WAIT_MSECS):
+                    return False
+            # Bitmis worker'dan sirada kalmis sinyaller yeni isi
+            # etkilemesin
+            self._detach_worker(eski)
+            self._worker = None
 
         if not items:
             self._status = "idle"
-            return
+            return False
 
         self._worker = BackgroundDownloadWorker(
             self._download_manager, items
         )
-        self._worker.progress_updated.connect(self.progress_updated)
-        self._worker.status_changed.connect(self._on_status_changed)
-        self._worker.item_downloaded.connect(self.item_downloaded)
-        self._worker.finished.connect(self._on_finished)
+        self._attach_worker(self._worker)
         self._worker.start()
         self._status = "scanning"
+        return True
+
+    def _attach_worker(self, worker) -> None:
+        """Worker sinyallerini yoneticinin yuvalarina bagla."""
+        worker.progress_updated.connect(self._on_progress_updated)
+        worker.status_changed.connect(self._on_status_changed)
+        worker.item_downloaded.connect(self._on_item_downloaded)
+        worker.finished.connect(self._on_finished)
+
+    def _detach_worker(self, worker) -> None:
+        """Artik yonetilmeyen worker'in sinyal baglantilarini kes."""
+        if worker is None:
+            return
+        for ad in ("progress_updated", "status_changed",
+                   "item_downloaded", "finished"):
+            sinyal = getattr(worker, ad, None)
+            if sinyal is None:
+                continue
+            try:
+                sinyal.disconnect()
+            except (TypeError, RuntimeError):
+                # Zaten bagli degil ya da nesne yok edilmis
+                pass
+
+    def _is_stale_sender(self) -> bool:
+        """Sinyal artik yonetilmeyen bir worker'dan mi geldi?
+
+        Baglanti kesilse bile kuyruga alinmis sinyaller ulasabilir.
+        Dogrudan cagrilarda (test ve ic kullanim) `sender()` None olur;
+        bu durumda sinyal bayat sayilmaz.
+        """
+        gonderen = self.sender()
+        return gonderen is not None and gonderen is not self._worker
+
+    def _on_progress_updated(self, cached: int, downloaded: int,
+                             remaining: int):
+        """Worker ilerlemesini disariya aktar."""
+        if self._is_stale_sender():
+            return
+        self.progress_updated.emit(cached, downloaded, remaining)
+
+    def _on_item_downloaded(self, log_msg: str):
+        """Indirilen oge gunlugunu disariya aktar."""
+        if self._is_stale_sender():
+            return
+        self.item_downloaded.emit(log_msg)
 
     def _on_status_changed(self, status: str):
         """Durum değişikliğini yönet."""
+        if self._is_stale_sender():
+            return
         self._status = status
         self.status_changed.emit(status)
 
@@ -315,6 +378,9 @@ class BackgroundDownloadManager(QObject):
         eksiksiz bittiğinde kendiliğinden başlar; aksi halde kuyrukta
         bekletilir ve arayüze bildirilir.
         """
+        if self._is_stale_sender():
+            return
+
         self._last_stats = dict(stats or {})
         cancelled = bool(self._last_stats.get("cancelled"))
         try:
@@ -375,6 +441,7 @@ class BackgroundDownloadManager(QObject):
         if self._worker is not None and self._worker.isRunning():
             if not self.cancel_and_wait():
                 return False
+        self._detach_worker(self._worker)
         self._download_manager = download_manager
         self._worker = None
         self._status = "idle"

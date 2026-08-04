@@ -1466,7 +1466,8 @@ class MainWindow(QMainWindow):
         else:
             # Yeni indirme baslat
             self._download_status_widget.setVisible(True)
-            self._bg_download_manager.start_download(items)
+            if not self._bg_download_manager.start_download(items):
+                self._warn_download_not_started()
 
     def _remove_ayah(self, surah: int, ayah: int):
         """Ayeti projeden cikar."""
@@ -1862,12 +1863,21 @@ class MainWindow(QMainWindow):
         self._download_status_widget.setVisible(True)
 
         # İndirmeyi başlat
-        self._bg_download_manager.start_download(items)
+        if not self._bg_download_manager.start_download(items):
+            self._warn_download_not_started()
+            return
 
         # İlk kez ise tooltip göster
         if not self._first_download_tooltip_shown:
             self._show_first_download_tooltip()
             self._first_download_tooltip_shown = True
+
+    def _warn_download_not_started(self):
+        """Onceki worker durdurulamadigi icin yeni is baslatilamadi."""
+        if self._bg_download_manager.is_worker_running():
+            msgbox.warning(
+                self, tr.WARNING, tr.BG_DOWNLOAD_START_BLOCKED
+            )
 
     def _on_download_progress(self, cached: int, downloaded: int,
                               remaining: int):

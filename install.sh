@@ -209,6 +209,10 @@ copy_sources() {
     run_root cp -a "${SRC_DIR}/resources" "${INSTALL_DIR}/"
     [ -f "${SRC_DIR}/pyproject.toml" ] && run_root cp -a "${SRC_DIR}/pyproject.toml" "${INSTALL_DIR}/"
     [ -f "${SRC_DIR}/constraints.txt" ] && run_root cp -a "${SRC_DIR}/constraints.txt" "${INSTALL_DIR}/"
+    local lock
+    for lock in requirements-lock-linux.txt requirements-lock-tools-linux.txt; do
+      [ -f "${SRC_DIR}/${lock}" ] && run_root cp -a "${SRC_DIR}/${lock}" "${INSTALL_DIR}/"
+    done
     [ -f "${SRC_DIR}/LICENSE" ] && run_root cp -a "${SRC_DIR}/LICENSE" "${INSTALL_DIR}/"
   fi
   ok "Dosyalar kopyalandi."
@@ -225,11 +229,20 @@ setup_venv() {
     info "Mevcut sanal ortam kullanilacak."
   fi
 
+  local tools_lock="${INSTALL_DIR}/requirements-lock-tools-linux.txt"
+  local app_lock="${INSTALL_DIR}/requirements-lock-linux.txt"
+
   info "Kurulum araclari hazirlaniyor..."
   # pip ve wheel her kurulumda en yeni surume cekilirse ayni uygulama
-  # etiketi farkli tarihlerde farkli araclarla kurulur; surumler
-  # constraints.txt ile sabitlenir
-  if [ -f "${INSTALL_DIR}/constraints.txt" ]; then
+  # etiketi farkli tarihlerde farkli araclarla kurulur. Kilit dosyasi
+  # varsa artefakt ozetleri de dogrulanir (--require-hashes); boylece
+  # ayni surum numarasiyla yeniden yayimlanmis ya da ayna uzerinde
+  # degistirilmis bir tekerlek sessizce kurulmaz.
+  if [ -f "$tools_lock" ]; then
+    run_root "${VENV_DIR}/bin/python" -m pip install --upgrade \
+      --require-hashes -r "$tools_lock" >/dev/null
+  elif [ -f "${INSTALL_DIR}/constraints.txt" ]; then
+    warn "Hash kilidi bulunamadi, yalnizca surum kilidi uygulanacak."
     run_root "${VENV_DIR}/bin/python" -m pip install --upgrade \
       -c "${INSTALL_DIR}/constraints.txt" pip wheel setuptools >/dev/null
   else
@@ -238,9 +251,13 @@ setup_venv() {
   fi
 
   info "Python bagimliliklari kuruluyor (biraz surebilir)..."
-  # Test edilmis surumler constraints.txt ile sabitlenir; boylece ayni
-  # uygulama surumu her kurulumda ayni bagimliliklarla calisir
-  if [ -f "${INSTALL_DIR}/constraints.txt" ]; then
+  # Once hash'li kilit denenir; yoksa test edilmis surumler
+  # constraints.txt ile sabitlenir
+  if [ -f "$app_lock" ]; then
+    run_root "${VENV_DIR}/bin/python" -m pip install \
+      --require-hashes -r "$app_lock"
+  elif [ -f "${INSTALL_DIR}/constraints.txt" ]; then
+    warn "Hash kilidi bulunamadi, yalnizca surum kilidi uygulanacak."
     run_root "${VENV_DIR}/bin/python" -m pip install \
       -c "${INSTALL_DIR}/constraints.txt" "${PY_PACKAGES[@]}"
   else

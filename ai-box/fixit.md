@@ -20,15 +20,18 @@
 ## 2026-08-04
 
 ### Bagimlilik zinciri: hash'li lock dosyasi
-- constraints.txt surumleri sabitler ama artefakt hash'lerini tutmaz
-- Yeniden yayimlanmis (ayni surum, farkli icerik) bir tekerlege karsi
-  koruma yok; tam butunluk icin `pip install --require-hashes` ve
-  platform basina uretilmis hash'li bir lock dosyasi gerekir
-- Hash uretimi hedef platform basina ayri indirme gerektiriyor
-  (Linux/Windows/macOS tekerlekleri farkli); surum yayin akisina
-  baglanmasi gereken ayri bir is
-- v0.6.1-dev turunda pip/wheel/setuptools surumleri ve Docker taban
-  imaj digest'i sabitlendi; kalan is yalnizca hash kilididir
+- ÇÖZÜLDÜ (2026-08-04, v0.6.1-dev rapor 06): Linux icin hash kilidi
+  uretildi ve install.sh `--require-hashes` ile kuruyor
+  (requirements-lock-linux.txt, requirements-lock-tools-linux.txt;
+  uretici: packaging/hash_kilidi_uret.py)
+- Kilit ayni surumun tum Linux dagitimlarinin (manylinux, musllinux,
+  sdist, py3-none-any) ozetlerini birlikte tutar; farkli mimarideki
+  Linux makinelerde de kurulum yapilabilir
+- KALAN: Windows ve macOS icin hash kilidi yok. Bu platformlarda
+  kurulum betigi de yok (install.sh Arch/pacman'a ozgu); paketleme
+  eklendiginde kilit de o platformlar icin uretilmelidir
+- Kilit yenileme kurali: constraints.txt surumleri guncellenir,
+  testler kosar, ardindan packaging/hash_kilidi_uret.py calistirilir
 
 ### Semantik tefsir kimligi dogrulamasi
 - validate_tdp ayet numaralarini sureler.json'a gore dogruluyor,

@@ -27,8 +27,10 @@ Depoyu indirdikten sonra kurulum betiğini çalıştırın:
 ```
 
 Betik sistem kütüphanelerini kurar, `/opt` altında bir sanal ortam
-oluşturur ve Python bağımlılıklarını `constraints.txt` ile sabitlenmiş
-sürümlerden kurar. Masaüstü kısayolu da eklenir.
+oluşturur ve Python bağımlılıklarını `requirements-lock-linux.txt`
+içindeki sürüm ve sha256 özetlerine göre (`--require-hashes`) kurar;
+kilit dosyası yoksa `constraints.txt` sürüm kilidine düşer. Masaüstü
+kısayolu da eklenir.
 
 ### Geliştirme ortamı
 

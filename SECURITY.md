@@ -64,5 +64,9 @@ Yeni bir sürüm yayımlanmadan önce:
 3. `bash -n install.sh` ve `docker compose config --quiet`
 4. `pip-audit` ile bağımlılık taraması
 5. `constraints.txt` güncel `pip freeze` çıktısıyla eşleşmeli
-6. Depoda izlenen gizli anahtar, parola veya token bulunmadığı kontrolü
-7. Sürüm numarası `pyproject.toml`, `README.md` ve git etiketinde tutarlı
+6. Sürüm değiştiyse hash kilidi yenilenmeli:
+   `./venv/bin/python packaging/hash_kilidi_uret.py` — üretilen
+   `requirements-lock-linux.txt` ve `requirements-lock-tools-linux.txt`
+   `install.sh` tarafından `--require-hashes` ile kullanılır
+7. Depoda izlenen gizli anahtar, parola veya token bulunmadığı kontrolü
+8. Sürüm numarası `pyproject.toml`, `README.md` ve git etiketinde tutarlı

@@ -69,11 +69,15 @@ class BackgroundDownloadDetailDialog(QDialog):
     def _update_progress(self):
         """İlerlemeyi güncelle."""
         if not self._bg_manager.is_active():
-            # İndirme bitti, dialog'u kapat
-            if self._bg_manager.get_status() in (
-                "completed", "completed_with_errors"
-            ):
+            durum = self._bg_manager.get_status()
+            if durum == "completed":
+                # Eksiksiz biten isten sonra pencereyi kapatmak guvenli
                 self.close()
+            elif durum in ("completed_with_errors", "cancelled"):
+                # Is eksik bitti: kullanici hata sayisini ve indirme
+                # gunlugunu inceleyebilsin diye pencere acik kalir,
+                # kapatmayi kullanici secer
+                self._show_final_state(durum)
             return
 
         progress = self._bg_manager.get_progress()
@@ -101,6 +105,34 @@ class BackgroundDownloadDetailDialog(QDialog):
             f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
             f"{tr.DOWNLOAD_REMAINING.format(remaining)}"
         )
+
+    def _show_final_state(self, durum: str):
+        """Eksik biten isin nihai sayaclarini goster, pencereyi acik tut."""
+        # Sayaclar donduguna gore yoklamaya devam etmenin anlami yok
+        self._timer.stop()
+
+        self.status_label.setText(
+            tr.BG_DOWNLOAD_CANCELLED if durum == "cancelled"
+            else tr.BG_DOWNLOAD_ERROR
+        )
+
+        stats = {}
+        if hasattr(self._bg_manager, "get_last_stats"):
+            stats = self._bg_manager.get_last_stats() or {}
+        cached = stats.get("cached", 0)
+        downloaded = stats.get("downloaded", 0)
+        errors = stats.get("errors", 0)
+
+        self.info_label.setText(
+            f"{tr.DOWNLOAD_CACHED.format(cached)} / "
+            f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
+            f"{tr.DOWNLOAD_FAILED.format(errors)}"
+        )
+
+        toplam = cached + downloaded + errors
+        if toplam > 0:
+            self.progress_bar.setMaximum(toplam)
+            self.progress_bar.setValue(cached + downloaded)
 
     def _on_item_downloaded(self, log_msg: str):
         """İndirilen öğeyi logla."""

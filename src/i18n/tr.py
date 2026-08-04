@@ -121,6 +121,7 @@ DOWNLOAD_SCAN_PHASE = "Önbellek taranıyor..."
 DOWNLOAD_DL_PHASE = "İndiriliyor..."
 DOWNLOAD_SCANNED = "Taranan: {}/{}"
 DOWNLOAD_CANCELLING = "İptal ediliyor, devam eden indirme bitiriliyor..."
+DOWNLOAD_FAILED = "İndirilemeyen: {}"
 
 # Karşılama Ekranı
 WELCOME_TITLE = "Tefsir Dizini"
@@ -401,6 +402,7 @@ BG_DOWNLOAD_LARGE_MESSAGE = "Bu proje {ayahs} ayet ve {tafsirs} tefsir içeriyor
 
 # Arka plan indirme kapanışta
 BG_DOWNLOAD_CLOSE_WAIT = "Arka plan indirmesi durduruluyor..."
+BG_DOWNLOAD_START_BLOCKED = "Önceki arka plan indirmesi durdurulamadı, yeni indirme başlatılmadı.\n\nBir süre sonra yeniden deneyin."
 
 # Önbellek yeniden bağlama ve kapanış hataları
 CACHE_BUSY_ERROR = "Arka plan indirmesi durdurulamadı. Önbellek dizini şu anda değiştirilemiyor.\n\nİndirme bittikten sonra yeniden deneyin."
