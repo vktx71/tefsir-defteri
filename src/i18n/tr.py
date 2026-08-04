@@ -121,6 +121,7 @@ DOWNLOAD_SCAN_PHASE = "Önbellek taranıyor..."
 DOWNLOAD_DL_PHASE = "İndiriliyor..."
 DOWNLOAD_SCANNED = "Taranan: {}/{}"
 DOWNLOAD_CANCELLING = "İptal ediliyor, devam eden indirme bitiriliyor..."
+DOWNLOAD_FAILED = "İndirilemeyen: {}"
 
 # Karşılama Ekranı
 WELCOME_TITLE = "Tefsir Dizini"
@@ -279,6 +280,11 @@ ERR_PROJECT_NOT_FOUND = "Proje dosyası bulunamadı: {}"
 ERR_PROJECT_LOAD = "Proje yüklenirken hata oluştu: {}"
 ERR_PROJECT_INVALID = "Proje dosyası geçerli bir TDP belgesi değil."
 ERR_PROJECT_INVALID_NAME = "Proje adı geçerli bir dizin adı üretmiyor."
+ERR_PROJECT_DIR_EXISTS = (
+    "Bu adla dolu bir dizin zaten var: {}\n"
+    "Proje yalnızca yeni ya da boş bir dizinde oluşturulabilir. "
+    "Farklı bir ad seçin."
+)
 ERR_COVER_NOT_FOUND = "Kapak dosyası bulunamadı: {}"
 ERR_COVER_FORMAT = "Kapak yalnızca PNG veya JPEG olabilir."
 ERR_COVER_TOO_LARGE = "Kapak dosyası çok büyük. En fazla {} MB olmalı."
@@ -386,3 +392,19 @@ EXPORT_QUEUE_MESSAGE = "Arka planda {} ayet tefsiri indiriliyor.\n\nİndirme bit
 EXPORT_QUEUE_YES = "İndirme Bitince Oluştur"
 EXPORT_QUEUE_NO = "İptal"
 EXPORT_QUEUED = "Export kuyruğa alındı. İndirme bitince otomatik başlayacak."
+EXPORT_QUEUE_BLOCKED_TITLE = "İndirme Eksik Bitti"
+EXPORT_QUEUE_BLOCKED_CANCELLED = "İndirme iptal edildiği için içerik eksik olabilir.\n\nDöküman yine de oluşturulsun mu?"
+EXPORT_QUEUE_BLOCKED_ERRORS = "{} içerik indirilemedi. Döküman eksik olacak.\n\nYine de oluşturulsun mu?"
+
+# Otomatik indirme iş yükü
+BG_DOWNLOAD_LARGE_TITLE = "Büyük İndirme"
+BG_DOWNLOAD_LARGE_MESSAGE = "Bu proje {ayahs} ayet ve {tafsirs} tefsir içeriyor; toplam {items} indirme işi anlamına geliyor.\n\nArka plan indirmesi başlatılsın mı?"
+
+# Arka plan indirme kapanışta
+BG_DOWNLOAD_CLOSE_WAIT = "Arka plan indirmesi durduruluyor..."
+BG_DOWNLOAD_START_BLOCKED = "Önceki arka plan indirmesi durdurulamadı, yeni indirme başlatılmadı.\n\nBir süre sonra yeniden deneyin."
+
+# Önbellek yeniden bağlama ve kapanış hataları
+CACHE_BUSY_ERROR = "Arka plan indirmesi durdurulamadı. Önbellek dizini şu anda değiştirilemiyor.\n\nİndirme bittikten sonra yeniden deneyin."
+CLOSE_SAVE_FAILED = "Proje kaydedilemedi: {}\n\nÇıkılırsa kaydedilmemiş değişiklikler kaybolacak. Yine de çıkılsın mı?"
+NEW_PROJECT_NOT_OPENED = "Açık proje kaydedilemediği için yeni projeye geçilmedi.\n\nYeni proje şu dosyada oluşturuldu:\n{}"

@@ -191,6 +191,11 @@ def generate_cover(template_path: Path, output_path: Path,
     # Kaydet
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    # Hedef bir symlink ise yazma isteği bağlantının gösterdiği
+    # dosyaya gider; hazırlanmış bir proje klasörü bu yolla proje
+    # dışındaki bir dosyayı ezebilir
+    if output_path.is_symlink():
+        output_path.unlink()
     img.save(str(output_path), "PNG")
 
     return True

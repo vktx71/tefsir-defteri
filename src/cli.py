@@ -711,12 +711,18 @@ def cmd_export(args):
 
     cover_path = None if args.no_cover else get_cover_path(project)
 
+    # Seçenek yalnızca açıkça verildiğinde gönderilir; verilmediğinde
+    # projenin kendi dışa aktarma ayarı geçerli kalır
+    options = {}
+    if args.no_toc:
+        options["include_toc"] = False
+
     try:
         success = exporter.export(
             project, output_path,
             content_list=content_list,
             cover_path=cover_path,
-            include_toc=not args.no_toc
+            **options
         )
     except RuntimeError as e:
         fail(str(e))
@@ -992,8 +998,11 @@ def create_parser() -> argparse.ArgumentParser:
     )
     export_parser.add_argument("--output", default=None,
                                help="Çıktı dosya yolu")
-    export_parser.add_argument("--no-toc", action="store_true",
-                               help="İçindekiler ekleme")
+    export_parser.add_argument(
+        "--no-toc", action="store_true",
+        help=("İçindekiler ekleme (EPUB'da gezinme belgesi biçim gereği "
+              "kalır, okuma sırasına konmaz)")
+    )
     export_parser.add_argument("--no-cover", action="store_true",
                                help="Kapak ekleme")
 

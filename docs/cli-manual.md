@@ -208,7 +208,7 @@ tefsir-dizini export --project Proje.tdp --format html \
 |-----------|----------|
 | `--format epub\|pdf\|html` | Çıktı biçimi (zorunlu) |
 | `--output` | Çıktı yolu (varsayılan: proje exports dizini) |
-| `--no-toc` | İçindekiler bölümü ekleme |
+| `--no-toc` | İçindekiler bölümü ekleme. EPUB'da gezinme belgesi biçim gereği korunur, yalnızca okuma sırasına konmaz |
 | `--no-cover` | Kapak ekleme |
 
 ### cache — Önbellek İşlemleri

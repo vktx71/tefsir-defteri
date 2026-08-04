@@ -32,3 +32,16 @@ class BaseExporter(ABC):
             Basarili ise True
         """
         pass
+
+    @staticmethod
+    def resolve_option(options: dict, key: str, project_value,
+                       default=None):
+        """Cagri secenegine proje ayarindan yuksek oncelik ver.
+
+        CLI ya da dialog acikca bir secenek gonderdiyse (`--no-toc`
+        gibi) proje ayari onu ezmemelidir.
+        """
+        value = options.get(key)
+        if value is None:
+            return project_value if project_value is not None else default
+        return value

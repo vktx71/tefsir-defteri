@@ -44,6 +44,9 @@ UNSAFE_TAGS = {
     "object", "embed", "applet", "form", "input", "button",
     "textarea", "select", "option", "base", "meta", "link",
     "audio", "video", "source", "track", "canvas", "portal",
+    # Stil blokları @import ve url() ile uzak istek başlatabilir;
+    # satır içi style özelliği ayrıca denetlenir
+    "style",
 }
 
 # Uzak kaynak çeken veya gezinme başlatan özellikler
@@ -57,6 +60,11 @@ _UNSAFE_URL_RE = re.compile(
 
 _CSS_URL_RE = re.compile(r'url\s*\(', re.IGNORECASE)
 _CSS_EXPR_RE = re.compile(r'(expression|javascript:|@import)', re.IGNORECASE)
+
+# Uzak sunucuya giden mutlak adresler ve protokolsüz (//host) adresler
+_REMOTE_URL_RE = re.compile(
+    r'^\s*(?:[a-z][a-z0-9+.-]*:)?//', re.IGNORECASE
+)
 
 
 def sanitize_html_for_display(html_content: str,
@@ -87,19 +95,32 @@ def sanitize_html_for_display(html_content: str,
                 del tag[attr]
                 continue
 
-            # Tehlikeli URL şemaları
+            # Tehlikeli URL şemaları ve uzak kaynaklar
             if attr_lower in _URL_ATTRS:
                 value = tag.get(attr)
                 if isinstance(value, list):
                     value = " ".join(value)
-                if isinstance(value, str) and _UNSAFE_URL_RE.match(value):
+                if isinstance(value, str):
                     # Gömülü görseller için data: URI'lerine izin ver
                     is_inline_image = (
                         attr_lower == "src"
                         and tag.name == "img"
                         and value.lower().startswith("data:image/")
                     )
-                    if not is_inline_image:
+                    if _UNSAFE_URL_RE.match(value) and not is_inline_image:
+                        del tag[attr]
+                        continue
+                    # srcset uzak adres listesi taşır; görüntüleme
+                    # bağlamında hiç tutulmaz
+                    if attr_lower == "srcset":
+                        del tag[attr]
+                        continue
+                    # Uzak adresler istek ya da dış gezinme başlatır;
+                    # metin korunur, adres düşer
+                    if (_REMOTE_URL_RE.match(value)
+                            and not (allow_remote_images
+                                     and attr_lower == "src"
+                                     and tag.name == "img")):
                         del tag[attr]
                         continue
 

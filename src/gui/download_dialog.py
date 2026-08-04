@@ -103,11 +103,19 @@ class DownloadWorker(QThread):
             if self._cancelled:
                 break
 
-            content = manager.download_ayah(
-                item["source_id"], item["tefsir_id"],
-                item["surah"], item["ayah"],
-                cancel_check=lambda: self._cancelled
-            )
+            # Beklenmeyen istisna bu ogeyi hata sayar, thread'i oldurmez
+            try:
+                content = manager.download_ayah(
+                    item["source_id"], item["tefsir_id"],
+                    item["surah"], item["ayah"],
+                    cancel_check=lambda: self._cancelled
+                )
+            except Exception as exc:  # noqa: BLE001
+                print(
+                    f"Indirme hatasi ({item.get('source_id')} "
+                    f"{item.get('surah')}:{item.get('ayah')}): {exc}"
+                )
+                content = None
 
             with self.lock:
                 if content is not None:

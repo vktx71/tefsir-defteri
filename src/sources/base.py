@@ -1,4 +1,11 @@
-"""Tefsir kaynağı abstract base class."""
+"""Tefsir kaynağı abstract base class.
+
+Not: Uygulamadaki tek indirme uygulaması `src.core.downloader`dır ve
+tüm istekleri `src.core.net_guard.safe_get()` üzerinden geçirir. Bu
+arayüzü uygulayan yeni bir kaynak yazılırsa istekler doğrudan
+`requests` ile değil, aynı merkezi güvenli istemciyle yapılmalıdır;
+aksi halde alan adı, yönlendirme ve yanıt boyutu korumaları atlanır.
+"""
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field

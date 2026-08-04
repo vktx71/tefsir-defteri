@@ -6,6 +6,7 @@ TDP dosyalarının hedef dizinin dışına çıkmasını engeller.
 
 import re
 import unicodedata
+import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -83,3 +84,33 @@ def safe_output_path(base_dir: Path, name: str, extension: str) -> Path:
     """Dışa aktarım için base_dir içinde kalan güvenli çıktı yolu üret."""
     filename = f"{safe_filename(name, 'disa-aktarim')}{extension}"
     return Path(base_dir) / filename
+
+
+def unique_output_path(path: Path, limit: int = 999) -> Path:
+    """Var olan bir dosyanın üzerine yazmayan bir yol üret.
+
+    Aynı adlı dosya varsa ada `-1`, `-2` gibi bir sıra eklenir. Sıra
+    sınırı da doluysa rastgele bir son ek denenir. Var olan bir yol
+    hiçbir durumda geri döndürülmez; hiç boş aday bulunamazsa
+    FileExistsError yükseltilir.
+    """
+    path = Path(path)
+    if not path.exists():
+        return path
+
+    stem, suffix = path.stem, path.suffix
+    for index in range(1, limit + 1):
+        candidate = path.with_name(f"{stem}-{index}{suffix}")
+        if not candidate.exists():
+            return candidate
+
+    for _ in range(8):
+        candidate = path.with_name(
+            f"{stem}-{uuid.uuid4().hex[:8]}{suffix}"
+        )
+        if not candidate.exists():
+            return candidate
+
+    raise FileExistsError(
+        f"Cakismayan bir cikti adi uretilemedi: {path}"
+    )

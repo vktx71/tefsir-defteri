@@ -27,8 +27,10 @@ Depoyu indirdikten sonra kurulum betiğini çalıştırın:
 ```
 
 Betik sistem kütüphanelerini kurar, `/opt` altında bir sanal ortam
-oluşturur ve Python bağımlılıklarını `constraints.txt` ile sabitlenmiş
-sürümlerden kurar. Masaüstü kısayolu da eklenir.
+oluşturur ve Python bağımlılıklarını `requirements-lock-linux.txt`
+içindeki sürüm ve sha256 özetlerine göre (`--require-hashes`) kurar;
+kilit dosyası yoksa `constraints.txt` sürüm kilidine düşer. Masaüstü
+kısayolu da eklenir.
 
 ### Geliştirme ortamı
 
@@ -55,8 +57,8 @@ tefsir-dizini
 Komut satırı (betiklerden veya yapay zekâ ajanlarından kullanmak için):
 
 ```
-tefsir-dizini project create --name "Bakara Calismasi" \
-    --ayahs "2:1-20" --tafsirs "001,003"
+tefsir-dizini new --name "Bakara Calismasi" \
+    --ayahs "2:1-20" --tafsirs "001-001,001-003"
 tefsir-dizini project download --project <proje.tdp>
 tefsir-dizini export --project <proje.tdp> --format epub
 ```

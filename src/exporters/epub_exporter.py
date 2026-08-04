@@ -56,8 +56,16 @@ class EpubExporter(BaseExporter):
             book.add_metadata('DC', 'description', description)
 
         # Kapak
-        include_cover = project.get_export_settings("epub").get(
-            "include_cover", True
+        epub_settings = project.get_export_settings("epub")
+        include_cover = self.resolve_option(
+            options, "include_cover",
+            epub_settings.get("include_cover"), True
+        )
+        # EPUB 3 gezinme belgesini zorunlu kılar; include_toc False
+        # olduğunda belge korunur ama okuma sırasına konmaz, yani
+        # okuyucuda ayrı bir içindekiler sayfası açılmaz
+        include_toc = self.resolve_option(
+            options, "include_toc", epub_settings.get("include_toc"), True
         )
         cover_page = None
         if include_cover and cover_path and Path(cover_path).exists():
@@ -100,7 +108,8 @@ class EpubExporter(BaseExporter):
         if cover_page:
             spine.append(cover_page)
         spine.append(title_page)
-        spine.append("nav")
+        if include_toc:
+            spine.append("nav")
         spine.extend(chapters)
         book.spine = spine
 

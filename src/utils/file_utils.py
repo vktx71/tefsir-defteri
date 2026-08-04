@@ -1,21 +1,174 @@
 """Dosya işlemleri yardımcı fonksiyonları."""
 
 import json
+import os
 import platform
 import shutil
 import subprocess
+import tempfile
+import uuid
 from pathlib import Path
 from typing import Optional
 
 # Uygulamanın oluşturduğu proje dizinlerini işaretleyen dosya adı
 PROJECT_DIR_MARKER = ".tefsir-dizini-projesi"
 
+# Bu kurulumun oluşturduğu proje dizinlerinin kaydı. Sahiplik kararının
+# güven kökü proje klasörünün içi değil, ayar dizinindeki bu dosyadır.
+OWNED_PROJECTS_FILE = "owned_projects.json"
+
+# Proje dizininde uygulamanın kendi ürettiği girdiler
+_APP_ENTRIES = {
+    "exports", PROJECT_DIR_MARKER,
+    "auto_cover.png", "custom_cover.png", "custom_cover.jpg",
+}
+
+
+def _atomic_write(file_path: Path, mode: str, writer):
+    """Geçici dosyaya yazıp `os.replace()` ile yerine koy.
+
+    Aynı dizinde geçici dosyaya yazılır, diske senkronlanır ve
+    `os.replace()` ile yerine konur. Böylece çökme, disk dolması ya da
+    güç kesintisi hedef dosyayı yarım bırakmaz. `os.replace()` hedefteki
+    sembolik bağlantının kendisini değiştirir, bağlantıyı izlemez;
+    böylece dizin dışındaki bir dosya ezilemez.
+    """
+    file_path = Path(file_path)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+
+    tmp_name = None
+    try:
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(file_path.parent),
+            prefix=f".{file_path.name}.",
+            suffix=".tmp",
+        )
+        encoding = "utf-8" if "b" not in mode else None
+        with os.fdopen(fd, mode, encoding=encoding) as f:
+            writer(f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, file_path)
+        tmp_name = None
+    finally:
+        if tmp_name and os.path.exists(tmp_name):
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+
+
+def atomic_write_json(file_path: Path, data, indent: int = 2):
+    """JSON'u atomik olarak yaz."""
+    _atomic_write(
+        file_path, "w",
+        lambda f: json.dump(data, f, ensure_ascii=False, indent=indent)
+    )
+
+
+def atomic_write_bytes(file_path: Path, payload: bytes):
+    """Ham baytları atomik olarak yaz.
+
+    Sembolik bağlantı izlenmez; hedef bir bağlantıysa bağlantının
+    kendisi düz dosyayla değiştirilir.
+    """
+    _atomic_write(file_path, "wb", lambda f: f.write(payload))
+
+
+def _owned_registry_path() -> Path:
+    return get_config_dir() / OWNED_PROJECTS_FILE
+
+
+def _load_owned_registry() -> dict:
+    """İşaretçi kimliği -> proje dizini eşlemesini oku."""
+    path = _owned_registry_path()
+    if not path.exists():
+        return {}
+    try:
+        data = load_json(path)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return {}
+    entries = data.get("projects") if isinstance(data, dict) else None
+    if not isinstance(entries, dict):
+        return {}
+    return {
+        k: v for k, v in entries.items()
+        if isinstance(k, str) and isinstance(v, str)
+    }
+
+
+def _save_owned_registry(entries: dict):
+    try:
+        atomic_write_json(_owned_registry_path(), {"projects": entries})
+    except OSError:
+        # Kayıt tutulamazsa sahiplik doğrulaması eski kimlik denetimine
+        # düşer; silme yine güvenli tarafta kalır
+        pass
+
+
+def _register_owned_project(project_dir: Path, marker_id: str):
+    entries = _load_owned_registry()
+    resolved = str(Path(project_dir).resolve())
+    # Aynı dizinin eski kayıtları ve artık var olmayan yollar temizlenir
+    entries = {
+        k: v for k, v in entries.items()
+        if v != resolved and Path(v).is_dir()
+    }
+    entries[marker_id] = resolved
+    _save_owned_registry(entries)
+
+
+def _forget_owned_project(project_dir: Path):
+    entries = _load_owned_registry()
+    resolved = str(Path(project_dir).resolve())
+    remaining = {k: v for k, v in entries.items() if v != resolved}
+    if remaining != entries:
+        _save_owned_registry(remaining)
+
+
+def write_project_marker(project_dir: Path, tdp_name: str) -> str:
+    """Proje dizinine sahiplik işaretçisini yaz.
+
+    İşaretçi hangi TDP için oluşturulduğunu ve tek kullanımlık bir
+    oluşturma kimliğini kaydeder. Kimlik ayrıca uygulamanın ayar
+    dizinindeki kayda yazılır; silme kararı bu kayda bakar, böylece
+    kopyalanmış ya da elle yazılmış bir işaretçi dizini sahiplenemez.
+    """
+    from datetime import datetime, timezone
+
+    project_dir = Path(project_dir)
+    marker_id = uuid.uuid4().hex
+    payload = {
+        "tdp": str(tdp_name),
+        "id": marker_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    atomic_write_json(project_dir / PROJECT_DIR_MARKER, payload)
+    _register_owned_project(project_dir, marker_id)
+    return marker_id
+
+
+def _marker_data(marker: Path) -> Optional[dict]:
+    """İşaretçi içeriğini oku.
+
+    Eski sürümlerin boş işaretçisi ya da bozuk içerik için None döner.
+    """
+    try:
+        with open(marker, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
 
 def is_owned_project_dir(tdp_path: Path) -> bool:
     """TDP'nin bulunduğu dizinin uygulamaya ait olduğunu doğrula.
 
     Proje silme işlemi dizinin tamamını kaldırdığı için ev dizini
-    gibi ortak klasörlerin yanlışlıkla silinmesini önler.
+    gibi ortak klasörlerin yanlışlıkla silinmesini önler. İşaretçi tek
+    başına güven kökü sayılmaz: içindeki oluşturma kimliği uygulamanın
+    kendi kaydında bulunmalı ve aynı dizini göstermelidir. Aksi halde
+    dizin adı ve içerik denetimine düşülür.
     """
     tdp_path = Path(tdp_path).resolve()
     project_dir = tdp_path.parent
@@ -25,15 +178,32 @@ def is_owned_project_dir(tdp_path: Path) -> bool:
     if project_dir == Path(project_dir.anchor):
         return False
 
-    if (project_dir / PROJECT_DIR_MARKER).exists():
-        return True
+    marker = project_dir / PROJECT_DIR_MARKER
+    if marker.is_file() and not marker.is_symlink():
+        data = _marker_data(marker)
+        if data:
+            recorded = data.get("tdp")
+            marker_id = data.get("id")
+            if (isinstance(recorded, str) and recorded == tdp_path.name
+                    and isinstance(marker_id, str) and marker_id):
+                known = _load_owned_registry().get(marker_id)
+                if known and Path(known) == project_dir:
+                    return True
+        # Kimliksiz, bilinmeyen ya da bozuk işaretçi: aşağıdaki
+        # kimlik denetimine düş
 
-    # İşaretçisi olmayan eski projeler: dizin adı TDP adıyla eşleşmeli
-    # ve dizinde yalnızca uygulamanın oluşturduğu girdiler bulunmalı
+    # Bu kurulumun kaydında olmayan projeler: dizin adı TDP adıyla
+    # eşleşmeli ve dizinde yalnızca uygulamanın ürettiği girdiler
+    # bulunmalı. Yabancı tek bir dosya bile özyinelemeli silmeyi
+    # engeller.
     if project_dir.name != tdp_path.stem:
         return False
-    allowed = {tdp_path.name, "exports", PROJECT_DIR_MARKER}
-    return all(entry.name in allowed for entry in project_dir.iterdir())
+    allowed = {tdp_path.name, f"{tdp_path.name}.bak"} | _APP_ENTRIES
+    try:
+        entries = list(project_dir.iterdir())
+    except OSError:
+        return False
+    return all(entry.name in allowed for entry in entries)
 
 
 def delete_project(tdp_path: Path) -> tuple:
@@ -49,6 +219,7 @@ def delete_project(tdp_path: Path) -> tuple:
     if is_owned_project_dir(tdp_path):
         project_dir = tdp_path.parent
         shutil.rmtree(project_dir)
+        _forget_owned_project(project_dir)
         return project_dir, True
     tdp_path.unlink()
     return tdp_path, False
@@ -62,9 +233,7 @@ def load_json(file_path: Path) -> dict:
 
 def save_json(file_path: Path, data, indent: int = 2):
     """JSON dosyasi kaydet."""
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(file_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=indent)
+    atomic_write_json(file_path, data, indent)
 
 
 def get_config_dir() -> Path:
@@ -81,12 +250,7 @@ def get_default_project_dir() -> Path:
     return docs_dir
 
 
-def load_settings() -> dict:
-    """Uygulama ayarlarını yükle."""
-    settings_path = get_config_dir() / "settings.json"
-    if settings_path.exists():
-        return load_json(settings_path)
-
+def _default_settings() -> dict:
     return {
         "theme": "dark",
         "language": "tr",
@@ -98,6 +262,24 @@ def load_settings() -> dict:
             "maximized": False
         }
     }
+
+
+def load_settings() -> dict:
+    """Uygulama ayarlarını yükle.
+
+    Ayar dosyası bozuksa uygulama açılamaz hale gelmesin diye güvenli
+    varsayılanlara dönülür.
+    """
+    settings_path = get_config_dir() / "settings.json"
+    if settings_path.exists():
+        try:
+            data = load_json(settings_path)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            return _default_settings()
+        if isinstance(data, dict):
+            return data
+
+    return _default_settings()
 
 
 def save_settings(settings: dict):
@@ -113,12 +295,17 @@ def load_recent_projects() -> dict:
     """
     recent_path = get_config_dir() / "recent_projects.json"
     if recent_path.exists():
-        data = load_json(recent_path)
-        data["projects"] = [
-            p for p in data.get("projects", [])
-            if p.get("path") and Path(p["path"]).exists()
-        ]
-        return data
+        try:
+            data = load_json(recent_path)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            data = None
+        if isinstance(data, dict):
+            data["projects"] = [
+                p for p in data.get("projects", [])
+                if isinstance(p, dict) and p.get("path")
+                and Path(p["path"]).exists()
+            ]
+            return data
 
     return {"projects": [], "max_recent": 10}
 

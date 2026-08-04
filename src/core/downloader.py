@@ -137,7 +137,7 @@ class DownloadManager:
             try:
                 response, final_url = safe_get(
                     self._session, url, allowed_hosts,
-                    verify_ssl=verify_ssl
+                    verify_ssl=verify_ssl, cancel_check=cancel_check
                 )
                 if response.status_code == 200:
                     if (check_redirect
@@ -325,8 +325,15 @@ class DownloadManager:
         map_dir = self.cache.cache_dir / "sources" / "003" / "_ayah_maps"
         map_file = map_dir / f"{surah:03d}.json"
         if map_file.exists():
-            with open(map_file, "r", encoding="utf-8") as f:
-                return json.load(f)
+            # Bozuk önbellek metaverisi indirmeyi düşürmemeli;
+            # dosya yok sayılır ve yeniden üretilir
+            try:
+                with open(map_file, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+                pass
 
         # Sure sayfasını indir
         url = f"https://kuran.diyanet.gov.tr/tefsir/sure/{surah}"
@@ -766,11 +773,21 @@ class DownloadManager:
                 if cancel_check and cancel_check():
                     return
 
-                content = self.download_ayah(
-                    item["source_id"], item["tefsir_id"],
-                    item["surah"], item["ayah"],
-                    cancel_check=cancel_check
-                )
+                # Beklenmeyen bir istisna thread'i öldürürse sayaçlar
+                # güncellenmez ve eksik indirme başarılı görünür;
+                # her öğe kendi hata sınırı içinde işlenir
+                try:
+                    content = self.download_ayah(
+                        item["source_id"], item["tefsir_id"],
+                        item["surah"], item["ayah"],
+                        cancel_check=cancel_check
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    print(
+                        f"Indirme hatasi ({item.get('source_id')} "
+                        f"{item.get('surah')}:{item.get('ayah')}): {exc}"
+                    )
+                    content = None
 
                 with lock:
                     if content is not None:

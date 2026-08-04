@@ -28,3 +28,6 @@ packaging/build/
 packaging/dist/
 .claude/settings.local.json
 .attachments
+ai-box/raporlar/.gorev.md
+ai-box/raporlar/.log/
+ai-box/raporlar/.calisiyor

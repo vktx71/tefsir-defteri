@@ -31,7 +31,10 @@ class HtmlExporter(BaseExporter):
             return False
 
         html_settings = project.get_export_settings("html")
-        include_toc = html_settings.get("include_toc", True)
+        include_toc = self.resolve_option(
+            options, "include_toc",
+            html_settings.get("include_toc"), True
+        )
 
         description = project.data.get("description", "")
 
