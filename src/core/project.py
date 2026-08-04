@@ -7,7 +7,8 @@ from typing import Optional
 
 from src.i18n import tr
 from src.utils.file_utils import (
-    atomic_write_json, get_resource_path, load_json, write_project_marker
+    atomic_write_bytes, atomic_write_json, get_resource_path, load_json,
+    write_project_marker
 )
 from src.utils.path_utils import safe_filename, is_within, resolve_within
 
@@ -544,16 +545,67 @@ class Project:
         self.modified = False
 
     @staticmethod
-    def _load_backup(tdp_path: Path):
-        """Yedek TDP dosyasını oku; okunamıyorsa None döner."""
-        backup = Path(str(tdp_path) + BACKUP_SUFFIX)
-        if not backup.is_file():
+    def _backup_path(tdp_path: Path) -> Path:
+        return Path(str(tdp_path) + BACKUP_SUFFIX)
+
+    @staticmethod
+    def _read_sound_tdp(path: Path) -> Optional[bytes]:
+        """Boyut, JSON ve şema denetiminden geçen ham içeriği döndür.
+
+        Denetimlerden biri bile geçmezse None döner; çağıran bu
+        içeriği sağlam bir sürüm olarak kullanmamalıdır.
+        """
+        path = Path(path)
+        try:
+            if not path.is_file() or path.stat().st_size > MAX_TDP_BYTES:
+                return None
+            raw = path.read_bytes()
+            data = json.loads(raw.decode("utf-8"))
+        except (OSError, ValueError, UnicodeDecodeError):
+            return None
+        if not isinstance(data, dict):
             return None
         try:
+            validate_tdp(data)
+        except Exception:  # noqa: BLE001 - şemaya uymayan içerik
+            return None
+        return raw
+
+    @classmethod
+    def _load_backup(cls, tdp_path: Path):
+        """Yedek TDP dosyasını oku; okunamıyorsa None döner.
+
+        Yedek de paylaşılan bir dizinde durur; ana dosyayla aynı boyut
+        sınırına tabidir ve sembolik bağlantı kabul edilmez.
+        """
+        backup = cls._backup_path(tdp_path)
+        if not backup.is_file() or backup.is_symlink():
+            return None
+        try:
+            if backup.stat().st_size > MAX_TDP_BYTES:
+                return None
             with open(backup, "r", encoding="utf-8") as f:
                 return json.load(f)
         except (json.JSONDecodeError, OSError, UnicodeDecodeError):
             return None
+
+    def _write_backup(self):
+        """Diskteki son sağlam sürümü `.tdp.bak` olarak sakla.
+
+        Yalnızca mevcut ana dosya boyut, JSON ve şema denetiminden
+        geçerse yedek yenilenir. Bozuk bir ana dosya, sağlam yedeğin
+        üstüne yazılmaz; böylece yedekten açılıp yeniden kaydedilen
+        bir projede iki kopya birden kaybolmaz. Yazma atomiktir ve
+        sembolik bağlantıyı izlemez.
+        """
+        raw = self._read_sound_tdp(self.path)
+        if raw is None:
+            return
+        try:
+            atomic_write_bytes(self._backup_path(self.path), raw)
+        except OSError:
+            # Yedek alınamazsa kaydetmeyi engelleme
+            pass
 
     def save(self):
         """Projeyi kaydet.
@@ -568,15 +620,7 @@ class Project:
         self.data["updated_at"] = datetime.now(timezone.utc).isoformat()
 
         try:
-            if self.path.is_file():
-                import shutil
-
-                backup = Path(str(self.path) + BACKUP_SUFFIX)
-                try:
-                    shutil.copy2(self.path, backup)
-                except OSError:
-                    # Yedek alınamazsa kaydetmeyi engelleme
-                    pass
+            self._write_backup()
             atomic_write_json(self.path, self.data)
         except OSError as e:
             raise RuntimeError(

@@ -55,6 +55,12 @@ AUTO_DOWNLOAD_CONFIRM_LIMIT = 2000
 class MainWindow(QMainWindow):
     """Tefsir Dizini ana penceresi."""
 
+    # Kapanista arka plan worker'inin bitmesi icin ilk bekleme suresi.
+    # Dolarsa pencere kapanisi kabul edilmez, asagidaki araliklarla
+    # beklemeye devam edilir (bkz. _stop_background_download).
+    CLOSE_WAIT_MSECS = 5000
+    CLOSE_POLL_MSECS = 250
+
     def __init__(self):
         super().__init__()
 
@@ -93,6 +99,7 @@ class MainWindow(QMainWindow):
         self._download_status_widget = None  # Status bar'da oluşturulacak
         self._download_detail_dialog = None  # Detaylı indirme penceresi
         self._first_download_tooltip_shown = False  # İlk tooltip gösterildi mi
+        self._close_wait_timer = None  # Kapanış worker beklemesi
 
         # UI
         self.setWindowTitle(tr.APP_NAME)
@@ -653,17 +660,26 @@ class MainWindow(QMainWindow):
 
     # --- Proje islemleri ---
 
-    def _close_active_project(self):
-        """Acik projeyi UI durumuyla birlikte guvenle kapat."""
+    def _close_active_project(self) -> bool:
+        """Acik projeyi UI durumuyla birlikte guvenle kapat.
+
+        Kaydetme basarisiz olursa (disk dolu, izin hatasi) proje
+        KAPATILMAZ ve False donulur; boylece kaydedilmemis degisiklikler
+        yeni bir projeye gecerken sessizce kaybolmaz.
+
+        Returns: proje kapatildiysa True
+        """
         if not self._project.is_open:
-            return
+            return True
         self._save_ui_state()
         try:
             if self._project.modified:
                 self._project.save()
-        except RuntimeError as e:
+        except (RuntimeError, OSError) as e:
             msgbox.warning(self, tr.WARNING, str(e))
+            return False
         self._project.close()
+        return True
 
     def _new_project(self):
         """Yeni proje olustur."""
@@ -696,7 +712,16 @@ class MainWindow(QMainWindow):
                 msgbox.warning(self, tr.WARNING, str(e))
                 return
 
-            self._close_active_project()
+            # Acik proje guvenle kaydedilip kapanmadan etkin nesne
+            # degistirilmez; yeni TDP diskte olusmus durumdadir ve
+            # kullanici sorunu giderdikten sonra acabilir
+            if not self._close_active_project():
+                msgbox.warning(
+                    self, tr.WARNING,
+                    tr.NEW_PROJECT_NOT_OPENED.format(str(tdp_path))
+                )
+                return
+
             self._project.data = new_project.data
             self._project.path = new_project.path
             self._project.modified = False
@@ -904,14 +929,30 @@ class MainWindow(QMainWindow):
 
     def _open_project_file(self, path: str):
         """Belirtilen proje dosyasini ac."""
+        # Hedef dosya once ayri bir nesnede tamamen dogrulanir; boylece
+        # bozuk ya da okunamayan bir TDP yuzunden acik proje kapatilmis
+        # olmaz
+        candidate = Project()
         try:
-            # Onceki projeyi kapat
-            self._close_active_project()
+            candidate.open(Path(path))
+        except Exception as e:
+            msgbox.warning(
+                self, tr.APP_NAME,
+                tr.ERR_PROJECT_LOAD.format(str(e))
+            )
+            return
 
+        # Acik proje guvenle kaydedilip kapanmadan gecis yapilmaz
+        if not self._close_active_project():
+            return
+
+        try:
             # Panelleri 1'e sifirla, proje acilinca TDP'den ayarlanacak
             self._reader_area.apply_settings(1, "horizontal")
 
-            self._project.open(Path(path))
+            self._project.data = candidate.data
+            self._project.path = candidate.path
+            self._project.modified = False
             add_recent_project(self._project.name, path)
             self._update_recent_menu()
             self._tree_panel.update_tree(self._project.data)
@@ -1219,28 +1260,40 @@ class MainWindow(QMainWindow):
                 f"{tr.APP_NAME} - {self._project.name}"
             )
 
-    def _rebind_cache(self, cache_dir: Path):
+    def _rebind_cache(self, cache_dir: Path) -> bool:
         """Onbellek dizini degistiginde tum tuketicileri yeniden bagla.
 
         Once calisan arka plan indirmesi durdurulup beklenir; aksi
         halde eski yolu yeniden olusturup oraya yazmayi surdurur.
-        Ardindan indirme, arka plan indirme ve disa aktarma ayni
-        CacheManager nesnesine baglanir, boylece okuma ve yazma iki
-        ayri onbellege dagilmaz.
-        """
-        self._bg_download_manager.cancel_and_wait()
+        Bekleme basarisiz olursa hicbir sey degistirilmez: yarim
+        yeniden baglama, eski worker'i eski dizine yazmaya devam
+        ettirirken okumayi yeni dizine kaydirir. Bekleme basariliysa
+        indirme, arka plan indirme ve disa aktarma ayni CacheManager
+        nesnesine baglanir.
 
-        self._cache = CacheManager(cache_dir)
-        self._download_manager = DownloadManager(
-            self._cache, self._sources_config, self._surahs_config
+        Returns: yeniden baglama yapildiysa True
+        """
+        if not self._bg_download_manager.cancel_and_wait():
+            msgbox.warning(self, tr.WARNING, tr.CACHE_BUSY_ERROR)
+            return False
+
+        new_cache = CacheManager(cache_dir)
+        new_download_manager = DownloadManager(
+            new_cache, self._sources_config, self._surahs_config
         )
-        self._bg_download_manager.set_download_manager(
-            self._download_manager
-        )
+        if not self._bg_download_manager.set_download_manager(
+            new_download_manager
+        ):
+            msgbox.warning(self, tr.WARNING, tr.CACHE_BUSY_ERROR)
+            return False
+
+        self._cache = new_cache
+        self._download_manager = new_download_manager
         self._export_manager.cache = self._cache
 
         if self._download_status_widget is not None:
             self._download_status_widget.setVisible(False)
+        return True
 
     def _show_settings(self):
         """Uygulama ayarlari dialogunu goster."""
@@ -1257,7 +1310,14 @@ class MainWindow(QMainWindow):
             # Onbellek dizini degistiyse guncelle
             new_cache_dir = self._settings.get("cache_dir", "")
             if new_cache_dir and str(self._cache.cache_dir) != new_cache_dir:
-                self._rebind_cache(Path(new_cache_dir))
+                if not self._rebind_cache(Path(new_cache_dir)):
+                    # Baglama yapilamadi; kayitli ayar ile calisan dizin
+                    # ayrismasin diye ayar eski degerine dondurulur
+                    old_dir = str(self._cache.cache_dir)
+                    self._settings["cache_dir"] = old_dir
+                    s = load_settings()
+                    s["cache_dir"] = old_dir
+                    save_settings(s)
 
             # Panel ayarlari proje bazli - settings dialog'dan etkilenmez
 
@@ -1821,9 +1881,15 @@ class MainWindow(QMainWindow):
         self._download_status_widget.update_status(status)
 
     def _on_download_completed(self):
-        """İndirme tamamlandı."""
-        # Detaylı dialog açıksa kapat
-        if self._download_detail_dialog:
+        """İndirme bitti (eksiksiz olmayabilir)."""
+        stats = self._bg_download_manager.get_last_stats()
+        incomplete = bool(stats.get("cancelled")) or bool(
+            stats.get("errors")
+        )
+
+        # Detaylı dialog yalnızca iş eksiksiz bittiğinde kapatılır;
+        # aksi halde kullanıcı hata sayısını göremeden pencere kaybolur
+        if self._download_detail_dialog and not incomplete:
             self._download_detail_dialog.accept()
             self._download_detail_dialog = None
 
@@ -1875,20 +1941,67 @@ class MainWindow(QMainWindow):
         # 5 saniye sonra gizle
         QTimer.singleShot(5000, QToolTip.hideText)
 
+    def _stop_background_download(self) -> bool:
+        """Arka plan indirmesini durdur; worker bittiyse True dondur.
+
+        Bekleme suresi dolarsa kapanis ertelenir: bir zamanlayici
+        worker'i beklemeyi surdurur ve bitince pencere kendiliginden
+        kapanir. Calisan bir QThread sahibiyle birlikte yok edilirse
+        Qt sureci SIGABRT ile dusurur; bu yuzden bekleme basarisizken
+        kapanis kabul edilmez.
+        """
+        manager = self._bg_download_manager
+        if not manager.is_worker_running():
+            return True
+
+        from PyQt6.QtWidgets import QApplication
+
+        self.statusBar().showMessage(tr.BG_DOWNLOAD_CLOSE_WAIT)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            finished = manager.cancel_and_wait(self.CLOSE_WAIT_MSECS)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        if finished:
+            return True
+
+        self._start_close_wait_timer()
+        return False
+
+    def _start_close_wait_timer(self):
+        """Worker bitene kadar bekleyip kapanisi yeniden dene."""
+        if self._close_wait_timer is not None:
+            return
+
+        from PyQt6.QtCore import QTimer
+
+        self.statusBar().showMessage(tr.BG_DOWNLOAD_CLOSE_WAIT)
+        self._close_wait_timer = QTimer(self)
+        self._close_wait_timer.setInterval(self.CLOSE_POLL_MSECS)
+        self._close_wait_timer.timeout.connect(self._poll_close_wait)
+        self._close_wait_timer.start()
+
+    def _poll_close_wait(self):
+        """Zamanlayici adimi: worker bittiyse pencereyi kapat."""
+        if self._bg_download_manager.is_worker_running():
+            # Iptal bayragi zaten kalkti; ag istegi bitene kadar bekle
+            self._bg_download_manager.cancel()
+            return
+
+        timer = self._close_wait_timer
+        self._close_wait_timer = None
+        if timer is not None:
+            timer.stop()
+            timer.deleteLater()
+        self.close()
+
     def closeEvent(self, event):
         """Pencere kapanirken ayarlari kaydet."""
-        # Arka plan indirmeyi iptal et ve worker gercekten bitene kadar
-        # bekle; calisan bir QThread sahibiyle yok edilirse Qt sureci
-        # dusurur
-        if self._bg_download_manager.is_active():
-            from PyQt6.QtWidgets import QApplication
-
-            self.statusBar().showMessage(tr.BG_DOWNLOAD_CLOSE_WAIT)
-            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-            try:
-                self._bg_download_manager.cancel_and_wait()
-            finally:
-                QApplication.restoreOverrideCursor()
+        # Arka plan indirmesi bitmeden pencere yok edilemez
+        if not self._stop_background_download():
+            event.ignore()
+            return
 
         # Pencere boyutlarini kaydet
         if not self.isMaximized():
@@ -1905,10 +2018,18 @@ class MainWindow(QMainWindow):
         s.update(self._settings)
         save_settings(s)
 
-        # Projeyi kaydet
+        # Projeyi kaydet; kaydedilemiyorsa kullaniciya sormadan cikma
         if self._project.is_open:
             self._save_ui_state()
             if self._project.modified:
-                self._project.save()
+                try:
+                    self._project.save()
+                except (RuntimeError, OSError) as e:
+                    if not msgbox.question(
+                        self, tr.WARNING,
+                        tr.CLOSE_SAVE_FAILED.format(str(e))
+                    ):
+                        event.ignore()
+                        return
 
         event.accept()

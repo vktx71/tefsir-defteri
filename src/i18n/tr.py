@@ -401,3 +401,8 @@ BG_DOWNLOAD_LARGE_MESSAGE = "Bu proje {ayahs} ayet ve {tafsirs} tefsir içeriyor
 
 # Arka plan indirme kapanışta
 BG_DOWNLOAD_CLOSE_WAIT = "Arka plan indirmesi durduruluyor..."
+
+# Önbellek yeniden bağlama ve kapanış hataları
+CACHE_BUSY_ERROR = "Arka plan indirmesi durdurulamadı. Önbellek dizini şu anda değiştirilemiyor.\n\nİndirme bittikten sonra yeniden deneyin."
+CLOSE_SAVE_FAILED = "Proje kaydedilemedi: {}\n\nÇıkılırsa kaydedilmemiş değişiklikler kaybolacak. Yine de çıkılsın mı?"
+NEW_PROJECT_NOT_OPENED = "Açık proje kaydedilemediği için yeni projeye geçilmedi.\n\nYeni proje şu dosyada oluşturuldu:\n{}"

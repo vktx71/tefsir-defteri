@@ -7,7 +7,9 @@
 # Kullanim:
 #   pip install -e . -c constraints.txt
 #
-# Kapsam notu: burasi surum kilididir, artefakt hash kilidi degildir.
+# Kapsam notu: dogrudan ve dolayli tum paketler surumle sabitlenmistir
+# (`pip freeze` ciktisiyla karsilastirilarak dogrulanir). Burasi surum
+# kilididir, artefakt hash kilidi degildir.
 # Yeniden yayimlanmis bir artefakta karsi tam butunluk icin hash'li bir
 # lock dosyasi ve `--require-hashes` gerekir; hash uretimi platform
 # basina ayri tekerlek indirmeyi gerektirdiginden ayri bir is olarak
@@ -35,7 +37,7 @@ pillow==12.1.1
 pytest==9.0.2
 pytest-cov==7.0.0
 
-# Dolayli bagimliliklar
+# Dolayli bagimliliklar (uygulama)
 brotli==1.2.0
 certifi==2026.1.4
 cffi==2.0.0
@@ -43,11 +45,21 @@ charset-normalizer==3.4.4
 cssselect2==0.8.0
 fonttools==4.61.1
 idna==3.11
+packaging==25.0
+pycparser==3.0
 pydyf==0.12.1
 pyphen==0.17.2
+six==1.17.0
 soupsieve==2.8.3
 tinycss2==1.5.1
 tinyhtml5==2.0.0
 urllib3==2.6.3
 webencodings==0.5.1
 zopfli==0.4.0
+
+# Dolayli bagimliliklar (yalnizca test kosumu)
+coverage==7.13.4
+iniconfig==2.3.0
+pluggy==1.6.0
+Pygments==2.19.2
+typing_extensions==4.15.0

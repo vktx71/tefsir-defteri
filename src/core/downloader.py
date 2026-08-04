@@ -137,7 +137,7 @@ class DownloadManager:
             try:
                 response, final_url = safe_get(
                     self._session, url, allowed_hosts,
-                    verify_ssl=verify_ssl
+                    verify_ssl=verify_ssl, cancel_check=cancel_check
                 )
                 if response.status_code == 200:
                     if (check_redirect

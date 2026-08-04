@@ -24,12 +24,14 @@ _APP_ENTRIES = {
 }
 
 
-def atomic_write_json(file_path: Path, data, indent: int = 2):
-    """JSON'u atomik olarak yaz.
+def _atomic_write(file_path: Path, mode: str, writer):
+    """Geçici dosyaya yazıp `os.replace()` ile yerine koy.
 
     Aynı dizinde geçici dosyaya yazılır, diske senkronlanır ve
     `os.replace()` ile yerine konur. Böylece çökme, disk dolması ya da
-    güç kesintisi hedef dosyayı yarım bırakmaz.
+    güç kesintisi hedef dosyayı yarım bırakmaz. `os.replace()` hedefteki
+    sembolik bağlantının kendisini değiştirir, bağlantıyı izlemez;
+    böylece dizin dışındaki bir dosya ezilemez.
     """
     file_path = Path(file_path)
     file_path.parent.mkdir(parents=True, exist_ok=True)
@@ -41,8 +43,9 @@ def atomic_write_json(file_path: Path, data, indent: int = 2):
             prefix=f".{file_path.name}.",
             suffix=".tmp",
         )
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=indent)
+        encoding = "utf-8" if "b" not in mode else None
+        with os.fdopen(fd, mode, encoding=encoding) as f:
+            writer(f)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp_name, file_path)
@@ -53,6 +56,23 @@ def atomic_write_json(file_path: Path, data, indent: int = 2):
                 os.unlink(tmp_name)
             except OSError:
                 pass
+
+
+def atomic_write_json(file_path: Path, data, indent: int = 2):
+    """JSON'u atomik olarak yaz."""
+    _atomic_write(
+        file_path, "w",
+        lambda f: json.dump(data, f, ensure_ascii=False, indent=indent)
+    )
+
+
+def atomic_write_bytes(file_path: Path, payload: bytes):
+    """Ham baytları atomik olarak yaz.
+
+    Sembolik bağlantı izlenmez; hedef bir bağlantıysa bağlantının
+    kendisi düz dosyayla değiştirilir.
+    """
+    _atomic_write(file_path, "wb", lambda f: f.write(payload))
 
 
 def _owned_registry_path() -> Path:

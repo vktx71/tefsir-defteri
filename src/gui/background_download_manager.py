@@ -132,8 +132,12 @@ class BackgroundDownloadWorker(QThread):
         for thread in self._source_threads.values():
             thread.join()
 
+        # Nihai durum tek noktada hesaplanir: hata sayaci sifirdan
+        # buyukse is "tamamlandi" degildir
         if self._cancelled:
             self.status_changed.emit("cancelled")
+        elif self.errors:
+            self.status_changed.emit("completed_with_errors")
         else:
             self.status_changed.emit("completed")
 
@@ -319,11 +323,18 @@ class BackgroundDownloadManager(QObject):
             errors = 0
 
         if cancelled:
-            self._status = "cancelled"
+            final_status = "cancelled"
         elif errors:
-            self._status = "completed_with_errors"
+            final_status = "completed_with_errors"
         else:
-            self._status = "completed"
+            final_status = "completed"
+
+        # Worker kendi sayaclarina gore zaten dogru durumu yayar; yine
+        # de nihai karar burada verilir ve dinleyiciler bu durumu
+        # gormeden birakilmaz
+        if self._status != final_status:
+            self._status = final_status
+            self.status_changed.emit(final_status)
 
         self.download_completed.emit()
 
@@ -351,17 +362,27 @@ class BackgroundDownloadManager(QObject):
         """Son biten işin sonuç sayaçlarını döndür."""
         return dict(self._last_stats)
 
-    def set_download_manager(self, download_manager):
+    def set_download_manager(self, download_manager) -> bool:
         """Indirme yoneticisini degistir (onbellek dizini degisimi).
 
         Calisan bir worker eski yoneticiyi tutmaya devam edecegi icin
-        once isin durdurulmus olmasi gerekir.
+        once isin durdurulmus olmasi gerekir. Bekleme basarisiz olursa
+        hicbir sey degistirilmez: calisan bir QThread'in referansi
+        dusurulurse nesne yok edilirken surec cokebilir.
+
+        Returns: yonetici gercekten degistiyse True
         """
         if self._worker is not None and self._worker.isRunning():
-            self.cancel_and_wait()
+            if not self.cancel_and_wait():
+                return False
         self._download_manager = download_manager
         self._worker = None
         self._status = "idle"
+        return True
+
+    def is_worker_running(self) -> bool:
+        """Worker thread halen calisiyor mu (bildirilen durumdan bagimsiz)."""
+        return self._worker is not None and self._worker.isRunning()
 
     def is_active(self) -> bool:
         """İndirme aktif mi?"""

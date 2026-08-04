@@ -22,7 +22,9 @@ qtwebengine = pytest.importorskip(
 def qt_app():
     from PyQt6.QtWidgets import QApplication
 
-    app = QApplication.instance() or QApplication([])
+    # argv bos birakilirsa Chromium'un base::CommandLine baslatmasi
+    # "Argument list is empty" ile SIGABRT uretir; program adi zorunlu
+    app = QApplication.instance() or QApplication(["tefsir-dizini-test"])
     yield app
 
 

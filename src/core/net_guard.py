@@ -25,6 +25,14 @@ class BlockedRequestError(Exception):
     """İstek güvenlik denetiminden geçemedi."""
 
 
+class RequestCancelledError(BlockedRequestError):
+    """İstek gövdesi okunurken iptal edildi.
+
+    BlockedRequestError'dan türer; böylece çağıranların kalıcı hata
+    dalı yeniden deneme yapmadan işlemi bırakır.
+    """
+
+
 def _is_blocked_ip(ip: ipaddress._BaseAddress) -> bool:
     """Yerel ağ ve özel amaçlı adres aralıklarını reddet."""
     return (
@@ -114,18 +122,27 @@ def allowed_hosts_from_pattern(url_pattern: str) -> tuple:
 
 def safe_get(session: requests.Session, url: str, allowed_hosts,
              timeout=(10, 30), verify_ssl: bool = True,
-             max_bytes: int = MAX_RESPONSE_BYTES):
+             max_bytes: int = MAX_RESPONSE_BYTES,
+             cancel_check=None):
     """Doğrulanmış bir GET isteği yap.
 
     Yönlendirmeler elle izlenir ve her adım yeniden doğrulanır.
     Yanıt gövdesi akış halinde okunur, max_bytes sınırını aşarsa
     istek kesilir ve BlockedRequestError yükseltilir.
 
+    cancel_check verilirse her yönlendirme adımında ve her gövde
+    parçasında sorulur; True dönerse akış kesilir ve
+    RequestCancelledError yükseltilir. Böylece uygulama kapanışı,
+    yavaş bir aktarımın bitmesini beklemek zorunda kalmaz.
+
     Returns: (response, final_url)
     """
     current = check_url(url, allowed_hosts)
 
     for _ in range(MAX_REDIRECTS + 1):
+        if cancel_check is not None and cancel_check():
+            raise RequestCancelledError("İstek iptal edildi")
+
         response = session.get(
             current, timeout=timeout, verify=verify_ssl,
             allow_redirects=False, stream=True
@@ -151,6 +168,8 @@ def safe_get(session: requests.Session, url: str, allowed_hosts,
         chunks, total = [], 0
         try:
             for chunk in response.iter_content(chunk_size=64 * 1024):
+                if cancel_check is not None and cancel_check():
+                    raise RequestCancelledError("İstek iptal edildi")
                 total += len(chunk)
                 if total > max_bytes:
                     raise BlockedRequestError(

@@ -183,11 +183,18 @@ class SettingsDialog(QDialog):
             if old_sources.exists():
                 # Tasima sirasinda arka plan indirmesi eski dizine
                 # yazmaya devam ederse yaris durumu olusur; once durdur
+                # Durdurulamazsa tasima ya da silme yapilmaz; calisan
+                # worker eski dizini yeniden olusturup oraya yazmayi
+                # surdurur, tasinan dosyalarla yaris olusur
                 main_win = self.parent()
                 if main_win is not None and hasattr(
                     main_win, "_bg_download_manager"
                 ):
-                    main_win._bg_download_manager.cancel_and_wait()
+                    if not main_win._bg_download_manager.cancel_and_wait():
+                        msgbox.warning(
+                            self, tr.CACHE_CHECK_TITLE, tr.CACHE_BUSY_ERROR
+                        )
+                        return
 
                 # Kullaniciya ne yapmak istedigini sor
                 move_dialog = CacheMoveDialog(self)
