@@ -1,8 +1,8 @@
-# Tefsir Dizini - Proje Geliştirme Promptu
+# Tefsir Defteri - Proje Geliştirme Promptu
 
 ## Proje Özeti
 
-**Tefsir Dizini**, Kur'an-ı Kerim tefsirlerini çeşitli kaynaklardan indirip, düzenleyip, EPUB/PDF/HTML formatında e-kitap olarak dışa aktaran bir masaüstü uygulamasıdır. PyQt6 ile geliştirilecek, Windows/Linux/macOS'ta çalışacaktır.
+**Tefsir Defteri**, Kur'an-ı Kerim tefsirlerini çeşitli kaynaklardan indirip, düzenleyip, EPUB/PDF/HTML formatında e-kitap olarak dışa aktaran bir masaüstü uygulamasıdır. PyQt6 ile geliştirilecek, Windows/Linux/macOS'ta çalışacaktır.
 
 ## Geliştirme Talimatları
 
@@ -27,7 +27,7 @@
 ## Modül Yapısı
 
 ```
-tefsir-dizini/
+tefsir-defteri/
 ├── src/
 │   ├── __init__.py
 │   ├── main.py                    # Uygulama giriş noktası
@@ -332,7 +332,7 @@ TDP dosyası JSON formatında projenin tüm durumunu tutar:
 
 ### Önbellek
 ```
-~/.cache/tefsir-dizini/
+~/.cache/tefsir-defteri/
 └── sources/
     └── 001/
         └── tefsirs/
@@ -345,7 +345,7 @@ TDP dosyası JSON formatında projenin tüm durumunu tutar:
 
 ### Proje Dizini
 ```
-~/Belgeler/Tefsir Dizini Projeleri/
+~/Belgeler/Tefsir Defteri Projeleri/
 └── ProjeAdı/
     ├── ProjeAdı.tdp
     ├── auto_cover.png         # Otomatik oluşturulan kapak
@@ -358,7 +358,7 @@ TDP dosyası JSON formatında projenin tüm durumunu tutar:
 
 ### Uygulama Ayarları
 ```
-~/.config/tefsir-dizini/
+~/.config/tefsir-defteri/
 ├── settings.json
 └── recent_projects.json
 ```
@@ -368,8 +368,8 @@ TDP dosyası JSON formatında projenin tüm durumunu tutar:
 {
   "theme": "dark",
   "language": "tr",
-  "default_project_dir": "~/Belgeler/Tefsir Dizini Projeleri",
-  "cache_dir": "~/.cache/tefsir-dizini",
+  "default_project_dir": "~/Belgeler/Tefsir Defteri Projeleri",
+  "cache_dir": "~/.cache/tefsir-defteri",
   "window_geometry": {
     "x": 100, "y": 100,
     "width": 1200, "height": 800,
@@ -854,26 +854,26 @@ class DownloadManager:
 
 ```bash
 # GUI başlat
-tefsir-dizini
+tefsir-defteri
 
 # CLI interaktif menü
-tefsir-dizini --cli
+tefsir-defteri --cli
 
 # Yeni proje
-tefsir-dizini new --name "Fatiha Çalışması" --surah 1 --ayahs "*" --tafsirs "001-001,001-012"
+tefsir-defteri new --name "Fatiha Çalışması" --surah 1 --ayahs "*" --tafsirs "001-001,001-012"
 
 # Export
-tefsir-dizini export --project "/path/to/project.tdp" --format epub
-tefsir-dizini export --project "/path/to/project.tdp" --format pdf --no-toc
+tefsir-defteri export --project "/path/to/project.tdp" --format epub
+tefsir-defteri export --project "/path/to/project.tdp" --format pdf --no-toc
 
 # Önbellek
-tefsir-dizini cache --tafsirs "001-001,001-012" --surahs "1-10"
-tefsir-dizini cache --all
-tefsir-dizini cache --info
-tefsir-dizini cache --clear
+tefsir-defteri cache --tafsirs "001-001,001-012" --surahs "1-10"
+tefsir-defteri cache --all
+tefsir-defteri cache --info
+tefsir-defteri cache --clear
 
 # Versiyon
-tefsir-dizini --version
+tefsir-defteri --version
 ```
 
 ---
@@ -883,7 +883,7 @@ tefsir-dizini --version
 - Windows: PyInstaller ile .exe
 - Linux: Flatpak + kaynak kod
 - macOS: PyInstaller ile .app bundle
-- PyPI: `pip install tefsir-dizini`
+- PyPI: `pip install tefsir-defteri`
 
 ---
 

@@ -1,4 +1,4 @@
-name: tefsir-dizini
+name: tefsir-defteri
 channels:
   - conda-forge
   - defaults

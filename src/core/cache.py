@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Optional
 
 
-DEFAULT_CACHE_DIR = Path.home() / ".cache" / "tefsir-dizini"
+DEFAULT_CACHE_DIR = Path.home() / ".cache" / "tefsir-defteri"
 
 NOT_FOUND_MARKER = "<!-- TEFSIR_NOT_FOUND -->"
 

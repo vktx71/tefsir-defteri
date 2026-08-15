@@ -58,7 +58,7 @@ def qt_app():
 
     # argv bos birakilirsa bazi Qt eklentileri baslatilirken duser;
     # program adi zorunlu
-    return QApplication.instance() or QApplication(["tefsir-dizini-test"])
+    return QApplication.instance() or QApplication(["tefsir-defteri-test"])
 
 
 def test_kapanis_testleri_sessizce_atlanmaz():

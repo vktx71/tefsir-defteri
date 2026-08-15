@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Tefsir Dizini - Arch tabanli (CachyOS) sistem kurulum ve guncelleme betigi
+# Tefsir Defteri - Arch tabanli (CachyOS) sistem kurulum ve guncelleme betigi
 #
 # Bu betik uygulamayi /opt altina kurar, izole bir Python sanal ortami
 # olusturur, sistem menusune ekler ve /usr/bin altina baslatici koyar.
@@ -15,8 +15,8 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 # Ayarlar
 # ---------------------------------------------------------------------------
-APP_ID="tefsir-dizini"
-APP_NAME="Tefsir Dizini"
+APP_ID="tefsir-defteri"
+APP_NAME="Tefsir Defteri"
 INSTALL_DIR="/opt/${APP_ID}"
 VENV_DIR="${INSTALL_DIR}/venv"
 LAUNCHER="/usr/bin/${APP_ID}"

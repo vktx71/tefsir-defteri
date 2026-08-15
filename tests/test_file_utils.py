@@ -199,13 +199,13 @@ class TestProjectDirectories:
         """Config dizini oluşturulmalı."""
         config_dir = get_config_dir()
         assert config_dir.exists()
-        assert "tefsir-dizini" in str(config_dir)
+        assert "tefsir-defteri" in str(config_dir)
 
     def test_default_project_dir_exists(self):
         """Varsayılan proje dizini oluşturulmalı."""
         project_dir = get_default_project_dir()
         assert project_dir.exists()
-        assert "Tefsir Dizini" in str(project_dir) or "Belgeler" in str(project_dir)
+        assert "Tefsir Defteri" in str(project_dir) or "Belgeler" in str(project_dir)
 
 
 class TestFileUtilsEdgeCases:

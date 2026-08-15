@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 # Uygulamanın oluşturduğu proje dizinlerini işaretleyen dosya adı
-PROJECT_DIR_MARKER = ".tefsir-dizini-projesi"
+PROJECT_DIR_MARKER = ".tefsir-defteri-projesi"
 
 # Bu kurulumun oluşturduğu proje dizinlerinin kaydı. Sahiplik kararının
 # güven kökü proje klasörünün içi değil, ayar dizinindeki bu dosyadır.
@@ -238,14 +238,14 @@ def save_json(file_path: Path, data, indent: int = 2):
 
 def get_config_dir() -> Path:
     """Uygulama ayar dizinini getir."""
-    config_dir = Path.home() / ".config" / "tefsir-dizini"
+    config_dir = Path.home() / ".config" / "tefsir-defteri"
     config_dir.mkdir(parents=True, exist_ok=True)
     return config_dir
 
 
 def get_default_project_dir() -> Path:
     """Varsayılan proje dizinini getir."""
-    docs_dir = Path.home() / "Belgeler" / "Tefsir Dizini Projeleri"
+    docs_dir = Path.home() / "Belgeler" / "Tefsir Defteri Projeleri"
     docs_dir.mkdir(parents=True, exist_ok=True)
     return docs_dir
 
@@ -255,7 +255,7 @@ def _default_settings() -> dict:
         "theme": "dark",
         "language": "tr",
         "default_project_dir": str(get_default_project_dir()),
-        "cache_dir": str(Path.home() / ".cache" / "tefsir-dizini"),
+        "cache_dir": str(Path.home() / ".cache" / "tefsir-defteri"),
         "window_geometry": {
             "x": 100, "y": 100,
             "width": 1200, "height": 800,

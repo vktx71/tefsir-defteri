@@ -322,7 +322,7 @@ class TestDurableWrites:
 
     def test_bozuk_ayar_dosyasi_varsayilana_doner(self, isolated_home):
         settings_path = (
-            isolated_home / ".config" / "tefsir-dizini" / "settings.json"
+            isolated_home / ".config" / "tefsir-defteri" / "settings.json"
         )
         settings_path.parent.mkdir(parents=True, exist_ok=True)
         settings_path.write_text("{bozuk", encoding="utf-8")

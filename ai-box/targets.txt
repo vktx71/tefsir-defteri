@@ -1,4 +1,4 @@
-# Tefsir Dizini - Alt Görevler
+# Tefsir Defteri - Alt Görevler
 # ">" işareti tamamlanmış görevleri belirtir
 # "x" işareti kaldırılmış görevleri belirtir
 

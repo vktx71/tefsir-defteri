@@ -23,7 +23,7 @@ def main():
         from src.utils.file_utils import load_settings
 
         app = QApplication(sys.argv)
-        app.setApplicationName("Tefsir Dizini")
+        app.setApplicationName("Tefsir Defteri")
 
         # Tema
         settings = load_settings()

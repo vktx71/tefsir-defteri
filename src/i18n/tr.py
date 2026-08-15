@@ -1,7 +1,7 @@
-"""Tefsir Dizini - Türkçe dil dosyası."""
+"""Tefsir Defteri - Türkçe dil dosyası."""
 
 # Uygulama genel
-APP_NAME = "Tefsir Dizini"
+APP_NAME = "Tefsir Defteri"
 APP_VERSION = "0.1.0"
 
 # Genel mesajlar
@@ -124,7 +124,7 @@ DOWNLOAD_CANCELLING = "İptal ediliyor, devam eden indirme bitiriliyor..."
 DOWNLOAD_FAILED = "İndirilemeyen: {}"
 
 # Karşılama Ekranı
-WELCOME_TITLE = "Tefsir Dizini"
+WELCOME_TITLE = "Tefsir Defteri"
 WELCOME_SUBTITLE = "Kur'an tefsirlerinizi düzenleyin ve e-kitap olarak dışa aktarın"
 WELCOME_RECENT_PROJECTS = "Son Projeler"
 WELCOME_NO_RECENT = "Henüz açılmış proje yok."
@@ -208,7 +208,7 @@ BTN_DOWN = "Aşağı"
 
 # Hakkında
 ABOUT_TITLE = "Hakkında"
-ABOUT_TEXT = "Tefsir Dizini v{}\n\nKur'ân-ı Kerîm tefsirlerini indirip, düzenleyip, e-kitap olarak dışa aktaran masaüstü uygulaması."
+ABOUT_TEXT = "Tefsir Defteri v{}\n\nKur'ân-ı Kerîm tefsirlerini indirip, düzenleyip, e-kitap olarak dışa aktaran masaüstü uygulaması."
 
 # Kapak önizleme
 COVER_PREVIEW = "Kapak Önizleme:"

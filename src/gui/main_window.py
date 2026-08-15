@@ -53,7 +53,7 @@ AUTO_DOWNLOAD_CONFIRM_LIMIT = 2000
 
 
 class MainWindow(QMainWindow):
-    """Tefsir Dizini ana penceresi."""
+    """Tefsir Defteri ana penceresi."""
 
     # Kapanista arka plan worker'inin bitmesi icin ilk bekleme suresi.
     # Dolarsa pencere kapanisi kabul edilmez, asagidaki araliklarla
@@ -79,7 +79,7 @@ class MainWindow(QMainWindow):
         # Önbellek ve indirme
         cache_dir = Path(self._settings.get(
             "cache_dir",
-            str(Path.home() / ".cache" / "tefsir-dizini")
+            str(Path.home() / ".cache" / "tefsir-defteri")
         ))
         self._cache = CacheManager(cache_dir)
         self._download_manager = DownloadManager(
@@ -922,7 +922,7 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(
             self, tr.MENU_OPEN_PROJECT,
             str(Path.home()),
-            "Tefsir Dizini Projesi (*.tdp)"
+            "Tefsir Defteri Projesi (*.tdp)"
         )
         if path:
             self._open_project_file(path)

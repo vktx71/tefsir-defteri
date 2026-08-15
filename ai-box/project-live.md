@@ -1,4 +1,4 @@
-# Tefsir Dizini - Proje Canli Degisiklik Kayitlari
+# Tefsir Defteri - Proje Canli Degisiklik Kayitlari
 
 ## 2026-02-13 - Panel Sistemi Ayarlari
 
@@ -210,7 +210,7 @@ proje olusturma (ayarlariyla birlikte), tefsir ekleme/cikarma, capraz
 referans kontrolu, sabit tefsir listesi yonetimi (ekle/cikar/gor),
 kaynak ve tefsir listeleri, kapak ayari (otomatik olusturma dahil),
 tum komutlari aciklayan bir kilavuz. Varsayilan proje yeri
-Belgeler/Tefsir Dizini Projeleri; komutta baska yer belirtilebilmeli.
+Belgeler/Tefsir Defteri Projeleri; komutta baska yer belirtilebilmeli.
 
 **Durum:** Tamamlandi (manuel test bekleniyor)
 

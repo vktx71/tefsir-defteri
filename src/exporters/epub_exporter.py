@@ -45,7 +45,7 @@ class EpubExporter(BaseExporter):
         book = epub.EpubBook()
 
         # Meta bilgiler
-        book.set_identifier(f"tefsir-dizini-{project.name}")
+        book.set_identifier(f"tefsir-defteri-{project.name}")
         book.set_title(project.name)
         book.set_language("tr")
 

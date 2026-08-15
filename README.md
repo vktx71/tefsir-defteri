@@ -1,10 +1,10 @@
-# Tefsir Dizini
+# Tefsir Defteri
 
 Kur'an-ı Kerim tefsirlerini çeşitli çevrimiçi kaynaklardan indirip
 düzenleyen ve EPUB, PDF veya HTML e-kitap olarak dışa aktaran bir
 masaüstü uygulaması.
 
-Sürüm: 0.6.1 — Lisans: GPL-3.0-only
+Sürüm: 0.7.0 — Lisans: GPL-3.0-only
 
 ## Ne işe yarar
 
@@ -51,19 +51,19 @@ sistem kütüphanelerini içerir.
 Grafik arayüz:
 
 ```
-tefsir-dizini
+tefsir-defteri
 ```
 
 Komut satırı (betiklerden veya yapay zekâ ajanlarından kullanmak için):
 
 ```
-tefsir-dizini new --name "Bakara Calismasi" \
+tefsir-defteri new --name "Bakara Calismasi" \
     --ayahs "2:1-20" --tafsirs "001-001,001-003"
-tefsir-dizini project download --project <proje.tdp>
-tefsir-dizini export --project <proje.tdp> --format epub
+tefsir-defteri project download --project <proje.tdp>
+tefsir-defteri export --project <proje.tdp> --format epub
 ```
 
-Tüm komutlar için `tefsir-dizini -h`.
+Tüm komutlar için `tefsir-defteri -h`.
 
 ## Desteklenen platformlar
 
@@ -78,8 +78,8 @@ Telemetri toplamaz, veri göndermez. İndirilen içerik ve projeleriniz
 yalnızca kendi makinenizde tutulur:
 
 - Projeler: seçtiğiniz dizin, varsayılan olarak `~/Belgeler`
-- Önbellek: `~/.cache/tefsir-dizini`
-- Ayarlar: `~/.config/tefsir-dizini`
+- Önbellek: `~/.cache/tefsir-defteri`
+- Ayarlar: `~/.config/tefsir-defteri`
 
 ## Bilinen sınırlar
 
