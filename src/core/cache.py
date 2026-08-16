@@ -3,8 +3,10 @@
 from pathlib import Path
 from typing import Optional
 
+from src.utils.file_utils import get_cache_dir, get_data_dir
 
-DEFAULT_CACHE_DIR = Path.home() / ".cache" / "tefsir-defteri"
+
+DEFAULT_CACHE_DIR = get_cache_dir()
 
 NOT_FOUND_MARKER = "<!-- TEFSIR_NOT_FOUND -->"
 
@@ -17,9 +19,16 @@ class CacheManager:
         self._ensure_dirs()
 
     def _ensure_dirs(self):
-        """Önbellek dizin yapısını oluştur."""
-        sources_dir = self.cache_dir / "sources"
-        sources_dir.mkdir(parents=True, exist_ok=True)
+        """Önbellek dizin yapısını oluştur.
+
+        Belgeler dizinine yazilamiyorsa (erisim kisitlanmis olabilir)
+        uygulama acilamaz hale gelmesin diye veri dizinine dusulur.
+        """
+        try:
+            (self.cache_dir / "sources").mkdir(parents=True, exist_ok=True)
+        except OSError:
+            self.cache_dir = get_data_dir() / "kaynaklar"
+            (self.cache_dir / "sources").mkdir(parents=True, exist_ok=True)
 
     def get_cache_path(self, source_id: str, surah: int,
                        tefsir_id: str, ayah: int) -> Path:

@@ -24,6 +24,9 @@ def main():
 
         app = QApplication(sys.argv)
         app.setApplicationName("Tefsir Defteri")
+        # Masaustu ortaminin pencereyi menu girdisiyle eslestirebilmesi
+        # icin gerekir; Wayland'da gorev cubugu ikonu buna bakar.
+        app.setDesktopFileName("io.github.vktx71.TefsirDefteri")
 
         # Tema
         settings = load_settings()

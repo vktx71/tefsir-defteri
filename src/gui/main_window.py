@@ -41,7 +41,7 @@ from src.gui.background_download_detail_dialog import (
 from src.utils.file_utils import (
     load_json, load_settings, save_settings,
     load_recent_projects, add_recent_project,
-    get_resource_path, open_file_manager
+    get_resource_path, open_file_manager, get_cache_dir
 )
 from src.utils.cover_generator import generate_cover
 from src.utils.path_utils import safe_output_path, unique_output_path
@@ -77,10 +77,8 @@ class MainWindow(QMainWindow):
         self._reader_fullscreen = False
 
         # Önbellek ve indirme
-        cache_dir = Path(self._settings.get(
-            "cache_dir",
-            str(Path.home() / ".cache" / "tefsir-defteri")
-        ))
+        # Ayarda yol yoksa ya da bos birakilmissa varsayilan kullanilir
+        cache_dir = Path(self._settings.get("cache_dir") or get_cache_dir())
         self._cache = CacheManager(cache_dir)
         self._download_manager = DownloadManager(
             self._cache, self._sources_config, self._surahs_config

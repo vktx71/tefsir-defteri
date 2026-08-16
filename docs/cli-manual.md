@@ -223,6 +223,12 @@ tefsir-defteri cache --all
 İndirilen içerikler önbellekte tutulur; aynı ayet ikinci kez
 indirilmez. `--all` tüm tefsirlerin tüm ayetlerini indirir (uzun sürer).
 
+Önbellek varsayılan olarak `~/Belgeler/Tefsir Defteri Kaynaklar`
+altındadır. Sistem temizlik araçlarının sildiği `~/.cache` yerine burası
+seçilmiştir; indirilen içerik saatler süren bir emek olduğu için silinmesi
+istenmez. Başka bir konum kullanmak isterseniz ayar dosyasındaki
+`cache_dir` değerini değiştirin.
+
 ### manual — Bu Kılavuz
 
 ```bash
