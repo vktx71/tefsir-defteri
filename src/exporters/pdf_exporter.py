@@ -222,7 +222,7 @@ h2 {{
 [lang="ar"], [dir="rtl"] {{
     direction: rtl;
     text-align: right;
-    font-family: "Amiri", "Amiri Quran", "Traditional Arabic", "Noto Sans Arabic", serif;
+    font-family: "Amiri", "Amiri Quran", "Scheherazade New", "Noto Naskh Arabic", "Traditional Arabic", "Noto Sans Arabic", serif;
     font-size: 1.2em;
     line-height: 2;
 }}

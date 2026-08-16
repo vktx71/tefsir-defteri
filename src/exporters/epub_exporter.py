@@ -287,7 +287,7 @@ h2 {
 
 [lang="ar"], [dir="rtl"] {
     text-align: right;
-    font-family: "Amiri", "Traditional Arabic", serif;
+    font-family: "Amiri", "Scheherazade New", "Noto Naskh Arabic", "Traditional Arabic", serif;
     font-size: 1.2em;
     line-height: 2;
 }

@@ -291,7 +291,7 @@ ERR_COVER_TOO_LARGE = "Kapak dosyası çok büyük. En fazla {} MB olmalı."
 ERR_PDF_NO_FONTS = (
     "PDF oluşturulamıyor: sistemde hiç yazı tipi bulunamadı. "
     "Yazı tipi paketlerini kurun (örneğin noto-fonts ve "
-    "noto-fonts-arabic), ardından yeniden deneyin."
+    "ttf-scheherazade-new), ardından yeniden deneyin."
 )
 ERR_PROJECT_TOO_LARGE = (
     "Proje dosyası çok büyük ({} KB). İzin verilen en fazla boyut: {} KB."

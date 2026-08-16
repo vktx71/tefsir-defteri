@@ -21,6 +21,10 @@ FONT_SEARCH_ORDER = [
     "font.ttf",  # Proje dizininde
     "Amiri-Regular.ttf",
     "Amiri",
+    "ScheherazadeNew-Regular.ttf",
+    "Scheherazade New",
+    "NotoNaskhArabic-Regular.ttf",
+    "Noto Naskh Arabic",
     "CrimsonText-Regular.ttf",
     "Crimson Text",
     "DejaVuSerif.ttf",
