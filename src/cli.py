@@ -743,6 +743,7 @@ def cmd_cache(args):
         size = cache.get_cache_size()
         size_mb = size / (1024 * 1024)
         print(f"Önbellek: {count} dosya, {size_mb:.1f} MB")
+        print(f"Dizin: {cache.cache_dir}")
         return
 
     if args.clear:
