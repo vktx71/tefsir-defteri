@@ -18,9 +18,28 @@ Sünnet külliyatıdır; ayrıntılar `kaynaklar.md` dosyasındadır.
 
 ## Kurulum
 
-### Linux
+### Linux (Flatpak)
 
-Depoyu indirdikten sonra kurulum betiğini çalıştırın:
+Uygulama Flatpak olarak dağıtılır. Flathub'da yayına girdiğinde:
+
+```
+flatpak install flathub io.github.vktx71.TefsirDefteri
+flatpak run io.github.vktx71.TefsirDefteri
+```
+
+Depodan derleyerek kurmak için:
+
+```
+./packaging/flatpak/kur.sh
+```
+
+Betik gerekli çalışma zamanını ve SDK'yı kurar, paketi derler ve
+kullanıcı düzeyinde (yönetici yetkisi istemeden) kurar. Ayrıntılar ve
+izinler `packaging/flatpak/README.md` dosyasındadır.
+
+### Linux (kaynaktan kurulum betiği)
+
+Flatpak kullanmak istemeyenler için Arch tabanlı sistemlerde:
 
 ```
 ./install.sh
@@ -77,9 +96,20 @@ Uygulama yalnızca yapılandırmada tanımlı tefsir kaynaklarına bağlanır.
 Telemetri toplamaz, veri göndermez. İndirilen içerik ve projeleriniz
 yalnızca kendi makinenizde tutulur:
 
-- Projeler: seçtiğiniz dizin, varsayılan olarak `~/Belgeler`
-- Önbellek: `~/.cache/tefsir-defteri`
+- Projeler: seçtiğiniz dizin, varsayılan olarak
+  `~/Belgeler/Tefsir Defteri Projeleri`
+- İndirilen tefsirler: `~/Belgeler/Tefsir Defteri Kaynaklar`
 - Ayarlar: `~/.config/tefsir-defteri`
+
+İndirilen tefsirler bilerek `~/.cache` altında tutulmaz: orası sistem
+temizlik araçlarının sildiği bir yerdir ve içeriğin silinmesi saatler
+süren bir yeniden indirme demektir. Belgeler altındaki konum hem göze
+görünür hem de yedeklemeye dahil olur. Kendi konumunuzu seçmek
+isterseniz ayarlardan değiştirebilirsiniz.
+
+Flatpak sürümünde ayarlar
+`~/.var/app/io.github.vktx71.TefsirDefteri/config/` altına, projeler ve
+indirilen tefsirler yine Belgeler dizinine yazılır.
 
 ## Bilinen sınırlar
 

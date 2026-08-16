@@ -1,0 +1,102 @@
+# Tefsir Defteri - Flatpak manifesti
+#
+# PyQt6 ve PyQt6-WebEngine bu manifestte derlenmez; bunlari
+# com.riverbankcomputing.PyQt.BaseApp hazir olarak saglar. Qt'nin
+# kendisi org.kde.Platform calisma zamanindan gelir.
+#
+# Yerel kurulum ve calistirma:
+#   ./packaging/flatpak/kur.sh
+#
+# Flathub'a gonderirken uygulama modulunun "sources" blogu depo
+# dizini yerine surum etiketiyle degistirilir; bkz.
+# packaging/flatpak/README.md
+
+id: io.github.vktx71.TefsirDefteri
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+base: com.riverbankcomputing.PyQt.BaseApp
+base-version: '6.11'
+command: tefsir-defteri
+
+finish-args:
+  # Grafik oturumu
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Tefsir icerigi kaynak sitelerden indirilir
+  - --share=network
+  # Belgeler dizini: projeler ve indirilen tefsirler burada durur
+  # (~/Belgeler/Tefsir Defteri Projeleri ve .../Tefsir Defteri Kaynaklar).
+  # Baska konumlar dosya secme kutusu (portal) uzerinden acilir.
+  - --filesystem=xdg-documents
+  # Ekran okuyucu destegi (AT-SPI kopruSu)
+  - --talk-name=org.a11y.Bus
+  # Okuma paneli QtWebEngine kullanir
+  - --env=QTWEBENGINEPROCESS_PATH=/app/bin/QtWebEngineProcess
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - '*.a'
+  - '*.la'
+  # Yalnizca Pillow derlenirken gerekir, calisma zamaninda kullanilmaz
+  - /lib/python3.*/site-packages/pybind11
+  - /lib/python3.*/site-packages/pybind11-*
+  - /bin/pybind11-config
+
+cleanup-commands:
+  - /app/cleanup-BaseApp.sh
+
+modules:
+  # Python bagimliliklari (weasyprint, lxml, requests, Pillow ...).
+  # Bu dosya elle duzenlenmez, uretilir:
+  #   python packaging/flatpak/bagimlilik_uret.py
+  - python-bagimliliklari.json
+
+  # Arapca metin icin yazi tipi. Uygulamanin CSS'i once "Amiri",
+  # sonra "Amiri Quran" arar; paketin icine gomulmesi Arapca
+  # metnin her sistemde ayni gorunmesini saglar.
+  - name: amiri-yazi-tipi
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t /app/share/fonts/amiri
+        Amiri-Regular.ttf Amiri-Bold.ttf Amiri-Italic.ttf
+        Amiri-BoldItalic.ttf AmiriQuran.ttf
+      - install -Dm644 OFL.txt /app/share/licenses/amiri/OFL.txt
+    sources:
+      - type: archive
+        url: https://github.com/aliftype/amiri/releases/download/1.003/Amiri-1.003.zip
+        sha256: 81af0aff7d2086d8af24cea7202f7546130997982534691373485cd96744d05e
+        strip-components: 1
+
+  - name: tefsir-defteri
+    buildsystem: simple
+    build-commands:
+      # Uygulama agaci: kod kendi kaynak dosyalarini paket kokune
+      # gore bulur, bu yuzden src/ config/ resources/ birlikte durur.
+      - install -d ${FLATPAK_DEST}/share/tefsir-defteri
+      - cp -r src config resources ${FLATPAK_DEST}/share/tefsir-defteri/
+      - find ${FLATPAK_DEST}/share/tefsir-defteri -name __pycache__ -type d
+        -exec rm -rf {} +
+      - install -Dm755 packaging/flatpak/tefsir-defteri.sh
+        ${FLATPAK_DEST}/bin/tefsir-defteri
+      - install -Dm644 packaging/flatpak/${FLATPAK_ID}.desktop
+        ${FLATPAK_DEST}/share/applications/${FLATPAK_ID}.desktop
+      - install -Dm644 packaging/flatpak/${FLATPAK_ID}.metainfo.xml
+        ${FLATPAK_DEST}/share/metainfo/${FLATPAK_ID}.metainfo.xml
+      - install -Dm644 resources/${FLATPAK_ID}.svg
+        ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - venv
+          - .git
+          - ai-box
+          - tests
+          - docs
+          - tefsir_dizini.egg-info
+          - .pytest_cache

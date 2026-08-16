@@ -1,12 +1,23 @@
 # Yapılacaklar
 
-## Flatpak paketi oluşturma
-Uygulamayı Flatpak olarak paketle. Flatpak manifest dosyası hazırla, bağımlılıkları tanımla ve dağıtıma hazır hale getir.
+## Flathub'a gönderim
+Flatpak paketi hazır (`packaging/flatpak/`). Yayına almak için kalanlar:
+ekran görüntüsü çekip metainfo'daki `screenshots` bloğunu yorumdan çıkarmak,
+v0.7.0 etiketini oluşturmak, manifest kaynağını etiket + commit'e çevirmek ve
+`flathub/flathub` deposuna PR açmak. Adımlar `packaging/flatpak/README.md`
+dosyasında.
 
 ## Windows'da test
 Projeyi Windows ortamında test et. PyQt6 ve diğer bağımlılıkların Windows'da düzgün çalıştığını doğrula, varsa platforma özgü sorunları tespit et ve düzelt.
 
 # Tamamlanan Görevler
+
+## Flatpak paketi oluşturma ✓
+Manifest, AppStream meta verisi, menü girdisi, SVG ikon ve yerel derleme betiği
+`packaging/flatpak/` altında. PyQt6 ile WebEngine `com.riverbankcomputing.PyQt.BaseApp`
+temel katmanından, Qt `org.kde.Platform 6.11` çalışma zamanından geliyor; kalan
+Python bağımlılıkları constraints.txt ile aynı sürümlerde üretiliyor. Amiri yazı
+tipi pakete gömülü. Ayar/önbellek yolları XDG değişkenlerine uyduruldu.
 
 ## karşılama ekranı ✓
 Proje kartlarına 3 nokta menü eklendi. Menüde projeyi sil, son projelerden kaldır ve EPUB/PDF/HTML çıktı alma seçenekleri var.

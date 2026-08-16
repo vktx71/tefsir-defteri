@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.vktx71.TefsirDefteri</id>
+
+  <name>Tefsir Defteri</name>
+  <summary>Collect Qur'an commentaries into your own e-book</summary>
+  <summary xml:lang="tr">Kur'an tefsirlerini kendi e-kitabınızda toplayın</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+
+  <developer id="io.github.vktx71">
+    <name>Veysel Karani TEKGÖZ</name>
+  </developer>
+
+  <launchable type="desktop-id">io.github.vktx71.TefsirDefteri.desktop</launchable>
+
+  <description>
+    <p>
+      Tefsir Defteri is a desktop application for building your own study
+      notebook of Qur'an commentaries (tafsir). You choose the surahs and
+      verses you want to study and which commentaries to include; the
+      application downloads that content from online sources, keeps it in a
+      local cache, and shows it in a reading panel.
+    </p>
+    <p>
+      Your work is saved as a single project file and can be exported as an
+      EPUB, PDF or HTML e-book with a generated cover.
+    </p>
+    <p>
+      Seven sources and fifty-eight commentaries are defined. The source
+      material follows the Ahl al-Sunnah corpus.
+    </p>
+    <p>Main features:</p>
+    <ul>
+      <li>Selection down to individual verses, across multiple surahs</li>
+      <li>Parallel downloading with a local cache, so work is not repeated</li>
+      <li>Reading panel with light and dark themes</li>
+      <li>Export to EPUB, PDF and HTML</li>
+      <li>Automatic cover generation</li>
+      <li>Command line mode for scripted exports</li>
+    </ul>
+
+    <p xml:lang="tr">
+      Tefsir Defteri, Kur'an-ı Kerim tefsirlerinden kendi çalışma defterinizi
+      oluşturmanızı sağlayan bir masaüstü uygulamasıdır. Hangi sure ve ayetleri
+      çalışacağınızı ve hangi tefsirlerin yer alacağını seçersiniz; uygulama bu
+      içeriği çevrimiçi kaynaklardan indirir, yerel bir önbellekte saklar ve
+      okuma panelinde gösterir.
+    </p>
+    <p xml:lang="tr">
+      Çalışmanız tek bir proje dosyası olarak kaydedilir; istediğinizde kapağı
+      da üretilmiş bir EPUB, PDF veya HTML e-kitap olarak dışa aktarılır.
+    </p>
+    <p xml:lang="tr">
+      Yedi kaynak ve elli sekiz tefsir tanımlıdır. Kaynak kapsamı Ehl-i Sünnet
+      külliyatıdır.
+    </p>
+    <p xml:lang="tr">Başlıca özellikler:</p>
+    <ul xml:lang="tr">
+      <li>Birden çok surede, ayet düzeyine kadar seçim</li>
+      <li>Önbellekli paralel indirme, aynı içerik iki kez indirilmez</li>
+      <li>Açık ve koyu temalı okuma paneli</li>
+      <li>EPUB, PDF ve HTML dışa aktarımı</li>
+      <li>Otomatik kapak üretimi</li>
+      <li>Betiklenebilir dışa aktarım için komut satırı kipi</li>
+    </ul>
+  </description>
+
+  <categories>
+    <category>Office</category>
+    <category>Education</category>
+    <category>Viewer</category>
+  </categories>
+
+  <keywords>
+    <keyword>tafsir</keyword>
+    <keyword>quran</keyword>
+    <keyword>epub</keyword>
+    <keyword>ebook</keyword>
+    <keyword xml:lang="tr">tefsir</keyword>
+    <keyword xml:lang="tr">kuran</keyword>
+    <keyword xml:lang="tr">e-kitap</keyword>
+  </keywords>
+
+  <url type="homepage">https://github.com/vktx71/tefsir-defteri</url>
+  <url type="bugtracker">https://github.com/vktx71/tefsir-defteri/issues</url>
+  <url type="vcs-browser">https://github.com/vktx71/tefsir-defteri</url>
+
+  <content_rating type="oars-1.1"/>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <requires>
+    <display_length compare="ge">768</display_length>
+    <internet>always</internet>
+  </requires>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#e8f1ec</color>
+    <color type="primary" scheme_preference="dark">#0d3b2c</color>
+  </branding>
+
+  <!--
+    Ekran goruntuleri: Flathub'a gondermeden once en az bir gorsel
+    eklenmelidir. Gorseller depoya konup ham (raw) baglantilariyla
+    verilir; ayrinti icin packaging/flatpak/README.md.
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/vktx71/tefsir-defteri/main/docs/ekran/ana-pencere.png</image>
+      <caption>The reading panel</caption>
+      <caption xml:lang="tr">Okuma paneli</caption>
+    </screenshot>
+  </screenshots>
+  -->
+
+  <releases>
+    <release version="0.7.0" date="2026-08-15">
+      <description>
+        <p>The application was renamed to Tefsir Defteri and is now distributed as a Flatpak.</p>
+        <p xml:lang="tr">Uygulama adı Tefsir Defteri olarak değişti ve Flatpak olarak dağıtılmaya başlandı.</p>
+      </description>
+    </release>
+  </releases>
+</component>
