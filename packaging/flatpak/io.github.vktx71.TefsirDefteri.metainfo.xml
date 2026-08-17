@@ -105,9 +105,10 @@
   </branding>
 
   <!--
-    Ekran goruntuleri: Flathub'a gondermeden once en az bir gorsel
-    eklenmelidir. Gorseller depoya konup ham (raw) baglantilariyla
-    verilir; ayrinti icin packaging/flatpak/README.md.
+    Ekran goruntuleri: kendi depomuzdan dagitimda zorunlu degil, ama
+    eklenirse yazilim merkezlerinde depo eklendikten sonra gorunur.
+    Gorseller depoya konup ham (raw) baglantilariyla verilir; ayrinti
+    icin packaging/flatpak/README.md.
 
   <screenshots>
     <screenshot type="default">

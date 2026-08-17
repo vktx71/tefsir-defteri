@@ -20,14 +20,20 @@ Sünnet külliyatıdır; ayrıntılar `kaynaklar.md` dosyasındadır.
 
 ### Linux (Flatpak)
 
-Uygulama Flatpak olarak dağıtılır. Flathub'da yayına girdiğinde:
+Uygulama Flatpak olarak, projenin kendi deposundan dağıtılır. Depoyu bir
+kez ekleyin, güncellemeler `flatpak update` ile gelir:
 
 ```
-flatpak install flathub io.github.vktx71.TefsirDefteri
+flatpak remote-add --if-not-exists tefsir-defteri \
+    https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo
+flatpak install tefsir-defteri io.github.vktx71.TefsirDefteri
 flatpak run io.github.vktx71.TefsirDefteri
 ```
 
-Depodan derleyerek kurmak için:
+Depo GPG ile imzalanmıştır; doğrulama için gereken ortak anahtar depo
+tanımının içindedir.
+
+Kaynaktan derleyerek kurmak için:
 
 ```
 ./packaging/flatpak/kur.sh

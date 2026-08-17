@@ -1,11 +1,11 @@
 # Yapılacaklar
 
-## Flathub'a gönderim
-Flatpak paketi hazır (`packaging/flatpak/`). Yayına almak için kalanlar:
-ekran görüntüsü çekip metainfo'daki `screenshots` bloğunu yorumdan çıkarmak,
-v0.7.0 etiketini oluşturmak, manifest kaynağını etiket + commit'e çevirmek ve
-`flathub/flathub` deposuna PR açmak. Adımlar `packaging/flatpak/README.md`
-dosyasında.
+## Flatpak deposunu yayına alma
+Paket ve depo betikleri hazır (`packaging/flatpak/`). Yayına almak için:
+`depo_uret.sh` ile imzalı depoyu üretmek, `depo_yayinla.sh` ile gh-pages
+dalına itmek ve GitHub'da Settings > Pages kaynağını gh-pages olarak
+ayarlamak. Dağıtım Flathub'dan değil, projenin kendi deposundan yapılıyor.
+Adımlar `packaging/flatpak/README.md` dosyasında.
 
 ## Windows'da test
 Projeyi Windows ortamında test et. PyQt6 ve diğer bağımlılıkların Windows'da düzgün çalıştığını doğrula, varsa platforma özgü sorunları tespit et ve düzelt.

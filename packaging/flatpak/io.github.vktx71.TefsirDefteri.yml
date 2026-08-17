@@ -49,6 +49,12 @@ cleanup:
 
 cleanup-commands:
   - /app/cleanup-BaseApp.sh
+  # QtWebEngine'in yazim denetimi sozlukleri. Okuma paneli metni
+  # gosterir, icine yazi yazilmaz; bu sozlukler hic kullanilmiyor ama
+  # tek baslarina paketin ucte ikisini olusturuyorlar (~290 MB).
+  # Dil ayristirmasi bu adimdan sonra calistigi icin sozlukler henuz
+  # share/runtime/locale altinda degil; konumdan bagimsiz silinirler.
+  - find /app -depth -type d -name qtwebengine_dictionaries -exec rm -rf {} +
 
 modules:
   # Python bagimliliklari (weasyprint, lxml, requests, Pillow ...).

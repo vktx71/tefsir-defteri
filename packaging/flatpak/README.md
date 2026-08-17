@@ -12,6 +12,8 @@ Tefsir Defteri'nin Flatpak paketine ait dosyalar burada durur.
 | `bagimlilik_uret.py` | Yukarıdaki JSON'u üreten betik |
 | `tefsir-defteri.sh` | Paket içindeki başlatıcı |
 | `kur.sh` | Yerelde derleyip kuran yardımcı betik |
+| `depo_uret.sh` | Dağıtım için imzalı Flatpak deposu üretir |
+| `depo_yayinla.sh` | Üretilen depoyu dağıtım deposuna yayınlar |
 
 İkon `resources/io.github.vktx71.TefsirDefteri.svg` dosyasındadır.
 
@@ -105,41 +107,79 @@ Uygulama ayarları sandbox içinde
 Projeler ve indirilen tefsirler ise Belgeler dizininde durur; böylece
 paket kaldırılsa bile içerik yerinde kalır.
 
-## Flathub'a gönderim
+## Dağıtım: kendi depomuz
 
-Gönderimden önce tamamlanması gerekenler:
+Paket Flathub üzerinden değil, projenin kendi Flatpak deposundan dağıtılır.
+Depo, kod deposundan ayrı bir GitHub deposunda (`tefsir-defteri-depo`)
+durur ve GitHub Pages ile yayınlanır; kullanıcılar onu bir kez ekler,
+güncellemeler `flatpak update` ile gelir.
 
-1. **Ekran görüntüsü.** `metainfo.xml` içindeki `screenshots` bloğu şu an
-   yorumdadır. En az bir görüntü çekip depoya koyun (`docs/ekran/`), ham
-   (raw) bağlantısını yazın ve bloğu yorumdan çıkarın.
-2. **Sürüm etiketi.** `v0.7.0` etiketini ve GitHub sürümünü oluşturun.
-3. **Doğrulama.** Şu iki denetim temiz geçmeli:
+Paket yaklaşık 195 MB'dır. Bunun büyük bölümü okuma panelinin kullandığı
+QtWebEngine (Chromium) motorudur; WebEngine kullanan her Flatpak bu
+boyuttadır.
 
-   ```
-   appstreamcli validate packaging/flatpak/io.github.vktx71.TefsirDefteri.metainfo.xml
-   desktop-file-validate packaging/flatpak/io.github.vktx71.TefsirDefteri.desktop
-   flatpak run --command=flatpak-builder-lint org.flatpak.Builder \
-       manifest packaging/flatpak/io.github.vktx71.TefsirDefteri.yml
-   ```
+| | |
+|---|---|
+| Depo adresi | `https://vktx71.github.io/tefsir-defteri-depo/repo/` |
+| Depo tanımı | `https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo` |
+| Yayınlandığı depo | `vktx71/tefsir-defteri-depo` (her yayında tek commit, geçmiş tutulmaz) |
 
-4. **Kaynak bloğunu değiştirin.** Flathub, derlemenin yerel dizinden değil
-   sabit bir sürümden yapılmasını ister. `tefsir-defteri` modülünün
-   `sources` bloğu şununla değiştirilir:
+### Yeni sürüm yayınlama
 
-   ```yaml
-       sources:
-         - type: git
-           url: https://github.com/vktx71/tefsir-defteri.git
-           tag: v0.7.0
-           commit: <etiketin tam sha1 karmasi>
-   ```
+```
+./packaging/flatpak/depo_uret.sh
+./packaging/flatpak/depo_yayinla.sh
+```
 
-5. **Başvuru.** `github.com/flathub/flathub` deposunun `new-pr` dalına,
-   manifest ve `python-bagimliliklari.json` dosyalarını içeren bir PR açın.
-   Uygulama kimliği `io.github.vktx71.TefsirDefteri` olduğu için Flathub
-   `github.com/vktx71/tefsir-defteri` deposunun sahipliğini doğrulamanızı
-   ister; PR'ı o hesapla açmak yeterlidir.
+Birinci betik paketi derler, GPG ile imzalar ve statik bir OSTree deposu
+üretir. İmza anahtarı olarak git'in commit imzalama anahtarı kullanılır;
+başka bir anahtar için `--anahtar KIMLIK` verin. Depoyu doğrulamak için
+gereken ortak anahtar `.flatpakrepo` dosyasının içine gömülür, kullanıcı
+tarafında ayrıca bir işlem gerekmez.
 
-Kabul edildikten sonra Flathub `flathub/io.github.vktx71.TefsirDefteri`
-adıyla bir depo açar. Sonraki sürümlerde yalnızca o depodaki `tag` ve
-`commit` değerleri güncellenir.
+İkinci betik üretilen dizini `vktx71/tefsir-defteri-depo` deposuna iter.
+Paket verisi yüz megabaytlar tuttuğu için kod deposunda tutulmaz; kodu
+klonlayanın bunu indirmesi anlamsız olurdu. Uzak depo sürekli büyümesin
+diye her yayın tek commit olarak yazılır ve dal zorla güncellenir.
+
+İlk yayından önce `tefsir-defteri-depo` deposunun açılmış olması gerekir;
+betik yoksa bunu söyler. İlk yayından sonra da o deponun
+**Settings > Pages** bölümünde kaynak olarak `main / (root)` seçilir. Her
+ikisi de bir kez yapılır.
+
+### Kullanıcı tarafı
+
+```
+flatpak remote-add --if-not-exists tefsir-defteri \
+    https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo
+flatpak install tefsir-defteri io.github.vktx71.TefsirDefteri
+```
+
+Yayın dizininde ayrıca bu komutları gösteren bir kurulum sayfası
+(`index.html`) üretilir.
+
+### Sürüm öncesi denetimler
+
+Zorunlu değildir ama meta verinin sağlığını gösterir:
+
+```
+appstreamcli validate packaging/flatpak/io.github.vktx71.TefsirDefteri.metainfo.xml
+desktop-file-validate packaging/flatpak/io.github.vktx71.TefsirDefteri.desktop
+```
+
+`metainfo.xml` içindeki `screenshots` bloğu şu an yorumdadır. Kendi
+depomuzda ekran görüntüsü zorunlu değil; yine de eklenirse yazılım
+merkezlerinde depo eklendikten sonra görünür.
+
+### İleride Flathub düşünülürse
+
+Manifest olduğu gibi kullanılabilir; yalnızca `tefsir-defteri` modülünün
+`sources` bloğu yerel dizin yerine sabit bir sürüme bağlanır:
+
+```yaml
+    sources:
+      - type: git
+        url: https://github.com/vktx71/tefsir-defteri.git
+        tag: v0.7.0
+        commit: <etiketin tam sha1 karmasi>
+```
