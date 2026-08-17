@@ -1,12 +1,23 @@
 # Yapılacaklar
 
-## Flatpak paketi oluşturma
-Uygulamayı Flatpak olarak paketle. Flatpak manifest dosyası hazırla, bağımlılıkları tanımla ve dağıtıma hazır hale getir.
+## Flatpak deposunu yayına alma
+Paket ve depo betikleri hazır (`packaging/flatpak/`). Yayına almak için:
+`depo_uret.sh` ile imzalı depoyu üretmek, `depo_yayinla.sh` ile gh-pages
+dalına itmek ve GitHub'da Settings > Pages kaynağını gh-pages olarak
+ayarlamak. Dağıtım Flathub'dan değil, projenin kendi deposundan yapılıyor.
+Adımlar `packaging/flatpak/README.md` dosyasında.
 
 ## Windows'da test
 Projeyi Windows ortamında test et. PyQt6 ve diğer bağımlılıkların Windows'da düzgün çalıştığını doğrula, varsa platforma özgü sorunları tespit et ve düzelt.
 
 # Tamamlanan Görevler
+
+## Flatpak paketi oluşturma ✓
+Manifest, AppStream meta verisi, menü girdisi, SVG ikon ve yerel derleme betiği
+`packaging/flatpak/` altında. PyQt6 ile WebEngine `com.riverbankcomputing.PyQt.BaseApp`
+temel katmanından, Qt `org.kde.Platform 6.11` çalışma zamanından geliyor; kalan
+Python bağımlılıkları constraints.txt ile aynı sürümlerde üretiliyor. Amiri yazı
+tipi pakete gömülü. Ayar/önbellek yolları XDG değişkenlerine uyduruldu.
 
 ## karşılama ekranı ✓
 Proje kartlarına 3 nokta menü eklendi. Menüde projeyi sil, son projelerden kaldır ve EPUB/PDF/HTML çıktı alma seçenekleri var.

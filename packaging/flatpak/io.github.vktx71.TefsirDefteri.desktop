@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Tefsir Defteri
+GenericName=Tafsir e-book tool
+GenericName[tr]=Tefsir e-kitap aracı
+Comment=Download Qur'an commentaries and export them as e-books
+Comment[tr]=Kur'an tefsirlerini indirip e-kitap olarak dışa aktarır
+Exec=tefsir-defteri
+Icon=io.github.vktx71.TefsirDefteri
+Terminal=false
+StartupNotify=true
+Categories=Office;Education;Viewer;
+Keywords=tafsir;quran;epub;ebook;
+Keywords[tr]=tefsir;kuran;kur'an;epub;e-kitap;

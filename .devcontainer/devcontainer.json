@@ -1,8 +1,8 @@
 {
-  "name": "Tefsir Dizini Dev",
+  "name": "Tefsir Defteri Dev",
   "dockerComposeFile": "../docker-compose.yml",
   "service": "dev",
-  "workspaceFolder": "/tefsir-dizini",
+  "workspaceFolder": "/tefsir-defteri",
   "customizations": {
     "vscode": {
       "extensions": [
@@ -11,7 +11,7 @@
         "ms-python.debugpy"
       ],
       "settings": {
-        "python.defaultInterpreterPath": "/tefsir-dizini/venv/bin/python",
+        "python.defaultInterpreterPath": "/tefsir-defteri/venv/bin/python",
         "python.terminal.activateEnvironment": true,
         "editor.formatOnSave": true,
         "editor.tabSize": 4

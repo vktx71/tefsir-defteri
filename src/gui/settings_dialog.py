@@ -14,7 +14,7 @@ from src.i18n import tr
 from src.gui import msgbox
 from src.gui.cache_move_dialog import CacheMoveDialog
 from src.gui.cache_move_progress_dialog import CacheMoveProgressDialog
-from src.utils.file_utils import load_settings, save_settings
+from src.utils.file_utils import load_settings, save_settings, get_cache_dir
 
 
 class SettingsDialog(QDialog):
@@ -47,8 +47,10 @@ class SettingsDialog(QDialog):
 
         cache_path_layout = QHBoxLayout()
         cache_path_layout.addWidget(QLabel(tr.SETTINGS_CACHE_DIR))
+        # Ayarda yol yazmiyorsa kullanicinin karsisina bos bir kutu
+        # cikmasin: uygulamanin gercekte kullandigi varsayilan gosterilir.
         self.cache_edit = QLineEdit(
-            self._settings.get("cache_dir", "")
+            self._settings.get("cache_dir") or str(get_cache_dir())
         )
         cache_path_layout.addWidget(self.cache_edit)
         cache_browse = QPushButton(tr.BTN_BROWSE)
@@ -174,8 +176,10 @@ class SettingsDialog(QDialog):
 
     def _save_and_close(self):
         """Ayarlari kaydet ve kapat."""
-        old_cache_dir = self._settings.get("cache_dir", "")
-        new_cache_dir = self.cache_edit.text()
+        old_cache_dir = self._settings.get("cache_dir") or str(get_cache_dir())
+        # Kutu bos birakilirsa yol olarak "" kaydedilip onbellek
+        # calisma dizinine dusmesin; varsayilana geri donulur.
+        new_cache_dir = self.cache_edit.text().strip() or str(get_cache_dir())
 
         # Onbellek dizini degistiyse kullaniciya sor
         if old_cache_dir and new_cache_dir and old_cache_dir != new_cache_dir:

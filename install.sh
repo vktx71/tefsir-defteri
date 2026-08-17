@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Tefsir Dizini - Arch tabanli (CachyOS) sistem kurulum ve guncelleme betigi
+# Tefsir Defteri - Arch tabanli (CachyOS) sistem kurulum ve guncelleme betigi
 #
 # Bu betik uygulamayi /opt altina kurar, izole bir Python sanal ortami
 # olusturur, sistem menusune ekler ve /usr/bin altina baslatici koyar.
@@ -15,8 +15,8 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 # Ayarlar
 # ---------------------------------------------------------------------------
-APP_ID="tefsir-dizini"
-APP_NAME="Tefsir Dizini"
+APP_ID="tefsir-defteri"
+APP_NAME="Tefsir Defteri"
 INSTALL_DIR="/opt/${APP_ID}"
 VENV_DIR="${INSTALL_DIR}/venv"
 LAUNCHER="/usr/bin/${APP_ID}"
@@ -30,13 +30,16 @@ SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 #  - weasyprint icin: pango cairo gdk-pixbuf2 libffi fontconfig
 #  - Qt6 / WebEngine calisma zamani icin: nss ve X kutuphaneleri
 #  - yazi tipleri: fontconfig'te hic yazi tipi yoksa WeasyPrint PDF
-#    uretirken cokuyor; Arapca metin icin de ayri yazi tipi gerekiyor
+#    uretirken cokuyor; Arapca metin icin de yazi tipi gerekiyor.
+#    Arapca Noto yuzleri (NotoNaskhArabic, NotoSansArabic, NotoKufiArabic)
+#    Arch'ta ayri bir pakette degil, noto-fonts icinde gelir.
+#    ttf-scheherazade-new ise Kur'an metnine uygun naskh yuzudur.
 SYS_PACKAGES=(
   python
   pango cairo gdk-pixbuf2 libffi fontconfig
   nss libxkbcommon libxcomposite libxdamage libxrandr
   libxcursor libxi libxtst alsa-lib dbus
-  noto-fonts noto-fonts-arabic
+  noto-fonts ttf-scheherazade-new
 )
 
 # Python bagimliliklari (pyproject.toml ile ayni)
@@ -172,7 +175,28 @@ install_system_deps() {
     exit 1
   fi
   info "Sistem paketleri denetleniyor ve gerekliler kuruluyor..."
-  run_root pacman -S --needed --noconfirm "${SYS_PACKAGES[@]}"
+
+  # Depoda karsiligi olmayan bir paket adi (or. dagitimlar arasi ad
+  # farkliliklari) tum kurulumu dusurmesin: once elemeden gecir, eksik
+  # olanlari bildirip devam et.
+  local mevcut=() eksik=()
+  local paket
+  for paket in "${SYS_PACKAGES[@]}"; do
+    if pacman -Si "$paket" >/dev/null 2>&1 || pacman -Qi "$paket" >/dev/null 2>&1; then
+      mevcut+=("$paket")
+    else
+      eksik+=("$paket")
+    fi
+  done
+
+  if [ ${#eksik[@]} -gt 0 ]; then
+    warn "Su paketler depolarda bulunamadi, atlaniyor: ${eksik[*]}"
+    warn "Kurulum devam ediyor; eksik yazi tipi varsa PDF ciktisi etkilenebilir."
+  fi
+
+  if [ ${#mevcut[@]} -gt 0 ]; then
+    run_root pacman -S --needed --noconfirm "${mevcut[@]}"
+  fi
   ok "Sistem paketleri hazir."
 }
 

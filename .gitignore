@@ -26,6 +26,11 @@ Thumbs.db
 # Paketleme
 packaging/build/
 packaging/dist/
+packaging/flatpak/.derleme/
+packaging/flatpak/.durum/
+packaging/flatpak/.depo/
+packaging/flatpak/.depo-yayin/
+.flatpak-builder/
 .claude/settings.local.json
 .attachments
 ai-box/raporlar/.gorev.md

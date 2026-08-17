@@ -156,7 +156,7 @@ class SettingsPage(QWizardPage):
         description = self.desc_edit.toPlainText().strip()
 
         # Gecici dosyaya olustur
-        temp_dir = Path(tempfile.gettempdir()) / "tefsir-dizini-preview"
+        temp_dir = Path(tempfile.gettempdir()) / "tefsir-defteri-preview"
         temp_dir.mkdir(parents=True, exist_ok=True)
         preview_path = temp_dir / "preview_cover.png"
 

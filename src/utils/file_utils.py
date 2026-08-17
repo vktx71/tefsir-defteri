@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 # Uygulamanın oluşturduğu proje dizinlerini işaretleyen dosya adı
-PROJECT_DIR_MARKER = ".tefsir-dizini-projesi"
+PROJECT_DIR_MARKER = ".tefsir-defteri-projesi"
 
 # Bu kurulumun oluşturduğu proje dizinlerinin kaydı. Sahiplik kararının
 # güven kökü proje klasörünün içi değil, ayar dizinindeki bu dosyadır.
@@ -236,17 +236,101 @@ def save_json(file_path: Path, data, indent: int = 2):
     atomic_write_json(file_path, data, indent)
 
 
+def _xdg_dir(env_name: str, fallback: str) -> Path:
+    """XDG taban dizinini cozumle.
+
+    Ortam degiskeni tanimliysa (Flatpak gibi sanal ortamlar bunu kendi
+    veri dizinine yonlendirir) o kullanilir; yoksa ev dizini altindaki
+    klasik varsayilana dusulur.
+    """
+    value = os.environ.get(env_name, "").strip()
+    if value:
+        candidate = Path(value)
+        if candidate.is_absolute():
+            return candidate
+    return Path.home() / fallback
+
+
 def get_config_dir() -> Path:
     """Uygulama ayar dizinini getir."""
-    config_dir = Path.home() / ".config" / "tefsir-dizini"
+    config_dir = _xdg_dir("XDG_CONFIG_HOME", ".config") / "tefsir-defteri"
     config_dir.mkdir(parents=True, exist_ok=True)
     return config_dir
 
 
+def get_data_dir() -> Path:
+    """Uygulama veri dizinini getir.
+
+    Belgeler dizinine yazilamadigi durumlarda yedek saklama yeridir.
+    """
+    return _xdg_dir("XDG_DATA_HOME", ".local/share") / "tefsir-defteri"
+
+
+def get_cache_dir() -> Path:
+    """Indirilen tefsirlerin saklandigi dizini getir.
+
+    Bilerek ~/.cache altinda degildir: orasi sistem temizlik
+    araclarinin sildigi bir yerdir ve indirilen tefsirlerin silinmesi
+    saatler suren bir yeniden indirme demektir. Bunun yerine icerik,
+    kullanicinin belgeler dizininde projelerin yaninda durur; hem
+    goze gorunur hem de yedeklemeye dahil olur.
+
+    Ayar dosyasinda "cache_dir" yazan kurulumlar etkilenmez; orada ne
+    yaziyorsa o kullanilmaya devam eder.
+    """
+    return _belgeler_dizini() / "Tefsir Defteri Kaynaklar"
+
+
+def _belgeler_dizini() -> Path:
+    """Kullanicinin belgeler dizinini bul.
+
+    Dizinin adi dile ve ayara gore degisir (Belgeler, Documents, baska
+    bir yol). Once ortam degiskenine, sonra xdg-user-dirs ayarina
+    bakilir; hicbiri yoksa Turkce varsayilana dusulur. Flatpak icinde
+    ayar dosyasi sandbox'a birlikte gelir, bu yuzden ayni yol bulunur.
+    """
+    ortam = os.environ.get("XDG_DOCUMENTS_DIR", "").strip()
+    if ortam:
+        yol = Path(os.path.expandvars(ortam)).expanduser()
+        if yol.is_absolute():
+            return yol
+
+    ayar = _xdg_dir("XDG_CONFIG_HOME", ".config") / "user-dirs.dirs"
+    try:
+        icerik = ayar.read_text(encoding="utf-8")
+    except OSError:
+        icerik = ""
+
+    for satir in icerik.splitlines():
+        satir = satir.strip()
+        if not satir.startswith("XDG_DOCUMENTS_DIR="):
+            continue
+        deger = satir.split("=", 1)[1].strip().strip('"')
+        # Dosyadaki degerler $HOME/... bicimindedir
+        deger = deger.replace("$HOME", str(Path.home()))
+        yol = Path(deger).expanduser()
+        if yol.is_absolute():
+            return yol
+
+    return Path.home() / "Belgeler"
+
+
 def get_default_project_dir() -> Path:
-    """Varsayılan proje dizinini getir."""
-    docs_dir = Path.home() / "Belgeler" / "Tefsir Dizini Projeleri"
-    docs_dir.mkdir(parents=True, exist_ok=True)
+    """Varsayılan proje dizinini getir.
+
+    Belgeler dizini olusturulamiyorsa (sanal ortamlarda erisim
+    kisitlanmis olabilir) uygulama acilamaz hale gelmesin diye ev
+    dizinine dusulur.
+    """
+    docs_dir = _belgeler_dizini() / "Tefsir Defteri Projeleri"
+    try:
+        docs_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        docs_dir = Path.home() / "Tefsir Defteri Projeleri"
+        try:
+            docs_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return Path.home()
     return docs_dir
 
 
@@ -255,7 +339,7 @@ def _default_settings() -> dict:
         "theme": "dark",
         "language": "tr",
         "default_project_dir": str(get_default_project_dir()),
-        "cache_dir": str(Path.home() / ".cache" / "tefsir-dizini"),
+        "cache_dir": str(get_cache_dir()),
         "window_geometry": {
             "x": 100, "y": 100,
             "width": 1200, "height": 800,

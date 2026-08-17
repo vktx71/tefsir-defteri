@@ -1,6 +1,6 @@
 """CLI arayüzü.
 
-Tüm komutların ayrıntılı açıklaması için: tefsir-dizini manual
+Tüm komutların ayrıntılı açıklaması için: tefsir-defteri manual
 veya docs/cli-manual.md dosyası.
 """
 
@@ -143,7 +143,7 @@ def resolve_tafsir_ids(arg: str, tefsirs: dict) -> list:
     unknown = [t for t in ids if t not in tefsirs]
     if unknown:
         fail(f"Bilinmeyen tefsir ID'leri: {', '.join(unknown)}. "
-             f"Geçerli liste için: tefsir-dizini tafsirs")
+             f"Geçerli liste için: tefsir-defteri tafsirs")
     return ids
 
 
@@ -591,7 +591,7 @@ def cmd_project(args):
         print(f"Proje silindi: {project_name} ({deleted_path})")
         return
 
-    fail("Proje alt komutu belirtin. Yardım: tefsir-dizini project -h")
+    fail("Proje alt komutu belirtin. Yardım: tefsir-defteri project -h")
 
 
 def cmd_crossref(args):
@@ -743,6 +743,7 @@ def cmd_cache(args):
         size = cache.get_cache_size()
         size_mb = size / (1024 * 1024)
         print(f"Önbellek: {count} dosya, {size_mb:.1f} MB")
+        print(f"Dizin: {cache.cache_dir}")
         return
 
     if args.clear:
@@ -794,10 +795,10 @@ def cmd_manual(args):
 def create_parser() -> argparse.ArgumentParser:
     """CLI argüman ayrıştırıcı oluştur."""
     parser = argparse.ArgumentParser(
-        prog="tefsir-dizini",
+        prog="tefsir-defteri",
         description=(
-            "Tefsir Dizini - Kur'an tefsirlerini e-kitap olarak dışa aktar. "
-            "Ayrıntılı kılavuz: tefsir-dizini manual"
+            "Tefsir Defteri - Kur'an tefsirlerini e-kitap olarak dışa aktar. "
+            "Ayrıntılı kılavuz: tefsir-defteri manual"
         )
     )
     parser.add_argument(
@@ -831,7 +832,7 @@ def create_parser() -> argparse.ArgumentParser:
     new_parser.add_argument("--description", default="", help="Proje açıklaması")
     new_parser.add_argument(
         "--path", default=None,
-        help="Proje dizini (varsayılan: Belgeler/Tefsir Dizini Projeleri)"
+        help="Proje dizini (varsayılan: Belgeler/Tefsir Defteri Projeleri)"
     )
     new_parser.add_argument(
         "--grouping", choices=["tefsir", "ayet"], default="tefsir",

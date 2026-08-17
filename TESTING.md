@@ -1,4 +1,4 @@
-# Tefsir Dizini - Test Rehberi
+# Tefsir Defteri - Test Rehberi
 
 Projenin tek test kapısı **pytest**'tir. Eski `run_tests.py`,
 `run_tests_full.py` betikleri ve dağınık test belgeleri

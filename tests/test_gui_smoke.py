@@ -24,7 +24,7 @@ def qt_app():
 
     # argv bos birakilirsa Chromium'un base::CommandLine baslatmasi
     # "Argument list is empty" ile SIGABRT uretir; program adi zorunlu
-    app = QApplication.instance() or QApplication(["tefsir-dizini-test"])
+    app = QApplication.instance() or QApplication(["tefsir-defteri-test"])
     yield app
 
 

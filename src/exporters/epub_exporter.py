@@ -45,7 +45,7 @@ class EpubExporter(BaseExporter):
         book = epub.EpubBook()
 
         # Meta bilgiler
-        book.set_identifier(f"tefsir-dizini-{project.name}")
+        book.set_identifier(f"tefsir-defteri-{project.name}")
         book.set_title(project.name)
         book.set_language("tr")
 
@@ -287,7 +287,7 @@ h2 {
 
 [lang="ar"], [dir="rtl"] {
     text-align: right;
-    font-family: "Amiri", "Traditional Arabic", serif;
+    font-family: "Amiri", "Scheherazade New", "Noto Naskh Arabic", "Traditional Arabic", serif;
     font-size: 1.2em;
     line-height: 2;
 }

@@ -1,7 +1,7 @@
-# Tefsir Dizini - Komut Satırı Kılavuzu
+# Tefsir Defteri - Komut Satırı Kılavuzu
 
-Bu kılavuz `tefsir-dizini` komutunun tüm alt komutlarını açıklar.
-Terminalden görüntülemek için: `tefsir-dizini manual`
+Bu kılavuz `tefsir-defteri` komutunun tüm alt komutlarını açıklar.
+Terminalden görüntülemek için: `tefsir-defteri manual`
 
 CLI, GUI'nin okuma paneli dışındaki tüm işlevlerini sunar. Bir yapay
 zeka ajanı bu komutlarla tam bir tefsir projesi oluşturup e-kitap
@@ -31,13 +31,13 @@ belirtimi tırnak içine alın: `--ayahs "1;2:255"`
 ### Tefsir ID'leri
 
 Tefsirler `KAYNAK-SIRA` biçiminde ID taşır, örnek: `001-006`
-(Fahreddin Râzî). Tam listeyi `tefsir-dizini tafsirs` verir.
+(Fahreddin Râzî). Tam listeyi `tefsir-defteri tafsirs` verir.
 Tefsir isteyen komutlarda `--tafsirs` boş bırakılırsa **sabit tefsir
 listesi** kullanılır (bkz. `pin`).
 
 ### Varsayılan Proje Dizini
 
-Projeler `~/Belgeler/Tefsir Dizini Projeleri/` altına oluşturulur.
+Projeler `~/Belgeler/Tefsir Defteri Projeleri/` altına oluşturulur.
 `new` komutundaki `--path` ile başka bir dizin verilebilir.
 
 ### Proje Dosyası
@@ -52,7 +52,7 @@ dizininin yolu verilirse içindeki tek `.tdp` otomatik bulunur.
 ### new — Yeni Proje Oluştur
 
 ```bash
-tefsir-dizini new --name "Fatiha Çalışması" --ayahs "1" \
+tefsir-defteri new --name "Fatiha Çalışması" --ayahs "1" \
     --tafsirs "001-001,001-006" --description "Fâtiha tefsirleri"
 ```
 
@@ -83,8 +83,8 @@ ekranında da görünür.
 ### recent — Son Projeler
 
 ```bash
-tefsir-dizini recent
-tefsir-dizini recent --json
+tefsir-defteri recent
+tefsir-defteri recent --json
 ```
 
 GUI ile ortak son projeler listesini gösterir. Her satırda proje adı,
@@ -94,8 +94,8 @@ projeler listelenmez.
 ### sources — Kaynak Listesi
 
 ```bash
-tefsir-dizini sources
-tefsir-dizini sources --json
+tefsir-defteri sources
+tefsir-defteri sources --json
 ```
 
 Tüm tefsir kaynaklarını (site), dillerini ve aktiflik durumunu listeler.
@@ -103,10 +103,10 @@ Tüm tefsir kaynaklarını (site), dillerini ve aktiflik durumunu listeler.
 ### tafsirs — Tefsir Listesi
 
 ```bash
-tefsir-dizini tafsirs
-tefsir-dizini tafsirs --source 001
-tefsir-dizini tafsirs --pinned
-tefsir-dizini tafsirs --json
+tefsir-defteri tafsirs
+tefsir-defteri tafsirs --source 001
+tefsir-defteri tafsirs --pinned
+tefsir-defteri tafsirs --json
 ```
 
 Tüm tefsirleri ID, ad, mezhep bilgisi, yazar ve kaynakla listeler.
@@ -116,7 +116,7 @@ Devre dışı kaynakların tefsirleri listelenmez.
 ### surahs — Sure Listesi
 
 ```bash
-tefsir-dizini surahs [--json]
+tefsir-defteri surahs [--json]
 ```
 
 114 sureyi numara, ad, ayet sayısı ve nüzul yeri ile listeler.
@@ -124,9 +124,9 @@ tefsir-dizini surahs [--json]
 ### pin — Sabit Tefsir Listesi
 
 ```bash
-tefsir-dizini pin list [--json]
-tefsir-dizini pin add "001-001,001-006"
-tefsir-dizini pin remove "001-006"
+tefsir-defteri pin list [--json]
+tefsir-defteri pin add "001-001,001-006"
+tefsir-defteri pin remove "001-006"
 ```
 
 Sabit liste, sık kullanılan tefsirlerin kısa yoludur. `--tafsirs`
@@ -138,21 +138,21 @@ sabitleme (pin) özelliği ile ortaktır.
 Tüm alt komutlar `--project TDP_YOLU` ister.
 
 ```bash
-tefsir-dizini project info --project Proje.tdp [--json]
-tefsir-dizini project set --project Proje.tdp --name "Yeni Ad" \
+tefsir-defteri project info --project Proje.tdp [--json]
+tefsir-defteri project set --project Proje.tdp --name "Yeni Ad" \
     --description "..." --grouping ayet --cover auto
-tefsir-dizini project add-ayahs --project Proje.tdp --ayahs "2:1-10"
-tefsir-dizini project remove-ayahs --project Proje.tdp --ayahs "2:5"
-tefsir-dizini project add-tafsirs --project Proje.tdp --tafsirs "001-011"
-tefsir-dizini project remove-tafsirs --project Proje.tdp --tafsirs "001-011"
-tefsir-dizini project order --project Proje.tdp \
+tefsir-defteri project add-ayahs --project Proje.tdp --ayahs "2:1-10"
+tefsir-defteri project remove-ayahs --project Proje.tdp --ayahs "2:5"
+tefsir-defteri project add-tafsirs --project Proje.tdp --tafsirs "001-011"
+tefsir-defteri project remove-tafsirs --project Proje.tdp --tafsirs "001-011"
+tefsir-defteri project order --project Proje.tdp \
     --tafsirs "001-006,001-001,001-011"
-tefsir-dizini project ignore --project Proje.tdp \
+tefsir-defteri project ignore --project Proje.tdp \
     --tafsir 001-001 --ayahs "2:5-7"
-tefsir-dizini project unignore --project Proje.tdp \
+tefsir-defteri project unignore --project Proje.tdp \
     --tafsir 001-001 --ayahs "2:5"
-tefsir-dizini project download --project Proje.tdp
-tefsir-dizini project delete --project Proje.tdp [--yes]
+tefsir-defteri project download --project Proje.tdp
+tefsir-defteri project delete --project Proje.tdp [--yes]
 ```
 
 - **info**: Ad, açıklama, gruplama, kapak, ayetler, tefsirler ve
@@ -177,9 +177,9 @@ tefsir-dizini project delete --project Proje.tdp [--yes]
 ### crossref — Çapraz Referans Tarama
 
 ```bash
-tefsir-dizini crossref --project Proje.tdp
-tefsir-dizini crossref --project Proje.tdp --json
-tefsir-dizini crossref --project Proje.tdp --apply
+tefsir-defteri crossref --project Proje.tdp
+tefsir-defteri crossref --project Proje.tdp --json
+tefsir-defteri crossref --project Proje.tdp --apply
 ```
 
 Tefsir metinlerindeki "bkz. ayet N" tarzı yönlendirmeleri tarar.
@@ -191,16 +191,16 @@ otomatik listeleme dışı bırakılır) ve içerikleri indirilir
 ### cover — Kapak Yönetimi
 
 ```bash
-tefsir-dizini cover --project Proje.tdp              # otomatik kapağı yenile
-tefsir-dizini cover --project Proje.tdp --image k.png # özel kapak yükle
+tefsir-defteri cover --project Proje.tdp              # otomatik kapağı yenile
+tefsir-defteri cover --project Proje.tdp --image k.png # özel kapak yükle
 ```
 
 ### export — Dışa Aktarma
 
 ```bash
-tefsir-dizini export --project Proje.tdp --format epub
-tefsir-dizini export --project Proje.tdp --format pdf --no-toc
-tefsir-dizini export --project Proje.tdp --format html \
+tefsir-defteri export --project Proje.tdp --format epub
+tefsir-defteri export --project Proje.tdp --format pdf --no-toc
+tefsir-defteri export --project Proje.tdp --format html \
     --output ~/cikti/tefsir.html
 ```
 
@@ -214,19 +214,25 @@ tefsir-dizini export --project Proje.tdp --format html \
 ### cache — Önbellek İşlemleri
 
 ```bash
-tefsir-dizini cache --info
-tefsir-dizini cache --clear
-tefsir-dizini cache --tafsirs "001-001" --surahs "1-10"
-tefsir-dizini cache --all
+tefsir-defteri cache --info
+tefsir-defteri cache --clear
+tefsir-defteri cache --tafsirs "001-001" --surahs "1-10"
+tefsir-defteri cache --all
 ```
 
 İndirilen içerikler önbellekte tutulur; aynı ayet ikinci kez
 indirilmez. `--all` tüm tefsirlerin tüm ayetlerini indirir (uzun sürer).
 
+Önbellek varsayılan olarak `~/Belgeler/Tefsir Defteri Kaynaklar`
+altındadır. Sistem temizlik araçlarının sildiği `~/.cache` yerine burası
+seçilmiştir; indirilen içerik saatler süren bir emek olduğu için silinmesi
+istenmez. Başka bir konum kullanmak isterseniz ayar dosyasındaki
+`cache_dir` değerini değiştirin.
+
 ### manual — Bu Kılavuz
 
 ```bash
-tefsir-dizini manual
+tefsir-defteri manual
 ```
 
 ---
@@ -238,19 +244,19 @@ Kurtubî tefsirlerinden bir e-kitap yap" talebini işlemesi:
 
 ```bash
 # 1. Tefsir ID'lerini öğren
-tefsir-dizini tafsirs --json
+tefsir-defteri tafsirs --json
 
 # 2. Projeyi oluştur (indirme otomatik yapılır)
-tefsir-dizini new --name "Ayetel Kursi" --ayahs "2:255" \
+tefsir-defteri new --name "Ayetel Kursi" --ayahs "2:255" \
     --tafsirs "001-006,001-007" --description "Âyete'l-Kürsî tefsirleri"
 
 # 3. Çapraz referansları kontrol et ve ekle
-tefsir-dizini crossref \
-    --project ~/Belgeler/"Tefsir Dizini Projeleri"/"Ayetel Kursi" --apply
+tefsir-defteri crossref \
+    --project ~/Belgeler/"Tefsir Defteri Projeleri"/"Ayetel Kursi" --apply
 
 # 4. E-kitabı üret
-tefsir-dizini export \
-    --project ~/Belgeler/"Tefsir Dizini Projeleri"/"Ayetel Kursi" \
+tefsir-defteri export \
+    --project ~/Belgeler/"Tefsir Defteri Projeleri"/"Ayetel Kursi" \
     --format epub
 ```
 

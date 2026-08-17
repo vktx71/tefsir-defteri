@@ -1,10 +1,10 @@
-# Tefsir Dizini
+# Tefsir Defteri
 
 Kur'an-ı Kerim tefsirlerini çeşitli çevrimiçi kaynaklardan indirip
 düzenleyen ve EPUB, PDF veya HTML e-kitap olarak dışa aktaran bir
 masaüstü uygulaması.
 
-Sürüm: 0.6.1 — Lisans: GPL-3.0-only
+Sürüm: 0.7.0 — Lisans: GPL-3.0-only
 
 ## Ne işe yarar
 
@@ -18,9 +18,34 @@ Sünnet külliyatıdır; ayrıntılar `kaynaklar.md` dosyasındadır.
 
 ## Kurulum
 
-### Linux
+### Linux (Flatpak)
 
-Depoyu indirdikten sonra kurulum betiğini çalıştırın:
+Uygulama Flatpak olarak, projenin kendi deposundan dağıtılır. Depoyu bir
+kez ekleyin, güncellemeler `flatpak update` ile gelir:
+
+```
+flatpak remote-add --if-not-exists tefsir-defteri \
+    https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo
+flatpak install tefsir-defteri io.github.vktx71.TefsirDefteri
+flatpak run io.github.vktx71.TefsirDefteri
+```
+
+Depo GPG ile imzalanmıştır; doğrulama için gereken ortak anahtar depo
+tanımının içindedir.
+
+Kaynaktan derleyerek kurmak için:
+
+```
+./packaging/flatpak/kur.sh
+```
+
+Betik gerekli çalışma zamanını ve SDK'yı kurar, paketi derler ve
+kullanıcı düzeyinde (yönetici yetkisi istemeden) kurar. Ayrıntılar ve
+izinler `packaging/flatpak/README.md` dosyasındadır.
+
+### Linux (kaynaktan kurulum betiği)
+
+Flatpak kullanmak istemeyenler için Arch tabanlı sistemlerde:
 
 ```
 ./install.sh
@@ -51,19 +76,19 @@ sistem kütüphanelerini içerir.
 Grafik arayüz:
 
 ```
-tefsir-dizini
+tefsir-defteri
 ```
 
 Komut satırı (betiklerden veya yapay zekâ ajanlarından kullanmak için):
 
 ```
-tefsir-dizini new --name "Bakara Calismasi" \
+tefsir-defteri new --name "Bakara Calismasi" \
     --ayahs "2:1-20" --tafsirs "001-001,001-003"
-tefsir-dizini project download --project <proje.tdp>
-tefsir-dizini export --project <proje.tdp> --format epub
+tefsir-defteri project download --project <proje.tdp>
+tefsir-defteri export --project <proje.tdp> --format epub
 ```
 
-Tüm komutlar için `tefsir-dizini -h`.
+Tüm komutlar için `tefsir-defteri -h`.
 
 ## Desteklenen platformlar
 
@@ -77,9 +102,20 @@ Uygulama yalnızca yapılandırmada tanımlı tefsir kaynaklarına bağlanır.
 Telemetri toplamaz, veri göndermez. İndirilen içerik ve projeleriniz
 yalnızca kendi makinenizde tutulur:
 
-- Projeler: seçtiğiniz dizin, varsayılan olarak `~/Belgeler`
-- Önbellek: `~/.cache/tefsir-dizini`
-- Ayarlar: `~/.config/tefsir-dizini`
+- Projeler: seçtiğiniz dizin, varsayılan olarak
+  `~/Belgeler/Tefsir Defteri Projeleri`
+- İndirilen tefsirler: `~/Belgeler/Tefsir Defteri Kaynaklar`
+- Ayarlar: `~/.config/tefsir-defteri`
+
+İndirilen tefsirler bilerek `~/.cache` altında tutulmaz: orası sistem
+temizlik araçlarının sildiği bir yerdir ve içeriğin silinmesi saatler
+süren bir yeniden indirme demektir. Belgeler altındaki konum hem göze
+görünür hem de yedeklemeye dahil olur. Kendi konumunuzu seçmek
+isterseniz ayarlardan değiştirebilirsiniz.
+
+Flatpak sürümünde ayarlar
+`~/.var/app/io.github.vktx71.TefsirDefteri/config/` altına, projeler ve
+indirilen tefsirler yine Belgeler dizinine yazılır.
 
 ## Bilinen sınırlar
 

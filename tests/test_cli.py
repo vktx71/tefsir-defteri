@@ -199,27 +199,27 @@ class TestAyahSpec:
 class TestPinKomutu:
     def test_pin_add_list_remove(self, isolated_config, monkeypatch, capsys):
         monkeypatch.setattr(
-            "sys.argv", ["tefsir-dizini", "pin", "add", "001-001"]
+            "sys.argv", ["tefsir-defteri", "pin", "add", "001-001"]
         )
         run_cli()
         assert file_utils.load_pinned() == {"001-001"}
 
         monkeypatch.setattr(
-            "sys.argv", ["tefsir-dizini", "pin", "list", "--json"]
+            "sys.argv", ["tefsir-defteri", "pin", "list", "--json"]
         )
         run_cli()
         out = capsys.readouterr().out
         assert '"001-001"' in out
 
         monkeypatch.setattr(
-            "sys.argv", ["tefsir-dizini", "pin", "remove", "001-001"]
+            "sys.argv", ["tefsir-defteri", "pin", "remove", "001-001"]
         )
         run_cli()
         assert file_utils.load_pinned() == set()
 
     def test_pin_bilinmeyen_id(self, isolated_config, monkeypatch, capsys):
         monkeypatch.setattr(
-            "sys.argv", ["tefsir-dizini", "pin", "add", "999-999"]
+            "sys.argv", ["tefsir-defteri", "pin", "add", "999-999"]
         )
         with pytest.raises(SystemExit) as exc_info:
             run_cli()
@@ -232,7 +232,7 @@ class TestProjeAkisi:
     @pytest.fixture
     def project_path(self, tmp_path, isolated_config, monkeypatch):
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "new", "--name", "TestProje",
+            "tefsir-defteri", "new", "--name", "TestProje",
             "--ayahs", "112", "--tafsirs", "001-001,001-006",
             "--path", str(tmp_path), "--cover", "yok", "--no-download"
         ])
@@ -254,7 +254,7 @@ class TestProjeAkisi:
         assert data["projects"][0]["name"] == "TestProje"
 
     def test_recent_komutu(self, project_path, monkeypatch, capsys):
-        monkeypatch.setattr("sys.argv", ["tefsir-dizini", "recent"])
+        monkeypatch.setattr("sys.argv", ["tefsir-defteri", "recent"])
         run_cli()
         out = capsys.readouterr().out
         assert "TestProje" in out
@@ -262,20 +262,20 @@ class TestProjeAkisi:
 
     def test_recent_komutu_json(self, project_path, monkeypatch, capsys):
         monkeypatch.setattr(
-            "sys.argv", ["tefsir-dizini", "recent", "--json"]
+            "sys.argv", ["tefsir-defteri", "recent", "--json"]
         )
         run_cli()
         projects = json.loads(capsys.readouterr().out)
         assert projects[0]["path"] == str(project_path)
 
     def test_recent_bos_liste(self, isolated_config, monkeypatch, capsys):
-        monkeypatch.setattr("sys.argv", ["tefsir-dizini", "recent"])
+        monkeypatch.setattr("sys.argv", ["tefsir-defteri", "recent"])
         run_cli()
         assert "Son proje kaydı yok" in capsys.readouterr().out
 
     def test_ayet_ekle_cikar(self, project_path, monkeypatch):
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "add-ayahs",
+            "tefsir-defteri", "project", "add-ayahs",
             "--project", str(project_path),
             "--ayahs", "1:1-3", "--no-download"
         ])
@@ -284,7 +284,7 @@ class TestProjeAkisi:
         assert len(data["ayahs"]) == 7
 
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "remove-ayahs",
+            "tefsir-defteri", "project", "remove-ayahs",
             "--project", str(project_path), "--ayahs", "1:1-3"
         ])
         run_cli()
@@ -293,7 +293,7 @@ class TestProjeAkisi:
 
     def test_tefsir_ekle_cikar_ve_sirala(self, project_path, monkeypatch):
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "add-tafsirs",
+            "tefsir-defteri", "project", "add-tafsirs",
             "--project", str(project_path),
             "--tafsirs", "001-011", "--no-download"
         ])
@@ -302,7 +302,7 @@ class TestProjeAkisi:
         assert "001-011" in data["tafsir_order"]
 
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "order",
+            "tefsir-defteri", "project", "order",
             "--project", str(project_path),
             "--tafsirs", "001-011,001-006,001-001"
         ])
@@ -311,7 +311,7 @@ class TestProjeAkisi:
         assert data["tafsir_order"] == ["001-011", "001-006", "001-001"]
 
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "remove-tafsirs",
+            "tefsir-defteri", "project", "remove-tafsirs",
             "--project", str(project_path), "--tafsirs", "001-011"
         ])
         run_cli()
@@ -320,7 +320,7 @@ class TestProjeAkisi:
 
     def test_ignore_unignore(self, project_path, monkeypatch):
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "ignore",
+            "tefsir-defteri", "project", "ignore",
             "--project", str(project_path),
             "--tafsir", "001-001", "--ayahs", "112:1-2"
         ])
@@ -329,7 +329,7 @@ class TestProjeAkisi:
         assert "001-001" in data["ignores"]
 
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "unignore",
+            "tefsir-defteri", "project", "unignore",
             "--project", str(project_path),
             "--tafsir", "001-001", "--ayahs", "112:1-2"
         ])
@@ -339,7 +339,7 @@ class TestProjeAkisi:
 
     def test_set_ayarlari(self, project_path, monkeypatch):
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "set",
+            "tefsir-defteri", "project", "set",
             "--project", str(project_path),
             "--name", "YeniAd", "--grouping", "ayet"
         ])
@@ -350,7 +350,7 @@ class TestProjeAkisi:
 
     def test_info_json(self, project_path, monkeypatch, capsys):
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "info",
+            "tefsir-defteri", "project", "info",
             "--project", str(project_path), "--json"
         ])
         run_cli()
@@ -362,7 +362,7 @@ class TestProjeAkisi:
     def test_proje_dizini_ile_acma(self, project_path, monkeypatch, capsys):
         """--project olarak dizin verilirse .tdp otomatik bulunur."""
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "info",
+            "tefsir-defteri", "project", "info",
             "--project", str(project_path.parent), "--json"
         ])
         run_cli()
@@ -372,7 +372,7 @@ class TestProjeAkisi:
     def test_delete_yes_ile_siler(self, project_path, monkeypatch):
         file_utils.add_recent_project("TestProje", str(project_path))
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "delete",
+            "tefsir-defteri", "project", "delete",
             "--project", str(project_path), "--yes"
         ])
         run_cli()
@@ -383,7 +383,7 @@ class TestProjeAkisi:
     def test_delete_onay_reddedilirse_silmez(self, project_path,
                                              monkeypatch):
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "delete",
+            "tefsir-defteri", "project", "delete",
             "--project", str(project_path)
         ])
         monkeypatch.setattr("builtins.input", lambda _: "h")
@@ -392,7 +392,7 @@ class TestProjeAkisi:
 
     def test_delete_onay_evet_ile_siler(self, project_path, monkeypatch):
         monkeypatch.setattr("sys.argv", [
-            "tefsir-dizini", "project", "delete",
+            "tefsir-defteri", "project", "delete",
             "--project", str(project_path)
         ])
         monkeypatch.setattr("builtins.input", lambda _: "e")
@@ -428,7 +428,7 @@ class TestManuel:
         assert get_resource_path("docs/cli-manual.md").exists()
 
     def test_manual_komutu_calisir(self, monkeypatch, capsys):
-        monkeypatch.setattr("sys.argv", ["tefsir-dizini", "manual"])
+        monkeypatch.setattr("sys.argv", ["tefsir-defteri", "manual"])
         run_cli()
         out = capsys.readouterr().out
         assert "Komut Satırı Kılavuzu" in out

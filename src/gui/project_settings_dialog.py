@@ -176,7 +176,7 @@ class ProjectSettingsDialog(QDialog):
         description = self.desc_edit.toPlainText().strip()
         template_path = get_resource_path("resources/cover.png")
 
-        temp_dir = Path(tempfile.gettempdir()) / "tefsir-dizini-preview"
+        temp_dir = Path(tempfile.gettempdir()) / "tefsir-defteri-preview"
         temp_dir.mkdir(parents=True, exist_ok=True)
         preview_path = temp_dir / "settings_preview.png"
 
