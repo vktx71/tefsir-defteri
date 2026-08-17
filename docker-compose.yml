@@ -6,11 +6,11 @@ services:
     image: tefsir-defteri-dev:0.7.0
     container_name: tefsir-defteri-dev
     volumes:
-      - .:/tefsir-dizini
-    working_dir: /tefsir-dizini
+      - .:/tefsir-defteri
+    working_dir: /tefsir-defteri
     command: sleep infinity
     environment:
       - DISPLAY=${DISPLAY:-}
-      - CONDA_PREFIX=/tefsir-dizini/venv
+      - CONDA_PREFIX=/tefsir-defteri/venv
     stdin_open: true
     tty: true

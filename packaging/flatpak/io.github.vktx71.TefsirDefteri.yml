@@ -104,5 +104,6 @@ modules:
           - ai-box
           - tests
           - docs
+          - tefsir_defteri.egg-info
           - tefsir_dizini.egg-info
           - .pytest_cache
