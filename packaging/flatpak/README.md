@@ -189,31 +189,56 @@ Actions** altında iki sır tanımlanır:
 | `FLATPAK_GPG_ANAHTARI` | Depoyu imzalayan GPG **gizli** anahtarı, zırhlı metin olarak |
 | `DEPO_SSH_ANAHTARI` | `tefsir-defteri-depo` deposuna yazma yetkisi olan dağıtım anahtarının gizli yarısı |
 
-GPG anahtarını dışa aktarmak için:
+İkisi de 24 Ağustos 2026'da üretilip tanımlandı; normal şartlarda bir
+daha dokunulmaz.
 
-```bash
-gpg --armor --export-secret-keys ANAHTAR_KIMLIGI
+#### İmza anahtarı
+
+Depo, kişisel commit imzalama anahtarıyla **değil**, yalnızca bu iş için
+üretilmiş ayrı bir anahtarla imzalanır. Böylece kişisel anahtarın gizli
+yarısı GitHub'a konmaz.
+
+```
+Parmak izi : BB470DC19243F9A163D4AC9696C8ECE6E12D017D
+Kimlik     : Tefsir Defteri Flatpak deposu (yayin imza anahtari)
+             <tefsir-defteri@vktx71.github.io>
+Tür        : RSA 4096, yalnızca imzalama, süresiz, parolasız
 ```
 
-Anahtar parolasız olmalıdır; koşucuda parola soracak bir arayüz yoktur.
+Bu parmak izi `depo_uret.sh` içinde `VARSAYILAN_ANAHTAR` olarak sabittir.
+Betik başka bir anahtarla imzalamaz; anahtar yerel anahtarlıkta yoksa
+hata verip durur. İş akışı da sırdaki anahtarın bu parmak izi olduğunu
+doğrular. Amaç sessizce yanlış anahtarla imzalanmış bir yayın çıkmasını
+önlemektir.
 
-Dağıtım anahtarını üretmek ve tanıtmak için:
+Yerelde yayın üretmek isterseniz anahtarı bir kez içe aktarmanız gerekir:
 
 ```bash
-ssh-keygen -t ed25519 -N "" -C "tefsir-defteri yayin" -f ~/.ssh/td-yayin
-gh repo deploy-key add ~/.ssh/td-yayin.pub \
-    --repo vktx71/tefsir-defteri-depo --title "Actions yayin" --allow-write
+gpg --import flatpak-imza-gizli.asc
 ```
 
-Sonra `~/.ssh/td-yayin` dosyasının içeriği `DEPO_SSH_ANAHTARI` sırrına
-konur. Dağıtım anahtarı yalnızca o tek depoya yazabilir; hesabın
-tamamına erişen bir belirteç kullanmaya gerek yoktur.
+#### Anahtar yedekleri
+
+Üretilen dosyalar geliştirme konteynerinde
+`/persist/tefsir-defteri-yayin-anahtarlari/` altındadır:
+
+| Dosya | Ne |
+|---|---|
+| `flatpak-imza-gizli.asc` | GPG gizli anahtarı; `FLATPAK_GPG_ANAHTARI` sırrına konan içerik |
+| `flatpak-imza-ortak.asc` | GPG ortak anahtarı; `.flatpakrepo` içine gömülen kısım |
+| `flatpak-imza-iptal.rev` | İptal sertifikası; anahtar ele geçerse yayınlanır |
+| `depo-dagitim-anahtari` | SSH dağıtım anahtarı; `DEPO_SSH_ANAHTARI` sırrına konan içerik |
+| `depo-dagitim-anahtari.pub` | Dağıtım anahtarının ortak yarısı |
+
+Bu dizin git'e girmez. Konteyner silinirse imza anahtarı da gider ve
+depo bir daha aynı anahtarla imzalanamaz; dosyaları kalıcı bir yere
+kopyalayın.
 
 #### İmza anahtarı değişirse
 
 Depoyu daha önce ekleyen kullanıcıların `flatpak update` komutu imza
-doğrulamasında kalır ve güncelleme gelmez. Anahtarı değiştirmek
-gerekirse kullanıcıların uzak depoyu silip yeniden eklemesi gerekir:
+doğrulamasında kalır ve güncelleme gelmez. Böyle bir durumda uzak depoyu
+silip yeniden eklemek gerekir:
 
 ```bash
 flatpak remote-delete tefsir-defteri
@@ -221,7 +246,9 @@ flatpak remote-add --if-not-exists tefsir-defteri \
     https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo
 ```
 
-Bu yüzden imza anahtarını bir kez seçip sabit tutmak gerekir.
+v0.6.2 sonrası yayın kişisel anahtarla imzalanmıştı; imza anahtarı bir
+kez değiştiği için o yayından güncelleyenlerin bu iki komutu bir defaya
+mahsus çalıştırması gerekir. Bundan sonra anahtar sabit kalır.
 
 #### Betiklerin ortam değişkenleri
 

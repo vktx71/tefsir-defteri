@@ -11,8 +11,12 @@
 #   ./packaging/flatpak/depo_uret.sh --anahtar KEY  Baska GPG anahtari kullan
 #   ./packaging/flatpak/depo_uret.sh --temiz        Uretim dizinlerini sil
 #
-# Imza anahtari verilmezse once TD_IMZA_ANAHTARI ortam degiskenine,
-# o da yoksa git'in commit imzalama anahtarina bakilir.
+# Depo, kendine ait bir GPG anahtariyla imzalanir; bu anahtar asagida
+# sabittir. Kisisel commit imzalama anahtari BILEREK kullanilmaz:
+# imzalayan anahtar degisirse depoyu ekleyen kullanicilarin
+# guncellemeleri imza dogrulamasinda kalir.
+#
+# Anahtar sirasi: --anahtar > TD_IMZA_ANAHTARI > asagidaki sabit.
 set -euo pipefail
 
 UYGULAMA_KIMLIGI="io.github.vktx71.TefsirDefteri"
@@ -21,6 +25,10 @@ DEPO_BASLIGI="Tefsir Defteri"
 # Paket, kod deposundan ayri bir depoda yayinlanir. Boylece kodu
 # klonlayanlar yuz megabaytlik paket verisini indirmek zorunda kalmaz.
 YAYIN_ADRESI="https://vktx71.github.io/tefsir-defteri-depo"
+# Deponun imza anahtari. Parmak izi gizli bilgi degildir; gizli olan
+# yalnizca anahtarin kendisidir. Bu deger degistirilirse eski
+# kullanicilar guncelleme alamaz.
+VARSAYILAN_ANAHTAR="BB470DC19243F9A163D4AC9696C8ECE6E12D017D"
 
 BURASI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MANIFEST="${BURASI}/${UYGULAMA_KIMLIGI}.yml"
@@ -68,21 +76,19 @@ for arac in flatpak flatpak-builder gpg; do
 done
 
 if [ -z "${ANAHTAR}" ]; then
-  ANAHTAR="${TD_IMZA_ANAHTARI:-}"
-fi
-
-if [ -z "${ANAHTAR}" ]; then
-  ANAHTAR="$(git config --get user.signingkey || true)"
-fi
-
-if [ -z "${ANAHTAR}" ]; then
-  err "Imza anahtari belirlenemedi."
-  say "git config user.signingkey ayarlayin ya da --anahtar ile verin."
-  exit 1
+  ANAHTAR="${TD_IMZA_ANAHTARI:-${VARSAYILAN_ANAHTAR}}"
 fi
 
 if ! gpg --list-secret-keys "${ANAHTAR}" >/dev/null 2>&1; then
   err "GPG gizli anahtari bulunamadi: ${ANAHTAR}"
+  say ""
+  if [ "${ANAHTAR}" = "${VARSAYILAN_ANAHTAR}" ]; then
+    say "Bu, deponun kendi imza anahtaridir. Yedekten alip ice aktarin:"
+    say "  gpg --import flatpak-imza-gizli.asc"
+    say ""
+    say "Baska bir anahtarla imzalamayin: imza degisirse depoyu daha once"
+    say "ekleyen kullanicilar guncelleme alamaz."
+  fi
   exit 1
 fi
 

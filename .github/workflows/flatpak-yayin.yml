@@ -9,6 +9,8 @@
 #   FLATPAK_GPG_ANAHTARI  Depoyu imzalayan GPG gizli anahtari, zirhli
 #                         metin olarak (gpg --armor --export-secret-keys).
 #                         Parolasiz olmali; kosucuda parola sorulamaz.
+#                         Hangi anahtar oldugu depo_uret.sh icindeki
+#                         VARSAYILAN_ANAHTAR ile dogrulanir.
 #   DEPO_SSH_ANAHTARI     tefsir-defteri-depo deposuna yazma yetkisi olan
 #                         dagitim anahtarinin (deploy key) gizli yarisi.
 #
@@ -139,16 +141,19 @@ jobs:
           printf 'allow-loopback-pinentry\n' > ~/.gnupg/gpg-agent.conf
           printf 'pinentry-mode loopback\nno-tty\n' > ~/.gnupg/gpg.conf
           printf '%s' "${GPG_ANAHTARI}" | gpg --batch --import
-          parmak_izi="$(gpg --list-secret-keys --with-colons \
-            | awk -F: '/^fpr:/ {print $10; exit}')"
-          if [ -z "${parmak_izi}" ]; then
-            echo "::error::Gizli anahtar ice aktarilamadi."
+          # Depoyu hangi anahtarin imzalayacagi depo_uret.sh icinde
+          # sabittir; sir yanlis anahtari tasiyorsa burada anlasilsin.
+          # Yanlis anahtarla imzalanmis bir yayin, depoyu daha once
+          # ekleyen kullanicilarin guncellemesini kirar.
+          beklenen="$(sed -n 's/^VARSAYILAN_ANAHTAR="\(.*\)"$/\1/p' \
+            packaging/flatpak/depo_uret.sh)"
+          if ! gpg --list-secret-keys "${beklenen}" >/dev/null 2>&1; then
+            echo "::error::Sirdaki anahtar beklenen ${beklenen} degil."
             exit 1
           fi
           # Kendi anahtarimiz; imzalarken guven sorusu sorulmasin
-          printf '%s:6:\n' "${parmak_izi}" | gpg --batch --import-ownertrust
-          echo "TD_IMZA_ANAHTARI=${parmak_izi}" >> "$GITHUB_ENV"
-          echo "Imza anahtari: ${parmak_izi}"
+          printf '%s:6:\n' "${beklenen}" | gpg --batch --import-ownertrust
+          echo "Imza anahtari: ${beklenen}"
 
       - name: Depoyu uret
         run: ./packaging/flatpak/depo_uret.sh
