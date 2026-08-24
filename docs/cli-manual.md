@@ -223,6 +223,29 @@ tefsir-defteri cache --all
 İndirilen içerikler önbellekte tutulur; aynı ayet ikinci kez
 indirilmez. `--all` tüm tefsirlerin tüm ayetlerini indirir (uzun sürer).
 
+#### İndirme çıktısı
+
+İndirme yapan her komut (cache, new, download, add-ayahs, add-tafsirs)
+her ayet tefsirinin sonucunu ayrı bir satırda terminale basar:
+
+```
+  [12/240] indi : Fahreddin Razi - Sure 2, Ayet 5
+  [13/240] yok  : Fahreddin Razi - Sure 2, Ayet 6 - Kaynakta bu ayetin tefsiri yok
+  [14/240] HATA : Fahreddin Razi - Sure 2, Ayet 7 - Sunucu 503 yanıtı verdi
+```
+
+`yok` ile `HATA` farklı şeylerdir. `yok`, kaynağın o ayet için tefsiri
+olmadığı anlamına gelir; komutu tekrar çalıştırmak sonucu değiştirmez ve
+o ayet belgede boş görünür. `HATA` ise ağ, sunucu ya da ayıklama
+kaynaklıdır; yeniden denemek çoğu zaman işe yarar.
+
+Koşu bitince bulunamayanlar ve hatalar ayrı başlıklar altında yeniden
+listelenir. Çıktıyı saklamak isterseniz dosyaya yönlendirin:
+
+```bash
+tefsir-defteri cache --tafsirs "001-001" --surahs "1-10" > indirme.log
+```
+
 Önbellek varsayılan olarak `~/Belgeler/Tefsir Defteri Kaynaklar`
 altındadır. Sistem temizlik araçlarının sildiği `~/.cache` yerine burası
 seçilmiştir; indirilen içerik saatler süren bir emek olduğu için silinmesi

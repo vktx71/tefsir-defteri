@@ -1891,12 +1891,16 @@ class MainWindow(QMainWindow):
     def _on_download_completed(self):
         """İndirme bitti (eksiksiz olmayabilir)."""
         stats = self._bg_download_manager.get_last_stats()
-        incomplete = bool(stats.get("cancelled")) or bool(
-            stats.get("errors")
+        incomplete = (
+            bool(stats.get("cancelled"))
+            or bool(stats.get("errors"))
+            or bool(stats.get("not_found"))
         )
 
         # Detaylı dialog yalnızca iş eksiksiz bittiğinde kapatılır;
-        # aksi halde kullanıcı hata sayısını göremeden pencere kaybolur
+        # aksi halde kullanıcı hata sayısını göremeden pencere kaybolur.
+        # Kaynakta bulunamayan tefsirler hata değildir ama belgede boş
+        # görünecekleri için kullanıcının onları da görmesi gerekir.
         if self._download_detail_dialog and not incomplete:
             self._download_detail_dialog.accept()
             self._download_detail_dialog = None

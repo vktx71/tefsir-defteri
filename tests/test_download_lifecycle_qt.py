@@ -111,6 +111,14 @@ class _BloklayanIndirici:
         self._engel.wait(30)
         return None
 
+    def download_ayah_detailed(self, *args, **kwargs):
+        from src.core import downloader
+
+        icerik = self.download_ayah(*args, **kwargs)
+        if icerik is None:
+            return downloader.RESULT_ERROR, None, "sahte hata"
+        return downloader.RESULT_DOWNLOADED, icerik, ""
+
 
 class _InatciWorker:
     """Iptal edilse de bitmeyen worker taklidi."""
@@ -250,6 +258,8 @@ def _sahte_yonetici_sinifi():
 
     class _SahteYonetici(QObject):
         item_downloaded = pyqtSignal(str)
+        item_missing = pyqtSignal(str)
+        item_failed = pyqtSignal(str)
 
         def __init__(self, durum, stats=None, nihai=True):
             super().__init__()
@@ -326,9 +336,8 @@ class TestAyrintiPenceresi:
 
             assert pencere.isVisible() is True
             # Nihai sayaclar gosterilmeli, yoklama seyrek olarak surmeli
-            assert tr.DOWNLOAD_DOWNLOADED.format(1) in \
-                pencere.info_label.text()
-            assert tr.DOWNLOAD_FAILED.format(2) in pencere.info_label.text()
+            assert pencere.info_label.text() == \
+                tr.DOWNLOAD_SUMMARY.format(0, 1, 0, 2)
             assert pencere._timer.isActive() is True
             assert pencere._timer.interval() == 1000
         finally:
@@ -375,9 +384,10 @@ class TestAyrintiPenceresi:
             assert pencere.isVisible() is True
             assert pencere._timer.isActive() is True
             assert pencere.status_label.text() == tr.DOWNLOAD_CANCELLING
-            # Nihai hata sayaci gosterilmemeli
-            assert tr.DOWNLOAD_FAILED.format(0) not in \
-                pencere.info_label.text()
+            # Canli gorunum kalan sayacini tasir, nihai gorunum tasimaz
+            assert pencere.info_label.text().endswith(
+                tr.DOWNLOAD_REMAINING.format(0)
+            )
         finally:
             self._kapat(pencere)
 
@@ -416,8 +426,9 @@ class TestAyrintiPenceresi:
 
             pencere._update_progress()
             assert pencere._timer.isActive() is True
-            assert tr.DOWNLOAD_FAILED.format(0) not in \
-                pencere.info_label.text()
+            assert pencere.info_label.text().endswith(
+                tr.DOWNLOAD_REMAINING.format(1)
+            )
 
             # Worker serbest kalir ve sonucunu bildirir
             engel.set()
@@ -433,7 +444,8 @@ class TestAyrintiPenceresi:
             assert pencere.isVisible() is True
             assert pencere._timer.isActive() is True
             assert pencere._timer.interval() == 1000
-            assert tr.DOWNLOAD_FAILED.format(1) in pencere.info_label.text()
+            assert pencere.info_label.text() == \
+                tr.DOWNLOAD_SUMMARY.format(0, 0, 0, 1)
         finally:
             engel.set()
             worker = yonetici._worker
@@ -542,7 +554,7 @@ class TestAyrintiPenceresi:
 
         # deleteLater islenmeden once bile sinyal baglantisi kesilmis olmali.
         yonetici.item_downloaded.emit("kapatildiktan sonra")
-        assert pencere.log_list.count() == 0
+        assert pencere.log_tabs.done_list.count() == 0
 
         QCoreApplication.sendPostedEvents(
             None, QEvent.Type.DeferredDelete
@@ -563,7 +575,8 @@ class TestAyrintiPenceresi:
         try:
             pencere.show()
             pencere._update_progress()
-            assert tr.DOWNLOAD_FAILED.format(1) in pencere.info_label.text()
+            assert pencere.info_label.text() == \
+                tr.DOWNLOAD_SUMMARY.format(0, 0, 0, 1)
             assert pencere._timer.isActive() is True
 
             yonetici._durum = "downloading"
@@ -571,8 +584,9 @@ class TestAyrintiPenceresi:
             pencere._timer.timeout.emit()
 
             assert pencere.status_label.text() == tr.DOWNLOAD_DL_PHASE
-            assert tr.DOWNLOAD_FAILED.format(1) not in \
-                pencere.info_label.text()
+            assert pencere.info_label.text().endswith(
+                tr.DOWNLOAD_REMAINING.format(0)
+            )
             assert pencere._timer.interval() == 100
         finally:
             self._kapat(pencere)
@@ -590,8 +604,9 @@ class TestAyrintiPenceresi:
             pencere._update_progress()
             yonetici.item_downloaded.emit("onceki is")
 
-            assert pencere.progress_bar.value() == 98
-            assert pencere.log_list.count() == 1
+            # Nihai gorunumde cubuk dolu: 98 onbellek + 2 hata = 100
+            assert pencere.progress_bar.value() == 100
+            assert pencere.log_tabs.done_list.count() == 1
 
             yonetici._durum = "scanning"
             yonetici._nihai = False
@@ -599,7 +614,7 @@ class TestAyrintiPenceresi:
 
             assert pencere.progress_bar.value() == 0
             assert pencere.progress_bar.maximum() == 0
-            assert pencere.log_list.count() == 0
+            assert pencere.log_tabs.done_list.count() == 0
         finally:
             self._kapat(pencere)
 
@@ -625,11 +640,11 @@ class TestAyrintiPenceresi:
 
             assert pencere.progress_bar.value() == 0
             assert pencere.progress_bar.maximum() == 0
-            assert pencere.log_list.count() == 3
+            assert pencere.log_tabs.done_list.count() == 3
             assert [
-                pencere.log_list.item(sira).text()
-                for sira in range(pencere.log_list.count())
-            ] == [f"✓ yeni is {sira}" for sira in range(3)]
+                pencere.log_tabs.done_list.item(sira).text()
+                for sira in range(pencere.log_tabs.done_list.count())
+            ] == [f"yeni is {sira}" for sira in range(3)]
         finally:
             self._kapat(pencere)
 

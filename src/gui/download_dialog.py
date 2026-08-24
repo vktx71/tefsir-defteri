@@ -4,12 +4,14 @@ import random
 import threading
 import time
 
-from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QProgressBar,
-    QListWidget, QPushButton, QHBoxLayout
+    QPushButton, QHBoxLayout
 )
 
+from src.core import downloader
+from src.gui.widgets.download_log_tabs import DownloadLogTabs
 from src.i18n import tr
 
 
@@ -32,11 +34,15 @@ class DownloadWorker(QThread):
         self.phase = "scan"  # "scan" veya "download"
         self.cached = 0
         self.downloaded = 0
+        self.not_found = 0
         self.errors = 0
         self.scanned = 0
         self.scan_total = len(items)
         self.remaining = 0  # indirilecek kalan
-        self.log_queue = []
+        # Sekme basina bekleyen kutuk satirlari
+        self.log_queue = []       # indirilenler
+        self.missing_queue = []   # kaynakta bulunamayanlar
+        self.error_queue = []     # indirilemeyenler
 
     def run(self):
         manager = self._manager
@@ -52,20 +58,29 @@ class DownloadWorker(QThread):
                 item["source_id"], item["surah"],
                 item["tefsir_id"], item["ayah"]
             )
+            # Onbellekteki "tefsir yok" isaretcisi de bulunamayan
+            # sayilir; aksi halde ikinci acilista sekme bos gorunur
+            is_missing = is_cached and manager.cache.is_not_found_file(
+                item["source_id"], item["surah"],
+                item["tefsir_id"], item["ayah"]
+            )
 
             with self.lock:
                 self.scanned += 1
-                if is_cached:
+                if is_missing:
+                    self.not_found += 1
+                    self.missing_queue.append(
+                        downloader.failure_entry(
+                            item, tr.DL_REASON_NOT_FOUND
+                        )["label"]
+                    )
+                elif is_cached:
                     self.cached += 1
                 else:
                     uncached.append(item)
 
         if self._cancelled:
-            self.finished.emit({
-                "cached": self.cached,
-                "downloaded": self.downloaded,
-                "errors": self.errors
-            })
+            self.finished.emit(self.stats())
             return
 
         # Faz 2: Indirme - kaynak basina bir thread, her kaynak kendi
@@ -87,11 +102,7 @@ class DownloadWorker(QThread):
         for thread in threads:
             thread.join()
 
-        self.finished.emit({
-            "cached": self.cached,
-            "downloaded": self.downloaded,
-            "errors": self.errors
-        })
+        self.finished.emit(self.stats())
 
     def _source_loop(self, source_id: str):
         """Tek kaynagin kuyrugunu sirali isle (kendi thread'inde)."""
@@ -104,38 +115,35 @@ class DownloadWorker(QThread):
                 break
 
             # Beklenmeyen istisna bu ogeyi hata sayar, thread'i oldurmez
-            try:
-                content = manager.download_ayah(
-                    item["source_id"], item["tefsir_id"],
-                    item["surah"], item["ayah"],
-                    cancel_check=lambda: self._cancelled
-                )
-            except Exception as exc:  # noqa: BLE001
-                print(
-                    f"Indirme hatasi ({item.get('source_id')} "
-                    f"{item.get('surah')}:{item.get('ayah')}): {exc}"
-                )
-                content = None
+            result, _content, reason = manager.download_ayah_detailed(
+                item["source_id"], item["tefsir_id"],
+                item["surah"], item["ayah"],
+                cancel_check=lambda: self._cancelled
+            )
 
             with self.lock:
-                if content is not None:
+                if result == downloader.RESULT_DOWNLOADED:
                     self.downloaded += 1
-                    # Sadece basarili indirmeleri logla
-                    if item.get("tafsir_name"):
-                        self.log_queue.append(
-                            f"  {item['tafsir_name']} - "
-                            f"Sure {item.get('surah', '')}, "
-                            f"Ayet {item.get('ayah', '')}"
-                        )
-                else:
+                    self.log_queue.append(
+                        "  " + downloader.item_label(item)
+                    )
+                elif result == downloader.RESULT_NOT_FOUND:
+                    self.not_found += 1
+                    self.missing_queue.append(
+                        downloader.failure_entry(item, reason)["label"]
+                    )
+                elif result == downloader.RESULT_ERROR:
                     self.errors += 1
+                    self.error_queue.append(
+                        downloader.failure_entry(item, reason)["label"]
+                    )
                 self.remaining -= 1
 
             # Rate limiting: yalnizca bu kaynagin kuyrugunu bekletir.
             # Hata durumunda sunucuyu rahatlatmak icin daha uzun bekle
             if i < len(queue) - 1 and not self._cancelled:
                 delay = random.uniform(*delay_range)
-                if content is None:
+                if result == downloader.RESULT_ERROR:
                     delay *= 2
                 # Kisa araliklarla iptal kontrolu
                 elapsed = 0.0
@@ -143,6 +151,50 @@ class DownloadWorker(QThread):
                     step = min(0.25, delay - elapsed)
                     time.sleep(step)
                     elapsed += step
+
+    def stats(self) -> dict:
+        """Bitis istatistikleri."""
+        with self.lock:
+            return {
+                "cached": self.cached,
+                "downloaded": self.downloaded,
+                "not_found": self.not_found,
+                "errors": self.errors,
+            }
+
+    def take_state(self) -> dict:
+        """Anlik durumu ve bekleyen kutuk satirlarini al.
+
+        Kutuk kuyruklari okundugu anda bosaltilir. Indirilenler cok
+        hizli birikebildigi icin poll basina en fazla 50 satir alinir;
+        bulunamayan ve hata satirlari ise eksiksiz aktarilir, kullanicinin
+        gormesi gereken asil bilgi onlar.
+        """
+        with self.lock:
+            if len(self.log_queue) <= 50:
+                done_logs = self.log_queue[:]
+            else:
+                done_logs = self.log_queue[-50:]
+            self.log_queue.clear()
+
+            missing_logs = self.missing_queue[:]
+            self.missing_queue.clear()
+            error_logs = self.error_queue[:]
+            self.error_queue.clear()
+
+            return {
+                "phase": self.phase,
+                "cached": self.cached,
+                "downloaded": self.downloaded,
+                "not_found": self.not_found,
+                "errors": self.errors,
+                "remaining": self.remaining,
+                "scanned": self.scanned,
+                "scan_total": self.scan_total,
+                "done_logs": done_logs,
+                "missing_logs": missing_logs,
+                "error_logs": error_logs,
+            }
 
     def cancel(self):
         self._cancelled = True
@@ -177,9 +229,9 @@ class DownloadDialog(QDialog):
         self.progress_bar.setMaximum(self._total)
         layout.addWidget(self.progress_bar)
 
-        # Liste
-        self.download_list = QListWidget()
-        layout.addWidget(self.download_list)
+        # Kutuk sekmeleri: indirilenler / bulunamayanlar / hatalar
+        self.log_tabs = DownloadLogTabs()
+        layout.addWidget(self.log_tabs)
 
         # Butonlar
         btn_layout = QHBoxLayout()
@@ -204,48 +256,37 @@ class DownloadDialog(QDialog):
         if not self._worker:
             return
 
-        with self._worker.lock:
-            phase = self._worker.phase
-            cached = self._worker.cached
-            downloaded = self._worker.downloaded
-            errors = self._worker.errors
-            remaining = self._worker.remaining
-            scanned = self._worker.scanned
-            scan_total = self._worker.scan_total
-            # Poll basina en fazla 50 log girdisi al
-            if len(self._worker.log_queue) <= 50:
-                new_logs = self._worker.log_queue[:]
-                self._worker.log_queue.clear()
-            else:
-                new_logs = self._worker.log_queue[-50:]
-                self._worker.log_queue.clear()
+        state = self._worker.take_state()
 
-        if phase == "scan":
+        if state["phase"] == "scan":
             # Onbellek tarama fazı
             self.status_label.setText(tr.DOWNLOAD_SCAN_PHASE)
-            self.progress_bar.setMaximum(scan_total)
-            self.progress_bar.setValue(scanned)
+            self.progress_bar.setMaximum(state["scan_total"])
+            self.progress_bar.setValue(state["scanned"])
             self.info_label.setText(
-                f"{tr.DOWNLOAD_SCANNED.format(scanned, scan_total)} / "
-                f"{tr.DOWNLOAD_CACHED.format(cached)}"
+                f"{tr.DOWNLOAD_SCANNED.format(state['scanned'], state['scan_total'])} / "
+                f"{tr.DOWNLOAD_CACHED.format(state['cached'])}"
             )
         else:
             # Indirme fazi
             self.status_label.setText(tr.DOWNLOAD_DL_PHASE)
-            total_to_dl = downloaded + errors + remaining
+            islenen = (
+                state["downloaded"] + state["not_found"] + state["errors"]
+            )
+            total_to_dl = islenen + state["remaining"]
             self.progress_bar.setMaximum(total_to_dl if total_to_dl > 0 else 1)
-            self.progress_bar.setValue(downloaded + errors)
+            self.progress_bar.setValue(islenen)
             self.info_label.setText(
-                f"{tr.DOWNLOAD_CACHED.format(cached)} / "
-                f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
-                f"{tr.DOWNLOAD_REMAINING.format(remaining)}"
+                tr.DOWNLOAD_SUMMARY.format(
+                    state["cached"], state["downloaded"],
+                    state["not_found"], state["errors"]
+                )
+                + f" / {tr.DOWNLOAD_REMAINING.format(state['remaining'])}"
             )
 
-        for log_line in new_logs:
-            self.download_list.addItem(log_line)
-
-        if new_logs:
-            self.download_list.scrollToBottom()
+        self.log_tabs.add_done(state["done_logs"])
+        self.log_tabs.add_missing(state["missing_logs"])
+        self.log_tabs.add_errors(state["error_logs"])
 
     def _on_finished(self, stats):
         self._timer.stop()
@@ -254,11 +295,26 @@ class DownloadDialog(QDialog):
         if self._cancelling:
             # Iptal istenmisti; thread bittigine gore artik kapanabiliriz
             super().reject()
-        else:
-            self.status_label.setText(tr.DOWNLOAD_COMPLETE)
-            self.accept()
+            return
+
+        self.status_label.setText(tr.DOWNLOAD_COMPLETE)
+
+        # Bulunamayan ya da hata varsa pencere kendiliginden kapanmaz:
+        # kullanici hangi ayetlerin eksik kaldigini gormeden devam
+        # etmesin. Her sey indiyse eski davranis surer.
+        if self.log_tabs.problem_count():
+            self.log_tabs.show_first_problem()
+            self.cancel_btn.setText(tr.DOWNLOAD_BTN_CLOSE)
+            self.cancel_btn.setEnabled(True)
+            return
+
+        self.accept()
 
     def _cancel(self):
+        """Iptal butonu; is bitmisse ayni buton pencereyi kapatir."""
+        if self._finished:
+            self.accept()
+            return
         self.reject()
 
     def reject(self):

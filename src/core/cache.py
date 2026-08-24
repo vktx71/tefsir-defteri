@@ -10,6 +10,9 @@ DEFAULT_CACHE_DIR = get_cache_dir()
 
 NOT_FOUND_MARKER = "<!-- TEFSIR_NOT_FOUND -->"
 
+# Isaretci dosyasi bu boyutu asamaz; buyuk dosyalar okunmadan elenir
+_NOT_FOUND_PROBE_LIMIT = 256
+
 
 class CacheManager:
     """İndirilmiş tefsir dosyalarının önbellek yönetimi."""
@@ -127,6 +130,27 @@ class CacheManager:
         """Dosyanin 'tefsir yok' isaretcisi olup olmadigini kontrol et."""
         content = self.get_cached_content(source_id, surah, tefsir_id, ayah)
         return content is not None and content.strip() == NOT_FOUND_MARKER
+
+    def is_not_found_file(self, source_id: str, surah: int,
+                          tefsir_id: str, ayah: int) -> bool:
+        """Onbellek dosyasi 'tefsir yok' isaretcisi mi.
+
+        is_not_found ile ayni sonucu verir, ama dosyayi yalnizca isaretci
+        boyutundaysa okur. Binlerce dosyalik onbellek taramasinda tum
+        icerigi okumak ve yeniden bolmek pahaliya mal olur.
+        """
+        path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
+        if not path.exists():
+            path = path.with_suffix(".htm")
+            if not path.exists():
+                return False
+        try:
+            if path.stat().st_size > _NOT_FOUND_PROBE_LIMIT:
+                return False
+            with open(path, "r", encoding="utf-8") as f:
+                return f.read().strip() == NOT_FOUND_MARKER
+        except (OSError, UnicodeDecodeError):
+            return False
 
     @staticmethod
     def is_not_found_content(content: Optional[str]) -> bool:

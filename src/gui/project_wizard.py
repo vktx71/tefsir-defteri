@@ -17,6 +17,7 @@ from src.i18n import tr
 from src.utils.file_utils import get_default_project_dir, get_resource_path
 from src.utils.cover_generator import generate_cover
 from src.gui.download_dialog import DownloadWorker
+from src.gui.widgets.download_log_tabs import DownloadLogTabs
 
 
 class SettingsPage(QWizardPage):
@@ -885,9 +886,9 @@ class DownloadPage(QWizardPage):
         self.status_label = QLabel("")
         layout.addWidget(self.status_label)
 
-        # Indirme listesi
-        self.download_list = QListWidget()
-        layout.addWidget(self.download_list)
+        # Kutuk sekmeleri: indirilenler / bulunamayanlar / hatalar
+        self.log_tabs = DownloadLogTabs()
+        layout.addWidget(self.log_tabs)
 
     def initializePage(self):
         """Sayfa gosterildiginde indirmeyi otomatik baslat."""
@@ -927,47 +928,37 @@ class DownloadPage(QWizardPage):
         if not self._worker:
             return
 
-        with self._worker.lock:
-            phase = self._worker.phase
-            cached = self._worker.cached
-            downloaded = self._worker.downloaded
-            errors = self._worker.errors
-            remaining = self._worker.remaining
-            scanned = self._worker.scanned
-            scan_total = self._worker.scan_total
-            if len(self._worker.log_queue) <= 50:
-                new_logs = self._worker.log_queue[:]
-                self._worker.log_queue.clear()
-            else:
-                new_logs = self._worker.log_queue[-50:]
-                self._worker.log_queue.clear()
+        state = self._worker.take_state()
 
-        if phase == "scan":
+        if state["phase"] == "scan":
             self.status_label.setText(tr.DOWNLOAD_SCAN_PHASE)
-            self.progress_bar.setMaximum(scan_total)
-            self.progress_bar.setValue(scanned)
+            self.progress_bar.setMaximum(state["scan_total"])
+            self.progress_bar.setValue(state["scanned"])
             self.info_label.setText(
-                f"{tr.DOWNLOAD_SCANNED.format(scanned, scan_total)} / "
-                f"{tr.DOWNLOAD_CACHED.format(cached)}"
+                f"{tr.DOWNLOAD_SCANNED.format(state['scanned'], state['scan_total'])} / "
+                f"{tr.DOWNLOAD_CACHED.format(state['cached'])}"
             )
         else:
             self.status_label.setText(tr.DOWNLOAD_DL_PHASE)
-            total_to_dl = downloaded + errors + remaining
+            islenen = (
+                state["downloaded"] + state["not_found"] + state["errors"]
+            )
+            total_to_dl = islenen + state["remaining"]
             self.progress_bar.setMaximum(
                 total_to_dl if total_to_dl > 0 else 1
             )
-            self.progress_bar.setValue(downloaded + errors)
+            self.progress_bar.setValue(islenen)
             self.info_label.setText(
-                f"{tr.DOWNLOAD_CACHED.format(cached)} / "
-                f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
-                f"{tr.DOWNLOAD_REMAINING.format(remaining)}"
+                tr.DOWNLOAD_SUMMARY.format(
+                    state["cached"], state["downloaded"],
+                    state["not_found"], state["errors"]
+                )
+                + f" / {tr.DOWNLOAD_REMAINING.format(state['remaining'])}"
             )
 
-        for log_line in new_logs:
-            self.download_list.addItem(log_line)
-
-        if new_logs:
-            self.download_list.scrollToBottom()
+        self.log_tabs.add_done(state["done_logs"])
+        self.log_tabs.add_missing(state["missing_logs"])
+        self.log_tabs.add_errors(state["error_logs"])
 
     def _on_finished(self, stats):
         """Indirme tamamlandi."""
@@ -976,6 +967,13 @@ class DownloadPage(QWizardPage):
         self.status_label.setText(tr.DOWNLOAD_COMPLETE)
         self._is_complete = True
         self.completeChanged.emit()
+
+        # Bulunamayan ya da hata varsa sayfa otomatik gecmez; kullanici
+        # hangi ayetlerin eksik kaldigini gorup kendisi ilerlesin
+        if self.log_tabs.problem_count():
+            self.log_tabs.show_first_problem()
+            return
+
         # Son sayfa ise sihirbazi otomatik kapat, degilse sonrakine gec
         wizard = self.wizard()
         if wizard.currentId() == wizard.pageIds()[-1]:
@@ -992,7 +990,7 @@ class DownloadPage(QWizardPage):
             self._worker.wait()
         self._worker = None
         self._is_complete = False
-        self.download_list.clear()
+        self.log_tabs.clear()
         self.progress_bar.setValue(0)
         self.info_label.setText("")
         self.status_label.setText("")

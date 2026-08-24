@@ -3,9 +3,10 @@
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QProgressBar, QListWidget, QPushButton
+    QProgressBar, QPushButton
 )
 
+from src.gui.widgets.download_log_tabs import DownloadLogTabs
 from src.i18n import tr
 
 
@@ -58,12 +59,20 @@ class BackgroundDownloadDetailDialog(QDialog):
         self.progress_bar.setMinimum(0)
         layout.addWidget(self.progress_bar)
 
-        # Log listesi
-        self.log_list = QListWidget()
-        layout.addWidget(self.log_list)
+        # Kutuk sekmeleri: indirilenler / bulunamayanlar / hatalar
+        self.log_tabs = DownloadLogTabs()
+        layout.addWidget(self.log_tabs)
 
-        # Bağlantı: item_downloaded sinyali
-        self._bg_manager.item_downloaded.connect(self._on_item_downloaded)
+        # Bağlantı: oge sonucu sinyalleri. Bu sinyalleri tasimayan bir
+        # yonetici (eski surum ya da test sahtesi) pencereyi cokertmesin.
+        for sinyal_adi, yuva in (
+            ("item_downloaded", self._on_item_downloaded),
+            ("item_missing", self._on_item_missing),
+            ("item_failed", self._on_item_failed),
+        ):
+            sinyal = getattr(self._bg_manager, sinyal_adi, None)
+            if sinyal is not None:
+                sinyal.connect(yuva)
 
         # Butonlar
         btn_layout = QHBoxLayout()
@@ -80,7 +89,7 @@ class BackgroundDownloadDetailDialog(QDialog):
         durum = self._bg_manager.get_status()
 
         if self._nihai_sonuc_hazir(durum):
-            if durum == "completed":
+            if durum == "completed" and not self._eksik_var():
                 # Eksiksiz biten isten sonra pencereyi kapatmak guvenli
                 self.close()
             else:
@@ -93,6 +102,20 @@ class BackgroundDownloadDetailDialog(QDialog):
         # Is henuz bitmedi (iptal bekleniyor da olabilir): sayaclar
         # canli kalir, yoklama surer
         self._show_live_state(durum)
+
+    def _eksik_var(self) -> bool:
+        """Kaynakta bulunamayan ayet tefsiri var mi?
+
+        Bunlar hata degildir, is "completed" biter; yine de kullanici
+        hangi ayetlerin bos kalacagini gormeden pencere kapanmamali.
+        """
+        if not hasattr(self._bg_manager, "get_last_stats"):
+            return False
+        stats = self._bg_manager.get_last_stats() or {}
+        try:
+            return int(stats.get("not_found") or 0) > 0
+        except (TypeError, ValueError):
+            return False
 
     def _nihai_sonuc_hazir(self, durum: str) -> bool:
         """Isin bittigi ve sayaclarin nihai oldugu kesin mi?
@@ -132,10 +155,12 @@ class BackgroundDownloadDetailDialog(QDialog):
         progress = self._bg_manager.get_progress()
         cached = progress.get("cached", 0)
         downloaded = progress.get("downloaded", 0)
+        not_found = progress.get("not_found", 0)
+        errors = progress.get("errors", 0)
         remaining = progress.get("remaining", 0)
 
-        total = cached + downloaded + remaining
-        completed = cached + downloaded
+        total = cached + downloaded + not_found + errors + remaining
+        completed = cached + downloaded + not_found + errors
 
         if total > 0:
             self.progress_bar.setMaximum(total)
@@ -151,9 +176,8 @@ class BackgroundDownloadDetailDialog(QDialog):
 
         # Bilgi
         self.info_label.setText(
-            f"{tr.DOWNLOAD_CACHED.format(cached)} / "
-            f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
-            f"{tr.DOWNLOAD_REMAINING.format(remaining)}"
+            tr.DOWNLOAD_SUMMARY.format(cached, downloaded, not_found, errors)
+            + f" / {tr.DOWNLOAD_REMAINING.format(remaining)}"
         )
 
     def _show_final_state(self, durum: str):
@@ -168,28 +192,31 @@ class BackgroundDownloadDetailDialog(QDialog):
         if not self._timer.isActive():
             self._timer.start()
 
-        self.status_label.setText(
-            tr.BG_DOWNLOAD_CANCELLED if durum == "cancelled"
-            else tr.BG_DOWNLOAD_ERROR
-        )
-
         stats = {}
         if hasattr(self._bg_manager, "get_last_stats"):
             stats = self._bg_manager.get_last_stats() or {}
         cached = stats.get("cached", 0)
         downloaded = stats.get("downloaded", 0)
+        not_found = stats.get("not_found", 0)
         errors = stats.get("errors", 0)
 
-        self.info_label.setText(
-            f"{tr.DOWNLOAD_CACHED.format(cached)} / "
-            f"{tr.DOWNLOAD_DOWNLOADED.format(downloaded)} / "
-            f"{tr.DOWNLOAD_FAILED.format(errors)}"
-        )
+        if durum == "cancelled":
+            self.status_label.setText(tr.BG_DOWNLOAD_CANCELLED)
+        elif errors:
+            self.status_label.setText(tr.BG_DOWNLOAD_ERROR)
+        else:
+            # Hata yok, yalnizca kaynakta olmayan tefsirler var
+            self.status_label.setText(tr.BG_DOWNLOAD_COMPLETED_MISSING)
 
-        toplam = cached + downloaded + errors
+        self.info_label.setText(
+            tr.DOWNLOAD_SUMMARY.format(cached, downloaded, not_found, errors)
+        )
+        self.log_tabs.show_first_problem()
+
+        toplam = cached + downloaded + not_found + errors
         if toplam > 0:
             self.progress_bar.setMaximum(toplam)
-            self.progress_bar.setValue(cached + downloaded)
+            self.progress_bar.setValue(toplam)
 
     def _prepare_new_job_view(self):
         """Nihai gorunumden yeni ise yalnizca bir kez gec."""
@@ -198,29 +225,50 @@ class BackgroundDownloadDetailDialog(QDialog):
         self._showing_final_state = False
         self.progress_bar.setMaximum(0)
         self.progress_bar.setValue(0)
-        self.log_list.clear()
+        self.log_tabs.clear()
 
     def _on_item_downloaded(self, log_msg: str):
         """İndirilen öğeyi logla."""
-        # Yeni isin ilk satiri, yavas nihai yoklamadan once gelebilir.
-        # Eski gunlugu satiri eklemeden once temizle ki yeni kayit kalici olsun.
+        self._yeni_is_kontrolu()
+        self.log_tabs.add_done([log_msg])
+
+    def _on_item_missing(self, log_msg: str):
+        """Kaynakta bulunamayan ogeyi logla."""
+        self._yeni_is_kontrolu()
+        self.log_tabs.add_missing([log_msg])
+
+    def _on_item_failed(self, log_msg: str):
+        """Indirilemeyen ogeyi logla."""
+        self._yeni_is_kontrolu()
+        self.log_tabs.add_errors([log_msg])
+
+    def _yeni_is_kontrolu(self):
+        """Yeni isin ilk satiri gelmisse eski gunlugu temizle.
+
+        Bu satir, yavas nihai yoklamadan once gelebilir; temizlik once
+        yapilmazsa yeni kayit eski gunlukle birlikte silinir.
+        """
         if self._bg_manager.get_status() in (
             "scanning", "downloading", "cancelling"
         ):
             self._prepare_new_job_view()
-        self.log_list.addItem(f"✓ {log_msg}")
-        self.log_list.scrollToBottom()
 
     def _cleanup(self, _result=None):
         """Biten dialogun kaynaklarini butun kapanis yollarinda birak."""
         self._timer.stop()
-        try:
-            self._bg_manager.item_downloaded.disconnect(
-                self._on_item_downloaded
-            )
-        except (TypeError, RuntimeError):
-            # Yonetici yok edilmis veya baglanti daha once kesilmis olabilir.
-            pass
+        for sinyal_adi, yuva in (
+            ("item_downloaded", self._on_item_downloaded),
+            ("item_missing", self._on_item_missing),
+            ("item_failed", self._on_item_failed),
+        ):
+            sinyal = getattr(self._bg_manager, sinyal_adi, None)
+            if sinyal is None:
+                continue
+            try:
+                sinyal.disconnect(yuva)
+            except (TypeError, RuntimeError):
+                # Yonetici yok edilmis ya da baglanti zaten kesilmis
+                pass
         self.deleteLater()
 
     def closeEvent(self, event):

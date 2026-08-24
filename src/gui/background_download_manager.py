@@ -7,6 +7,9 @@ from typing import Optional, Callable
 
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
+from src.core import downloader
+from src.i18n import tr
+
 
 class BackgroundDownloadWorker(QThread):
     """Arka planda indirme yapan worker thread."""
@@ -15,6 +18,8 @@ class BackgroundDownloadWorker(QThread):
     progress_updated = pyqtSignal(int, int, int)  # cached, downloaded, remaining
     status_changed = pyqtSignal(str)  # "scanning", "downloading", "completed", "error", "cancelled"
     item_downloaded = pyqtSignal(str)  # log mesaji
+    item_missing = pyqtSignal(str)  # kaynakta bulunamayan oge
+    item_failed = pyqtSignal(str)  # indirilemeyen oge (sebebiyle)
     finished = pyqtSignal(dict)  # stats
 
     def __init__(self, download_manager, items):
@@ -35,6 +40,7 @@ class BackgroundDownloadWorker(QThread):
         self.lock = threading.Lock()
         self.cached = 0
         self.downloaded = 0
+        self.not_found = 0
         self.errors = 0
         self.remaining = 0
         self.scanned = 0
@@ -60,13 +66,27 @@ class BackgroundDownloadWorker(QThread):
                 item["source_id"], item["surah"],
                 item["tefsir_id"], item["ayah"]
             )
+            # Onbellekteki "tefsir yok" isaretcisi bulunamayan sayilir
+            is_missing = is_cached and manager.cache.is_not_found_file(
+                item["source_id"], item["surah"],
+                item["tefsir_id"], item["ayah"]
+            )
 
             with self.lock:
                 self.scanned += 1
-                if is_cached:
+                if is_missing:
+                    self.not_found += 1
+                elif is_cached:
                     self.cached += 1
                 else:
                     self._uncached.append(item)
+
+            if is_missing:
+                self.item_missing.emit(
+                    downloader.failure_entry(
+                        item, tr.DL_REASON_NOT_FOUND
+                    )["label"]
+                )
 
             self.progress_updated.emit(
                 self.cached, self.downloaded, len(self._uncached)
@@ -80,6 +100,7 @@ class BackgroundDownloadWorker(QThread):
             self.finished.emit({
                 "cached": self.cached,
                 "downloaded": self.downloaded,
+                "not_found": self.not_found,
                 "errors": self.errors,
                 "cancelled": True
             })
@@ -91,6 +112,7 @@ class BackgroundDownloadWorker(QThread):
             self.finished.emit({
                 "cached": self.cached,
                 "downloaded": 0,
+                "not_found": self.not_found,
                 "errors": 0,
                 "cancelled": False
             })
@@ -144,6 +166,7 @@ class BackgroundDownloadWorker(QThread):
         self.finished.emit({
             "cached": self.cached,
             "downloaded": self.downloaded,
+            "not_found": self.not_found,
             "errors": self.errors,
             "cancelled": self._cancelled
         })
@@ -170,33 +193,34 @@ class BackgroundDownloadWorker(QThread):
 
             # Her öğe kendi hata sınırı içinde işlenir; beklenmeyen bir
             # istisna thread'i öldürüp sayaçları donduramaz
-            try:
-                content = manager.download_ayah(
-                    item["source_id"], item["tefsir_id"],
-                    item["surah"], item["ayah"],
-                    cancel_check=lambda: self._cancelled
-                )
-            except Exception as exc:  # noqa: BLE001
-                print(
-                    f"Arka plan indirme hatasi ({item.get('source_id')} "
-                    f"{item.get('surah')}:{item.get('ayah')}): {exc}"
-                )
-                content = None
+            result, _content, reason = manager.download_ayah_detailed(
+                item["source_id"], item["tefsir_id"],
+                item["surah"], item["ayah"],
+                cancel_check=lambda: self._cancelled
+            )
 
             with self.lock:
-                if content is not None:
+                if result == downloader.RESULT_DOWNLOADED:
                     self.downloaded += 1
-                    if item.get("tafsir_name"):
-                        log_msg = (
-                            f"{item['tafsir_name']} - "
-                            f"Sure {item.get('surah', '')}, "
-                            f"Ayet {item.get('ayah', '')}"
-                        )
-                        self.item_downloaded.emit(log_msg)
-                else:
+                elif result == downloader.RESULT_NOT_FOUND:
+                    self.not_found += 1
+                elif result == downloader.RESULT_ERROR:
                     self.errors += 1
                 self.remaining -= 1
                 more = self._queue_pos[source_id] < len(queue)
+
+            # Sinyaller kilit disinda yayilir: dinleyici yavassa
+            # diger kaynak thread'leri sayac kilidinde beklemesin
+            if result == downloader.RESULT_DOWNLOADED:
+                self.item_downloaded.emit(downloader.item_label(item))
+            elif result == downloader.RESULT_NOT_FOUND:
+                self.item_missing.emit(
+                    downloader.failure_entry(item, reason)["label"]
+                )
+            elif result == downloader.RESULT_ERROR:
+                self.item_failed.emit(
+                    downloader.failure_entry(item, reason)["label"]
+                )
 
             self.progress_updated.emit(
                 self.cached, self.downloaded, self.remaining
@@ -206,7 +230,7 @@ class BackgroundDownloadWorker(QThread):
             # Hata durumunda sunucuyu rahatlatmak için daha uzun bekle
             if more and not self._cancelled:
                 delay = random.uniform(*delay_range)
-                if content is None:
+                if result == downloader.RESULT_ERROR:
                     delay *= 2
                 elapsed = 0.0
                 while (elapsed < delay and not self._cancelled
@@ -241,7 +265,12 @@ class BackgroundDownloadWorker(QThread):
                     item["tefsir_id"], item["ayah"]
                 )
 
-                if is_cached:
+                if is_cached and self._manager.cache.is_not_found_file(
+                    item["source_id"], item["surah"],
+                    item["tefsir_id"], item["ayah"]
+                ):
+                    self.not_found += 1
+                elif is_cached:
                     self.cached += 1
                 elif self._scanning_done:
                     # İndirme fazı: doğrudan kaynak kuyruğuna ekle,
@@ -267,6 +296,8 @@ class BackgroundDownloadManager(QObject):
     progress_updated = pyqtSignal(int, int, int)  # cached, downloaded, remaining
     status_changed = pyqtSignal(str)  # durum
     item_downloaded = pyqtSignal(str)  # log
+    item_missing = pyqtSignal(str)  # kaynakta bulunamayan oge
+    item_failed = pyqtSignal(str)  # indirilemeyen oge
     download_completed = pyqtSignal()  # indirme tamamlandı
     # Kuyruktaki çıktı iptal ya da hata yüzünden otomatik başlatılmadı;
     # (iptal_edildi, hata_sayisi)
@@ -336,6 +367,8 @@ class BackgroundDownloadManager(QObject):
         worker.progress_updated.connect(self._on_progress_updated)
         worker.status_changed.connect(self._on_status_changed)
         worker.item_downloaded.connect(self._on_item_downloaded)
+        worker.item_missing.connect(self._on_item_missing)
+        worker.item_failed.connect(self._on_item_failed)
         worker.finished.connect(self._on_finished)
 
     def _detach_worker(self, worker) -> None:
@@ -343,7 +376,8 @@ class BackgroundDownloadManager(QObject):
         if worker is None:
             return
         for ad in ("progress_updated", "status_changed",
-                   "item_downloaded", "finished"):
+                   "item_downloaded", "item_missing", "item_failed",
+                   "finished"):
             sinyal = getattr(worker, ad, None)
             if sinyal is None:
                 continue
@@ -375,6 +409,18 @@ class BackgroundDownloadManager(QObject):
         if self._is_stale_sender():
             return
         self.item_downloaded.emit(log_msg)
+
+    def _on_item_missing(self, log_msg: str):
+        """Kaynakta bulunamayan ogeyi disariya aktar."""
+        if self._is_stale_sender():
+            return
+        self.item_missing.emit(log_msg)
+
+    def _on_item_failed(self, log_msg: str):
+        """Indirilemeyen ogeyi disariya aktar."""
+        if self._is_stale_sender():
+            return
+        self.item_failed.emit(log_msg)
 
     def _on_status_changed(self, status: str):
         """Durum değişikliğini yönet."""
@@ -494,12 +540,17 @@ class BackgroundDownloadManager(QObject):
     def get_progress(self) -> dict:
         """İlerleme bilgisini döndür."""
         if not self._worker:
-            return {"cached": 0, "downloaded": 0, "remaining": 0}
+            return {
+                "cached": 0, "downloaded": 0,
+                "not_found": 0, "errors": 0, "remaining": 0
+            }
 
         with self._worker.lock:
             return {
                 "cached": self._worker.cached,
                 "downloaded": self._worker.downloaded,
+                "not_found": self._worker.not_found,
+                "errors": self._worker.errors,
                 "remaining": self._worker.remaining
             }
 

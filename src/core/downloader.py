@@ -42,6 +42,35 @@ def detect_encoding(raw_bytes: bytes) -> str:
     return "utf-8"
 
 
+# Tek bir ayet tefsiri indirmesinin sonucu
+RESULT_DOWNLOADED = "downloaded"
+RESULT_NOT_FOUND = "not_found"
+RESULT_ERROR = "error"
+RESULT_CANCELLED = "cancelled"
+
+
+def item_label(item: dict) -> str:
+    """Indirme ogesini insan okunur tek satira cevir."""
+    return tr.DOWNLOAD_ITEM_LINE.format(
+        item.get("tafsir_name") or item.get("tefsir_id", ""),
+        item.get("surah", ""),
+        item.get("ayah", ""),
+    )
+
+
+def failure_entry(item: dict, reason: str) -> dict:
+    """Basarisiz ogeyi sebebi ve gosterim satiriyla birlikte kaydet."""
+    entry = dict(item)
+    entry["reason"] = reason
+    entry["label"] = tr.DOWNLOAD_ITEM_LINE_REASON.format(
+        item.get("tafsir_name") or item.get("tefsir_id", ""),
+        item.get("surah", ""),
+        item.get("ayah", ""),
+        reason,
+    )
+    return entry
+
+
 class DownloadManager:
     """Tefsir indirme yöneticisi."""
 
@@ -58,6 +87,21 @@ class DownloadManager:
         if sureler_config:
             for s in sureler_config:
                 self._surah_slug_map[s['no']] = self._make_slug(s['name'])
+
+    def _set_error(self, reason: str):
+        """Son basarisizligin sebebini bu thread icin sakla.
+
+        Kaynaklar paralel indirildigi icin sebep thread'e ozel tutulur;
+        aksi halde bir kaynagin hatasi digerinin raporuna karisir.
+        """
+        self._thread_local.last_error = reason
+
+    def take_last_error(self) -> str:
+        """Saklanan hata sebebini al ve temizle."""
+        reason = getattr(self._thread_local, "last_error", "")
+        self._thread_local.last_error = ""
+        return reason
+
     @property
     def _session(self) -> requests.Session:
         """Her thread kendi session'ını kullanır (paralel indirme)."""
@@ -146,11 +190,17 @@ class DownloadManager:
                     return response.content, False
                 if response.status_code == 404:
                     return None, True
+                self._set_error(
+                    tr.DL_REASON_HTTP.format(response.status_code)
+                )
             except BlockedRequestError:
                 # Güvenlik denetiminden geçmeyen adres yeniden denenmez
+                self._set_error(tr.DL_REASON_BLOCKED)
                 return None, False
-            except requests.RequestException:
-                pass
+            except requests.RequestException as exc:
+                self._set_error(
+                    tr.DL_REASON_NETWORK.format(type(exc).__name__)
+                )
 
             # Geçici hata: artan bekleme ile yeniden dene
             if attempt < max_retries - 1:
@@ -585,6 +635,7 @@ class DownloadManager:
         # URL oluştur
         source_config = self.sources_config.get(source_id)
         if not source_config:
+            self._set_error(tr.DL_REASON_NO_SOURCE)
             return None
 
         source_type = source_config.get("source_type", "html")
@@ -600,10 +651,8 @@ class DownloadManager:
             self.cache.save_to_cache(
                 source_id, surah, tefsir_id, ayah, content
             )
-            return (
-                content
-                if self.cache.is_cached(source_id, surah, tefsir_id, ayah)
-                else None
+            return self._verify_cached(
+                source_id, surah, tefsir_id, ayah, content
             )
 
         # Diyanet kaynağı
@@ -617,10 +666,8 @@ class DownloadManager:
             self.cache.save_to_cache(
                 source_id, surah, tefsir_id, ayah, content
             )
-            return (
-                content
-                if self.cache.is_cached(source_id, surah, tefsir_id, ayah)
-                else None
+            return self._verify_cached(
+                source_id, surah, tefsir_id, ayah, content
             )
 
         # Sayfa tabanlı kaynak (tahavi.com vb.): slug ile indir
@@ -651,13 +698,12 @@ class DownloadManager:
                 self.cache.save_to_cache(
                     source_id, surah, tefsir_id, ayah, content
                 )
-            return (
-                content
-                if self.cache.is_cached(source_id, surah, tefsir_id, ayah)
-                else None
+            return self._verify_cached(
+                source_id, surah, tefsir_id, ayah, content
             )
 
         if not source_config.get("url_pattern"):
+            self._set_error(tr.DL_REASON_NO_SOURCE)
             return None
 
         verify_ssl = source_config.get("verify_ssl", True)
@@ -699,6 +745,7 @@ class DownloadManager:
                             content = extracted
 
             if content is None:
+                self._set_error(tr.DL_REASON_NO_CONTENT)
                 if attempt < max_retries - 1:
                     time.sleep(1)
                 continue
@@ -713,14 +760,63 @@ class DownloadManager:
                 return content
 
             # Doğrulama başarısız, tekrar dene
+            self._set_error(tr.DL_REASON_CACHE_WRITE)
             if attempt < max_retries - 1:
                 time.sleep(1)
 
         return None
 
+    def _verify_cached(self, source_id: str, surah: int, tefsir_id: str,
+                       ayah: int, content: str) -> Optional[str]:
+        """Icerik gercekten diske yazildiysa dondur, yazilmadiysa None."""
+        if self.cache.is_cached(source_id, surah, tefsir_id, ayah):
+            return content
+        self._set_error(tr.DL_REASON_CACHE_WRITE)
+        return None
+
+    def download_ayah_detailed(self, source_id: str, tefsir_id: str,
+                               surah: int, ayah: int,
+                               max_retries: int = 3,
+                               cancel_check: Optional[Callable] = None
+                               ) -> tuple:
+        """download_ayah'i sonucu siniflandirarak calistir.
+
+        download_ayah tek basina "indirilemedi" ile "kaynakta yok"
+        arasindaki farki cagirana anlatamiyor: ikisi de icerik disi bir
+        deger donduruyor. Bu sarmalayici sonucu ayirir ki arayuz ve CLI
+        kullaniciya hangisi oldugunu soyleyebilsin.
+
+        Returns: (sonuc, icerik, sebep)
+          sonuc: RESULT_DOWNLOADED | RESULT_NOT_FOUND | RESULT_ERROR
+                 | RESULT_CANCELLED
+        """
+        self._set_error("")
+        try:
+            content = self.download_ayah(
+                source_id, tefsir_id, surah, ayah,
+                max_retries=max_retries, cancel_check=cancel_check
+            )
+        except Exception as exc:  # noqa: BLE001
+            return (
+                RESULT_ERROR, None,
+                tr.DL_REASON_EXCEPTION.format(exc)
+            )
+
+        if content == NOT_FOUND_MARKER:
+            return RESULT_NOT_FOUND, content, tr.DL_REASON_NOT_FOUND
+        if content is not None:
+            return RESULT_DOWNLOADED, content, ""
+        if cancel_check and cancel_check():
+            return RESULT_CANCELLED, None, tr.DL_REASON_CANCELLED
+        return (
+            RESULT_ERROR, None,
+            self.take_last_error() or tr.DL_REASON_UNKNOWN
+        )
+
     def download_with_progress(self, items: list,
                                progress_callback: Callable = None,
-                               cancel_check: Callable = None) -> dict:
+                               cancel_check: Callable = None,
+                               item_callback: Callable = None) -> dict:
         """Birden fazla ayeti ilerleme bildirimi ile indir.
 
         Kaynaklar paralel çalışır: her kaynak kendi kuyruğunu kendi
@@ -729,13 +825,29 @@ class DownloadManager:
         items: [{"source_id", "tefsir_id", "surah", "ayah"}, ...]
         progress_callback: fn(cached, downloaded, remaining, current_item)
         cancel_check: fn() -> bool (iptal kontrolu)
+        item_callback: fn(sonuc, item, sebep) - her oge bitince cagrilir,
+            canli kutuk basmak icin. Isci thread'inden cagrilir.
 
-        Returns: {"cached": int, "downloaded": int, "errors": int}
+        Returns:
+            {"cached", "downloaded", "not_found", "errors",
+             "not_found_items", "error_items"}
+            Son iki alan basarisiz ogelerin "reason" ve "label" eklenmis
+            kopyalarini tutar.
         """
-        stats = {"cached": 0, "downloaded": 0, "errors": 0}
+        stats = {
+            "cached": 0,
+            "downloaded": 0,
+            "not_found": 0,
+            "errors": 0,
+            "not_found_items": [],
+            "error_items": [],
+        }
         total = len(items)
 
-        # Önce cached olanları say, her 50 dosyada bir UI güncelle
+        # Önce cached olanları say, her 50 dosyada bir UI güncelle.
+        # Onbellekteki "tefsir yok" isaretcileri de bulunamayan sayilir;
+        # aksi halde ikinci kosuda liste bos gorunur ve kullanici eksik
+        # ayetlerin neden bos oldugunu ogrenemez.
         uncached = []
         for i, item in enumerate(items):
             if cancel_check and cancel_check():
@@ -744,8 +856,21 @@ class DownloadManager:
                 item["source_id"], item["surah"],
                 item["tefsir_id"], item["ayah"]
             ):
-                stats["cached"] += 1
-                if progress_callback and stats["cached"] % 50 == 0:
+                if self.cache.is_not_found_file(
+                    item["source_id"], item["surah"],
+                    item["tefsir_id"], item["ayah"]
+                ):
+                    stats["not_found"] += 1
+                    stats["not_found_items"].append(
+                        failure_entry(item, tr.DL_REASON_NOT_FOUND)
+                    )
+                    if item_callback:
+                        item_callback(
+                            RESULT_NOT_FOUND, item, tr.DL_REASON_NOT_FOUND
+                        )
+                else:
+                    stats["cached"] += 1
+                if progress_callback and (i + 1) % 50 == 0:
                     progress_callback(
                         stats["cached"], 0,
                         total - (i + 1), None
@@ -775,25 +900,27 @@ class DownloadManager:
 
                 # Beklenmeyen bir istisna thread'i öldürürse sayaçlar
                 # güncellenmez ve eksik indirme başarılı görünür;
-                # her öğe kendi hata sınırı içinde işlenir
-                try:
-                    content = self.download_ayah(
-                        item["source_id"], item["tefsir_id"],
-                        item["surah"], item["ayah"],
-                        cancel_check=cancel_check
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    print(
-                        f"Indirme hatasi ({item.get('source_id')} "
-                        f"{item.get('surah')}:{item.get('ayah')}): {exc}"
-                    )
-                    content = None
+                # download_ayah_detailed her öğeyi kendi hata sınırı
+                # içinde işler
+                result, _content, reason = self.download_ayah_detailed(
+                    item["source_id"], item["tefsir_id"],
+                    item["surah"], item["ayah"],
+                    cancel_check=cancel_check
+                )
 
                 with lock:
-                    if content is not None:
+                    if result == RESULT_DOWNLOADED:
                         stats["downloaded"] += 1
-                    else:
+                    elif result == RESULT_NOT_FOUND:
+                        stats["not_found"] += 1
+                        stats["not_found_items"].append(
+                            failure_entry(item, reason)
+                        )
+                    elif result == RESULT_ERROR:
                         stats["errors"] += 1
+                        stats["error_items"].append(
+                            failure_entry(item, reason)
+                        )
                     remaining["count"] -= 1
                     if progress_callback:
                         progress_callback(
@@ -801,11 +928,15 @@ class DownloadManager:
                             remaining["count"], item
                         )
 
+                if item_callback and result != RESULT_CANCELLED:
+                    item_callback(result, item, reason)
+
                 # Rate limiting: yalnızca kendi kaynağını bekletir.
-                # Hata durumunda sunucuyu rahatlatmak için daha uzun bekle
+                # Hata durumunda sunucuyu rahatlatmak için daha uzun bekle.
+                # Kaynakta olmayan tefsir hata sayilmaz, bekleme uzamaz.
                 if i < len(queue) - 1:
                     delay = random.uniform(*delay_range)
-                    if content is None:
+                    if result == RESULT_ERROR:
                         delay *= 2
                     if not self._interruptible_sleep(delay, cancel_check):
                         return

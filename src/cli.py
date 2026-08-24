@@ -13,6 +13,7 @@ from pathlib import Path
 from src import __version__
 from src.core.project import Project
 from src.core.cache import CacheManager
+from src.core import downloader
 from src.core.downloader import DownloadManager
 from src.core.exporter import ExportManager
 from src.core.crossref_detector import CrossRefDetector
@@ -165,7 +166,13 @@ def open_project(tdp_arg: str) -> Project:
 
 
 def download_items(ayahs: list, tafsir_ids: list, quiet: bool = False):
-    """Eksik ayet tefsirlerini indir."""
+    """Eksik ayet tefsirlerini indir.
+
+    Her ogenin sonucu terminale yazilir: indirilenler, kaynakta
+    bulunamayanlar ve hata alanlar ayri ayri isaretlenir. Kosu bitince
+    bulunamayanlar ve hatalar liste halinde yeniden dokulur; kullanici
+    hangi ayetlerin neden eksik kaldigini gormeden belge uretmesin.
+    """
     sources, tefsirs, _ = get_configs()
     cache = get_cache()
     dm = DownloadManager(cache, sources)
@@ -176,24 +183,53 @@ def download_items(ayahs: list, tafsir_ids: list, quiet: bool = False):
             print("İndirilecek öge yok.")
         return
 
-    print(f"{len(items)} ayet tefsiri kontrol ediliyor / indiriliyor...")
+    total = len(items)
+    print(f"{total} ayet tefsiri kontrol ediliyor / indiriliyor...")
 
-    def progress(cached, downloaded, remaining, item):
-        total = cached + downloaded + remaining
-        done = cached + downloaded
-        if item:
-            print(
-                f"  [{done}/{total}] "
-                f"{item.get('tafsir_name', '')} - "
-                f"Sure {item.get('surah', '')}, "
-                f"Ayet {item.get('ayah', '')}"
-            )
+    sayac = {"n": 0}
+    isaret = {
+        downloader.RESULT_DOWNLOADED: "indi",
+        downloader.RESULT_NOT_FOUND: "yok ",
+        downloader.RESULT_ERROR: "HATA",
+    }
 
-    stats = dm.download_with_progress(items, progress)
+    def her_oge(sonuc, item, sebep):
+        sayac["n"] += 1
+        satir = (
+            f"  [{sayac['n']}/{total}] {isaret.get(sonuc, '?')} : "
+            f"{downloader.item_label(item)}"
+        )
+        if sebep and sonuc != downloader.RESULT_DOWNLOADED:
+            satir += f" - {sebep}"
+        print(satir, flush=True)
+
+    stats = dm.download_with_progress(items, item_callback=her_oge)
+
     print(
         f"Tamamlandı: {stats['cached']} önbellekten, "
         f"{stats['downloaded']} indirildi, "
+        f"{stats['not_found']} kaynakta yok, "
         f"{stats['errors']} hata"
+    )
+
+    def dokum(baslik: str, kayitlar: list, aciklama: str):
+        if not kayitlar:
+            return
+        print(f"\n{baslik} ({len(kayitlar)}):")
+        print(f"  {aciklama}")
+        for kayit in kayitlar:
+            print(f"  - {kayit['label']}")
+
+    dokum(
+        "Kaynakta bulunamayanlar",
+        stats["not_found_items"],
+        "Bu ayetlerin tefsiri kaynakta yok; yeniden denemek sonucu "
+        "değiştirmez.",
+    )
+    dokum(
+        "İndirilemeyenler",
+        stats["error_items"],
+        "Bu ayetler indirilemedi; komutu yeniden çalıştırmayı deneyin.",
     )
 
 

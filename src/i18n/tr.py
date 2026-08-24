@@ -122,6 +122,41 @@ DOWNLOAD_DL_PHASE = "İndiriliyor..."
 DOWNLOAD_SCANNED = "Taranan: {}/{}"
 DOWNLOAD_CANCELLING = "İptal ediliyor, devam eden indirme bitiriliyor..."
 DOWNLOAD_FAILED = "İndirilemeyen: {}"
+DOWNLOAD_NOT_FOUND = "Bulunamayan: {}"
+
+# Indirme penceresi sekmeleri
+DOWNLOAD_TAB_DONE = "İndirilenler ({})"
+DOWNLOAD_TAB_MISSING = "Bulunamayanlar ({})"
+DOWNLOAD_TAB_ERRORS = "Hatalar ({})"
+DOWNLOAD_TAB_DONE_EMPTY = "Henüz indirilen yok."
+DOWNLOAD_TAB_MISSING_EMPTY = "Bulunamayan tefsir yok."
+DOWNLOAD_TAB_ERRORS_EMPTY = "Hata yok."
+DOWNLOAD_MISSING_HINT = (
+    "Bu ayetlerin tefsiri kaynakta yok. Yeniden denemek sonucu değiştirmez; "
+    "belgede bu ayetler boş görünür."
+)
+DOWNLOAD_ERRORS_HINT = (
+    "Bu ayetler indirilemedi. Kaynakta içerik olabilir; "
+    "yeniden indirmeyi deneyebilirsiniz."
+)
+DOWNLOAD_ITEM_LINE = "{} - Sure {}, Ayet {}"
+DOWNLOAD_ITEM_LINE_REASON = "{} - Sure {}, Ayet {} - {}"
+DOWNLOAD_SUMMARY = (
+    "Önbellekte: {} / İndirilen: {} / Bulunamayan: {} / Hata: {}"
+)
+DOWNLOAD_BTN_CLOSE = "Kapat"
+
+# Indirme basarisizlik sebepleri
+DL_REASON_NOT_FOUND = "Kaynakta bu ayetin tefsiri yok"
+DL_REASON_HTTP = "Sunucu {} yanıtı verdi"
+DL_REASON_NETWORK = "Ağ hatası ({})"
+DL_REASON_BLOCKED = "Adres güvenlik denetiminden geçmedi"
+DL_REASON_NO_SOURCE = "Kaynak tanımı eksik ya da adres kalıbı yok"
+DL_REASON_NO_CONTENT = "Sayfa indirildi ama tefsir içeriği ayıklanamadı"
+DL_REASON_CACHE_WRITE = "İçerik önbelleğe yazılamadı"
+DL_REASON_CANCELLED = "İptal edildi"
+DL_REASON_EXCEPTION = "Beklenmeyen hata: {}"
+DL_REASON_UNKNOWN = "İndirilemedi"
 
 # Karşılama Ekranı
 WELCOME_TITLE = "Tefsir Defteri"
@@ -380,6 +415,7 @@ BG_DOWNLOAD_SCANNING = "Taranıyor... 🔍"
 BG_DOWNLOAD_DOWNLOADING = "İndiriliyor... 📥"
 BG_DOWNLOAD_COMPLETED = "İndirme tamamlandı ✅"
 BG_DOWNLOAD_ERROR = "İndirme hatası ⚠️"
+BG_DOWNLOAD_COMPLETED_MISSING = "İndirme bitti; bazı ayetlerin tefsiri kaynakta yok"
 BG_DOWNLOAD_CANCELLED = "İndirme iptal edildi"
 BG_DOWNLOAD_PROGRESS = "İndiriliyor: {}/{} 📥"
 BG_DOWNLOAD_QUEUED_EXPORT = "İndirme bitince export yapılacak 📦"

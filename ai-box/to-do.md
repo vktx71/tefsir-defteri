@@ -48,3 +48,13 @@ başlık ekliyor. buna gerek yok. sadece ilk xhtmlde başlık olsa yeterli.
 yaklaşık 20 parçaya bölünüyor. her parça başında
 Fatiha 1.Ayet FAhrettin razi tefsiri diye yazıuor.
 ilk parça olan xhtmlede bu başlık olsa yeterli.
+
+# indirme sonuçlarının ayrılması ✓
+Çözüldü (2026-08-24): indirme artık üç sonucu ayırıyor. İndirilen,
+kaynakta bulunamayan (kalıcı, yeniden denemek değiştirmez) ve hata alan
+(geçici, yeniden denenebilir). İndirme penceresi, proje sihirbazının
+indirme adımı ve arka plan indirme penceresi bu üç sonucu ayrı sekmelerde
+listeliyor; her başarısız satırda sebep yazıyor. CLI her öğeyi terminale
+basıyor ve koşu sonunda bulunamayanları ve hataları ayrı başlıklarda
+döküyor. Önbellekte duran "tefsir yok" işaretçileri de bulunamayan
+sayılıyor, böylece ikinci koşuda liste boş görünmüyor.
