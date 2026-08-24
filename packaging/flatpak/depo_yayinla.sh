@@ -13,9 +13,14 @@
 # Kullanim:
 #   ./packaging/flatpak/depo_yayinla.sh          Onay isteyerek yayinla
 #   ./packaging/flatpak/depo_yayinla.sh --onayla Soru sormadan yayinla
+#
+# Ortam degiskenleri (surekli tumlestirme icin):
+#   TD_UZAK_DEPO   Hedef depo adresi (ornegin SSH adresi)
+#   TD_SURUM       Commit mesajinda yazacak surum; verilmezse git
+#                  describe kullanilir
 set -euo pipefail
 
-UZAK_DEPO="https://github.com/vktx71/tefsir-defteri-depo.git"
+UZAK_DEPO="${TD_UZAK_DEPO:-https://github.com/vktx71/tefsir-defteri-depo.git}"
 DAL="main"
 
 BURASI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,7 +54,8 @@ if ! git ls-remote "${UZAK_DEPO}" >/dev/null 2>&1; then
 fi
 
 BOYUT="$(du -sh "${YAYIN_DIZINI}" 2>/dev/null | cut -f1)"
-SURUM="$(git -C "${BURASI}" describe --tags --always 2>/dev/null || echo bilinmiyor)"
+SURUM="${TD_SURUM:-$(git -C "${BURASI}" describe --tags --always \
+    2>/dev/null || echo bilinmiyor)}"
 
 say "==============================================="
 say " Flatpak deposu yayinlanacak"
@@ -78,6 +84,14 @@ rm -rf "${YAYIN_DIZINI}/.git"
 
 info "Gecici git deposu hazirlaniyor..."
 git -C "${YAYIN_DIZINI}" init -q -b "${DAL}"
+
+# Surekli tumlestirme kosucusunda genel git kimligi olmayabilir; bu
+# depo yalnizca veri tasidigi icin kimlik yereldir ve onemsizdir.
+if ! git config --get user.email >/dev/null 2>&1; then
+  git -C "${YAYIN_DIZINI}" config user.email "bot@tefsir-defteri.invalid"
+  git -C "${YAYIN_DIZINI}" config user.name "Tefsir Defteri yayin botu"
+fi
+
 git -C "${YAYIN_DIZINI}" add -A
 
 info "Commit ediliyor..."

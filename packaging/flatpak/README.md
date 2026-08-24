@@ -158,6 +158,81 @@ flatpak install tefsir-defteri io.github.vktx71.TefsirDefteri
 Yayın dizininde ayrıca bu komutları gösteren bir kurulum sayfası
 (`index.html`) üretilir.
 
+### Otomatik yayın
+
+`v` ile başlayan bir etiket itildiğinde
+`.github/workflows/flatpak-yayin.yml` iş akışı yayını kendisi yapar.
+Elle yapılacak bir şey kalmaz:
+
+```bash
+git tag -s v0.9.0 -m "..."
+git push origin v0.9.0
+```
+
+İş akışı sırasıyla şunları yapar. Önce testleri koşar ve etiketin
+`src/__init__.py` içindeki sürümle eşleştiğini doğrular; eşleşmezse
+yayına geçmez. Sonra Flatpak araçlarını ve çalışma zamanını kurar, GPG
+anahtarını içe aktarır, `depo_uret.sh` ile paketi derleyip imzalar ve
+`depo_yayinla.sh --onayla` ile depoyu iter. Yani elle koşulan betiklerin
+aynısını çağırır; ikinci bir kod yolu yoktur.
+
+Yayını elle tetiklemek için Actions sekmesindeki **Run workflow**
+düğmesi kullanılır; etiket adı sorulur.
+
+#### Gereken depo sırları
+
+`tefsir-defteri` deposunda **Settings > Secrets and variables >
+Actions** altında iki sır tanımlanır:
+
+| Sır | Ne konur |
+|---|---|
+| `FLATPAK_GPG_ANAHTARI` | Depoyu imzalayan GPG **gizli** anahtarı, zırhlı metin olarak |
+| `DEPO_SSH_ANAHTARI` | `tefsir-defteri-depo` deposuna yazma yetkisi olan dağıtım anahtarının gizli yarısı |
+
+GPG anahtarını dışa aktarmak için:
+
+```bash
+gpg --armor --export-secret-keys ANAHTAR_KIMLIGI
+```
+
+Anahtar parolasız olmalıdır; koşucuda parola soracak bir arayüz yoktur.
+
+Dağıtım anahtarını üretmek ve tanıtmak için:
+
+```bash
+ssh-keygen -t ed25519 -N "" -C "tefsir-defteri yayin" -f ~/.ssh/td-yayin
+gh repo deploy-key add ~/.ssh/td-yayin.pub \
+    --repo vktx71/tefsir-defteri-depo --title "Actions yayin" --allow-write
+```
+
+Sonra `~/.ssh/td-yayin` dosyasının içeriği `DEPO_SSH_ANAHTARI` sırrına
+konur. Dağıtım anahtarı yalnızca o tek depoya yazabilir; hesabın
+tamamına erişen bir belirteç kullanmaya gerek yoktur.
+
+#### İmza anahtarı değişirse
+
+Depoyu daha önce ekleyen kullanıcıların `flatpak update` komutu imza
+doğrulamasında kalır ve güncelleme gelmez. Anahtarı değiştirmek
+gerekirse kullanıcıların uzak depoyu silip yeniden eklemesi gerekir:
+
+```bash
+flatpak remote-delete tefsir-defteri
+flatpak remote-add --if-not-exists tefsir-defteri \
+    https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo
+```
+
+Bu yüzden imza anahtarını bir kez seçip sabit tutmak gerekir.
+
+#### Betiklerin ortam değişkenleri
+
+İş akışı betiklere şu değişkenlerle seslenir; elle de kullanılabilirler:
+
+| Değişken | Ne işe yarar |
+|---|---|
+| `TD_IMZA_ANAHTARI` | İmza anahtarı; `--anahtar` verilmediğinde kullanılır |
+| `TD_UZAK_DEPO` | Yayın hedefi; SSH adresi vermek için |
+| `TD_SURUM` | Commit mesajındaki sürüm; `git describe` yerine |
+
 ### Sürüm öncesi denetimler
 
 Zorunlu değildir ama meta verinin sağlığını gösterir:

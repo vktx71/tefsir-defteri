@@ -1,11 +1,5 @@
 # Yapılacaklar
 
-## Flatpak deposunu yayına alma
-Paket ve depo betikleri hazır (`packaging/flatpak/`). Yayına almak için:
-`depo_uret.sh` ile imzalı depoyu üretmek, `depo_yayinla.sh` ile gh-pages
-dalına itmek ve GitHub'da Settings > Pages kaynağını gh-pages olarak
-ayarlamak. Dağıtım Flathub'dan değil, projenin kendi deposundan yapılıyor.
-Adımlar `packaging/flatpak/README.md` dosyasında.
 
 ## Windows'da test
 Projeyi Windows ortamında test et. PyQt6 ve diğer bağımlılıkların Windows'da düzgün çalıştığını doğrula, varsa platforma özgü sorunları tespit et ve düzelt.
@@ -58,3 +52,18 @@ listeliyor; her başarısız satırda sebep yazıyor. CLI her öğeyi terminale
 basıyor ve koşu sonunda bulunamayanları ve hataları ayrı başlıklarda
 döküyor. Önbellekte duran "tefsir yok" işaretçileri de bulunamayan
 sayılıyor, böylece ikinci koşuda liste boş görünmüyor.
+
+# Flatpak deposunu yayına alma ✓
+Çözüldü (2026-08-17): depo `vktx71/tefsir-defteri-depo` adresinde açıldı,
+GitHub Pages `main / (root)` kaynağıyla yayında ve paket kuruluyor.
+Dağıtım Flathub'dan değil, projenin kendi deposundan yapılıyor.
+
+# Flatpak yayınının otomatikleştirilmesi ✓
+Çözüldü (2026-08-24): `.github/workflows/flatpak-yayin.yml` iş akışı `v*`
+biçiminde bir etiket itildiğinde testleri koşuyor, etiketin koddaki sürümle
+eşleştiğini doğruluyor, paketi derleyip imzalıyor ve depoyu yayınlıyor.
+Elle koşulan `depo_uret.sh` ve `depo_yayinla.sh` betiklerinin aynısını
+çağırıyor, ikinci bir kod yolu yok.
+
+Çalışması için iki depo sırrı tanımlanmalı: `FLATPAK_GPG_ANAHTARI` ve
+`DEPO_SSH_ANAHTARI`. Ayrıntı `packaging/flatpak/README.md` dosyasında.

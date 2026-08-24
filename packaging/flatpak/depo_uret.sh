@@ -11,7 +11,8 @@
 #   ./packaging/flatpak/depo_uret.sh --anahtar KEY  Baska GPG anahtari kullan
 #   ./packaging/flatpak/depo_uret.sh --temiz        Uretim dizinlerini sil
 #
-# Imza anahtari verilmezse git'in commit imzalama anahtari kullanilir.
+# Imza anahtari verilmezse once TD_IMZA_ANAHTARI ortam degiskenine,
+# o da yoksa git'in commit imzalama anahtarina bakilir.
 set -euo pipefail
 
 UYGULAMA_KIMLIGI="io.github.vktx71.TefsirDefteri"
@@ -65,6 +66,10 @@ for arac in flatpak flatpak-builder gpg; do
     exit 1
   }
 done
+
+if [ -z "${ANAHTAR}" ]; then
+  ANAHTAR="${TD_IMZA_ANAHTARI:-}"
+fi
 
 if [ -z "${ANAHTAR}" ]; then
   ANAHTAR="$(git config --get user.signingkey || true)"

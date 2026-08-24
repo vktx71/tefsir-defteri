@@ -1,0 +1,190 @@
+# Etiket atildiginda Flatpak paketini derleyip depoya yayinlar.
+#
+# Yayin akisi elle kosulan iki betigin aynisidir:
+#   packaging/flatpak/depo_uret.sh     paketi derler ve imzalar
+#   packaging/flatpak/depo_yayinla.sh  uretilen depoyu iter
+# Boylece yerelde ve burada tek bir kod yolu calisir.
+#
+# Gereken depo sirlari (Settings > Secrets and variables > Actions):
+#   FLATPAK_GPG_ANAHTARI  Depoyu imzalayan GPG gizli anahtari, zirhli
+#                         metin olarak (gpg --armor --export-secret-keys).
+#                         Parolasiz olmali; kosucuda parola sorulamaz.
+#   DEPO_SSH_ANAHTARI     tefsir-defteri-depo deposuna yazma yetkisi olan
+#                         dagitim anahtarinin (deploy key) gizli yarisi.
+#
+# ONEMLI: Imza anahtari degisirse depoyu daha once ekleyen kullanicilarin
+# guncellemeleri imza dogrulamasinda kalir. Anahtari degistirmek
+# gerekirse kullanicilarin uzak depoyu silip yeniden eklemesi gerekir.
+
+name: Flatpak deposunu yayinla
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      etiket:
+        description: 'Yayinlanacak etiket (ornek: v0.8.0)'
+        required: true
+
+# Iki yayin ayni anda kosarsa uzak depoya zorla itme birbirini ezer.
+concurrency:
+  group: flatpak-yayin
+  cancel-in-progress: false
+
+jobs:
+  dogrula:
+    name: Testler ve surum denetimi
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      surum: ${{ steps.surum.outputs.surum }}
+      etiket: ${{ steps.surum.outputs.etiket }}
+    steps:
+      - name: Kaynagi al
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.etiket || github.ref }}
+
+      - name: Etiket ile kodun surumu ayni mi
+        id: surum
+        run: |
+          etiket="${{ github.event.inputs.etiket || github.ref_name }}"
+          kod_surumu="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/__init__.py)"
+          echo "etiket: ${etiket}, koddaki surum: ${kod_surumu}"
+          if [ "${etiket}" != "v${kod_surumu}" ]; then
+            echo "::error::Etiket ${etiket} ile koddaki surum ${kod_surumu} uyusmuyor."
+            exit 1
+          fi
+          echo "surum=${kod_surumu}" >> "$GITHUB_OUTPUT"
+          echo "etiket=${etiket}" >> "$GITHUB_OUTPUT"
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Qt icin sistem kutuphaneleri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libdbus-1-3 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
+            libxcb-shape0 libxcb-xinerama0 libxkbcommon0
+
+      - name: Bagimliliklari kur
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . -c constraints.txt
+          pip install pytest
+
+      - name: Testleri kos
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest -q
+
+  yayinla:
+    name: Paketi derle ve yayinla
+    needs: dogrula
+    runs-on: ubuntu-latest
+    # Ilk derlemede calisma zamani ve SDK indirilir, uzun surer.
+    timeout-minutes: 180
+    steps:
+      - name: Kaynagi al
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.dogrula.outputs.etiket }}
+
+      - name: Disk alani ac
+        # Paket, calisma zamani ve SDK birkac gigabayt tutar; kosucudaki
+        # kullanilmayan dil ortamlari yer acmak icin silinir.
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android \
+                      /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Flatpak araclarini kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            flatpak flatpak-builder ostree
+          flatpak --version
+          flatpak-builder --version
+
+      - name: Calisma zamani ve SDK
+        run: |
+          KDE_SURUMU="$(sed -n "s/^runtime-version: '\(.*\)'$/\1/p" \
+            packaging/flatpak/io.github.vktx71.TefsirDefteri.yml)"
+          echo "KDE calisma zamani: ${KDE_SURUMU}"
+          flatpak remote-add --if-not-exists --user \
+            flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive --or-update flathub \
+            "org.kde.Platform//${KDE_SURUMU}" \
+            "org.kde.Sdk//${KDE_SURUMU}" \
+            "com.riverbankcomputing.PyQt.BaseApp//${KDE_SURUMU}"
+
+      - name: Imza anahtarini ice aktar
+        env:
+          GPG_ANAHTARI: ${{ secrets.FLATPAK_GPG_ANAHTARI }}
+        run: |
+          if [ -z "${GPG_ANAHTARI}" ]; then
+            echo "::error::FLATPAK_GPG_ANAHTARI sirri tanimli degil."
+            exit 1
+          fi
+          mkdir -p ~/.gnupg
+          chmod 700 ~/.gnupg
+          # Kosucuda uc birim yok; gpg parola penceresi acmaya calismasin
+          printf 'allow-loopback-pinentry\n' > ~/.gnupg/gpg-agent.conf
+          printf 'pinentry-mode loopback\nno-tty\n' > ~/.gnupg/gpg.conf
+          printf '%s' "${GPG_ANAHTARI}" | gpg --batch --import
+          parmak_izi="$(gpg --list-secret-keys --with-colons \
+            | awk -F: '/^fpr:/ {print $10; exit}')"
+          if [ -z "${parmak_izi}" ]; then
+            echo "::error::Gizli anahtar ice aktarilamadi."
+            exit 1
+          fi
+          # Kendi anahtarimiz; imzalarken guven sorusu sorulmasin
+          printf '%s:6:\n' "${parmak_izi}" | gpg --batch --import-ownertrust
+          echo "TD_IMZA_ANAHTARI=${parmak_izi}" >> "$GITHUB_ENV"
+          echo "Imza anahtari: ${parmak_izi}"
+
+      - name: Depoyu uret
+        run: ./packaging/flatpak/depo_uret.sh
+
+      - name: Dagitim anahtarini hazirla
+        env:
+          SSH_ANAHTARI: ${{ secrets.DEPO_SSH_ANAHTARI }}
+        run: |
+          if [ -z "${SSH_ANAHTARI}" ]; then
+            echo "::error::DEPO_SSH_ANAHTARI sirri tanimli degil."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "${SSH_ANAHTARI}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -t rsa,ecdsa,ed25519 github.com >> ~/.ssh/known_hosts
+
+      - name: Depoyu yayinla
+        env:
+          TD_UZAK_DEPO: git@github.com:vktx71/tefsir-defteri-depo.git
+          TD_SURUM: ${{ needs.dogrula.outputs.etiket }}
+        run: ./packaging/flatpak/depo_yayinla.sh --onayla
+
+      - name: Ozet
+        if: always()
+        run: |
+          {
+            echo "## Flatpak yayini"
+            echo ""
+            echo "- Surum: ${{ needs.dogrula.outputs.etiket }}"
+            echo "- Depo: https://vktx71.github.io/tefsir-defteri-depo/"
+            echo ""
+            echo "Kullanici tarafinda guncelleme:"
+            echo ""
+            echo '```'
+            echo "flatpak update io.github.vktx71.TefsirDefteri"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
