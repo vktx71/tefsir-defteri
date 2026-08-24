@@ -120,6 +120,20 @@
   -->
 
   <releases>
+    <release version="0.8.0" date="2026-08-24">
+      <description>
+        <p>Downloads now report three outcomes separately: fetched, not
+        available at the source, and failed. The download window, the
+        project wizard and the background download window list them in
+        separate tabs with a reason for each failure; the command line
+        prints the same information to the terminal.</p>
+        <p xml:lang="tr">İndirme artık üç sonucu ayrı ayrı bildiriyor:
+        indirilen, kaynakta bulunamayan ve hata alan. İndirme penceresi,
+        proje sihirbazı ve arka plan indirme penceresi bunları ayrı
+        sekmelerde, her başarısızlığın sebebiyle birlikte listeliyor;
+        komut satırı da aynı bilgiyi terminale basıyor.</p>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-08-15">
       <description>
         <p>The application was renamed to Tefsir Defteri and is now distributed as a Flatpak.</p>

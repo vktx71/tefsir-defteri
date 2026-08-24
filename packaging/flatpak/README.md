@@ -180,6 +180,6 @@ Manifest olduğu gibi kullanılabilir; yalnızca `tefsir-defteri` modülünün
     sources:
       - type: git
         url: https://github.com/vktx71/tefsir-defteri.git
-        tag: v0.7.0
+        tag: v0.8.0
         commit: <etiketin tam sha1 karmasi>
 ```
