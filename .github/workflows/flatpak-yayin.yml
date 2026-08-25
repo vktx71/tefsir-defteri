@@ -62,6 +62,19 @@ jobs:
           echo "surum=${kod_surumu}" >> "$GITHUB_OUTPUT"
           echo "etiket=${etiket}" >> "$GITHUB_OUTPUT"
 
+      - name: AppStream meta verisi gecerli mi
+        # Meta veri hatasi ancak paket derlendikten sonra, on dakikalik
+        # bir kosunun sonunda ortaya cikiyor. Burada saniyeler icinde
+        # anlasilsin.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            appstream desktop-file-utils
+          appstreamcli validate --no-net --explain \
+            packaging/flatpak/io.github.vktx71.TefsirDefteri.metainfo.xml
+          desktop-file-validate \
+            packaging/flatpak/io.github.vktx71.TefsirDefteri.desktop
+
       - name: Python kur
         uses: actions/setup-python@v5
         with:

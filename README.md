@@ -4,7 +4,7 @@ Kur'an-ı Kerim tefsirlerini çeşitli çevrimiçi kaynaklardan indirip
 düzenleyen ve EPUB, PDF veya HTML e-kitap olarak dışa aktaran bir
 masaüstü uygulaması.
 
-Sürüm: 0.8.1 — Lisans: GPL-3.0-only
+Sürüm: 0.8.2 — Lisans: GPL-3.0-only
 
 ## Ne işe yarar
 
