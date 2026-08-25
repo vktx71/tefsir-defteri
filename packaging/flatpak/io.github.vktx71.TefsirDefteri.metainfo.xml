@@ -120,6 +120,14 @@
   -->
 
   <releases>
+    <release version="0.8.1" date="2026-08-25">
+      <description>
+        <p>Test isolation fix: running the test suite no longer overwrites
+        the user's own settings file.</p>
+        <p xml:lang="tr">Test yalıtımı düzeltildi: test koşusu artık
+        kullanıcının kendi ayar dosyasının üzerine yazmıyor.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-08-24">
       <description>
         <p>Downloads now report three outcomes separately: fetched, not
