@@ -110,10 +110,15 @@ jobs:
       - name: Flatpak araclarini kur
         run: |
           sudo apt-get update
+          # elfutils: flatpak-builder hata ayiklama sembollerini
+          # ayirirken eu-strip ve eu-elfcompress araclarini cagirir,
+          # bunlar bu pakette gelir. Yoksa derleme lxml gibi derlenmis
+          # eklentilerde durur.
           sudo apt-get install -y --no-install-recommends \
-            flatpak flatpak-builder ostree
+            flatpak flatpak-builder ostree elfutils
           flatpak --version
           flatpak-builder --version
+          eu-strip --version | head -1
 
       - name: Calisma zamani ve SDK
         run: |
