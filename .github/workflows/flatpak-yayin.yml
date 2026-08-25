@@ -127,11 +127,19 @@ jobs:
           # ayirirken eu-strip ve eu-elfcompress araclarini cagirir,
           # bunlar bu pakette gelir. Yoksa derleme lxml gibi derlenmis
           # eklentilerde durur.
+          #
+          # librsvg2-common: appstreamcli uygulama simgesini okurken
+          # gdk-pixbuf'un SVG yukleyicisine ihtiyac duyar. Ubuntu bu
+          # yukleyiciyi librsvg2-2 icinde degil bu pakette dagitir;
+          # yoksa simge okunamaz ve meta veri uretimi durur.
           sudo apt-get install -y --no-install-recommends \
-            flatpak flatpak-builder ostree elfutils
+            flatpak flatpak-builder ostree elfutils \
+            librsvg2-2 librsvg2-common
           flatpak --version
           flatpak-builder --version
           eu-strip --version | head -1
+          gdk-pixbuf-query-loaders 2>/dev/null | grep -c svg \
+            || echo "uyari: SVG yukleyicisi listelenemedi"
 
       - name: Calisma zamani ve SDK
         run: |
@@ -175,6 +183,28 @@ jobs:
 
       - name: Depoyu uret
         run: ./packaging/flatpak/depo_uret.sh
+
+      - name: Derleme basarisizsa tani bilgisi
+        if: failure()
+        # Meta veri adimi hangi dosyayi okuyamadigini soylemiyor;
+        # uretilen agaci ve appstream'in birakti sorun raporunu bas ki
+        # bir sonraki kosuyu beklemeden anlasilsin.
+        run: |
+          derleme=packaging/flatpak/.derleme
+          echo "### Uretilen paylasim agaci"
+          find "${derleme}/files/share" -maxdepth 3 \
+            \( -path '*metainfo*' -o -path '*applications*' \
+               -o -path '*icons*' \) -print 2>/dev/null | head -40 \
+            || echo "(agac bulunamadi)"
+          echo
+          echo "### AppStream sorun raporlari"
+          find "${derleme}" packaging/flatpak/.durum \
+            -name '*issues*' -o -name '*.yml' -path '*asc*' 2>/dev/null \
+            | head -10
+          for rapor in $(find "${derleme}" -name 'issues*' 2>/dev/null | head -3); do
+            echo "--- ${rapor}"
+            head -60 "${rapor}"
+          done
 
       - name: Dagitim anahtarini hazirla
         env:
