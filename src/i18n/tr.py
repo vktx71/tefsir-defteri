@@ -334,6 +334,15 @@ ERR_PDF_NO_FONTS = (
     "Yazı tipi paketlerini kurun (örneğin noto-fonts ve "
     "ttf-scheherazade-new), ardından yeniden deneyin."
 )
+ERR_PDF_ENGINE_MISSING = (
+    "PDF oluşturulamıyor: WeasyPrint çizim kütüphanelerini yükleyemedi.\n"
+    "Windows'ta Pango kütüphanesi ayrıca kurulmalıdır; MSYS2 kurup "
+    "'pacman -S mingw-w64-x86_64-pango' komutunu çalıştırın. Linux'ta "
+    "pango, cairo ve gdk-pixbuf2 paketlerinin kurulu olduğundan emin "
+    "olun.\n"
+    "EPUB ve HTML dışa aktarımı bu kütüphaneler olmadan da çalışır.\n"
+    "Ayrıntı: {}"
+)
 ERR_PROJECT_TOO_LARGE = (
     "Proje dosyası çok büyük ({} KB). İzin verilen en fazla boyut: {} KB."
 )

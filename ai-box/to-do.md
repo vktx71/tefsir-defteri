@@ -2,7 +2,16 @@
 
 
 ## Windows'da test
-Projeyi Windows ortamında test et. PyQt6 ve diğer bağımlılıkların Windows'da düzgün çalıştığını doğrula, varsa platforma özgü sorunları tespit et ve düzelt.
+Kodda tespit edilebilen platform sorunları giderildi: ayar dizini (%APPDATA%),
+belgeler klasörünün kayıt defterinden okunması, Windows/macOS yazı tipi
+dizinleri, WeasyPrint eksikse anlaşılır hata. README'ye Windows kurulum
+bölümü eklendi.
+
+Kalan iş gerçek makinede doğrulama: sanal ortam kurulumu, arayüzün açılması,
+okuma panelinin (QtWebEngine) çalışması, indirme, EPUB/HTML dışa aktarımı ve
+Pango kurulduktan sonra PDF. Ayrıca veri yollarının doğru yerde oluştuğu ve
+uzun yol (MAX_PATH) sınırının derin önbellek yapısında sorun çıkarmadığı
+kontrol edilmeli.
 
 # Tamamlanan Görevler
 

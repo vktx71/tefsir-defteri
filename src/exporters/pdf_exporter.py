@@ -75,7 +75,15 @@ class PdfExporter(BaseExporter):
                cover_path: Path = None,
                **options) -> bool:
         """Projeyi PDF formatında dışa aktar."""
-        from weasyprint import HTML
+        # WeasyPrint, Pango gibi yerel kutuphaneleri ice aktarma aninda
+        # yukler. Bunlar yoksa (ozellikle Windows'ta) anlasilmaz bir DLL
+        # hatasi duser; kullaniciya ne kurmasi gerektigi soylenir.
+        try:
+            from weasyprint import HTML
+        except (ImportError, OSError) as hata:
+            raise RuntimeError(
+                tr.ERR_PDF_ENGINE_MISSING.format(hata)
+            ) from hata
 
         if not project.is_open:
             return False

@@ -1,5 +1,6 @@
 """Kapak oluşturma modülü (Pillow tabanlı)."""
 
+import os
 import textwrap
 from pathlib import Path
 from typing import Optional, Tuple
@@ -33,13 +34,38 @@ FONT_SEARCH_ORDER = [
     "Liberation Serif",
 ]
 
+def _font_dizinleri() -> list:
+    """Yazi tipi aranacak sistem dizinlerini isletim sistemine gore ver."""
+    dizinler = [
+        # Linux
+        Path("/usr/share/fonts"),
+        Path("/usr/local/share/fonts"),
+        Path.home() / ".fonts",
+        Path.home() / ".local/share/fonts",
+        # Flatpak: pakete gomulu yazi tipleri ve ana makineden gelenler
+        Path("/app/share/fonts"),
+        Path("/run/host/fonts"),
+        # macOS
+        Path("/Library/Fonts"),
+        Path("/System/Library/Fonts"),
+        Path.home() / "Library" / "Fonts",
+    ]
+
+    # Windows
+    windir = os.environ.get("WINDIR", "").strip()
+    if windir:
+        dizinler.append(Path(windir) / "Fonts")
+    yerel = os.environ.get("LOCALAPPDATA", "").strip()
+    if yerel:
+        dizinler.append(
+            Path(yerel) / "Microsoft" / "Windows" / "Fonts"
+        )
+
+    return dizinler
+
+
 # Sistem font dizinleri
-FONT_DIRS = [
-    Path("/usr/share/fonts"),
-    Path("/usr/local/share/fonts"),
-    Path.home() / ".fonts",
-    Path.home() / ".local/share/fonts",
-]
+FONT_DIRS = _font_dizinleri()
 
 
 def find_font(project_dir: Path = None) -> Optional[str]:

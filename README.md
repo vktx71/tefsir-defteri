@@ -57,6 +57,36 @@ içindeki sürüm ve sha256 özetlerine göre (`--require-hashes`) kurar;
 kilit dosyası yoksa `constraints.txt` sürüm kilidine düşer. Masaüstü
 kısayolu da eklenir.
 
+### Windows
+
+Hazır bir paket yoktur; kaynaktan kurulur. Python 3.11 veya üzeri gerekir:
+
+```
+py -m venv venv
+venv\Scripts\pip install -e . -c constraints.txt
+venv\Scripts\python -m src.main
+```
+
+PDF dışa aktarımı için ek bir adım gerekir: WeasyPrint, Pango kütüphanesini
+kullanır ve bu kütüphane Windows'a Python paketiyle birlikte gelmez.
+[MSYS2](https://www.msys2.org/) kurup MSYS2 kabuğunda şunu çalıştırın:
+
+```
+pacman -S mingw-w64-x86_64-pango
+```
+
+Bu kurulmazsa uygulama açılır ve çalışır; yalnızca PDF dışa aktarımı
+sırasında ne yapılması gerektiğini söyleyen bir hata verir. **EPUB ve HTML
+dışa aktarımı Pango olmadan da çalışır.**
+
+Windows'ta veriler şu konumlarda tutulur:
+
+- Ayarlar: `%APPDATA%\tefsir-defteri`
+- Projeler ve indirilen tefsirler: Belgeler klasörünüz (OneDrive'a
+  yönlendirilmişse orası)
+
+Windows düzenli olarak test edilmez; sorun görürseniz bildirin.
+
 ### Geliştirme ortamı
 
 Kardeş konteyner yöntemiyle:
@@ -102,10 +132,16 @@ Uygulama yalnızca yapılandırmada tanımlı tefsir kaynaklarına bağlanır.
 Telemetri toplamaz, veri göndermez. İndirilen içerik ve projeleriniz
 yalnızca kendi makinenizde tutulur:
 
-- Projeler: seçtiğiniz dizin, varsayılan olarak
-  `~/Belgeler/Tefsir Defteri Projeleri`
-- İndirilen tefsirler: `~/Belgeler/Tefsir Defteri Kaynaklar`
-- Ayarlar: `~/.config/tefsir-defteri`
+- Projeler: seçtiğiniz dizin, varsayılan olarak belgeler klasörünüzün
+  altında `Tefsir Defteri Projeleri`
+- İndirilen tefsirler: belgeler klasörünüzün altında
+  `Tefsir Defteri Kaynaklar`
+- Ayarlar: Linux'ta `~/.config/tefsir-defteri`, Windows'ta
+  `%APPDATA%\tefsir-defteri`
+
+Belgeler klasörünün yeri işletim sisteminden okunur: Linux'ta
+xdg-user-dirs ayarından, Windows'ta kayıt defterinden. Böylece klasörünüz
+taşınmış ya da OneDrive'a yönlendirilmişse doğru yer bulunur.
 
 İndirilen tefsirler bilerek `~/.cache` altında tutulmaz: orası sistem
 temizlik araçlarının sildiği bir yerdir ve içeriğin silinmesi saatler

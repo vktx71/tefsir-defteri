@@ -251,9 +251,26 @@ def _xdg_dir(env_name: str, fallback: str) -> Path:
     return Path.home() / fallback
 
 
+def _windows_uygulama_dizini(env_name: str, yedek: str) -> Path:
+    """Windows'un uygulama verisi dizinini cozumle.
+
+    Ornek: APPDATA -> C:\\Users\\ad\\AppData\\Roaming
+    """
+    deger = os.environ.get(env_name, "").strip()
+    if deger:
+        aday = Path(deger)
+        if aday.is_absolute():
+            return aday
+    return Path.home() / "AppData" / yedek
+
+
 def get_config_dir() -> Path:
     """Uygulama ayar dizinini getir."""
-    config_dir = _xdg_dir("XDG_CONFIG_HOME", ".config") / "tefsir-defteri"
+    if platform.system() == "Windows":
+        taban = _windows_uygulama_dizini("APPDATA", "Roaming")
+    else:
+        taban = _xdg_dir("XDG_CONFIG_HOME", ".config")
+    config_dir = taban / "tefsir-defteri"
     config_dir.mkdir(parents=True, exist_ok=True)
     return config_dir
 
@@ -263,6 +280,8 @@ def get_data_dir() -> Path:
 
     Belgeler dizinine yazilamadigi durumlarda yedek saklama yeridir.
     """
+    if platform.system() == "Windows":
+        return _windows_uygulama_dizini("LOCALAPPDATA", "Local") / "tefsir-defteri"
     return _xdg_dir("XDG_DATA_HOME", ".local/share") / "tefsir-defteri"
 
 
@@ -281,19 +300,53 @@ def get_cache_dir() -> Path:
     return _belgeler_dizini() / "Tefsir Defteri Kaynaklar"
 
 
+def _windows_belgeler() -> Optional[Path]:
+    """Windows'ta belgeler klasorunu kayit defterinden oku.
+
+    Klasor kullanici tarafindan tasinmis ya da OneDrive'a
+    yonlendirilmis olabilir; kayit defteri gercek konumu verir.
+    """
+    try:
+        import winreg
+    except ImportError:
+        return None
+
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion"
+            r"\Explorer\Shell Folders",
+        ) as anahtar:
+            deger, _ = winreg.QueryValueEx(anahtar, "Personal")
+    except OSError:
+        return None
+
+    if not isinstance(deger, str) or not deger.strip():
+        return None
+    yol = Path(os.path.expandvars(deger))
+    return yol if yol.is_absolute() else None
+
+
 def _belgeler_dizini() -> Path:
     """Kullanicinin belgeler dizinini bul.
 
-    Dizinin adi dile ve ayara gore degisir (Belgeler, Documents, baska
-    bir yol). Once ortam degiskenine, sonra xdg-user-dirs ayarina
-    bakilir; hicbiri yoksa Turkce varsayilana dusulur. Flatpak icinde
-    ayar dosyasi sandbox'a birlikte gelir, bu yuzden ayni yol bulunur.
+    Dizinin adi ve yeri isletim sistemine, dile ve kullanici ayarina
+    gore degisir. Sirasiyla: ortam degiskeni, Windows kayit defteri,
+    xdg-user-dirs ayari, ev dizininde var olan klasor. Flatpak icinde
+    xdg-user-dirs ayari sandbox'a birlikte geldigi icin ayni yol
+    bulunur.
     """
     ortam = os.environ.get("XDG_DOCUMENTS_DIR", "").strip()
     if ortam:
         yol = Path(os.path.expandvars(ortam)).expanduser()
         if yol.is_absolute():
             return yol
+
+    if platform.system() == "Windows":
+        yol = _windows_belgeler()
+        if yol is not None:
+            return yol
+        return Path.home() / "Documents"
 
     ayar = _xdg_dir("XDG_CONFIG_HOME", ".config") / "user-dirs.dirs"
     try:
@@ -311,6 +364,13 @@ def _belgeler_dizini() -> Path:
         yol = Path(deger).expanduser()
         if yol.is_absolute():
             return yol
+
+    # Ayar yoksa ev dizininde hangisi varsa o kullanilir; boylece
+    # Ingilizce kurulumlarda ikinci bir klasor olusturulmaz.
+    for ad in ("Belgeler", "Documents"):
+        aday = Path.home() / ad
+        if aday.is_dir():
+            return aday
 
     return Path.home() / "Belgeler"
 
