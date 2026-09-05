@@ -1,12 +1,34 @@
 """Uygulama giriş noktası."""
 
+import os
 import sys
 
 from src.cli import create_parser, run_cli
 
 
+def _prepare_frozen_environment():
+    """PyInstaller paketinde WeasyPrint'in Pango kutuphanelerini bulmasi.
+
+    Windows paketine MSYS2'den alinan GTK kutuphaneleri "gtk/bin" dizinine
+    konur (bkz. packaging/windows/pango_topla.sh); WeasyPrint bu dizini
+    WEASYPRINT_DLL_DIRECTORIES ile arar.
+    """
+    base = getattr(sys, "_MEIPASS", None)
+    if not base:
+        return
+    gtk_bin = os.path.join(base, "gtk", "bin")
+    if os.path.isdir(gtk_bin):
+        os.environ.setdefault("WEASYPRINT_DLL_DIRECTORIES", gtk_bin)
+        fonts_conf = os.path.join(base, "gtk", "etc", "fonts")
+        if os.path.isdir(fonts_conf):
+            os.environ.setdefault("FONTCONFIG_PATH", fonts_conf)
+        if hasattr(os, "add_dll_directory"):
+            os.add_dll_directory(gtk_bin)
+
+
 def main():
     """Ana giriş noktası."""
+    _prepare_frozen_environment()
     parser = create_parser()
     args, remaining = parser.parse_known_args()
 

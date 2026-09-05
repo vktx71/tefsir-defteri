@@ -4,7 +4,7 @@ Kur'an-ı Kerim tefsirlerini çeşitli çevrimiçi kaynaklardan indirip
 düzenleyen ve EPUB, PDF veya HTML e-kitap olarak dışa aktaran bir
 masaüstü uygulaması.
 
-Sürüm: 0.9.0 — Lisans: GPL-3.0-only
+Sürüm: 0.10.0 — Lisans: GPL-3.0-only
 
 ## Ne işe yarar
 
@@ -59,7 +59,25 @@ kısayolu da eklenir.
 
 ### Windows
 
-Hazır bir paket yoktur; kaynaktan kurulur. Python 3.11 veya üzeri gerekir:
+[Yayınlar sayfasından](https://github.com/vktx71/tefsir-defteri/releases/latest)
+`TefsirDefteri-<sürüm>-Kurulum.exe` dosyasını indirip çalıştırın. Kurulum
+kullanıcı hesabına yapılır, yönetici izni istemez; eski sürüm varsa
+üstüne yazar.
+
+Kurulum dosyası imzalı olmadığı için Windows SmartScreen ilk
+çalıştırmada uyarı gösterebilir: "Ek bilgi" ve ardından "Yine de
+çalıştır" seçin.
+
+Uygulama açılışta yeni sürüm olup olmadığını GitHub üzerinden denetler;
+varsa sorar, onaylarsanız indirip kurar ve kendini yeniden başlatır.
+Denetim Araçlar, Uygulama Ayarları'ndan kapatılabilir; Yardım
+menüsünden elle de yapılabilir.
+
+PDF dışa aktarımı için gereken Pango kütüphaneleri pakete gömülüdür.
+Komut satırı kullanımı için kurulum dizinindeki `tefsir-defteri-cli.exe`
+kullanılır.
+
+Kaynaktan çalıştırmak isteyenler için (Python 3.11 veya üzeri):
 
 ```
 py -m venv venv
@@ -67,25 +85,15 @@ venv\Scripts\pip install -e . -c constraints.txt
 venv\Scripts\python -m src.main
 ```
 
-PDF dışa aktarımı için ek bir adım gerekir: WeasyPrint, Pango kütüphanesini
-kullanır ve bu kütüphane Windows'a Python paketiyle birlikte gelmez.
-[MSYS2](https://www.msys2.org/) kurup MSYS2 kabuğunda şunu çalıştırın:
-
-```
-pacman -S mingw-w64-x86_64-pango
-```
-
-Bu kurulmazsa uygulama açılır ve çalışır; yalnızca PDF dışa aktarımı
-sırasında ne yapılması gerektiğini söyleyen bir hata verir. **EPUB ve HTML
-dışa aktarımı Pango olmadan da çalışır.**
+Bu yolda PDF için Pango ayrıca kurulmalıdır: [MSYS2](https://www.msys2.org/)
+kurup MSYS2 kabuğunda `pacman -S mingw-w64-x86_64-pango` çalıştırın.
+Kurulmazsa yalnızca PDF dışa aktarımı hata verir; EPUB ve HTML çalışır.
 
 Windows'ta veriler şu konumlarda tutulur:
 
 - Ayarlar: `%APPDATA%\tefsir-defteri`
 - Projeler ve indirilen tefsirler: Belgeler klasörünüz (OneDrive'a
   yönlendirilmişse orası)
-
-Windows düzenli olarak test edilmez; sorun görürseniz bildirin.
 
 ### Geliştirme ortamı
 

@@ -111,6 +111,8 @@ class MainWindow(QMainWindow):
         # Karşılama ekranıyla başla
         self._show_welcome_screen()
 
+        self._schedule_update_check()
+
     def _load_configs(self):
         """Yapılandırma dosyalarını yükle."""
         config_dir = get_resource_path("config")
@@ -433,6 +435,10 @@ class MainWindow(QMainWindow):
 
         # Yardım menüsü
         help_menu = menubar.addMenu(tr.MENU_HELP)
+        update_action = help_menu.addAction(tr.MENU_CHECK_UPDATES)
+        update_action.triggered.connect(
+            lambda: self._check_updates(silent=False)
+        )
         about_action = help_menu.addAction(tr.MENU_ABOUT)
         about_action.triggered.connect(self._show_about)
 
@@ -1318,6 +1324,52 @@ class MainWindow(QMainWindow):
                     save_settings(s)
 
             # Panel ayarlari proje bazli - settings dialog'dan etkilenmez
+
+    # --- Guncelleme ---
+
+    def _schedule_update_check(self):
+        """Acilista, yalnizca kendini guncelleyebilen pakette denetle.
+
+        Flatpak kendi guncelleme yoluna sahiptir; kaynaktan kurulumda
+        kullanici git ile gunceller. Denetim pencere gorundukten birkac
+        saniye sonra baslar ki acilis gecikmesin.
+        """
+        from src.core.updater import is_windows_bundle
+        if not is_windows_bundle():
+            return
+        if not self._settings.get("check_updates", True):
+            return
+        QTimer.singleShot(4000, lambda: self._check_updates(silent=True))
+
+    def _check_updates(self, silent: bool = False):
+        """Son surumu arka planda sor; sonucu _on_update_checked isler."""
+        from src.gui.update_dialog import UpdateCheckWorker
+        if getattr(self, "_update_worker", None) is not None \
+                and self._update_worker.isRunning():
+            return
+        self._update_worker = UpdateCheckWorker(self)
+        self._update_worker.finished_check.connect(
+            lambda info: self._on_update_checked(info, silent)
+        )
+        self._update_worker.failed.connect(
+            lambda msg: self._on_update_check_failed(msg, silent)
+        )
+        self._update_worker.start()
+
+    def _on_update_checked(self, info, silent: bool):
+        from src.gui.update_dialog import run_update_flow
+        if info is None and silent:
+            return
+        if run_update_flow(self, info, silent=silent):
+            # Kurulum basladi; dosyalari serbest birakmak icin kapan
+            self.close()
+
+    def _on_update_check_failed(self, message: str, silent: bool):
+        if silent:
+            return
+        msgbox.warning(
+            self, tr.UPDATE_TITLE, tr.UPDATE_CHECK_FAILED.format(message)
+        )
 
     def _show_about(self):
         """Hakkinda dialogunu goster."""

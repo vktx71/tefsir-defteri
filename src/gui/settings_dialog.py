@@ -7,7 +7,7 @@ from pathlib import Path
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QComboBox, QFileDialog,
-    QGroupBox, QMessageBox
+    QGroupBox, QMessageBox, QCheckBox
 )
 
 from src.i18n import tr
@@ -40,6 +40,13 @@ class SettingsDialog(QDialog):
         self.theme_combo.setCurrentIndex(idx)
         theme_layout.addWidget(self.theme_combo)
         layout.addLayout(theme_layout)
+
+        # Guncelleme denetimi
+        self.update_check = QCheckBox(tr.SETTINGS_CHECK_UPDATES)
+        self.update_check.setChecked(
+            bool(self._settings.get("check_updates", True))
+        )
+        layout.addWidget(self.update_check)
 
         # Onbellek dizini
         cache_group = QGroupBox(tr.SETTINGS_CACHE_GROUP)
@@ -250,6 +257,7 @@ class SettingsDialog(QDialog):
                     return
 
         self._settings["theme"] = self.theme_combo.currentData()
+        self._settings["check_updates"] = self.update_check.isChecked()
         self._settings["cache_dir"] = new_cache_dir
         self._settings["default_project_dir"] = (
             self.project_dir_edit.text()

@@ -62,6 +62,24 @@ MENU_APP_SETTINGS = "&Uygulama Ayarları..."
 # Menü - Yardım
 MENU_HELP = "&Yardım"
 MENU_ABOUT = "&Hakkında"
+MENU_CHECK_UPDATES = "&Güncellemeleri Denetle..."
+
+# Guncelleme
+UPDATE_TITLE = "Güncelleme"
+UPDATE_UP_TO_DATE = "Kurulu sürüm güncel."
+UPDATE_AVAILABLE = (
+    "Yeni sürüm bulundu: {}.\n\nŞimdi indirilip kurulsun mu? Kurulum "
+    "sırasında uygulama kapanır, kurulum bitince yeniden açılır."
+)
+UPDATE_AVAILABLE_MANUAL = (
+    "Yeni sürüm bulundu: {}.\n\nBu kurulum kendini güncelleyemez "
+    "(Flatpak ya da kaynaktan kurulum). Yayın sayfası açılsın mı?"
+)
+UPDATE_DOWNLOADING = "Sürüm {} indiriliyor..."
+UPDATE_PROGRESS = "{} / {} MB"
+UPDATE_ERROR = "Güncelleme yapılamadı: {}"
+UPDATE_CHECK_FAILED = "Güncelleme denetlenemedi: {}"
+SETTINGS_CHECK_UPDATES = "Açılışta yeni sürüm olup olmadığını denetle"
 
 # Proje Sihirbazı
 WIZARD_TITLE = "Yeni Proje Oluştur"

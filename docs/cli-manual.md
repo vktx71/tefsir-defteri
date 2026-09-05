@@ -2,6 +2,7 @@
 
 Bu kılavuz `tefsir-defteri` komutunun tüm alt komutlarını açıklar.
 Terminalden görüntülemek için: `tefsir-defteri manual`
+(Windows kurulumunda komut adı `tefsir-defteri-cli.exe`, kurulum dizinindedir.)
 
 CLI, GUI'nin okuma paneli dışındaki tüm işlevlerini sunar. Bir yapay
 zeka ajanı bu komutlarla tam bir tefsir projesi oluşturup e-kitap

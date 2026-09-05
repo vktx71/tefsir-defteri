@@ -1,17 +1,12 @@
 # Yapılacaklar
 
 
-## Windows'da test
-Kodda tespit edilebilen platform sorunları giderildi: ayar dizini (%APPDATA%),
-belgeler klasörünün kayıt defterinden okunması, Windows/macOS yazı tipi
-dizinleri, WeasyPrint eksikse anlaşılır hata. README'ye Windows kurulum
-bölümü eklendi.
-
-Kalan iş gerçek makinede doğrulama: sanal ortam kurulumu, arayüzün açılması,
-okuma panelinin (QtWebEngine) çalışması, indirme, EPUB/HTML dışa aktarımı ve
-Pango kurulduktan sonra PDF. Ayrıca veri yollarının doğru yerde oluştuğu ve
-uzun yol (MAX_PATH) sınırının derin önbellek yapısında sorun çıkarmadığı
-kontrol edilmeli.
+## Windows'da gerçek makine doğrulaması
+Kurulum paketi ve uygulama içi güncelleyici 0.10.0 ile geldi
+(`packaging/windows/README.md`). Gerçek Windows makinede doğrulanacak:
+kurulum dosyasının açılması, arayüz ve okuma paneli (QtWebEngine),
+indirme, EPUB/HTML/PDF dışa aktarımı (gömülü Pango), bir sonraki
+sürümde güncelleyicinin sorup kurması, uzun yol (MAX_PATH) sınırı.
 
 # Tamamlanan Görevler
 

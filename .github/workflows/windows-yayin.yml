@@ -1,0 +1,126 @@
+# Etiket atildiginda Windows kurulum paketini derleyip GitHub Release'e
+# ekler. Uygulama ici guncelleyici (src/core/updater.py) bu yayini
+# api.github.com uzerinden bulur; dosya adlari ve .sha256 ozeti ona gore
+# uretilir, degistirilirse guncelleyici de degismeli.
+#
+# Kod imzasi yoktur: Windows SmartScreen ilk calistirmada uyari gosterir.
+
+name: Windows kurulum paketini yayinla
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      etiket:
+        description: 'Yayinlanacak etiket (ornek: v0.10.0)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-yayin
+  cancel-in-progress: false
+
+jobs:
+  derle:
+    name: Derle ve yayinla
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Kaynagi al
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.etiket || github.ref }}
+
+      - name: Etiket ile kodun surumu ayni mi
+        id: surum
+        run: |
+          etiket="${{ github.event.inputs.etiket || github.ref_name }}"
+          kod_surumu="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/__init__.py)"
+          echo "etiket: ${etiket}, koddaki surum: ${kod_surumu}"
+          if [ "${etiket}" != "v${kod_surumu}" ]; then
+            echo "::error::Etiket ${etiket} ile koddaki surum ${kod_surumu} uyusmuyor."
+            exit 1
+          fi
+          echo "surum=${kod_surumu}" >> "$GITHUB_OUTPUT"
+          echo "etiket=${etiket}" >> "$GITHUB_OUTPUT"
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Bagimliliklari kur
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . -c constraints.txt
+          pip install pyinstaller pytest
+
+      - name: Testleri kos
+        # Linux'ta ayni testler Flatpak akisinda yayini keser. Burada
+        # yalnizca bilgi amaclidir: Windows'a ozgu bir test hatasi ilk
+        # paketi engellemesin, ama kayitta gorunsun.
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest -q
+
+      - name: MSYS2 ve Pango
+        # WeasyPrint PDF icin Pango ister; Windows'a Python paketiyle
+        # gelmez. Kutuphaneler MSYS2'den toplanip pakete gomulur.
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-pango mingw-w64-x86_64-gdk-pixbuf2
+
+      - name: Pango kutuphanelerini topla
+        shell: msys2 {0}
+        run: bash packaging/windows/pango_topla.sh
+
+      - name: PyInstaller ile derle
+        run: pyinstaller --noconfirm --clean packaging/windows/tefsir-defteri.spec
+
+      - name: Paket duman testi
+        # CLI calistirilabilir dosyasi surumu basabiliyorsa paketleme
+        # temel olarak dogru; Qt ve veri dosyalari daha derin sinama ister
+        run: |
+          ./dist/TefsirDefteri/tefsir-defteri-cli.exe --version
+          ./dist/TefsirDefteri/tefsir-defteri-cli.exe manual | head -n 3
+
+      - name: Inno Setup ile kurulum dosyasi
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
+            /DAppVersion=${{ steps.surum.outputs.surum }} `
+            /DKaynak=..\..\dist\TefsirDefteri `
+            packaging\windows\kurulum.iss
+
+      - name: sha256 ozeti
+        run: |
+          cd dist
+          dosya="TefsirDefteri-${{ steps.surum.outputs.surum }}-Kurulum.exe"
+          sha256sum "$dosya" > "$dosya.sha256"
+          cat "$dosya.sha256"
+          ls -la
+
+      - name: GitHub Release'e yukle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          etiket="${{ steps.surum.outputs.etiket }}"
+          surum="${{ steps.surum.outputs.surum }}"
+          if ! gh release view "$etiket" >/dev/null 2>&1; then
+            gh release create "$etiket" --title "Tefsir Defteri $surum" \
+              --generate-notes
+          fi
+          gh release upload "$etiket" --clobber \
+            "dist/TefsirDefteri-$surum-Kurulum.exe" \
+            "dist/TefsirDefteri-$surum-Kurulum.exe.sha256"

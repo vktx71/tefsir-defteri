@@ -3,6 +3,7 @@
 import json
 import os
 import platform
+import sys
 import shutil
 import subprocess
 import tempfile
@@ -400,6 +401,7 @@ def _default_settings() -> dict:
         "language": "tr",
         "default_project_dir": str(get_default_project_dir()),
         "cache_dir": str(get_cache_dir()),
+        "check_updates": True,
         "window_geometry": {
             "x": 100, "y": 100,
             "width": 1200, "height": 800,
@@ -531,6 +533,13 @@ def open_file_manager(path: Path):
 
 
 def get_resource_path(relative_path: str) -> Path:
-    """Kaynak dosya yolunu getir."""
+    """Kaynak dosya yolunu getir.
+
+    PyInstaller paketinde kaynaklar (config, docs, resources) acilan
+    gecici dizine, sys._MEIPASS altina konur.
+    """
+    frozen_base = getattr(sys, "_MEIPASS", None)
+    if frozen_base:
+        return Path(frozen_base) / relative_path
     base_path = Path(__file__).parent.parent.parent
     return base_path / relative_path

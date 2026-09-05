@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.10.0" date="2026-09-05">
+      <description>
+        <p>Windows support: an installer is now built for every release and published on GitHub Releases. The Windows build checks for new versions at startup, asks before downloading, verifies the installer with sha256 and updates itself in place. Windows-specific paths (settings under AppData, Documents folder from the registry) and a clear message when PDF libraries are missing.</p>
+        <p xml:lang="tr">Windows desteği: her sürüm için kurulum dosyası üretilip GitHub Releases'te yayınlanıyor. Windows paketi açılışta yeni sürüm denetliyor, indirmeden önce soruyor, kurulum dosyasını sha256 ile doğrulayıp kendini yerinde güncelliyor. Windows'a özgü yollar (ayarlar AppData altında, Belgeler klasörü kayıt defterinden) ve PDF kütüphaneleri eksikse anlaşılır uyarı.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-09-05">
       <description>
         <p>Export merges consecutive verses whose commentary text is identical into a single section whose heading shows the verse range (for example Ayet 38-40). Classical commentaries explain verses in groups and the source repeats the same text for every verse in the group; books are now about half as long with no loss of content. Can be turned off in the export dialog or with the --birlestirme CLI flag.</p>
