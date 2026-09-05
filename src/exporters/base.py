@@ -34,6 +34,15 @@ class BaseExporter(ABC):
         pass
 
     @staticmethod
+    def ayah_label(item: dict) -> str:
+        """Bolum basligindaki ayet kismi: "Ayet 5" ya da "Ayet 38-40"."""
+        start = item["ayah"]
+        end = item.get("ayah_end", start)
+        if end != start:
+            return f"Ayet {start}-{end}"
+        return f"Ayet {start}"
+
+    @staticmethod
     def resolve_option(options: dict, key: str, project_value,
                        default=None):
         """Cagri secenegine proje ayarindan yuksek oncelik ver.

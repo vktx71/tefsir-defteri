@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QComboBox, QPushButton, QFileDialog, QMessageBox,
-    QProgressBar
+    QProgressBar, QCheckBox
 )
 
 from src.i18n import tr
@@ -98,6 +98,12 @@ class ExportDialog(QDialog):
 
         format_layout.addWidget(self.format_combo)
         layout.addLayout(format_layout)
+
+        # Gruplu ayetlerde tekrar eden metni birlestir
+        self.merge_check = QCheckBox(tr.EXPORT_MERGE_REPEATS)
+        self.merge_check.setChecked(True)
+        self.merge_check.setToolTip(tr.EXPORT_MERGE_REPEATS_TIP)
+        layout.addWidget(self.merge_check)
 
         # Progress bar
         self.progress_bar = QProgressBar()
@@ -197,7 +203,8 @@ class ExportDialog(QDialog):
         # Icerik listesini olustur
         content_list = self._export_manager.build_ordered_content(
             self._tefsirs_config,
-            self._surahs_config
+            self._surahs_config,
+            merge_repeats=self.merge_check.isChecked()
         )
 
         # Worker baslat

@@ -769,7 +769,9 @@ def cmd_export(args):
             exporter.file_extension
         )
 
-    content_list = export_manager.build_ordered_content(tefsirs, surahs)
+    content_list = export_manager.build_ordered_content(
+        tefsirs, surahs, merge_repeats=not args.birlestirme
+    )
 
     cover_path = None if args.no_cover else get_cover_path(project)
 
@@ -1073,6 +1075,11 @@ def create_parser() -> argparse.ArgumentParser:
     )
     export_parser.add_argument("--no-cover", action="store_true",
                                help="Kapak ekleme")
+    export_parser.add_argument(
+        "--birlestirme", action="store_true",
+        help=("Ardışık ayetlerde birebir aynı tefsir metnini tek bölümde "
+              "birleştirme; her ayet için ayrı bölüm üret")
+    )
 
     # cache
     cache_parser = subparsers.add_parser(

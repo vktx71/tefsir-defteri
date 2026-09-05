@@ -198,6 +198,12 @@ PROJECT_SETTINGS_HTML = "HTML"
 EXPORT_INCLUDE_COVER = "Kapak ekle"
 EXPORT_INCLUDE_TOC = "İçindekiler ekle"
 EXPORT_FONT_SIZE = "Yazı boyutu:"
+EXPORT_MERGE_REPEATS = "Ardışık ayetlerde aynı tefsir metnini tek bölümde birleştir"
+EXPORT_MERGE_REPEATS_TIP = (
+    "Klasik tefsirler ayetleri gruplayarak yorumlar; kaynak aynı metni "
+    "gruptaki her ayet için verir. Açıkken bu metin bir kez basılır ve "
+    "başlık ayet aralığını gösterir (örnek: Ayet 38-40)."
+)
 
 # Uygulama Ayarları
 SETTINGS_TITLE = "Uygulama Ayarları"

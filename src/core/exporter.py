@@ -8,6 +8,33 @@ from src.core.cache import CacheManager
 from src.core.project import Project
 
 
+def merge_repeated_content(items: list) -> list:
+    """Ardisik ayetlerde birebir ayni tefsir metnini tek bolumde topla.
+
+    Birlestirme kosulu: ayni tefsir, ayni sure, bir onceki bolumun hemen
+    ardindan gelen ayet ve bos olmayan ozdes icerik. "Kaynakta yok"
+    isaretcisi ve bos icerik birlestirilmez; her ayet kendi uyarisini
+    gosterir.
+    """
+    merged = []
+    for item in items:
+        content = item.get("content", "")
+        prev = merged[-1] if merged else None
+        if (
+            prev is not None
+            and content
+            and not CacheManager.is_not_found_content(content)
+            and prev["tafsir_id"] == item["tafsir_id"]
+            and prev["surah"] == item["surah"]
+            and prev.get("ayah_end", prev["ayah"]) + 1 == item["ayah"]
+            and prev["content"] == content
+        ):
+            prev["ayah_end"] = item["ayah"]
+            continue
+        merged.append(dict(item, ayah_end=item["ayah"]))
+    return merged
+
+
 class ExportManager:
     """Export islemlerini yoneten sinif."""
 
@@ -45,13 +72,19 @@ class ExportManager:
         )
 
     def build_ordered_content(self, tefsirs_config: dict,
-                              surahs_config: list) -> list:
+                              surahs_config: list,
+                              merge_repeats: bool = True) -> list:
         """Gruplama moduna gore siralanmis icerik listesi olustur.
+
+        merge_repeats: Klasik tefsirler ayetleri gruplayarak yorumlar ve
+        kaynak ayni metni gruptaki her ayet icin dondurur. Acikken ardisik
+        ayetlerin birebir ayni tefsir metni tek bolumde toplanir ve
+        "ayah_end" alani araligin son ayetini verir.
 
         Returns: [
             {
-                "surah": int, "ayah": int, "tafsir_id": str,
-                "tafsir_name": str, "content": str
+                "surah": int, "ayah": int, "ayah_end": int,
+                "tafsir_id": str, "tafsir_name": str, "content": str
             }, ...
         ]
         """
@@ -123,4 +156,6 @@ class ExportManager:
                         "content": content or ""
                     })
 
+        if merge_repeats:
+            result = merge_repeated_content(result)
         return result

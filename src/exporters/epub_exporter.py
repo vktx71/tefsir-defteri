@@ -219,14 +219,13 @@ class EpubExporter(BaseExporter):
         for idx, item in enumerate(content_list):
             surah = item["surah"]
             surah_name = item.get("surah_name", "")
-            ayah = item["ayah"]
             tafsir_name = item.get("tafsir_name", "")
             content = item.get("content", "")
 
             if not content or CacheManager.is_not_found_content(content):
                 content = f"<p>{tr.READER_NO_CONTENT}</p>"
 
-            title = f"{surah_name} - Ayet {ayah} - {tafsir_name}"
+            title = f"{surah_name} - {self.ayah_label(item)} - {tafsir_name}"
 
             # Buyuk icerikleri parcala
             parts = split_large_html(content)

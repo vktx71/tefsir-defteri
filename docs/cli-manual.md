@@ -211,6 +211,14 @@ tefsir-defteri export --project Proje.tdp --format html \
 | `--output` | Çıktı yolu (varsayılan: proje exports dizini) |
 | `--no-toc` | İçindekiler bölümü ekleme. EPUB'da gezinme belgesi biçim gereği korunur, yalnızca okuma sırasına konmaz |
 | `--no-cover` | Kapak ekleme |
+| `--birlestirme` | Ardışık ayetlerde birebir aynı tefsir metnini birleştirme; her ayet ayrı bölüm olsun |
+
+Klasik tefsirler ayetleri gruplayarak yorumlar ve kaynak aynı metni
+gruptaki her ayet için verir. Varsayılan olarak ardışık ayetlerin özdeş
+tefsir metni tek bölümde toplanır, başlık aralığı gösterir:
+`Al-i İmran - Ayet 38-40 - Tefsirul-Kur'anil-Azim (İbn Kesir)`. Bu
+birleştirme yalnızca tefsir bazlı gruplamada etkilidir; ayet bazlı
+gruplamada tefsirler ayet ayet sıralandığı için ardışık tekrar oluşmaz.
 
 ### cache — Önbellek İşlemleri
 

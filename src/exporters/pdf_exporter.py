@@ -124,11 +124,10 @@ class PdfExporter(BaseExporter):
         if content_list:
             for idx, item in enumerate(content_list):
                 surah_name = item.get("surah_name", "")
-                ayah = item["ayah"]
                 tafsir_name = item.get("tafsir_name", "")
                 content = item.get("content", "")
 
-                title = f"{surah_name} - Ayet {ayah} - {tafsir_name}"
+                title = f"{surah_name} - {self.ayah_label(item)} - {tafsir_name}"
                 anchor = f"section_{idx}"
 
                 if not content or CacheManager.is_not_found_content(

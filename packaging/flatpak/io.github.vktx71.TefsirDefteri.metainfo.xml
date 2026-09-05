@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.9.0" date="2026-09-05">
+      <description>
+        <p>Export merges consecutive verses whose commentary text is identical into a single section whose heading shows the verse range (for example Ayet 38-40). Classical commentaries explain verses in groups and the source repeats the same text for every verse in the group; books are now about half as long with no loss of content. Can be turned off in the export dialog or with the --birlestirme CLI flag.</p>
+        <p xml:lang="tr">Dışa aktarma, tefsir metni birebir aynı olan ardışık ayetleri tek bölümde topluyor; başlık ayet aralığını gösteriyor (örnek: Ayet 38-40). Klasik tefsirler ayetleri gruplayarak yorumlar ve kaynak aynı metni gruptaki her ayet için verir; kitaplar içerik kaybı olmadan yaklaşık yarı uzunlukta çıkıyor. Dışa aktarma penceresinden ya da --birlestirme CLI bayrağıyla kapatılabilir.</p>
+      </description>
+    </release>
     <release version="0.8.3" date="2026-09-05">
       <description>
         <p>Bug fixes: Altafsir pages for verses without commentary are no longer stored as content; extraction failures are retried instead of caching the raw page; the about dialog shows the real version; the CLI manual is included in the Flatpak package; project paths inside the Flatpak private temp directory are rejected.</p>
