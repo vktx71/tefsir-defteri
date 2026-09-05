@@ -10,6 +10,13 @@ DEFAULT_CACHE_DIR = get_cache_dir()
 
 NOT_FOUND_MARKER = "<!-- TEFSIR_NOT_FOUND -->"
 
+# Altafsir.com tefsiri olmayan ayette 200 donup bu cumleyi basar
+ALTAFSIR_MISSING_PHRASE = "تفسير هذه الآية غير موجود"
+
+# Ayiklanmis tek ayet tefsiri bu boyutu asiyorsa buyuk olasilikla sitenin
+# tum sayfasi (menu, CSS, JavaScript) icerik sanilmistir
+SUSPICIOUS_CONTENT_SIZE = 40 * 1024
+
 # Isaretci dosyasi bu boyutu asamaz; buyuk dosyalar okunmadan elenir
 _NOT_FOUND_PROBE_LIMIT = 256
 
@@ -66,7 +73,40 @@ class CacheManager:
         with open(path, "r", encoding="utf-8") as f:
             content = f.read()
 
+        # Eski onbellekte "tefsir yok" sayfasi icerik olarak kaydedilmis
+        # olabilir; okunurken isaretciye cevrilir ki kitaba girmesin
+        if self.is_invalid_content(source_id, content):
+            self.save_not_found(source_id, surah, tefsir_id, ayah)
+            return NOT_FOUND_MARKER
+
         return self._maybe_resplit(source_id, surah, tefsir_id, ayah, content)
+
+    @staticmethod
+    def is_invalid_content(source_id: str, content: Optional[str]) -> bool:
+        """Kayit gercek tefsir metni degil, sitenin bos ayet sayfasi mi."""
+        if not content or content.strip() == NOT_FOUND_MARKER:
+            return False
+        if source_id == "005":
+            if ALTAFSIR_MISSING_PHRASE in content:
+                return True
+            return len(content.encode("utf-8")) > SUSPICIOUS_CONTENT_SIZE
+        return False
+
+    def purge_invalid(self, source_id: str = "005") -> int:
+        """Hatali kayitlari isaretciye cevir; cevrilen dosya sayisini dondur."""
+        source_dir = self.cache_dir / "sources" / source_id / "tefsirs"
+        if not source_dir.is_dir():
+            return 0
+        fixed = 0
+        for path in source_dir.rglob("*.htm*"):
+            try:
+                content = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if self.is_invalid_content(source_id, content):
+                path.write_text(NOT_FOUND_MARKER, encoding="utf-8")
+                fixed += 1
+        return fixed
 
     def _maybe_resplit(self, source_id: str, surah: int, tefsir_id: str,
                        ayah: int, content: str) -> str:

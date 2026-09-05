@@ -38,7 +38,8 @@ listesi** kullanılır (bkz. `pin`).
 ### Varsayılan Proje Dizini
 
 Projeler `~/Belgeler/Tefsir Defteri Projeleri/` altına oluşturulur.
-`new` komutundaki `--path` ile başka bir dizin verilebilir.
+`new` komutundaki `--path` ile başka bir dizin verilebilir. Flatpak kurulumunda
+`/tmp` ve `/var/tmp` kum havuzuna özeldir; oraya verilen yol reddedilir.
 
 ### Proje Dosyası
 
@@ -218,10 +219,16 @@ tefsir-defteri cache --info
 tefsir-defteri cache --clear
 tefsir-defteri cache --tafsirs "001-001" --surahs "1-10"
 tefsir-defteri cache --all
+tefsir-defteri cache --temizle-hatali
 ```
 
 İndirilen içerikler önbellekte tutulur; aynı ayet ikinci kez
 indirilmez. `--all` tüm tefsirlerin tüm ayetlerini indirir (uzun sürer).
+
+`--temizle-hatali`, Altafsir'den tefsiri olmayan ayet için sitenin tüm
+sayfası olarak kaydedilmiş eski kayıtları "kaynakta yok" işaretçisine
+çevirir. 0.8.3 sürümünden itibaren bu kayıtlar okunurken kendiliğinden
+düzeltilir; komut yalnızca toplu temizlik içindir.
 
 #### İndirme çıktısı
 

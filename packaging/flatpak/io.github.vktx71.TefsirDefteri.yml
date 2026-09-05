@@ -84,7 +84,7 @@ modules:
       # Uygulama agaci: kod kendi kaynak dosyalarini paket kokune
       # gore bulur, bu yuzden src/ config/ resources/ birlikte durur.
       - install -d ${FLATPAK_DEST}/share/tefsir-defteri
-      - cp -r src config resources ${FLATPAK_DEST}/share/tefsir-defteri/
+      - cp -r src config resources docs ${FLATPAK_DEST}/share/tefsir-defteri/
       - find ${FLATPAK_DEST}/share/tefsir-defteri -name __pycache__ -type d
         -exec rm -rf {} +
       - install -Dm755 packaging/flatpak/tefsir-defteri.sh

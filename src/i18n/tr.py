@@ -2,7 +2,7 @@
 
 # Uygulama genel
 APP_NAME = "Tefsir Defteri"
-APP_VERSION = "0.1.0"
+from src import __version__ as APP_VERSION  # tek kaynak: src/__init__.py
 
 # Genel mesajlar
 WARNING = "Uyarı"

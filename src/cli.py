@@ -9,6 +9,7 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from typing import Optional
 
 from src import __version__
 from src.core.project import Project
@@ -269,6 +270,28 @@ def get_cover_path(project: Project):
 # Komutlar
 # ---------------------------------------------------------------
 
+def sandbox_gorunmez_yol(path: Path) -> Optional[str]:
+    """Yol Flatpak kum havuzunun dışından görünmüyorsa açıklama döndür.
+
+    Flatpak /tmp ve /var/tmp dizinlerini kum havuzuna özel tutar: oraya
+    yazılan proje süreç bitince kaybolur, ana makinede hiç görünmez.
+    """
+    if not Path("/.flatpak-info").exists():
+        return None
+    try:
+        resolved = path.expanduser().resolve()
+    except OSError:
+        resolved = path.expanduser()
+    for gizli in (Path("/tmp"), Path("/var/tmp")):
+        if resolved == gizli or gizli in resolved.parents:
+            return (
+                f"{path} Flatpak kum havuzuna özel bir geçici dizindir; "
+                "oraya yazılan proje ana makinede görünmez ve uygulama "
+                "kapanınca silinir. Ev dizininizin altında bir yol verin."
+            )
+    return None
+
+
 def cmd_new(args):
     """Yeni proje oluştur."""
     sources, tefsirs, surahs = get_configs()
@@ -302,6 +325,9 @@ def cmd_new(args):
         Path(args.path).expanduser() if args.path
         else get_default_project_dir()
     )
+    uyari = sandbox_gorunmez_yol(project_dir)
+    if uyari:
+        fail(uyari)
 
     slug = safe_filename(args.name)
     if (project_dir / slug).exists():
@@ -787,6 +813,11 @@ def cmd_cache(args):
         print("Önbellek temizlendi.")
         return
 
+    if args.temizle_hatali:
+        fixed = cache.purge_invalid("005")
+        print(f"Hatalı kayıt düzeltildi: {fixed}")
+        return
+
     if args.all:
         ayahs = []
         for s in surahs:
@@ -1052,6 +1083,12 @@ def create_parser() -> argparse.ArgumentParser:
     cache_parser.add_argument("--all", action="store_true")
     cache_parser.add_argument("--info", action="store_true")
     cache_parser.add_argument("--clear", action="store_true")
+    cache_parser.add_argument(
+        "--temizle-hatali", action="store_true",
+        help=("Altafsir'den tefsiri olmayan ayet için sitenin tüm sayfası "
+              "olarak kaydedilmiş hatalı kayıtları 'kaynakta yok' "
+              "işaretçisine çevir")
+    )
 
     # manual
     subparsers.add_parser("manual", help="Komut kılavuzunu göster")

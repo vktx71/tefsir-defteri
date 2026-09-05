@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.8.3" date="2026-09-05">
+      <description>
+        <p>Bug fixes: Altafsir pages for verses without commentary are no longer stored as content; extraction failures are retried instead of caching the raw page; the about dialog shows the real version; the CLI manual is included in the Flatpak package; project paths inside the Flatpak private temp directory are rejected.</p>
+        <p xml:lang="tr">Hata düzeltmeleri: Altafsir'de tefsiri olmayan ayet sayfası artık içerik olarak kaydedilmiyor; ayıklama başarısız olursa ham sayfa önbelleğe yazılmak yerine yeniden deneniyor; Hakkında penceresi gerçek sürümü gösteriyor; CLI kılavuzu Flatpak paketine dahil edildi; Flatpak'ın özel geçici dizinine verilen proje yolu reddediliyor.</p>
+      </description>
+    </release>
     <release version="0.8.2" date="2026-08-25">
       <description>
         <p>Fixed invalid AppStream metadata: the translated feature list

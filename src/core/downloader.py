@@ -12,7 +12,9 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from src.core.cache import CacheManager, NOT_FOUND_MARKER
+from src.core.cache import (
+    CacheManager, NOT_FOUND_MARKER, ALTAFSIR_MISSING_PHRASE
+)
 from src.core.net_guard import (
     BlockedRequestError, allowed_hosts_from_pattern, safe_get
 )
@@ -735,14 +737,20 @@ class DownloadManager:
                         content, source_config
                     )
                 elif content:
+                    if (source_id == "005"
+                            and ALTAFSIR_MISSING_PHRASE in content):
+                        self.cache.save_not_found(
+                            source_id, surah, tefsir_id, ayah
+                        )
+                        return NOT_FOUND_MARKER
                     selector = source_config.get("content_selector", "")
                     if selector:
-                        extracted = self._extract_content_by_selector(
+                        # Desen tutmadiysa ham sayfa (menu, CSS, betik)
+                        # icerik sayilmaz; bos donup yeniden denenir
+                        content = self._extract_content_by_selector(
                             content, selector,
                             source_id=source_id
                         )
-                        if extracted:
-                            content = extracted
 
             if content is None:
                 self._set_error(tr.DL_REASON_NO_CONTENT)
