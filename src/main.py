@@ -6,6 +6,17 @@ import sys
 from src.cli import create_parser, run_cli
 
 
+def _prepare_console_encoding():
+    """Windows konsolu varsayilan olarak cp1252 kullanir; Turkce ve
+    Arapca cikti UnicodeEncodeError ile duser. Akislari UTF-8'e cevir."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def _prepare_frozen_environment():
     """PyInstaller paketinde WeasyPrint'in Pango kutuphanelerini bulmasi.
 
@@ -28,6 +39,7 @@ def _prepare_frozen_environment():
 
 def main():
     """Ana giriş noktası."""
+    _prepare_console_encoding()
     _prepare_frozen_environment()
     parser = create_parser()
     args, remaining = parser.parse_known_args()

@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.10.1" date="2026-09-05">
+      <description>
+        <p>Windows console output is forced to UTF-8 so the CLI no longer crashes on Turkish characters.</p>
+        <p xml:lang="tr">Windows konsol çıktısı UTF-8'e zorlandı; komut satırı Türkçe karakterde artık çökmüyor.</p>
+      </description>
+    </release>
     <release version="0.10.0" date="2026-09-05">
       <description>
         <p>Windows support: an installer is now built for every release and published on GitHub Releases. The Windows build checks for new versions at startup, asks before downloading, verifies the installer with sha256 and updates itself in place. Windows-specific paths (settings under AppData, Documents folder from the registry) and a clear message when PDF libraries are missing.</p>
