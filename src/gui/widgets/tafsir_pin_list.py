@@ -5,15 +5,13 @@ from collections import OrderedDict
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QFont
 from PyQt6.QtWidgets import (
-    QCheckBox, QHBoxLayout, QLabel, QListWidget,
-    QListWidgetItem, QToolButton, QWidget
+    QCheckBox, QComboBox, QHBoxLayout, QLabel, QListWidget,
+    QListWidgetItem, QToolButton, QVBoxLayout, QWidget
 )
 
 from src.i18n import tr
 from src.utils.file_utils import load_pinned, save_pinned
-from src.utils.text_utils import mezhep_label
-
-_LANG_LABELS = {"tr": "Türkçe", "ar": "Arapça", "en": "İngilizce"}
+from src.utils.text_utils import lang_label, mezhep_label
 
 
 def tafsir_display_label(info: dict, sources_config: dict) -> str:
@@ -98,13 +96,54 @@ class TafsirPinListWidget(QWidget):
             # Sadece sabitliler seçili
             self._initial_checked = set(self._pinned)
 
-        layout = QHBoxLayout(self)
+        # Filtre disinda kalan (listede gorunmeyen) secili tefsirler
+        # burada tutulur; filtre degisince kaybolmazlar
+        self._hidden_checked: set = set()
+        self._language_filter: str = ""
+
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+
+        filter_row = QHBoxLayout()
+        filter_row.addWidget(QLabel(tr.TAFSIR_LANG_FILTER))
+        self.lang_combo = QComboBox()
+        self.lang_combo.addItem(tr.TAFSIR_LANG_ALL, "")
+        for code in self._available_languages():
+            self.lang_combo.addItem(lang_label(code), code)
+        self.lang_combo.currentIndexChanged.connect(self._on_language_changed)
+        filter_row.addWidget(self.lang_combo)
+        filter_row.addStretch()
+        layout.addLayout(filter_row)
 
         self.list_widget = QListWidget()
         layout.addWidget(self.list_widget)
 
         self._populate(self._initial_checked)
+
+    def _available_languages(self) -> list:
+        """Etkin kaynaklardaki tefsirlerin dil kodlari, sabit sirayla."""
+        codes = set()
+        for info in self._tefsirs.values():
+            if info is None or not self._source_enabled(info):
+                continue
+            code = (info.get("language") or "").strip()
+            if code:
+                codes.add(code)
+        ordered = [c for c in ("tr", "ar", "en") if c in codes]
+        ordered += sorted(codes - set(ordered))
+        return ordered
+
+    def _passes_filter(self, info: dict) -> bool:
+        """Tefsir gecerli dil suzgecinden geciyor mu."""
+        if not self._language_filter:
+            return True
+        return (info.get("language") or "").strip() == self._language_filter
+
+    def _on_language_changed(self, index: int):
+        """Dil suzgeci degisti: secimi koruyarak listeyi yeniden kur."""
+        checked = self._get_checked_ids()
+        self._language_filter = self.lang_combo.itemData(index) or ""
+        self._populate(checked)
 
     # ------------------------------------------------------------------ #
     # Dahili yapı oluşturma
@@ -139,8 +178,22 @@ class TafsirPinListWidget(QWidget):
         return src.get("enabled", True)
 
     def _populate(self, checked_ids: set):
-        """Listeyi oluştur."""
+        """Listeyi oluştur.
+
+        checked_ids: secili olacak tefsirler. Dil suzgecine takilanlar
+        listeye girmez ama secimleri _hidden_checked icinde saklanir.
+        """
         self.list_widget.clear()
+
+        visible = {
+            tid for tid, info in self._tefsirs.items()
+            if info is not None and self._source_enabled(info)
+            and self._passes_filter(info)
+        }
+        self._hidden_checked = {
+            tid for tid in set(checked_ids)
+            if tid in self._tefsirs and tid not in visible
+        }
 
         # -- Sabit Tefsirler bölümü --
         pinned_in_config = [
@@ -148,6 +201,7 @@ class TafsirPinListWidget(QWidget):
             for tid in sorted(self._pinned)
             if tid in self._tefsirs and self._tefsirs[tid] is not None
             and self._source_enabled(self._tefsirs[tid])
+            and self._passes_filter(self._tefsirs[tid])
         ]
         if pinned_in_config:
             self.list_widget.addItem(self._make_separator(tr.TAFSIR_PINNED_SECTION))
@@ -165,6 +219,8 @@ class TafsirPinListWidget(QWidget):
             if info is None or tid in self._pinned:
                 continue
             if not self._source_enabled(info):
+                continue
+            if not self._passes_filter(info):
                 continue
             src_id = info["source_id"]
             if src_id not in groups:
@@ -203,8 +259,8 @@ class TafsirPinListWidget(QWidget):
     # ------------------------------------------------------------------ #
 
     def _get_checked_ids(self) -> set:
-        """Şu an seçili olan tefsir ID'lerini döndür."""
-        result = set()
+        """Şu an seçili olan tefsir ID'lerini döndür (gizlenenler dahil)."""
+        result = set(self._hidden_checked)
         for i in range(self.list_widget.count()):
             item = self.list_widget.item(i)
             tid = item.data(Qt.ItemDataRole.UserRole)
@@ -237,7 +293,11 @@ class TafsirPinListWidget(QWidget):
                 w.checkbox.setChecked(False)
 
     def get_selected_ordered(self) -> list:
-        """Listede göründükleri sırayla seçili tefsir ID'lerini döndür."""
+        """Listede göründükleri sırayla seçili tefsir ID'lerini döndür.
+
+        Dil suzgeci yuzunden listede gorunmeyen secili tefsirler sona
+        eklenir; suzgec secimi dusurmez.
+        """
         result = []
         for i in range(self.list_widget.count()):
             item = self.list_widget.item(i)
@@ -247,4 +307,5 @@ class TafsirPinListWidget(QWidget):
             w = self.list_widget.itemWidget(item)
             if w and w.checkbox.isChecked():
                 result.append(tid)
+        result.extend(sorted(self._hidden_checked))
         return result

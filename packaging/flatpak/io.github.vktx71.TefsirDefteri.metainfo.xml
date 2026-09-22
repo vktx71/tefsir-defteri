@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.11.0" date="2026-09-23">
+      <description>
+        <p>Three new sources: tefsirkutuphanesi.net (Turkish Ibn Kathir, Sayyid Qutb, Mawdudi, Zamakhshari), tafsir.app (32 Arabic works, full text without pagination) and altafsir.com English (7 works); 5 more Arabic works from altafsir and 11 Urdu, Bengali, Russian, Kurdish and English records from quran.com. Language filter in the tafsir list and CLI; right-to-left export direction for Urdu and Persian; empty pages (meal only, missing container, empty JSON text) are now reported as not found instead of errors.</p>
+        <p xml:lang="tr">Üç yeni kaynak: tefsirkutuphanesi.net (Türkçe İbn Kesîr, Seyyid Kutub, Mevdûdî, Zemahşerî), tafsir.app (32 Arapça eser, sayfalamasız tam metin) ve altafsir.com İngilizce (7 eser); altafsir'den 5 Arapça eser ve quran.com'dan 11 Urduca, Bengalce, Rusça, Kürtçe ve İngilizce kayıt daha. Tefsir listesinde ve komut satırında dil süzgeci; Urduca ve Farsça için sağdan sola dışa aktarma; boş sayfalar (yalnız meal, eksik kap, boş JSON metni) artık hata değil kaynakta yok sayılıyor.</p>
+      </description>
+    </release>
     <release version="0.10.2" date="2026-09-23">
       <description>
         <p>Data fix: altafsir.com book 22 is Nisaburi's Gharaib al-Qur'an, not Ibn Taymiyya; the record was mislabeled since it was added.</p>

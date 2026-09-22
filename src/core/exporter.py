@@ -126,6 +126,7 @@ class ExportManager:
                         "ayah": ayah,
                         "tafsir_id": tafsir_id,
                         "tafsir_name": tafsir_info.get("name", ""),
+                        "language": tafsir_info.get("language", ""),
                         "content": content or ""
                     })
         else:  # ayah_based
@@ -153,6 +154,7 @@ class ExportManager:
                         "ayah": ayah,
                         "tafsir_id": tafsir_id,
                         "tafsir_name": tafsir_info.get("name", ""),
+                        "language": tafsir_info.get("language", ""),
                         "content": content or ""
                     })
 

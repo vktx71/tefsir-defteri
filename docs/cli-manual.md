@@ -108,11 +108,13 @@ Tüm tefsir kaynaklarını (site), dillerini ve aktiflik durumunu listeler.
 tefsir-defteri tafsirs
 tefsir-defteri tafsirs --source 001
 tefsir-defteri tafsirs --pinned
+tefsir-defteri tafsirs --language ur
 tefsir-defteri tafsirs --json
 ```
 
 Tüm tefsirleri ID, ad, mezhep bilgisi, yazar ve kaynakla listeler.
-`--source` tek kaynağa filtreler, `--pinned` yalnızca sabitleri gösterir.
+`--source` tek kaynağa filtreler, `--pinned` yalnızca sabitleri gösterir,
+`--language` tek dile filtreler (tr, ar, en, ur, bn, ru, ku).
 Devre dışı kaynakların tefsirleri listelenmez.
 
 ### surahs — Sure Listesi

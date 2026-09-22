@@ -1,3 +1,3 @@
 """Tefsir Defteri - Kur'an tefsirlerini e-kitap olarak dışa aktarma uygulaması."""
 
-__version__ = "0.10.2"
+__version__ = "0.11.0"

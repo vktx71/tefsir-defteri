@@ -341,6 +341,122 @@ https://www.altafsir.com/Tafasir.asp?tSoraNo={sure}&tAyahNo={ayet}&tTafsirNo={id
 
 ---
 
+## tefsirkutuphanesi.net (Kaynak 008, Türkçe) — 15 Eylül 2026 eklendi
+
+`https://tefsirkutuphanesi.net/Kitaplar/Tefsir/{tefsir_no:02d}/{sure_no:03d}/{ayet_no:03d}.htm`
+
+tefsirsitesi.com ile aynı aile; 1 ile 13 arası kitaplar kaynak 001'de zaten
+var, yalnız orada olmayan beşi eklendi. Eserler ayet öbeklerini birlikte
+açıklar ve metin öbeğin son ayetine yazılır; yalnız meal satırı içeren
+sayfalar "bu ayet için tefsir yok" sayılır. Dosya yolundaki 09 numarası
+ölüdür, kullanılmaz. Çeviriler telif altındadır; uygulama metni
+barındırmaz, siteden çeker.
+
+| ID | Kaynak no | Eser | Müellif | Mezhep | Dil |
+|---|---|---|---|---|---|
+| 008-001 | 15 | Tefsiru'l-Kur'ani'l-Azim (Ibn Kesir, Türkçe) | Ibn Kesir | Eseri, Şafii | tr |
+| 008-002 | 16 | Fi Zilali'l-Kur'an (Seyyid Kutub, Türkçe) | Seyyid Kutub |  | tr |
+| 008-003 | 17 | Tefhimu'l-Kur'an (Mevdudi, Türkçe) | Ebu'l-A'la el-Mevdudi | Hanefi | tr |
+| 008-004 | 18 | el-Keşşaf (Zemahşeri, Türkçe) | ez-Zemahşeri | Mu'tezili, Hanefi | tr |
+| 008-005 | 14 | Besairu'l-Kur'an | Ali Küçük | Ehl-i Sünnet, Hanefi | tr |
+
+## tafsir.app (Kaynak 009, Arapça) — 15 Eylül 2026 eklendi
+
+`https://tafsir.app/{tefsir_no}/{sure_no}/{ayet_no}` (tefsir kimliği sayı değil kısaltma)
+
+Arapça tarafta en dolu kaynak: altafsir sayfalara böler ve yalnız ilk
+sayfayı verir, tafsir.app metnin tamamını tek istekte döndürür (Bakara 255
+için Âlûsî altafsir'de 3487, burada 34692 karakter). altafsir ile örtüşen
+eserler bu yüzden buradan eklendi. Ahkâm ve esbâb kitapları yalnız ilgili
+ayetlerde metin verir; diğer ayetlerde "kaynakta yok" döner.
+
+| ID | Kaynak no | Eser | Müellif | Mezhep | Dil |
+|---|---|---|---|---|---|
+| 009-001 | aljasas | Ahkamu'l-Kur'an (Cessas) | Ebu Bekr el-Cessas | Maturidi, Hanefi | ar |
+| 009-002 | ahkam-ibn-alarabee | Ahkamu'l-Kur'an (Ibnü'l-Arabi) | Ebu Bekr Ibnü'l-Arabi el-Meafiri | Eş'ari, Maliki | ar |
+| 009-003 | ilkia-alharrasee | Ahkamu'l-Kur'an (Ilkiya el-Herrasi) | Ilkiya el-Herrasi | Eş'ari, Şafii | ar |
+| 009-004 | ibn-abi-hatim | Tefsiru'l-Kur'ani'l-Azim (Ibn Ebi Hatim) | Ibn Ebi Hatim er-Razi | Eseri | ar |
+| 009-005 | samaani | Tefsiru'l-Kur'an (Sem'ani) | Ebu'l-Muzaffer es-Sem'ani | Eseri, Şafii | ar |
+| 009-006 | albaseet | et-Tefsiru'l-Basit (Vahidi) | Ebu'l-Hasen el-Vahidi | Eş'ari, Şafii | ar |
+| 009-007 | iejee | Camiu'l-Beyan (Ici) | Muhammed b. Abdurrahman el-Ici | Eş'ari, Şafii | ar |
+| 009-008 | fath-albayan | Fethu'l-Beyan (Sıddık Hasan Han) | Sıddık Hasan Han el-Kannevci | Eseri | ar |
+| 009-009 | ibn-alqayyim | Tefsir (Ibn Kayyim el-Cevziyye, derleme) | Ibn Kayyim el-Cevziyye | Eseri, Hanbeli | ar |
+| 009-010 | zajjaj | Meani'l-Kur'an (Zeccac) | Ebu Ishak ez-Zeccac | Ehl-i Sünnet | ar |
+| 009-011 | nahaas-meanings | Meani'l-Kur'an (Nehhas) | Ebu Ca'fer en-Nehhas | Ehl-i Sünnet, Maliki | ar |
+| 009-012 | farraa | Meani'l-Kur'an (Ferra) | Yahya b. Ziyad el-Ferra | Ehl-i Sünnet, Hanefi | ar |
+| 009-013 | akhfash | Meani'l-Kur'an (Ahfeş) | el-Ahfeş el-Evsat | Ehl-i Sünnet | ar |
+| 009-014 | majaz-alquran | Mecazu'l-Kur'an (Ebu Ubeyde) | Ebu Ubeyde Ma'mer b. el-Müsenna | Ehl-i Sünnet | ar |
+| 009-015 | ghareeb-ibn-qutaybah | Garibu'l-Kur'an (Ibn Kuteybe) | Ibn Kuteybe ed-Dineveri | Ehl-i Sünnet | ar |
+| 009-016 | altibyan-ghreeb | et-Tibyan fi Tefsiri Garibi'l-Kur'an (Ibnü'l-Haim) | Ibnü'l-Haim | Eş'ari, Şafii | ar |
+| 009-017 | iraab-alnahas | I'rabu'l-Kur'an (Nehhas) | Ebu Ca'fer en-Nehhas | Ehl-i Sünnet, Maliki | ar |
+| 009-018 | wahidi-asbab | Esbabu'n-Nüzul (Vahidi) | Ebu'l-Hasen el-Vahidi | Eş'ari, Şafii | ar |
+| 009-019 | alikleel | el-Iklil fi Istinbati't-Tenzil (Suyuti) | Celaleddin es-Suyuti | Eş'ari, Şafii | ar |
+| 009-020 | alaloosi | Ruhu'l-Meani (Alusi) | Şihabüddin el-Alusi | Eş'ari, Hanefi | ar |
+| 009-021 | albahr-almuheet | el-Bahru'l-Muhit (Ebu Hayyan) | Ebu Hayyan el-Endelüsi | Eş'ari, Şafii | ar |
+| 009-022 | althalabi | el-Keşf ve'l-Beyan (Sa'lebi) | Ebu Ishak es-Sa'lebi | Eş'ari, Şafii | ar |
+| 009-023 | nathm-aldurar | Nazmü'd-Dürer (Bikai) | Burhaneddin el-Bikai | Eş'ari, Şafii | ar |
+| 009-024 | abu-alsuod | Irşadü'l-Akli's-Selim (Ebussuud) | Ebussuud Efendi | Maturidi, Hanefi | ar |
+| 009-025 | althaalabi | el-Cevahirü'l-Hisan (Sealibi) | Abdurrahman es-Sealibi | Eş'ari, Maliki | ar |
+| 009-026 | makki | el-Hidaye ila Bulugi'n-Nihaye (Mekki b. Ebi Talib) | Mekki b. Ebi Talib el-Kaysi | Eş'ari, Maliki | ar |
+| 009-027 | zimneen | Tefsiru'l-Kur'ani'l-Aziz (Ibn Ebi Zemenin) | Ibn Ebi Zemenin | Eseri, Maliki | ar |
+| 009-028 | altasheel | et-Teshil li-Ulumi't-Tenzil (Ibn Cüzey) | Ibn Cüzey el-Gırnati | Eş'ari, Maliki | ar |
+| 009-029 | lubab | el-Lübab fi Ulumi'l-Kitab (Ibn Adil) | Ibn Adil ed-Dımaşki | Eş'ari, Hanbeli | ar |
+| 009-030 | aldur-almasoon | ed-Dürrü'l-Masun (Semin el-Halebi) | es-Semin el-Halebi | Eş'ari, Şafii | ar |
+| 009-031 | mahasin-altaweel | Mehasinü't-Te'vil (Kasımi) | Cemaleddin el-Kasımi | Eseri | ar |
+| 009-032 | alwajeez | el-Veciz (Vahidi) | Ebu'l-Hasen el-Vahidi | Eş'ari, Şafii | ar |
+
+## altafsir.com yalnız burada olan eserler (Kaynak 005 ekleri)
+
+tafsir.app ve quran.com'da bulunmayıp yalnız altafsir'de olanlar:
+
+| ID | Kaynak no | Eser | Müellif | Mezhep | Dil |
+|---|---|---|---|---|---|
+| 005-021 | 94 | Te'vilatü Ehli's-Sünne (Maturidi) | Ebu Mansur el-Maturidi | Maturidi, Hanefi | ar |
+| 005-022 | 18 | Lübabü't-Te'vil (Hazin) | Alaeddin el-Hazin | Eş'ari, Şafii | ar |
+| 005-023 | 112 | es-Sıratü'l-Müstakim (Kazeruni) | Ebu'l-Hasen el-Kazeruni | Eş'ari, Şafii | ar |
+| 005-024 | 96 | Haşiye ale'l-Celaleyn (Savi) | Ahmed es-Savi | Eş'ari, Maliki | ar |
+| 005-025 | 95 | Tefsiru'l-Ceylani (nisbeti tartışmalı) | Abdülkadir el-Ceylani'ye nisbet edilir |  | ar |
+
+## altafsir.com İngilizce (Kaynak 010)
+
+`https://www.altafsir.com/Tafasir.asp?tSoraNo={sure_no}&tAyahNo={ayet_no}&tTafsirNo={tefsir_no}&tMadhNo=0&tDisplay=yes&LanguageID=2`
+
+Aynı site `LanguageID=2` ile ayrı bir İngilizce kitap kümesi sunar, numaralar
+Arapça listeden bağımsızdır. Ayrı kaynak olmasının sebebi önbellek: aynı
+tefsir numarası iki dilde farklı eser olduğundan tek kaynak altında dosyalar
+çarpışırdı. Tefsiri olmayan ayette site içerik kabını hiç basmaz; bu durum
+"kaynakta yok" sayılır.
+
+| ID | Kaynak no | Eser | Müellif | Mezhep | Dil |
+|---|---|---|---|---|---|
+| 010-001 | 74 | Tefsirü'l-Celaleyn (İngilizce) | Mahalli ve Suyuti | Eş'ari, Şafii | en |
+| 010-002 | 73 | Tenvirü'l-Mikbas min Tefsiri Ibn Abbas (İngilizce) | Ibn Abbas rivayeti / Firuzabadi | Ehl-i Sünnet | en |
+| 010-003 | 109 | Keşfü'l-Esrar (Meybudi, İngilizce) | Reşidüddin el-Meybudi | Eş'ari, Şafii | en |
+| 010-004 | 108 | Letaifü'l-Işarat (Kuşeyri, İngilizce) | Abdülkerim el-Kuşeyri | Eş'ari, Şafii | en |
+| 010-005 | 107 | Te'vilatü'l-Kur'an (Kaşani, İngilizce) | Abdürrezzak el-Kaşani |  | en |
+| 010-006 | 93 | Tefsirü't-Tüsteri (İngilizce) | Sehl b. Abdullah et-Tüsteri | Ehl-i Sünnet | en |
+| 010-007 | 86 | Esbabü'n-Nüzul (Vahidi, İngilizce) | Ebu'l-Hasen el-Vahidi | Eş'ari, Şafii | en |
+
+## quran.com diğer diller (Kaynak 006 ekleri)
+
+Urduca, Bengalce, Rusça ve Kürtçe kayıtlar. Urduca sağdan sola yazılır;
+dışa aktarmada bölüm yönü tefsirin diline göre verilir. Bengalce ve Urduca
+için sistemde uygun yazı tipi yoksa e-kitapta kutu çıkabilir.
+
+| ID | Kaynak no | Eser | Müellif | Mezhep | Dil |
+|---|---|---|---|---|---|
+| 006-010 | 157 | Fi Zilali'l-Kur'an (Urduca) (quran.com) | Seyyid Kutub |  | ur |
+| 006-011 | 159 | Beyanü'l-Kur'an (Urduca) (quran.com) | Dr. Israr Ahmed | Hanefi | ur |
+| 006-012 | 160 | Tefsiru Ibn Kesir (Urduca) (quran.com) | Ibn Kesir | Eseri, Şafii | ur |
+| 006-013 | 818 | Tezkirü'l-Kur'an (Urduca) (quran.com) | Vahidüddin Han |  | ur |
+| 006-014 | 164 | Tefsiru Ibn Kesir (Bengalce) (quran.com) | Ibn Kesir | Eseri, Şafii | bn |
+| 006-015 | 165 | Tefsir Ahsenü'l-Beyan (Bengalce) (quran.com) | Bayaan Foundation | Eseri | bn |
+| 006-016 | 166 | Tefsir Ebu Bekr Zekeriyya (Bengalce) (quran.com) | Ebu Bekr Muhammed Zekeriyya | Eseri | bn |
+| 006-017 | 381 | Tefsir Fethu'l-Mecid (Bengalce) (quran.com) | Abdurrahman b. Hasan Al-i Şeyh | Eseri, Hanbeli | bn |
+| 006-018 | 170 | Teysirü'l-Kerimi'r-Rahman (Sa'di, Rusça) (quran.com) | Abdurrahman es-Sa'di | Eseri, Hanbeli | ru |
+| 006-019 | 804 | Rebar Kürtçe Tefsir (quran.com) | Rebar |  | ku |
+| 006-020 | 817 | Tezkirü'l-Kur'an (İngilizce) (quran.com) | Vahidüddin Han |  | en |
+
 ## C. Özet
 
 | # | Site | Tefsir | Dil | Mezhep |
@@ -353,7 +469,13 @@ https://www.altafsir.com/Tafasir.asp?tSoraNo={sure}&tAyahNo={ayet}&tTafsirNo={id
 | 45–46 | alim.org | İbn Kesîr, Mevdudî | İngilizce | Sünni ✓ |
 | 47 | englishtafsir.com | Mevdudî | İngilizce | Sünni ✓ |
 
-**Toplam: 47 bağımsız kaynak**
+| 48–52 | tefsirkutuphanesi.net | İbn Kesîr, Seyyid Kutub, Mevdûdî, Zemahşerî (Mu'tezilî, işaretli), Besâir | Türkçe | Zemahşerî hariç Sünni |
+| 53–84 | tafsir.app | 32 Arapça eser (ahkâm, meânî, garîb, i'râb dahil) | Arapça | Hepsi Sünni ✓ |
+| 85–89 | altafsir.com ek | Mâtürîdî, Hâzin, Kâzerûnî, Sâvî, Ceylânî | Arapça | Sünni ✓ |
+| 90–96 | altafsir.com İngilizce | Celâleyn, İbn Abbâs, Meybudî, Kuşeyrî, Kâşânî, Tüsterî, Vâhidî | İngilizce | Sünni ✓ |
+| 97–107 | quran.com ek | Urduca, Bengalce, Rusça, Kürtçe, İngilizce kayıtlar | çeşitli | Sünni ✓ |
+
+**Toplam: 107 kayıt, 10 kaynak sitesi** (tefsirler.json'da 118 kayıt; farkı aynı eserin birden fazla sitedeki kopyalarıdır)
 
 ---
 

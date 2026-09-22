@@ -4,7 +4,7 @@ Kur'an-ı Kerim tefsirlerini çeşitli çevrimiçi kaynaklardan indirip
 düzenleyen ve EPUB, PDF veya HTML e-kitap olarak dışa aktaran bir
 masaüstü uygulaması.
 
-Sürüm: 0.10.2 — Lisans: GPL-3.0-only
+Sürüm: 0.11.0 — Lisans: GPL-3.0-only
 
 ## Ne işe yarar
 
@@ -13,7 +13,8 @@ Uygulama bu içeriği kaynak sitelerden indirir, yerel bir önbellekte
 saklar ve okuma panelinde gösterir. Çalışmanızı tek bir proje dosyası
 olarak kaydeder, istediğinizde e-kitap olarak dışa aktarırsınız.
 
-Yedi kaynak ve elli sekiz tefsir tanımlıdır. Kaynak kapsamı Ehl-i
+On kaynak ve yüz on sekiz tefsir tanımlıdır; Türkçe, Arapça ve İngilizce
+yanında Urduca, Bengalce, Rusça ve Kürtçe tefsirler de vardır. Kaynak kapsamı Ehl-i
 Sünnet külliyatıdır; ayrıntılar `kaynaklar.md` dosyasındadır.
 
 ## Kurulum
