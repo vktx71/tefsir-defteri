@@ -285,3 +285,22 @@
 - [>] Otomatik test, derleme ve yapilandirma kontrollerini calistir
 - [>] ai-box/raporlar/v0.6.1-dev-03-codex.md raporunu yaz
 - [>] Sonraki Claude raporunu izleyecek dusuk maliyetli alt ajani baslat
+
+## 2026-09-23: ai-box/istekler (alti istek)
+- [>] 005-016 kaydi Nisaburi olarak duzeltildi (v0.10.2)
+- [>] Kaynak 008 tefsirkutuphanesi.net, 5 tefsir, yalniz-meal sayfa kurali (v0.11.0)
+- [>] Kaynak 009 tafsir.app, 32 tefsir, slug kimlik, bos sayfa isareti (v0.11.0)
+- [>] Kaynak 010 altafsir Ingilizce, 7 tefsir, eksik kap = kaynakta yok (v0.11.0)
+- [>] altafsir'den 5 Arapca, quran.com'dan 11 diger dil kaydi (v0.11.0)
+- [>] Indirici: not_found_markers, meal_only_is_empty, missing_selector_is_not_found, content_cleaner (v0.11.0)
+- [>] JSON API bos metin = kaynakta yok (v0.11.0)
+- [>] Tefsir listesinde dil suzgeci; tafsirs --language (v0.11.0)
+- [>] Disa aktarmada tefsir diline gore lang/dir=rtl (v0.11.0)
+- [>] src/core/local_sources.py: kunye, kayit defteri, yapilandirma birlestirme (v0.12.0)
+- [>] CacheManager yerel kaynak yonlendirmesi, yazma korumasi (v0.12.0)
+- [>] Ayarlar penceresi Yerel Kaynaklar bolumu; acilis uyarisi (v0.12.0)
+- [>] CLI kaynak listele / ekle --yerel / sil (v0.12.0)
+- [>] Belgeler: kaynaklar.md, README, docs/cli-manual.md
+- [ ] Bengalce ve Urduca icin EPUB'a gomulu yazi tipi
+- [ ] altafsir Arapca sayfalama (ayet basina 2, 3 ... sayfalari birlestirme)
+- [ ] Yerel kaynak ve dil suzgeci arayuzunun Flatpak/Windows paketinde canli denenmesi

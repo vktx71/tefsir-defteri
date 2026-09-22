@@ -312,3 +312,46 @@ surecini SIGABRT ile dusurdu. Rapor:
 
 Bir sonraki Claude yanitini bekleyip otomatik inceleyecek dusuk maliyetli
 `gpt-5.6-terra` alt ajani baslatildi.
+
+## 2026-09-23 - ai-box/istekler altindaki alti istek
+
+**Talep:** 15 Eylul 2026 tarihli alti istek dosyasinin tamamlanmasi:
+Nisaburi etiket hatasi, tefsirkutuphanesi.net (008), tafsir.app (009),
+altafsir yeni Arapca eserler, diger diller (quran.com ve altafsir
+Ingilizce), yerelden kaynak ekleme.
+
+**Durum:** Tamamlandi; uc surum (v0.10.2, v0.11.0, v0.12.0) main'e
+birlestirildi ve GitHub'a itildi.
+
+**Kararlar:**
+- altafsir Ingilizcesi istekteki `dil_no` alani yerine ayri kaynak (010)
+  olarak tanimlandi. Sebep onbellek: dosya yolu kaynak/tefsir numarasiyla
+  anahtarlaniyor; ayni numara iki dilde farkli eser oldugundan tek kaynak
+  altinda carpisirdi.
+- tefsirkutuphanesi.net'te obek metni istekte yazdiginin aksine obegin
+  ILK degil SON ayetine yaziliyor (Kehf 1-4 bos, 5 dolu; 6-11 bos, 12
+  dolu). Bos sayfa tespiti bayt esigi degil yapi kurali: ilk paragraf
+  kapanisindan sonra metin yoksa "yalniz meal" sayilir
+  (`meal_only_is_empty`). Nisa 34 gibi uzun ayetlerde meal 700 bayti
+  gectigi icin esik yaklasimi yanlis olurdu.
+- altafsir Ingilizce tefsiri olmayan ayette icerik kabini hic basmiyor;
+  `missing_selector_is_not_found` ile "kaynakta yok" sayiliyor.
+- quran.com bazi kitaplarda (381 Bengalce Fethu'l-Mecid) bos "text"
+  donduruyor; artik hata degil "kaynakta yok".
+- tafsir.app'te 32 eser eklendi; ahkam ve esbab kitaplari yalniz ilgili
+  ayetlerde metin verir, `complete: false` isaretlendi.
+- Yerel kaynak: onbellek yoneticisi depoya hicbir sey yazmiyor; icerik
+  dogrudan okunuyor. Kunye dosyasi adi `tefsir-kunye.json`, kimlikler
+  100'den basliyor, kayit `~/.config/tefsir-defteri/yerel-kaynaklar.json`.
+
+**Canli denenmeyenler:** Arayuzdeki dil suzgeci, Ayarlar'daki yerel kaynak
+bolumu ve acilis uyarisi yalniz offscreen Qt testleriyle sinandi; Flatpak
+ve Windows paketiyle gercek makinede denenmedi. Bengalce ve Urduca icin
+gomulu yazi tipi eklenmedi; sistemde yazi tipi yoksa e-kitapta kutu
+cikabilir (istekte de acik birakilmisti). altafsir Arapca tarafinda ayet
+basina sayfalama hala yalniz ilk sayfayi aliyor; ortusen eserler bu yuzden
+tafsir.app'ten eklendi.
+
+**Arastirma disi birakilanlar:** Endonezce tafsirq.com (govde sonradan
+yukleniyor), Farsca (uygun Sunni kaynak bulunamadi), quranenc.com (yalniz
+meal). Istekte de "simdilik onerilmiyor" deniyordu.
