@@ -1,20 +1,30 @@
 """Uygulama ayarlari dialogu."""
 
-import json
 import shutil
 from pathlib import Path
 
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QComboBox, QFileDialog,
-    QGroupBox, QMessageBox, QCheckBox
+    QGroupBox, QMessageBox, QCheckBox, QListWidget, QListWidgetItem
 )
 
 from src.i18n import tr
 from src.gui import msgbox
 from src.gui.cache_move_dialog import CacheMoveDialog
 from src.gui.cache_move_progress_dialog import CacheMoveProgressDialog
-from src.utils.file_utils import load_settings, save_settings, get_cache_dir
+from src.utils.file_utils import (
+    load_settings, save_settings, get_cache_dir, get_resource_path
+)
+from src.core import local_sources
+
+
+def load_all_sources() -> dict:
+    """Paket ve yerel kaynak tanımlarını birlikte döndür."""
+    sources, _, _, _ = local_sources.load_all_configs(
+        get_resource_path("config")
+    )
+    return sources
 
 
 class SettingsDialog(QDialog):
@@ -79,6 +89,29 @@ class SettingsDialog(QDialog):
         cache_group.setLayout(cache_layout)
         layout.addWidget(cache_group)
 
+        # Yerel kaynaklar
+        self.local_sources_changed = False
+        local_group = QGroupBox(tr.SETTINGS_LOCAL_GROUP)
+        local_layout = QVBoxLayout()
+        hint = QLabel(tr.SETTINGS_LOCAL_HINT)
+        hint.setWordWrap(True)
+        local_layout.addWidget(hint)
+        self.local_list = QListWidget()
+        self.local_list.setAccessibleName(tr.SETTINGS_LOCAL_GROUP)
+        local_layout.addWidget(self.local_list)
+        local_btn_layout = QHBoxLayout()
+        add_local_btn = QPushButton(tr.SETTINGS_LOCAL_ADD)
+        add_local_btn.clicked.connect(self._add_local_source)
+        local_btn_layout.addWidget(add_local_btn)
+        self.remove_local_btn = QPushButton(tr.SETTINGS_LOCAL_REMOVE)
+        self.remove_local_btn.clicked.connect(self._remove_local_source)
+        local_btn_layout.addWidget(self.remove_local_btn)
+        local_btn_layout.addStretch()
+        local_layout.addLayout(local_btn_layout)
+        local_group.setLayout(local_layout)
+        layout.addWidget(local_group)
+        self._refresh_local_list()
+
         # Varsayilan proje dizini
         project_layout = QHBoxLayout()
         project_layout.addWidget(QLabel(tr.SETTINGS_PROJECT_DIR))
@@ -103,6 +136,60 @@ class SettingsDialog(QDialog):
         btn_layout.addWidget(ok_btn)
         btn_layout.addWidget(cancel_btn)
         layout.addLayout(btn_layout)
+
+    def _refresh_local_list(self):
+        """Kayıtlı yerel depoları listele; erişilemeyenler işaretlenir."""
+        self.local_list.clear()
+        sources, tefsirs, warnings = local_sources.load_local_configs()
+        for sid, info in sorted(sources.items()):
+            adet = sum(1 for t in tefsirs.values() if t["source_id"] == sid)
+            if info.get("enabled"):
+                metin = f"{sid}  {info['name']}  ({adet} tefsir)  {info['base_path']}"
+            else:
+                metin = f"{sid}  {info['name']}  {info['base_path']}"
+            item = QListWidgetItem(metin)
+            item.setData(0x0100, sid)
+            self.local_list.addItem(item)
+        self.remove_local_btn.setEnabled(self.local_list.count() > 0)
+
+    def _add_local_source(self):
+        """Klasör seçtir, künyeyi oku, kayda ekle."""
+        path = QFileDialog.getExistingDirectory(
+            self, tr.SETTINGS_LOCAL_ADD, str(Path.home())
+        )
+        if not path:
+            return
+        try:
+            sources = load_all_sources()
+            sid, kunye = local_sources.add_local_source(path, sources)
+        except local_sources.LocalSourceError as exc:
+            msgbox.warning(self, tr.LOCAL_SOURCE_TITLE, str(exc))
+            return
+        self.local_sources_changed = True
+        self._refresh_local_list()
+        msgbox.information(
+            self, tr.LOCAL_SOURCE_TITLE,
+            tr.LOCAL_SOURCE_ADDED.format(
+                kunye.get("kaynak_adi") or sid, len(kunye.get("tefsirler", []))
+            )
+        )
+
+    def _remove_local_source(self):
+        """Seçili yerel depoyu kayıttan çıkar; dosyalara dokunma."""
+        item = self.local_list.currentItem()
+        if item is None and self.local_list.count() == 1:
+            item = self.local_list.item(0)
+        if item is None:
+            return
+        sid = item.data(0x0100)
+        if not msgbox.question(
+            self, tr.LOCAL_SOURCE_TITLE,
+            tr.LOCAL_SOURCE_REMOVE_CONFIRM.format(item.text())
+        ):
+            return
+        if local_sources.remove_local_source(sid):
+            self.local_sources_changed = True
+            self._refresh_local_list()
 
     def _browse_cache(self):
         path = QFileDialog.getExistingDirectory(
@@ -135,18 +222,10 @@ class SettingsDialog(QDialog):
         from src.core.cache import CacheManager
         from src.core.downloader import DownloadManager
 
-        # Tefsir config'i yukle
-        config_path = Path(__file__).parent.parent.parent / "config"
-        tefsirs_path = config_path / "tefsirler.json"
-        surahs_path = config_path / "sureler.json"
-        sources_path = config_path / "kaynaklar.json"
-
-        with open(tefsirs_path, encoding="utf-8") as f:
-            tefsirs_config = json.load(f)
-        with open(surahs_path, encoding="utf-8") as f:
-            surahs_config = json.load(f)
-        with open(sources_path, encoding="utf-8") as f:
-            sources_config = json.load(f)
+        # Tefsir config'i yukle (yerel kaynaklar dahil)
+        sources_config, tefsirs_config, surahs_config, _ = (
+            local_sources.load_all_configs(get_resource_path("config"))
+        )
 
         # Tefsir secim dialogu (sabitliler ustte, kaynak gruplari altta)
         bulk_dialog = BulkDownloadDialog(tefsirs_config, sources_config, self)
