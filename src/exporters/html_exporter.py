@@ -7,6 +7,7 @@ from src.core.cache import CacheManager
 from src.exporters.base import BaseExporter
 from src.i18n import tr
 from src.utils.arabic_transliterator import transliterate_arabic
+from src.utils.text_utils import section_lang_attrs
 from src.utils.html_processor import (
     clean_ayah_markers, sanitize_html_for_display
 )
@@ -63,8 +64,9 @@ class HtmlExporter(BaseExporter):
                 content = clean_ayah_markers(content)
                 content = sanitize_html_for_display(content)
                 content = transliterate_arabic(content)
+                attrs = section_lang_attrs(item.get("language", ""))
                 parts.append(
-                    f'<div class="section" id="{anchor}">'
+                    f'<div class="section" id="{anchor}"{attrs}>'
                     f'<h2>{html.escape(title)}</h2>'
                     f'{content}'
                     f'</div>\n'

@@ -12,9 +12,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from src.core.cache import (
-    CacheManager, NOT_FOUND_MARKER, ALTAFSIR_MISSING_PHRASE
-)
+from src.core.cache import CacheManager, NOT_FOUND_MARKER
 from src.core.net_guard import (
     BlockedRequestError, allowed_hosts_from_pattern, safe_get
 )
@@ -81,6 +79,7 @@ class DownloadManager:
         self.cache = cache
         self.delay_range = (2.25, 5.25)
         self.sources_config = sources_config or {}
+        CacheManager.register_source_markers(self.sources_config)
         self._detected_encoding = {}
         # Kaynak bazında paralel indirme için thread'e özel session
         self._thread_local = threading.local()
@@ -241,8 +240,11 @@ class DownloadManager:
         except (KeyError, IndexError, TypeError):
             return None
 
-        content = str(obj) if obj else None
-        return content if content else None
+        # Yol cozuldu ama metin bos: kaynak bu ayet icin tefsir vermiyor
+        # (quran.com bazi kitaplarda "text": "" dondurur). Bu bir hata
+        # degil, "kaynakta yok" durumudur.
+        content = str(obj) if obj else ""
+        return content if content.strip() else NOT_FOUND_MARKER
 
     def _extract_iframe_content(self, html: str,
                                 source_config: dict) -> str:
@@ -326,11 +328,56 @@ class DownloadManager:
         if el is None:
             return None
 
-        # Altafsir (005): menü, ayet başlığı ve sayfalama elementlerini kaldır
-        if source_id == "005":
+        # Altafsir: menü, ayet başlığı ve sayfalama elementlerini kaldır
+        if self._uses_altafsir_cleaner(source_id):
             return self._clean_altafsir_content(el)
 
         return "".join(str(c) for c in el.children)
+
+    def _uses_altafsir_cleaner(self, source_id: Optional[str]) -> bool:
+        """Kaynak altafsir.com sayfa duzenini mi kullaniyor.
+
+        Ayni site Arapca (005) ve Ingilizce (010) tefsirleri ayri
+        LanguageID ile sunar; ikisi de ayni temizlik adimlarini ister.
+        """
+        if not source_id:
+            return False
+        config = self.sources_config.get(source_id, {})
+        return (
+            config.get("content_cleaner") == "altafsir"
+            or source_id == "005"
+        )
+
+    def _matches_not_found(self, source_id: str, content: str) -> bool:
+        """Sayfa, kaynagin "bu ayette tefsir yok" isaretini tasiyor mu."""
+        return any(
+            marker in content
+            for marker in CacheManager.not_found_markers(source_id)
+        )
+
+    @staticmethod
+    def is_meal_only(html: str) -> bool:
+        """Sayfada ayet mealinden baska bir sey yok mu.
+
+        tefsirkutuphanesi.net gibi siteler ayet obeklerini birlikte
+        aciklar; obegin son ayetine tam metin, kalanlara yalniz meal
+        satiri yazilir. Boyle bir sayfa "bu ayet icin mustakil aciklama
+        yok" sayilir ki kitaba yalniz meal satiri girmesin.
+
+        Kural: ilk paragraf kapanisindan (</p>) sonra gorunur metin
+        kalmiyorsa sayfa yalniz mealdir. Paragraf etiketi hic yoksa
+        kisa tek satirlik icerik de meal sayilir.
+        """
+        if not html:
+            return True
+        lowered = html.lower()
+        idx = lowered.find("</p>")
+        if idx == -1:
+            text = BeautifulSoup(html, "lxml").get_text(" ", strip=True)
+            return len(text.replace("\xa0", " ").strip(" ·")) < 400
+        rest = html[idx + 4:]
+        text = BeautifulSoup(rest, "lxml").get_text(" ", strip=True)
+        return not text.replace("\xa0", " ").strip(" ·")
 
     @staticmethod
     def _clean_altafsir_content(container) -> Optional[str]:
@@ -624,8 +671,9 @@ class DownloadManager:
             source_id, surah, tefsir_id, ayah
         )
         if cached is not None:
-            # Altafsir (005): eski önbellekte temizlenmemiş içerik olabilir
-            if source_id == "005" and "AyahMenu" in cached:
+            # Altafsir: eski önbellekte temizlenmemiş içerik olabilir
+            if (self._uses_altafsir_cleaner(source_id)
+                    and "AyahMenu" in cached):
                 cleaned = self._clean_stale_altafsir_cache(cached)
                 if cleaned:
                     self.cache.save_to_cache(
@@ -730,6 +778,11 @@ class DownloadManager:
             # İçerik tipine göre işle
             if source_type == "json_api":
                 content = self._extract_json_content(raw, source_config)
+                if content == NOT_FOUND_MARKER:
+                    self.cache.save_not_found(
+                        source_id, surah, tefsir_id, ayah
+                    )
+                    return NOT_FOUND_MARKER
             else:
                 content = self._decode_content(raw, source_id)
                 if content and requires_iframe:
@@ -737,8 +790,7 @@ class DownloadManager:
                         content, source_config
                     )
                 elif content:
-                    if (source_id == "005"
-                            and ALTAFSIR_MISSING_PHRASE in content):
+                    if self._matches_not_found(source_id, content):
                         self.cache.save_not_found(
                             source_id, surah, tefsir_id, ayah
                         )
@@ -751,6 +803,22 @@ class DownloadManager:
                             content, selector,
                             source_id=source_id
                         )
+                        # Bazi siteler (altafsir Ingilizce) tefsiri olmayan
+                        # ayette icerik kabini hic basmaz; yapilandirma
+                        # bunu soyluyorsa "kaynakta yok" sayilir
+                        if (content is None and source_config.get(
+                                "missing_selector_is_not_found")):
+                            self.cache.save_not_found(
+                                source_id, surah, tefsir_id, ayah
+                            )
+                            return NOT_FOUND_MARKER
+                    if (content
+                            and source_config.get("meal_only_is_empty")
+                            and self.is_meal_only(content)):
+                        self.cache.save_not_found(
+                            source_id, surah, tefsir_id, ayah
+                        )
+                        return NOT_FOUND_MARKER
 
             if content is None:
                 self._set_error(tr.DL_REASON_NO_CONTENT)

@@ -232,6 +232,8 @@ SETTINGS_CACHE_DIR = "Önbellek Dizini:"
 SETTINGS_PROJECT_DIR = "Varsayılan Proje Dizini:"
 SETTINGS_DELETE_CACHE = "İndirilmiş tefsirleri sil"
 SETTINGS_DOWNLOAD_ALL = "Tüm tefsirleri indir"
+TAFSIR_LANG_FILTER = "Dil:"
+TAFSIR_LANG_ALL = "Tüm diller"
 
 # Panel Ayarları
 SETTINGS_PANEL_GROUP = "Panel Ayarları"

@@ -24,6 +24,27 @@ _NOT_FOUND_PROBE_LIMIT = 256
 class CacheManager:
     """İndirilmiş tefsir dosyalarının önbellek yönetimi."""
 
+    # Kaynak bazinda "bu ayette tefsir yok" isaretleri. Sayfa 200 donup
+    # bu metni basiyorsa icerik degil, bos ayet sayfasidir. Kaynak
+    # yapilandirmasindaki "not_found_markers" alanindan beslenir;
+    # altafsir icin sabit deger eski yapilandirmalarla uyum icindir.
+    _source_not_found_markers: dict = {"005": [ALTAFSIR_MISSING_PHRASE]}
+
+    @classmethod
+    def register_source_markers(cls, sources_config: dict):
+        """kaynaklar.json icindeki not_found_markers alanlarini kaydet."""
+        for source_id, config in (sources_config or {}).items():
+            markers = list(config.get("not_found_markers") or [])
+            if source_id == "005" and ALTAFSIR_MISSING_PHRASE not in markers:
+                markers.append(ALTAFSIR_MISSING_PHRASE)
+            if markers:
+                cls._source_not_found_markers[source_id] = markers
+
+    @classmethod
+    def not_found_markers(cls, source_id: str) -> list:
+        """Kaynagin bos ayet isaretlerini dondur."""
+        return list(cls._source_not_found_markers.get(source_id, []))
+
     def __init__(self, cache_dir: Path = None):
         self.cache_dir = Path(cache_dir) if cache_dir else DEFAULT_CACHE_DIR
         self._ensure_dirs()
@@ -86,9 +107,10 @@ class CacheManager:
         """Kayit gercek tefsir metni degil, sitenin bos ayet sayfasi mi."""
         if not content or content.strip() == NOT_FOUND_MARKER:
             return False
-        if source_id == "005":
-            if ALTAFSIR_MISSING_PHRASE in content:
+        for marker in CacheManager.not_found_markers(source_id):
+            if marker in content:
                 return True
+        if source_id == "005":
             return len(content.encode("utf-8")) > SUSPICIOUS_CONTENT_SIZE
         return False
 

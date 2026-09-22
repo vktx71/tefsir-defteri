@@ -7,6 +7,7 @@ from pathlib import Path
 from src.core.cache import CacheManager
 from src.exporters.base import BaseExporter
 from src.i18n import tr
+from src.utils.text_utils import section_lang_attrs
 from src.utils.html_processor import (
     clean_ayah_markers, fix_encoding_artifacts, sanitize_html_for_epub,
     sanitize_html_for_display, wrap_arabic_text,
@@ -149,8 +150,9 @@ class PdfExporter(BaseExporter):
                 content = clean_ayah_markers(content)
                 content = sanitize_html_for_display(content)
                 content = wrap_arabic_text(content)
+                attrs = section_lang_attrs(item.get("language", ""))
                 html_parts.append(
-                    f'<div class="section" id="{anchor}">'
+                    f'<div class="section" id="{anchor}"{attrs}>'
                     f'<h2>{html.escape(title)}</h2>'
                     f'{content}'
                     f'</div>'

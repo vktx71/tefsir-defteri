@@ -29,6 +29,50 @@ def truncate_text(text: str, max_length: int = 50) -> str:
 # (Selefi, Mutezile, Şii vb.) etikette açıkça işaretlenir
 EHLI_SUNNET_ITIKAD = {"Maturidi", "Eş'ari", "Eseri", "Ehl-i Sünnet"}
 
+# Tefsir kayitlarindaki dil kodlarinin Turkce adlari
+LANG_LABELS = {
+    "tr": "Türkçe",
+    "ar": "Arapça",
+    "en": "İngilizce",
+    "ur": "Urduca",
+    "bn": "Bengalce",
+    "ru": "Rusça",
+    "ku": "Kürtçe",
+    "fa": "Farsça",
+    "ps": "Peştuca",
+    "id": "Endonezce",
+}
+
+# Sagdan sola yazilan diller; disa aktarmada bolum yonu buna gore verilir
+RTL_LANGUAGES = {"ar", "ur", "fa", "ps", "ckb", "sd", "ug"}
+
+
+def lang_label(code: str) -> str:
+    """Dil kodunun Turkce adi; bilinmiyorsa kodun kendisi."""
+    code = (code or "").strip()
+    return LANG_LABELS.get(code, code)
+
+
+def is_rtl_language(code: str) -> bool:
+    """Dil sagdan sola mi yazilir."""
+    return (code or "").strip().lower() in RTL_LANGUAGES
+
+
+def section_lang_attrs(language: str) -> str:
+    """Disa aktarilan bolum kabina eklenecek lang ve dir oznitelikleri.
+
+    Arapca disindaki sagdan sola dillerde (Urduca, Farsca) icerik yon
+    bilgisi tasimaz; kap duzeyinde dir="rtl" verilmezse metin soldan
+    hizalanir. Soldan saga dillerde yalniz lang verilir, Turkce ve bos
+    dilde hicbir sey eklenmez.
+    """
+    code = (language or "").strip().lower()
+    if not code or code == "tr":
+        return ""
+    if code in RTL_LANGUAGES:
+        return f' lang="{code}" dir="rtl"'
+    return f' lang="{code}"'
+
 
 def mezhep_label(tafsir_info: dict) -> str:
     """Tefsirin mezhep etiketi (boş alanlar atlanır).

@@ -408,6 +408,9 @@ def cmd_tafsirs(args):
             continue
         if not source.get("enabled", True):
             continue
+        language = getattr(args, "language", None)
+        if language and info.get("language") != language:
+            continue
         result[tid] = info
 
     if args.json:
@@ -935,6 +938,8 @@ def create_parser() -> argparse.ArgumentParser:
                                 help="Yalnızca bu kaynağın tefsirleri")
     tafsirs_parser.add_argument("--pinned", action="store_true",
                                 help="Yalnızca sabit tefsirler")
+    tafsirs_parser.add_argument("--language", default=None,
+                                help="Yalnızca bu dildeki tefsirler (tr, ar, en, ur ...)")
     tafsirs_parser.add_argument("--json", action="store_true")
 
     surahs_parser = subparsers.add_parser(
