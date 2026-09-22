@@ -202,7 +202,7 @@ https://www.altafsir.com/Tafasir.asp?tSoraNo={sure}&tAyahNo={ayet}&tTafsirNo={id
 | 15 | 597H | Zâdü'l-Mesîr | İbnü'l-Cevzî | Hanbeli ✓ |
 | 16 | 660H | Tefsirü'l-Kur'an | İzzüddin İbn Abdüsselâm | Şafi/Eş'ari ✓ |
 | 17 | 710H | Medârikü't-Tenzîl | Nesefî | Hanefi/Maturidi ✓ |
-| 22 | 728H | Tefsir | İbn Teymiyye | Hanbeli ✓ |
+| 22 | 728H | Garâibü'l-Kur'ân ve Regâibü'l-Furkân | Nizâmüddin en-Nîsâbûrî | Şafi/Eş'ari ✓ (eski kayıtta yanlışlıkla İbn Teymiyye yazıyordu; sitede İbn Teymiyye tefsiri yok) |
 | 26 | 911H | ed-Dürrü'l-Mensûr | Süyûtî | Şafi/Eş'ari ✓ |
 | 31 | 465H | Letâifü'l-İşârât | Kuşeyrî | Sufi/Eş'ari ✓ |
 | 36 | 1127H | Rûhu'l-Beyân | İsmail Hakkı Bursevî | Hanefi/Sufi ✓ |
@@ -255,7 +255,7 @@ https://www.altafsir.com/Tafasir.asp?tSoraNo={sure}&tAyahNo={ayet}&tTafsirNo={id
 ### KAYNAK 30 — altafsir / Nesefî / Medârik (Arapça, ID=17)
 `https://www.altafsir.com/Tafasir.asp?tSoraNo=1&tAyahNo=1&tTafsirNo=17&tMadhNo=0&tDisplay=yes&LanguageID=1`
 
-### KAYNAK 31 — altafsir / İbn Teymiyye (Arapça, ID=22)
+### KAYNAK 31 — altafsir / Nîsâbûrî / Garâibü'l-Kur'ân (Arapça, ID=22)
 `https://www.altafsir.com/Tafasir.asp?tSoraNo=1&tAyahNo=1&tTafsirNo=22&tMadhNo=0&tDisplay=yes&LanguageID=1`
 
 ### KAYNAK 32 — altafsir / Süyûtî / ed-Dürrü'l-Mensûr (Arapça, ID=26)
@@ -348,7 +348,7 @@ https://www.altafsir.com/Tafasir.asp?tSoraNo={sure}&tAyahNo={ayet}&tTafsirNo={id
 | 1–13 | islamilimleri.com | Beyzâvî, Celâleyn, Ebûssuûd, Dürrü'l-Mensûr, Zâdü'l-Mesîr, Râzî, Kurtubî, Nesefî, Bursevî, Semerkandî, Taberî, Elmalılı (Orj.), Elmalılı (Sade) | Türkçe | Hepsi Sünni ✓ |
 | 14 | kuran.diyanet.gov.tr | Kur'an Yolu | Türkçe | Hanefi/Maturidi ✓ |
 | 15 | tahavi.com | Ömer Nasuhi Bilmen | Türkçe | Hanefi/Maturidi ✓ |
-| 16–35 | altafsir.com | Taberî, Râzî, Kurtubî, Beyzâvî, İbn Kesîr, Celâleyn, Şevkânî, İbn Abbâs, Semerkandî, Mâverdî, Begavî, İbn Atıyye, İbnü'l-Cevzî, İbn Abdüsselâm, Nesefî, İbn Teymiyye, Süyûtî, Kuşeyrî, Bursevî, İbn Acîbe | Arapça | Hepsi Sünni ✓ |
+| 16–35 | altafsir.com | Taberî, Râzî, Kurtubî, Beyzâvî, İbn Kesîr, Celâleyn, Şevkânî, İbn Abbâs, Semerkandî, Mâverdî, Begavî, İbn Atıyye, İbnü'l-Cevzî, İbn Abdüsselâm, Nesefî, Nîsâbûrî, Süyûtî, Kuşeyrî, Bursevî, İbn Acîbe | Arapça | Hepsi Sünni ✓ |
 | 36–44 | quran.com | Taberî, İbn Kesîr (Ar), İbn Kesîr (İng-kısa), Kurtubî, Begavî, Sa'dî, Müyesser, Vasît, Ma'rife | Arapça/İngilizce | Hepsi Sünni ✓ |
 | 45–46 | alim.org | İbn Kesîr, Mevdudî | İngilizce | Sünni ✓ |
 | 47 | englishtafsir.com | Mevdudî | İngilizce | Sünni ✓ |
