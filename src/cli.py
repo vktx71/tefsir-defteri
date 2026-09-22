@@ -33,11 +33,16 @@ from src.utils.cover_generator import generate_cover
 
 
 def get_configs():
-    """Yapılandırma dosyalarını yükle."""
-    config_dir = get_resource_path("config")
-    sources = load_json(config_dir / "kaynaklar.json")
-    tefsirs = load_json(config_dir / "tefsirler.json")
-    surahs = load_json(config_dir / "sureler.json")
+    """Yapılandırma dosyalarını yükle (yerel kaynaklar dahil).
+
+    Erişilemeyen yerel depo uyarısı stderr'e yazılır; komut çökmez.
+    """
+    from src.core.local_sources import load_all_configs
+    sources, tefsirs, surahs, warnings = load_all_configs(
+        get_resource_path("config")
+    )
+    for uyari in warnings:
+        print(f"UYARI: {uyari}", file=sys.stderr)
     return sources, tefsirs, surahs
 
 
@@ -431,6 +436,63 @@ def cmd_tafsirs(args):
         print(f"  {tid}  {info.get('name', '?')}{mezhep_str}"
               f" - {info.get('author', '?')} ({source_name})"
               f" [{info.get('language', '?')}]{pin_str}")
+
+
+def cmd_kaynak(args):
+    """Yerel kaynak işlemleri: listele, ekle, sil."""
+    from src.core import local_sources
+
+    if args.kaynak_command == "listele":
+        sources, tefsirs, _ = get_configs()
+        registry = local_sources.load_registry()
+        result = {}
+        for sid in sorted(registry):
+            info = sources.get(sid, {})
+            result[sid] = {
+                "id": sid,
+                "name": info.get("name", "?"),
+                "base_path": registry[sid]["base_path"],
+                "enabled": info.get("enabled", False),
+                "error": info.get("error", ""),
+                "tefsirs": [
+                    tid for tid, t in sorted(tefsirs.items())
+                    if t.get("source_id") == sid
+                ],
+            }
+        if args.json:
+            print_json(result)
+            return
+        if not result:
+            print("Kayıtlı yerel kaynak yok.")
+            return
+        print("Yerel kaynaklar:")
+        for sid, info in result.items():
+            durum = "aktif" if info["enabled"] else f"erişilemiyor: {info['error']}"
+            print(f"  {sid}  {info['name']}  ({info['base_path']}) [{durum}]")
+            for tid in info["tefsirs"]:
+                print(f"      {tid}  {tefsirs[tid]['name']}")
+        return
+
+    if args.kaynak_command == "ekle":
+        sources, _, _ = get_configs()
+        try:
+            sid, kunye = local_sources.add_local_source(args.yerel, sources)
+        except local_sources.LocalSourceError as exc:
+            fail(str(exc))
+        adet = len(kunye.get("tefsirler", []))
+        print(f"Yerel kaynak eklendi: {sid}  {kunye.get('kaynak_adi', '')}  "
+              f"({adet} tefsir)")
+        return
+
+    if args.kaynak_command == "sil":
+        if local_sources.remove_local_source(args.id):
+            print(f"Yerel kaynak kayıttan çıkarıldı: {args.id} "
+                  f"(depo dosyalarına dokunulmadı)")
+        else:
+            fail(f"Kayıtlı yerel kaynak değil: {args.id}")
+        return
+
+    fail("Alt komut belirtin: listele, ekle, sil")
 
 
 def cmd_surahs(args):
@@ -942,6 +1004,21 @@ def create_parser() -> argparse.ArgumentParser:
                                 help="Yalnızca bu dildeki tefsirler (tr, ar, en, ur ...)")
     tafsirs_parser.add_argument("--json", action="store_true")
 
+    # kaynak (yerel kaynaklar)
+    kaynak_parser = subparsers.add_parser(
+        "kaynak", help="Yerel kaynak ekle, sil, listele"
+    )
+    kaynak_sub = kaynak_parser.add_subparsers(dest="kaynak_command")
+    k_list = kaynak_sub.add_parser("listele", help="Yerel kaynakları göster")
+    k_list.add_argument("--json", action="store_true")
+    k_add = kaynak_sub.add_parser("ekle", help="Yerel depo ekle")
+    k_add.add_argument(
+        "--yerel", required=True,
+        help="Kökünde tefsir-kunye.json bulunan depo dizini"
+    )
+    k_rm = kaynak_sub.add_parser("sil", help="Yerel kaynağı kayıttan çıkar")
+    k_rm.add_argument("id", help="Kaynak kimliği (örn. 100)")
+
     surahs_parser = subparsers.add_parser(
         "surahs", help="Sure listesini göster"
     )
@@ -1114,6 +1191,7 @@ _COMMANDS = {
     "sources": cmd_sources,
     "tafsirs": cmd_tafsirs,
     "surahs": cmd_surahs,
+    "kaynak": cmd_kaynak,
     "pin": cmd_pin,
     "project": cmd_project,
     "crossref": cmd_crossref,

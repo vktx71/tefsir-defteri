@@ -39,7 +39,7 @@ from src.gui.background_download_detail_dialog import (
     BackgroundDownloadDetailDialog
 )
 from src.utils.file_utils import (
-    load_json, load_settings, save_settings,
+    load_settings, save_settings,
     load_recent_projects, add_recent_project,
     get_resource_path, open_file_manager, get_cache_dir
 )
@@ -112,13 +112,30 @@ class MainWindow(QMainWindow):
         self._show_welcome_screen()
 
         self._schedule_update_check()
+        QTimer.singleShot(0, self._show_config_warnings)
 
     def _load_configs(self):
-        """Yapılandırma dosyalarını yükle."""
-        config_dir = get_resource_path("config")
-        self._sources_config = load_json(config_dir / "kaynaklar.json")
-        self._tefsirs_config = load_json(config_dir / "tefsirler.json")
-        self._surahs_config = load_json(config_dir / "sureler.json")
+        """Yapılandırma dosyalarını yükle (yerel kaynaklar dahil).
+
+        Erişilemeyen yerel depo uygulamayı düşürmez; uyarı metni
+        saklanır ve pencere kurulunca kullanıcıya gösterilir.
+        """
+        from src.core.local_sources import load_all_configs
+        (self._sources_config, self._tefsirs_config,
+         self._surahs_config, self._config_warnings) = load_all_configs(
+            get_resource_path("config")
+        )
+
+    def _show_config_warnings(self):
+        """Yerel kaynak uyarılarını bir kez göster."""
+        warnings = getattr(self, "_config_warnings", [])
+        if not warnings:
+            return
+        self._config_warnings = []
+        msgbox.warning(
+            self, tr.LOCAL_SOURCE_TITLE,
+            tr.LOCAL_SOURCE_UNREACHABLE + "\n\n" + "\n".join(warnings)
+        )
 
     def _apply_geometry(self):
         """Pencere boyutlarını uygula."""
@@ -1305,6 +1322,11 @@ class MainWindow(QMainWindow):
 
         if dialog.exec() == SettingsDialog.DialogCode.Accepted:
             self._settings = dialog.get_settings()
+
+            # Yerel kaynak eklendi ya da silindiyse listeler tazelenir
+            if dialog.local_sources_changed:
+                self._load_configs()
+                self._show_config_warnings()
 
             # Tema
             theme = self._settings.get("theme", "dark")

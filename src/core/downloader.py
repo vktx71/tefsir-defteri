@@ -80,6 +80,11 @@ class DownloadManager:
         self.delay_range = (2.25, 5.25)
         self.sources_config = sources_config or {}
         CacheManager.register_source_markers(self.sources_config)
+        if any(
+            c.get("source_type") == "local"
+            for c in self.sources_config.values()
+        ):
+            CacheManager.register_local_sources(self.sources_config)
         self._detected_encoding = {}
         # Kaynak bazında paralel indirme için thread'e özel session
         self._thread_local = threading.local()
@@ -689,6 +694,12 @@ class DownloadManager:
             return None
 
         source_type = source_config.get("source_type", "html")
+
+        # Yerel kaynak: dosya depoda ya var ya yok; indirme ve onbellek
+        # yok. Onbellek kontrolu yukarida depodan okudu; buraya dustuyse
+        # dosya yok demektir, isaretci de yazilmaz.
+        if source_type == "local":
+            return NOT_FOUND_MARKER
 
         # Sure bazlı kaynak (englishtafsir.com vb.)
         if source_type == "sure_based":

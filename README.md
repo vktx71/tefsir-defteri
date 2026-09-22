@@ -4,7 +4,7 @@ Kur'an-ı Kerim tefsirlerini çeşitli çevrimiçi kaynaklardan indirip
 düzenleyen ve EPUB, PDF veya HTML e-kitap olarak dışa aktaran bir
 masaüstü uygulaması.
 
-Sürüm: 0.11.0 — Lisans: GPL-3.0-only
+Sürüm: 0.12.0 — Lisans: GPL-3.0-only
 
 ## Ne işe yarar
 
@@ -128,6 +128,12 @@ tefsir-defteri export --project <proje.tdp> --format epub
 ```
 
 Tüm komutlar için `tefsir-defteri -h`.
+
+Kendi diskinizdeki tefsir deposunu da kaynak olarak ekleyebilirsiniz
+(Ayarlar penceresindeki "Yerel kaynak ekle" ya da `tefsir-defteri kaynak
+ekle --yerel /yol/depo`). Depo, kökünde `tefsir-kunye.json` bulunan ve
+ayetleri `<dizin>/<sure>/<ayet>.htm` düzeninde tutan bir klasördür; metin
+diskinizde kalır, uygulama yalnız okur. Ayrıntı `tefsir-defteri manual`.
 
 ## Desteklenen platformlar
 

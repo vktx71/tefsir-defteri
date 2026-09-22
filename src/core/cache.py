@@ -45,6 +45,55 @@ class CacheManager:
         """Kaynagin bos ayet isaretlerini dondur."""
         return list(cls._source_not_found_markers.get(source_id, []))
 
+    # Yerel kaynaklar: {source_id: {"base_path", "path_pattern", "encoding"}}
+    # Bu kaynaklarin dosyalari kullanicinin kendi deposundadir; onbellek
+    # yoneticisi oraya hicbir sey yazmaz, yalniz okur.
+    _local_sources: dict = {}
+
+    @classmethod
+    def register_local_sources(cls, sources_config: dict):
+        """kaynaklar icinden source_type=local olanlari tanit."""
+        yeni = {}
+        for source_id, config in (sources_config or {}).items():
+            if config.get("source_type") != "local":
+                continue
+            if not config.get("base_path"):
+                continue
+            yeni[source_id] = {
+                "base_path": Path(config["base_path"]),
+                "path_pattern": config.get(
+                    "path_pattern",
+                    "{tefsir_dizin}/{sure_no:03d}/{ayet_no:03d}.htm"
+                ),
+                "encoding": config.get("encoding") or "utf-8",
+            }
+        cls._local_sources = yeni
+
+    @classmethod
+    def is_local_source(cls, source_id: str) -> bool:
+        return source_id in cls._local_sources
+
+    @classmethod
+    def local_source_path(cls, source_id: str, surah: int,
+                          tefsir_id: str, ayah: int) -> Optional[Path]:
+        """Yerel kaynaktaki ayet dosyasinin yolu; kaynak yerel degilse None."""
+        entry = cls._local_sources.get(source_id)
+        if entry is None:
+            return None
+        try:
+            relative = entry["path_pattern"].format(
+                tefsir_dizin=tefsir_id, sure_no=int(surah), ayet_no=int(ayah)
+            )
+        except (KeyError, ValueError, IndexError):
+            return None
+        path = (entry["base_path"] / relative)
+        # Kalip ya da kunye depo disina cikamaz
+        try:
+            path.resolve().relative_to(entry["base_path"].resolve())
+        except ValueError:
+            return None
+        return path
+
     def __init__(self, cache_dir: Path = None):
         self.cache_dir = Path(cache_dir) if cache_dir else DEFAULT_CACHE_DIR
         self._ensure_dirs()
@@ -63,7 +112,14 @@ class CacheManager:
 
     def get_cache_path(self, source_id: str, surah: int,
                        tefsir_id: str, ayah: int) -> Path:
-        """Önbellek dosya yolunu oluştur."""
+        """Önbellek dosya yolunu oluştur.
+
+        Yerel kaynakta yol kullanicinin deposuna cozulur; onbellek
+        dizinine hic girilmez.
+        """
+        local = self.local_source_path(source_id, surah, tefsir_id, ayah)
+        if local is not None:
+            return local
         return (
             self.cache_dir / "sources" / source_id / "tefsirs"
             / f"{surah:03d}" / f"{tefsir_id}" / f"{ayah:03d}.html"
@@ -91,8 +147,14 @@ class CacheManager:
         if not path.exists():
             return None
 
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
+        encoding = "utf-8"
+        if self.is_local_source(source_id):
+            encoding = self._local_sources[source_id]["encoding"]
+        try:
+            with open(path, "r", encoding=encoding, errors="replace") as f:
+                content = f.read()
+        except OSError:
+            return None
 
         # Eski onbellekte "tefsir yok" sayfasi icerik olarak kaydedilmis
         # olabilir; okunurken isaretciye cevrilir ki kitaba girmesin
@@ -151,7 +213,13 @@ class CacheManager:
 
     def save_to_cache(self, source_id: str, surah: int,
                       tefsir_id: str, ayah: int, content: str):
-        """İçeriği önbelleğe kaydet."""
+        """İçeriği önbelleğe kaydet.
+
+        Yerel kaynaga yazilmaz: dosyalar kullanicinin deposudur ve
+        "tefsir yok" isaretcisi de oraya birakilmaz.
+        """
+        if self.is_local_source(source_id):
+            return
         path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
         path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -226,6 +294,8 @@ class CacheManager:
         Hem .html hem .htm uzantisini kontrol eder.
         Returns: Dosya silindiyse True.
         """
+        if self.is_local_source(source_id):
+            return False
         path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
         deleted = False
         if path.exists():
@@ -240,6 +310,8 @@ class CacheManager:
     def clear_source_cache(self, source_id: str):
         """Belirli bir kaynağin onbellegini temizle."""
         import shutil
+        if self.is_local_source(source_id):
+            return
         source_dir = self.cache_dir / "sources" / source_id
         if source_dir.exists():
             shutil.rmtree(source_dir)

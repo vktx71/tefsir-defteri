@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.12.0" date="2026-09-23">
+      <description>
+        <p>Local sources: add a folder on your own disk as a tafsir source. The folder carries a tefsir-kunye.json manifest and per-ayah HTML files; the app reads them directly (no download, no cache), missing files count as not found, and a moved or deleted folder is reported at startup instead of crashing. Available in Settings and in the CLI (kaynak listele / ekle / sil).</p>
+        <p xml:lang="tr">Yerel kaynaklar: kendi diskinizdeki bir klasörü tefsir kaynağı olarak ekleyin. Klasörde tefsir-kunye.json künyesi ve ayet ayet HTML dosyaları bulunur; uygulama doğrudan okur (indirme ve önbellek yok), eksik dosya kaynakta yok sayılır, taşınmış ya da silinmiş depo açılışta uyarı verir, çökmez. Ayarlar penceresinden ve komut satırından (kaynak listele / ekle / sil) kullanılır.</p>
+      </description>
+    </release>
     <release version="0.11.0" date="2026-09-23">
       <description>
         <p>Three new sources: tefsirkutuphanesi.net (Turkish Ibn Kathir, Sayyid Qutb, Mawdudi, Zamakhshari), tafsir.app (32 Arabic works, full text without pagination) and altafsir.com English (7 works); 5 more Arabic works from altafsir and 11 Urdu, Bengali, Russian, Kurdish and English records from quran.com. Language filter in the tafsir list and CLI; right-to-left export direction for Urdu and Persian; empty pages (meal only, missing container, empty JSON text) are now reported as not found instead of errors.</p>

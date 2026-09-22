@@ -233,6 +233,22 @@ SETTINGS_PROJECT_DIR = "Varsayılan Proje Dizini:"
 SETTINGS_DELETE_CACHE = "İndirilmiş tefsirleri sil"
 SETTINGS_DOWNLOAD_ALL = "Tüm tefsirleri indir"
 TAFSIR_LANG_FILTER = "Dil:"
+SETTINGS_LOCAL_GROUP = "Yerel Kaynaklar"
+SETTINGS_LOCAL_HINT = (
+    "Kendi diskinizdeki tefsir deposu. Kökünde tefsir-kunye.json bulunan "
+    "klasörü seçin; metin diskinizde kalır, uygulama yalnız okur."
+)
+SETTINGS_LOCAL_ADD = "Yerel kaynak ekle..."
+SETTINGS_LOCAL_REMOVE = "Kayıttan çıkar"
+LOCAL_SOURCE_TITLE = "Yerel Kaynak"
+LOCAL_SOURCE_ADDED = "Yerel kaynak eklendi: {} ({} tefsir)"
+LOCAL_SOURCE_REMOVE_CONFIRM = (
+    "{} kayıttan çıkarılsın mı? Depodaki dosyalara dokunulmaz."
+)
+LOCAL_SOURCE_UNREACHABLE = (
+    "Bazı yerel kaynaklara erişilemiyor; devre dışı bırakıldılar. "
+    "Depo taşındıysa Ayarlar'dan yeniden ekleyin."
+)
 TAFSIR_LANG_ALL = "Tüm diller"
 
 # Panel Ayarları

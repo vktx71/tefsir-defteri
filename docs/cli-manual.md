@@ -102,6 +102,52 @@ tefsir-defteri sources --json
 
 Tüm tefsir kaynaklarını (site), dillerini ve aktiflik durumunu listeler.
 
+### kaynak — Yerel Kaynaklar
+
+```bash
+tefsir-defteri kaynak listele
+tefsir-defteri kaynak listele --json
+tefsir-defteri kaynak ekle --yerel /yol/tefsir-deposu
+tefsir-defteri kaynak sil 100
+```
+
+Kendi diskinizdeki tefsir deposunu kaynak olarak ekler. Depo, kaynak 001
+ile aynı düzende ayet ayet HTML dosyası tutar ve kökünde bir künye dosyası
+bulunur:
+
+```
+tefsir-deposu/tefsir-kunye.json
+tefsir-deposu/safvetut-tefasir/002/255.htm
+```
+
+Künye örneği:
+
+```json
+{
+  "kaynak_adi": "Yerel Kitaplık",
+  "kodlama": "utf-8",
+  "capraz_atif": "bkz:",
+  "tefsirler": [
+    {"dizin": "safvetut-tefasir", "ad": "Safvetü't-tefâsîr",
+     "yazar": "Muhammed Ali es-Sâbûnî", "itikad": "Eş'ari",
+     "amel": "Şafii", "dil": "tr", "tam": true}
+  ]
+}
+```
+
+`dizin` ve `ad` zorunludur; `dosya_kalibi` ile varsayılan
+`{tefsir_dizin}/{sure_no:03d}/{ayet_no:03d}.htm` düzeni değiştirilebilir.
+Depoya yeni klasör koyup künyeye satır eklemek yeter, uygulama sonraki
+açılışta görür. Kaynak kimlikleri 100'den başlar; tefsirler `100-001`
+biçiminde listelenir ve diğer komutlarda aynen kullanılır.
+
+Yerel kaynakta indirme ve önbellek yoktur: dosya her seferinde doğrudan
+depodan okunur, depo güncellenince değişiklik hemen görünür. Dosyası
+olmayan ayet hata değil "kaynakta yok" sayılır. `kaynak sil` yalnız kaydı
+siler, depodaki dosyalara dokunmaz. Depo taşınmış ya da silinmişse uygulama
+çökmez, kaynağı devre dışı bırakıp uyarır. Depodaki HTML dışa aktarmada
+temizlenir (betik ve gömülü içerik çıkarılır).
+
 ### tafsirs — Tefsir Listesi
 
 ```bash
