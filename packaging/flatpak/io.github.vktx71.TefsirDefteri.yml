@@ -98,12 +98,14 @@ modules:
     sources:
       - type: dir
         path: ../..
+        # docs/ burada atlanmaz: cli.py calisma aninda
+        # docs/cli-manual.md dosyasini okur ve yukaridaki cp onu
+        # pakete kopyalar. Atlanirsa derleme cp adiminda durur.
         skip:
           - venv
           - .git
           - ai-box
           - tests
-          - docs
           - tefsir_defteri.egg-info
           - tefsir_dizini.egg-info
           - .pytest_cache

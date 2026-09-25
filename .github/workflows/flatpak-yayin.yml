@@ -27,8 +27,11 @@ on:
   workflow_dispatch:
     inputs:
       etiket:
-        description: 'Yayinlanacak etiket (ornek: v0.8.0)'
-        required: true
+        description: >-
+          Derlenecek etiket ya da dal (ornek: v0.8.0 veya main).
+          Bos birakilirsa akisin baslatildigi dal derlenir.
+        required: false
+        default: ''
 
 # Iki yayin ayni anda kosarsa uzak depoya zorla itme birbirini ezer.
 concurrency:
@@ -43,6 +46,7 @@ jobs:
     outputs:
       surum: ${{ steps.surum.outputs.surum }}
       etiket: ${{ steps.surum.outputs.etiket }}
+      ref: ${{ steps.surum.outputs.ref }}
     steps:
       - name: Kaynagi al
         uses: actions/checkout@v4
@@ -51,16 +55,30 @@ jobs:
 
       - name: Etiket ile kodun surumu ayni mi
         id: surum
+        # Etiket itildiginde etiket adi ile koddaki surum birebir ayni
+        # olmali; yanlis surumlu bir yayin kullanicilarda karisiklik
+        # yaratir. Elle tetiklemede ise bir dal da derlenebilir: etiket
+        # degismez oldugu icin, etiketten sonra paketlemede cikan bir
+        # hata ancak dal derlenerek giderilir. O durumda yayinin surumu
+        # koddan okunur.
         run: |
-          etiket="${{ github.event.inputs.etiket || github.ref_name }}"
+          ref="${{ github.event.inputs.etiket || github.ref_name }}"
           kod_surumu="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/__init__.py)"
-          echo "etiket: ${etiket}, koddaki surum: ${kod_surumu}"
-          if [ "${etiket}" != "v${kod_surumu}" ]; then
-            echo "::error::Etiket ${etiket} ile koddaki surum ${kod_surumu} uyusmuyor."
-            exit 1
-          fi
+          echo "ref: ${ref}, koddaki surum: ${kod_surumu}"
+          case "${ref}" in
+            v[0-9]*)
+              if [ "${ref}" != "v${kod_surumu}" ]; then
+                echo "::error::Etiket ${ref} ile koddaki surum ${kod_surumu} uyusmuyor."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "Dal derlemesi; surum koddan alindi: v${kod_surumu}"
+              ;;
+          esac
           echo "surum=${kod_surumu}" >> "$GITHUB_OUTPUT"
-          echo "etiket=${etiket}" >> "$GITHUB_OUTPUT"
+          echo "etiket=v${kod_surumu}" >> "$GITHUB_OUTPUT"
+          echo "ref=${ref}" >> "$GITHUB_OUTPUT"
 
       - name: AppStream meta verisi gecerli mi
         # Meta veri hatasi ancak paket derlendikten sonra, on dakikalik
@@ -109,7 +127,7 @@ jobs:
       - name: Kaynagi al
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.dogrula.outputs.etiket }}
+          ref: ${{ needs.dogrula.outputs.ref }}
 
       - name: Disk alani ac
         # Paket, calisma zamani ve SDK birkac gigabayt tutar; kosucudaki
