@@ -230,6 +230,7 @@ tefsir-defteri project delete --project Proje.tdp [--yes]
 tefsir-defteri crossref --project Proje.tdp
 tefsir-defteri crossref --project Proje.tdp --json
 tefsir-defteri crossref --project Proje.tdp --apply
+tefsir-defteri crossref --project Proje.tdp --apply --only 3,7,12
 ```
 
 Tefsir metinlerindeki "bkz. ayet N" tarzı yönlendirmeleri tarar.
@@ -237,6 +238,55 @@ Tefsir metinlerindeki "bkz. ayet N" tarzı yönlendirmeleri tarar.
 yalnızca referans veren tefsirlerde listelenir (diğer tefsirler için
 otomatik listeleme dışı bırakılır) ve içerikleri indirilir
 (`--no-download` ile ertelenebilir).
+
+| Parametre | Açıklama |
+|---|---|
+| `--json` | Atıfları makine okunur biçimde yazar; başka hiçbir satır basılmaz |
+| `--apply` | Eksik referans ayetlerini projeye ekler |
+| `--only LISTE` | Yalnızca seçilen atıfları ekler |
+| `--no-download` | Eklenen ayetlerin içeriğini indirmez |
+
+#### Elle seçerek ekleme
+
+Kitap künyesi, hadis numarası ve ayet atfı birbirinden otomatik olarak
+güvenilir biçimde ayrılamaz; son kararı kullanıcı verir. Arayüzde atfın
+geçtiği yer gösterilip atıflar tek tek eklenir, komut satırında aynısı
+şöyle yapılır.
+
+Önce atıflar bağlamıyla birlikte listelenir:
+
+```bash
+tefsir-defteri crossref --project Proje.tdp --json
+```
+
+Her kayıtta şu alanlar bulunur:
+
+- `no`: listedeki sıra numarası, `--only` bu numarayı kabul eder
+- `id`: kararlı kimlik, örnek `001-001/4:28->2#1`; listeye başka atıflar
+  girse de değişmez, betiklerde bunu kullanmak daha güvenlidir
+- `context`: atfın iki yanından birkaç yüz karakterlik bağlam, karar
+  bunun okunmasıyla verilir
+- `snippet`: kısa eşleşme parçası
+- `suspicious` ve `suspicion_reason`: sezgisel eleme atfı kitap künyesine
+  benzetmişse doğru olur; atıf listeden düşürülmez, yalnızca işaretlenir
+- `in_project`: hedef ayet projede var mı
+
+Sonra yalnız seçilenler eklenir. Numara, aralık ve kimlik karışık verilebilir:
+
+```bash
+tefsir-defteri crossref --project Proje.tdp --apply --only 3,7,12
+tefsir-defteri crossref --project Proje.tdp --apply --only 3-7,12
+tefsir-defteri crossref --project Proje.tdp --apply \
+    --only "001-001/4:28->2#1"
+```
+
+`--only` verilmezse şüpheli işaretli atıflar eklenmez; silinmezler de,
+listede kalır ve numaralarıyla tek tek eklenebilirler. Tanınmayan bir
+numara ya da kimlik verilirse komut hata vererek durur.
+
+Şüphe sebepleri: `dipnot` (köşeli çift parantez içinde geçiyor),
+`kitap_adi` (sayıdan önce tırnak içinde kitap adı var), `cilt_sayfa`
+(sayıdan sonra cilt bölü sayfa ayracı var).
 
 ### cover — Kapak Yönetimi
 

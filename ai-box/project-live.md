@@ -355,3 +355,69 @@ tafsir.app'ten eklendi.
 **Arastirma disi birakilanlar:** Endonezce tafsirq.com (govde sonradan
 yukleniyor), Farsca (uygun Sunni kaynak bulunamadi), quranenc.com (yalniz
 meal). Istekte de "simdilik onerilmiyor" deniyordu.
+
+## 2026-09-25 - Bilmen tefsiri inmiyor ve kitap atfi ayet saniliyor (v0.12.1)
+
+**Talep:** Iki hata: tahavi.com Omer Nasuhi Bilmen tefsiri (004-001) hic
+inmiyor, sebep de yazilmiyor; crossref Arapca dipnotlardaki kitap
+atiflarini ayet atfi saniyor. Ikinci istegin "Ek" bolumu asil ihtiyaci
+soyluyor: kitap atfi ile ayet atfi otomatik ayrilamaz, karar elle
+verilir; CLI de arayuz gibi tek tek secmeye izin vermeli.
+
+**Durum:** Tamamlandi; testler gecti, canli ag ile dogrulandi.
+
+**Kok nedenler:**
+- Bilmen: site ve sayfa yapisi degismemis. `src/cli.py` icindeki
+  `download_items` DownloadManager'i sure listesi vermeden kuruyordu
+  (`DownloadManager(cache, sources)`), sure slug haritasi bos kaliyordu.
+  `_download_page_based` adres uretemeyip `None` donuyor, hicbir sebep
+  yazilmadigi icin ileti "Indirilemedi" ile kaliyordu. Yalniz
+  `surah_url_overrides` tanimli sure 4 calisiyordu; istekteki 114 gibi
+  butun sureler basarisiz oluyordu. Ayni eksik ayarlar penceresindeki
+  toplu indirmede de vardi.
+- crossref: `_find_refs` kalibi anahtar kelimeden sonraki ilk sayiyi ayet
+  numarasi sayiyordu; `انظر "الدر المنثور" 2/ 257` kalibinda cilt
+  numarasi ayet atfi oluyordu. Dipnotlar ([[...]]) hic ayirt
+  edilmiyordu.
+- Asil eksik: hangi sayinin ayet atfi oldugu ancak baglama bakilarak
+  anlasiliyor. Arayuzde bunun icin atfin gectigi yeri gosteren alan ve
+  tek tek ekleme dugmesi var; CLI'da yalniz "hepsini ekle" vardi, atfa
+  kimlik ya da yeterli baglam verilmiyordu.
+
+**Yapilan Degisiklikler:**
+- `src/core/downloader.py`: `_get_surah_slug()` sure listesi verilmemisse
+  paketteki `config/sureler.json` dosyasini bir kez okur; adres
+  uretilemedigi durumda sebep yazilir.
+- `src/cli.py`, `src/gui/settings_dialog.py`: DownloadManager sure
+  listesiyle kuruluyor.
+- `src/i18n/tr.py`: `DL_REASON_NO_SURAH_URL` eklendi.
+- `src/core/crossref_detector.py`: Sezgisel eleme atfi SILMIYOR, supheli
+  isaretliyor. `footnote_spans()`, `in_spans()`, `book_citation_reason()`
+  ve `make_ref_id()` eklendi. `CrossRef` kaydina `ref_id` (kararli
+  kimlik), `index` (sira no), `context` (iki yandan 300 karakter),
+  `suspicious` ve `suspicion_reason` alanlari geldi. `_find_refs` artik
+  demet degil sozluk donduruyor.
+- `src/cli.py`: `crossref --only` eklendi (numara, 3-7 araligi ya da
+  kimlik). `--json` ciktisina `no`, `id`, `context`, `suspicious`,
+  `suspicion_reason`, `suspicion_note` girdi ve ciktiya baska satir
+  karismiyor. `--only` verilmezse supheliler eklenmiyor ama listeden de
+  dusmuyor. Ekleme yeniden kosulabilir: atfi veren tefsirin yoksaymasi
+  geri aliniyor, boylece ayni ayete atif veren ikinci tefsir birinciyi
+  bastirmiyor.
+- `src/utils/text_utils.py`: `crossref_status_text()`; durum kolonu her
+  tazelendiginde supheli isareti korunur.
+- `src/gui/crossref_dialog.py`, `src/gui/project_wizard.py`: Supheli
+  atiflar durum kolonunda isaretleniyor, sebep arac ipucunda; onizleme
+  alani artik kisa parca yerine genis baglami gosteriyor.
+- `config/tefsirler.json`: 004-001 kaydindaki "kaynak henuz
+  desteklenmiyor" notu duzeltildi.
+- `docs/cli-manual.md`: crossref bolumune parametre cizelgesi ve "elle
+  secerek ekleme" akisi yazildi.
+- `tests/test_tahavi_sayfa_tabanli.py`, `tests/test_crossref_kitap_atfi.py`,
+  `tests/test_crossref_secmeli_ekleme.py` eklendi (toplam 42 test; canli
+  ag testi `TEFSIR_AG_TESTI=1` ile kosar). Butun takim: 481 gecti.
+
+**Canli denenmeyenler:** Flatpak paketi container icinde derlenemedi
+(kullanici ad alani izni yok, bwrap kosamiyor); metaveri ve masaustu
+dosyasi dogrulandi. Windows kurulum dosyasi yerelde uretilmedi, yayin
+akisi denetlendi.

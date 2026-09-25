@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
 
 from src.i18n import tr
 from src.gui import msgbox
+from src.utils.text_utils import crossref_status_text
 
 
 class CrossRefWorker(QThread):
@@ -148,8 +149,11 @@ class CrossRefDialog(QDialog):
             self._snippet_view.clear()
             return
         ref = current.data(0, Qt.ItemDataRole.UserRole)
-        if ref and ref.snippet:
-            self._snippet_view.setPlainText(ref.snippet)
+        # Baglam, kitap kunyesi ile ayet atfini ayirmaya yeter uzunlukta;
+        # eski projelerde bos kalabilir, o zaman kisa parcaya dusulur.
+        metin = (getattr(ref, "context", "") or ref.snippet) if ref else ""
+        if metin:
+            self._snippet_view.setPlainText(metin)
         else:
             self._snippet_view.clear()
 
@@ -227,13 +231,15 @@ class CrossRefDialog(QDialog):
             location = f"{ref.tafsir_name} / {surah_name} / Ayet {ref.ayah}"
             ref_text = f"Ayet {ref.ref_ayah}"
 
-            if ref.in_project:
-                status = tr.CROSSREF_STATUS_EXISTS
-            else:
-                status = tr.CROSSREF_STATUS_MISSING
+            if not ref.in_project:
                 missing_count += 1
+            status = crossref_status_text(ref, ref.in_project)
 
             item = QTreeWidgetItem([location, ref_text, status, ""])
+            if getattr(ref, "suspicious", False):
+                item.setToolTip(2, tr.CROSSREF_SUSPECT_REASONS.get(
+                    ref.suspicion_reason, ref.suspicion_reason
+                ))
             item.setData(0, Qt.ItemDataRole.UserRole, ref)
             self._result_tree.addTopLevelItem(item)
 
@@ -311,12 +317,8 @@ class CrossRefDialog(QDialog):
                         tr.CROSSREF_REMOVE_AYAH if is_added
                         else tr.CROSSREF_ADD_AYAH
                     )
-                # Durum kolonunu güncelle
-                item.setText(
-                    2,
-                    tr.CROSSREF_STATUS_EXISTS if is_added
-                    else tr.CROSSREF_STATUS_MISSING
-                )
+                # Durum kolonunu güncelle (şüpheli işareti korunur)
+                item.setText(2, crossref_status_text(ref, is_added))
 
     def done(self, result):
         """Kapat/Escape ile kapanmadan once calisan taramayi bekle.

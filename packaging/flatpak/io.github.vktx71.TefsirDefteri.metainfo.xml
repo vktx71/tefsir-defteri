@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.12.1" date="2026-09-25">
+      <description>
+        <p>Two fixes. Omer Nasuhi Bilmen's tafsir (tahavi.com) is downloadable again: the command line built the download manager without the surah list, so the page address could not be composed and every ayah failed silently; the surah list is now always available and an address that cannot be composed is reported with a reason. Cross-reference scanning no longer mistakes book citations for ayah references. A quoted book title, a volume/page pattern and a footnote in double square brackets are now flagged as suspicious rather than removed, because the two cannot be told apart reliably and the decision is yours. The command line can now make that decision one reference at a time: crossref --json gives every reference a stable identifier and a few hundred characters of context on each side, and crossref --apply --only 3,7,12 adds just the chosen ones. As in the graphical interface, an added ayah is listed only under the tafsir that referred to it.</p>
+        <p xml:lang="tr">İki düzeltme. Ömer Nasuhi Bilmen tefsiri (tahavi.com) yeniden iniyor: komut satırı indirme yöneticisini sure listesi vermeden kuruyordu, sayfa adresi üretilemiyor ve her ayet sessizce başarısız oluyordu; sure listesi artık her durumda kuruluyor, üretilemeyen adres sebebiyle bildiriliyor. Çapraz atıf taraması kitap künyelerini ayet atfı saymıyor. Tırnaklı kitap adı, cilt bölü sayfa kalıbı ve köşeli çift parantez içindeki dipnot artık atılmıyor, şüpheli diye işaretleniyor; ikisi güvenilir biçimde ayrılamadığı için son karar kullanıcıya bırakıldı. Komut satırı bu kararı tek tek verebiliyor: crossref --json her atfa kararlı bir kimlik ve iki yanından birkaç yüz karakterlik bağlam veriyor, crossref --apply --only 3,7,12 yalnız seçilenleri ekliyor. Arayüzdeki gibi, eklenen ayet yalnızca atfı veren tefsirde listeleniyor.</p>
+      </description>
+    </release>
     <release version="0.12.0" date="2026-09-23">
       <description>
         <p>Local sources: add a folder on your own disk as a tafsir source. The folder carries a tefsir-kunye.json manifest and per-ayah HTML files; the app reads them directly (no download, no cache), missing files count as not found, and a moved or deleted folder is reported at startup instead of crashing. Available in Settings and in the CLI (kaynak listele / ekle / sil).</p>

@@ -15,6 +15,7 @@ from PyQt6.QtGui import QPixmap
 
 from src.i18n import tr
 from src.utils.file_utils import get_default_project_dir, get_resource_path
+from src.utils.text_utils import crossref_status_text
 from src.utils.cover_generator import generate_cover
 from src.gui.download_dialog import DownloadWorker
 from src.gui.widgets.download_log_tabs import DownloadLogTabs
@@ -759,14 +760,17 @@ class TafsirSelectionPage(QWizardPage):
             location = f"{ref.tafsir_name} / {surah_name} / Ayet {ref.ayah}"
             ref_text = f"Ayet {ref.ref_ayah}"
 
-            # Durum: Secili ayetlerde var mi?
-            if (ref.surah, ref.ref_ayah) in selected_ayahs_set:
-                status = tr.CROSSREF_STATUS_EXISTS
-            else:
-                status = tr.CROSSREF_STATUS_MISSING
+            # Durum: Secili ayetlerde var mi? (supheli isareti korunur)
+            status = crossref_status_text(
+                ref, (ref.surah, ref.ref_ayah) in selected_ayahs_set
+            )
 
             item = QTreeWidgetItem([location, ref_text, status, ""])
             item.setData(0, Qt.ItemDataRole.UserRole, ref)
+            if getattr(ref, "suspicious", False):
+                item.setToolTip(2, tr.CROSSREF_SUSPECT_REASONS.get(
+                    ref.suspicion_reason, ref.suspicion_reason
+                ))
             self._result_tree.addTopLevelItem(item)
 
             # Buton her zaman ekle (toggle davranışı)
@@ -802,8 +806,10 @@ class TafsirSelectionPage(QWizardPage):
             self._snippet_view.clear()
             return
         ref = current.data(0, Qt.ItemDataRole.UserRole)
-        if ref and ref.snippet:
-            self._snippet_view.setPlainText(ref.snippet)
+        # Kitap kunyesi ile ayet atfini ayirmak icin genis baglam gosterilir
+        metin = (getattr(ref, "context", "") or ref.snippet) if ref else ""
+        if metin:
+            self._snippet_view.setPlainText(metin)
         else:
             self._snippet_view.clear()
 
@@ -851,12 +857,8 @@ class TafsirSelectionPage(QWizardPage):
                         tr.CROSSREF_REMOVE_AYAH if is_added
                         else tr.CROSSREF_ADD_AYAH
                     )
-                # Durum kolonunu güncelle
-                item.setText(
-                    2,
-                    tr.CROSSREF_STATUS_EXISTS if is_added
-                    else tr.CROSSREF_STATUS_MISSING
-                )
+                # Durum kolonunu güncelle (şüpheli işareti korunur)
+                item.setText(2, crossref_status_text(ref, is_added))
 
 
 class DownloadPage(QWizardPage):

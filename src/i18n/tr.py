@@ -171,6 +171,7 @@ DL_REASON_NETWORK = "Ağ hatası ({})"
 DL_REASON_BLOCKED = "Adres güvenlik denetiminden geçmedi"
 DL_REASON_NO_SOURCE = "Kaynak tanımı eksik ya da adres kalıbı yok"
 DL_REASON_NO_CONTENT = "Sayfa indirildi ama tefsir içeriği ayıklanamadı"
+DL_REASON_NO_SURAH_URL = "Bu sure için kaynak adresi üretilemedi (sure listesi yüklenmemiş olabilir)"
 DL_REASON_CACHE_WRITE = "İçerik önbelleğe yazılamadı"
 DL_REASON_CANCELLED = "İptal edildi"
 DL_REASON_EXCEPTION = "Beklenmeyen hata: {}"
@@ -419,6 +420,13 @@ CROSSREF_CHECKING = "Kontrol ediliyor... {}/{}"
 CROSSREF_ADD_AYAH = "Ayeti Ekle"
 CROSSREF_REMOVE_AYAH = "Ayeti Kaldır"
 CROSSREF_SECTION_TITLE = "Çapraz Referans Kontrolü"
+CROSSREF_SUSPECT_MARK = "şüpheli"
+CROSSREF_SUSPECT_REASONS = {
+    "dipnot": "Köşeli çift parantez içindeki dipnotta geçiyor",
+    "kitap_adi": "Sayıdan önce tırnak içinde kitap adı var",
+    "cilt_sayfa": "Sayıdan sonra cilt bölü sayfa ayracı var",
+}
+CROSSREF_CONTEXT_LABEL = "Bağlam:"
 
 # Karşılama ekranı proje kartı menüsü
 PROJECT_MENU_DELETE = "Projeyi Sil"

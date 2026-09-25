@@ -13,6 +13,83 @@ from src.core.cache import CacheManager, NOT_FOUND_MARKER
 _TAG_RE = re.compile(r"<[^>]+>")
 _MULTI_SPACE_RE = re.compile(r"\s+")
 
+# Kose cift parantez icindeki dipnotlar: kaynak metinlerde cogu zaman
+# kitap kunyesi tasirlar. Taramadan CIKARILMAZ; icine dusen eslesmeler
+# yalnizca supheli diye isaretlenir, son karari kullanici verir.
+_FOOTNOTE_RE = re.compile(r"\[\[.*?\]\]", re.DOTALL)
+
+# Kitap adini saran tirnak ve ayrac isaretleri (duz, egik ve Arapca)
+_QUOTE_CHARS = "\"'«»“”‘’‹›"
+
+# Sayidan sonra gelen cilt/sayfa ayraci: "2/ 257", "4 / 41"
+_VOLUME_TAIL_RE = re.compile(r"\s*/")
+
+# Karar verirken kullaniciya gosterilecek baglamin bir yandaki uzunlugu.
+# Kitap kunyesi ile ayet atfi cogu zaman ancak cumlenin tamamindan
+# ayirt edilir; kisa parca yetmez.
+CONTEXT_CHARS = 300
+
+# Supheli isaretleme sebepleri (JSON ciktisinda ve arayuzde kullanilir)
+SUSPECT_FOOTNOTE = "dipnot"
+SUSPECT_BOOK_TITLE = "kitap_adi"
+SUSPECT_VOLUME_PAGE = "cilt_sayfa"
+
+
+def footnote_spans(text: str) -> list:
+    """Metindeki [[...]] dipnot bloklarinin (baslangic, bitis) araligi.
+
+    Vahidi'nin et-Tefsiru'l-Basit gibi tahkikli metinlerinde dipnotlar
+    [[...]] icinde verilir ve cogunlukla kitap kunyesinden olusur. Blok
+    metinden atilmaz; bu araliga dusen eslesme supheli sayilir.
+    """
+    return [m.span() for m in _FOOTNOTE_RE.finditer(text)]
+
+
+def in_spans(pos: int, spans: list) -> bool:
+    """Verilen konum araliklardan birinin icinde mi?"""
+    return any(start <= pos < end for start, end in spans)
+
+
+def book_citation_reason(mid_text: str, tail_text: str) -> str:
+    """Eslesme kitap kunyesine benziyorsa sebebini dondur, yoksa bos.
+
+    mid_text: anahtar kelime ile sayi arasinda kalan metin
+    tail_text: sayidan hemen sonra gelen metin
+
+    Kitap kunyesi iki isaretten taninir: anahtar kelime ile sayi arasinda
+    tirnakli bir kitap adi bulunmasi (anahtar 'انظر "الدر المنثور" 2') ya
+    da sayinin cilt/sayfa ayraci ile surmesi ('2/ 257'). Ikisi de kesin
+    degildir; bu yuzden atfi elemez, yalnizca supheli isaretler.
+    """
+    if any(ch in mid_text for ch in _QUOTE_CHARS):
+        return SUSPECT_BOOK_TITLE
+    if _VOLUME_TAIL_RE.match(tail_text):
+        return SUSPECT_VOLUME_PAGE
+    return ""
+
+
+def make_ref_id(tafsir_id: str, surah: int, ayah: int, ref_ayah: int,
+                nth: int) -> str:
+    """Atif icin kararli kimlik uret.
+
+    Kimlik yalnizca atfin kendi bilgilerinden kurulur; listeye baska
+    atiflar eklense ya da tarama tekrarlansa da degismez. Ayni ayette
+    ayni hedefe birden cok atif varsa '#nth' ile ayrilir.
+    """
+    return f"{tafsir_id}/{surah}:{ayah}->{ref_ayah}#{nth}"
+
+
+def _excerpt(content: str, start: int, end: int, margin: int) -> str:
+    """Eslesmenin iki yanindan margin kadar karakter alip parca dondur."""
+    left = max(0, start - margin)
+    right = min(len(content), end + margin)
+    text = content[left:right].strip()
+    if left > 0:
+        text = "..." + text
+    if right < len(content):
+        text = text + "..."
+    return text
+
 
 def _html_to_text(html: str) -> str:
     """HTML'i duz metne cevir.
@@ -51,7 +128,12 @@ class CrossRef:
     ayah: int            # referansin bulundugu ayet
     ref_ayah: int        # yonlendirilen ayet
     in_project: bool     # projede mevcut mu
-    snippet: str = ""    # eslesmenin bulundugu metin parcasi
+    snippet: str = ""    # eslesmenin bulundugu kisa metin parcasi
+    context: str = ""    # karar icin genis baglam (iki yandan CONTEXT_CHARS)
+    ref_id: str = ""     # kararli kimlik: "001-001/4:28->2#1"
+    index: int = 0       # tarama sirasindaki 1 tabanli sira numarasi
+    suspicious: bool = False     # sezgisel eleme supheli buldu mu
+    suspicion_reason: str = ""   # supheliyse sebep kodu
 
 
 class CrossRefDetector:
@@ -131,7 +213,8 @@ class CrossRefDetector:
             if not content or content.strip() == NOT_FOUND_MARKER:
                 continue
 
-            # HTML'i duz metne cevir
+            # HTML'i duz metne cevir. Dipnotlar metinden atilmaz;
+            # icine dusen eslesmeler asagida supheli isaretlenir.
             plain = _html_to_text(content)
 
             # Genisletilmemis aramada: sadece kisa icerikleri VEYA
@@ -143,9 +226,15 @@ class CrossRefDetector:
 
             # Referanslari bul
             refs = self._find_refs(plain, keyword)
-            for ref_ayah, snippet in refs:
+            # Ayni ayet icinde ayni hedefe birden cok atif olabilir;
+            # kimligin kararli olmasi icin tekrar sayaci tutulur.
+            occurrence = {}
+            for ref in refs:
+                ref_ayah = ref["ref_ayah"]
                 if ref_ayah == item["ayah"]:
                     continue  # Kendine referans, atla
+                nth = occurrence.get(ref_ayah, 0) + 1
+                occurrence[ref_ayah] = nth
                 in_project = (item["surah"], ref_ayah) in project_ayahs
                 results.append(CrossRef(
                     source_id=source_id,
@@ -155,8 +244,20 @@ class CrossRefDetector:
                     ayah=item["ayah"],
                     ref_ayah=ref_ayah,
                     in_project=in_project,
-                    snippet=snippet,
+                    snippet=ref["snippet"],
+                    context=ref["context"],
+                    ref_id=make_ref_id(
+                        item["tafsir_id"], item["surah"], item["ayah"],
+                        ref_ayah, nth
+                    ),
+                    suspicious=bool(ref["suspicion_reason"]),
+                    suspicion_reason=ref["suspicion_reason"],
                 ))
+
+        # Sira numarasi: tarama sirasi ayet ve tefsir listesine bagli
+        # oldugundan ayni proje icin her kosuda aynidir.
+        for no, ref in enumerate(results, start=1):
+            ref.index = no
 
         if progress_callback:
             progress_callback(total, total)
@@ -178,7 +279,11 @@ class CrossRefDetector:
         olabilir. Ayrica keyword sonundaki noktalama (: veya .) esnek
         sekilde eslenir.
 
-        Returns: [(ayah_no, snippet), ...]
+        Sezgisel eleme hicbir atfi dusurmez: kitap kunyesine ya da dipnota
+        benzeyen eslesmeler yalnizca supheli isaretlenir, son karari
+        kullanici baglama bakarak verir.
+
+        Returns: [{"ref_ayah", "snippet", "context", "suspicion_reason"}, ...]
         """
         # Keyword sonundaki noktalama isaretini esneklestir
         # Arada en fazla 2 ek kelimeye izin ver (ornek: "Ayet:" veya "Ayet: ")
@@ -187,22 +292,29 @@ class CrossRefDetector:
         mid = r"(?:[^\d\s]+[.:]?\s*)"
         if kw and kw[-1] in (":", "."):
             kw_base = re.escape(kw[:-1])
-            pattern = kw_base + r"[.:]?\s*" + mid + r"{0,2}(\d+)"
+            pattern = kw_base + r"[.:]?\s*(" + mid + r"{0,2})(\d+)"
         else:
-            pattern = re.escape(kw) + r"\s*" + mid + r"{0,2}(\d+)"
+            pattern = re.escape(kw) + r"\s*(" + mid + r"{0,2})(\d+)"
+
+        notes = footnote_spans(content)
 
         results = []
         for match in re.finditer(pattern, content, re.IGNORECASE):
-            ayah_no = int(match.group(1))
-            # Eslesme etrafinda snippet olustur
-            start = max(0, match.start() - 40)
-            end = min(len(content), match.end() + 40)
-            snippet = content[start:end].strip()
-            if start > 0:
-                snippet = "..." + snippet
-            if end < len(content):
-                snippet = snippet + "..."
-            results.append((ayah_no, snippet))
+            # Kitap kunyesi ve dipnot: elenmez, supheli isaretlenir
+            reason = book_citation_reason(
+                match.group(1), content[match.end():match.end() + 8]
+            )
+            if not reason and in_spans(match.start(), notes):
+                reason = SUSPECT_FOOTNOTE
+            ayah_no = int(match.group(2))
+            results.append({
+                "ref_ayah": ayah_no,
+                "snippet": _excerpt(content, match.start(), match.end(), 40),
+                "context": _excerpt(
+                    content, match.start(), match.end(), CONTEXT_CHARS
+                ),
+                "suspicion_reason": reason,
+            })
         return results
 
     def get_source_keywords(self, tafsirs: list) -> dict:

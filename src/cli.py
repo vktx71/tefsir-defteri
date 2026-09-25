@@ -6,6 +6,7 @@ veya docs/cli-manual.md dosyası.
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ from src.core import downloader
 from src.core.downloader import DownloadManager
 from src.core.exporter import ExportManager
 from src.core.crossref_detector import CrossRefDetector
+from src.i18n import tr
 from src.exporters.epub_exporter import EpubExporter
 from src.exporters.pdf_exporter import PdfExporter
 from src.exporters.html_exporter import HtmlExporter
@@ -179,9 +181,11 @@ def download_items(ayahs: list, tafsir_ids: list, quiet: bool = False):
     bulunamayanlar ve hatalar liste halinde yeniden dokulur; kullanici
     hangi ayetlerin neden eksik kaldigini gormeden belge uretmesin.
     """
-    sources, tefsirs, _ = get_configs()
+    sources, tefsirs, surahs = get_configs()
     cache = get_cache()
-    dm = DownloadManager(cache, sources)
+    # Sure listesi verilmeli: sayfa tabanlı kaynaklar (tahavi.com) sure
+    # adresini slug ile kurar, liste olmadan indirme yapılamaz.
+    dm = DownloadManager(cache, sources, surahs)
     items = dm.prepare_download_list(ayahs, tafsir_ids, tefsirs)
 
     if not items:
@@ -721,6 +725,73 @@ def cmd_project(args):
     fail("Proje alt komutu belirtin. Yardım: tefsir-defteri project -h")
 
 
+def parse_only_spec(spec: str, refs: list) -> list:
+    """--only degerini atif listesine cozumle.
+
+    Kabul edilen bicimler virgulle ayrilir: sira numarasi (3), aralik
+    (3-7) ya da kararli kimlik (001-001/4:28->2#1). Taninmayan deger
+    hata verir; kullanici yanlis atifi sessizce eklemis olmasin.
+    """
+    by_index = {r.index: r for r in refs}
+    by_id = {r.ref_id: r for r in refs}
+
+    secilen = []
+    gorulen = set()
+
+    def ekle(ref):
+        if ref.ref_id not in gorulen:
+            gorulen.add(ref.ref_id)
+            secilen.append(ref)
+
+    for parca in spec.split(","):
+        parca = parca.strip()
+        if not parca:
+            continue
+        if parca in by_id:
+            ekle(by_id[parca])
+            continue
+        # Kimlikte '-' gecebildigi icin aralik denemesi kimlikten sonra
+        if re.fullmatch(r"\d+-\d+", parca):
+            bas, son = (int(x) for x in parca.split("-"))
+            bulundu = [by_index[n] for n in range(bas, son + 1)
+                       if n in by_index]
+            if not bulundu:
+                fail(f"--only: {parca} aralığında atıf yok.")
+            for ref in bulundu:
+                ekle(ref)
+            continue
+        if parca.isdigit():
+            ref = by_index.get(int(parca))
+            if not ref:
+                fail(f"--only: {parca} numaralı atıf yok.")
+            ekle(ref)
+            continue
+        fail(f"--only: tanınmayan değer: {parca}")
+
+    return secilen
+
+
+def crossref_to_dict(r) -> dict:
+    """Atfi JSON ciktisi icin sozluge cevir."""
+    return {
+        "no": r.index,
+        "id": r.ref_id,
+        "tafsir_id": r.tafsir_id,
+        "tafsir_name": r.tafsir_name,
+        "surah": r.surah,
+        "ayah": r.ayah,
+        "ref_ayah": r.ref_ayah,
+        "in_project": r.in_project,
+        "suspicious": r.suspicious,
+        "suspicion_reason": r.suspicion_reason,
+        "suspicion_note": tr.CROSSREF_SUSPECT_REASONS.get(
+            r.suspicion_reason, ""
+        ),
+        "snippet": r.snippet,
+        "context": r.context,
+    }
+
+
 def cmd_crossref(args):
     """Çapraz referans tarama ve uygulama."""
     sources, tefsirs, surahs = get_configs()
@@ -731,7 +802,8 @@ def cmd_crossref(args):
     ayahs = project.data.get("ayahs", [])
     tafsirs = project.data.get("tafsir_order", [])
 
-    print("Çapraz referanslar taranıyor...")
+    if not args.json:
+        print("Çapraz referanslar taranıyor...")
     refs = detector.scan(
         ayahs, tafsirs,
         ignored_checker=project.is_ignored
@@ -740,51 +812,88 @@ def cmd_crossref(args):
     missing = [r for r in refs if not r.in_project]
 
     if args.json:
-        print_json([
-            {
-                "tafsir_id": r.tafsir_id,
-                "tafsir_name": r.tafsir_name,
-                "surah": r.surah,
-                "ayah": r.ayah,
-                "ref_ayah": r.ref_ayah,
-                "in_project": r.in_project,
-                "snippet": r.snippet,
-            }
-            for r in refs
-        ])
+        print_json([crossref_to_dict(r) for r in refs])
     else:
         if not refs:
             print("Çapraz referans bulunamadı.")
             return
+        supheli = [r for r in refs if r.suspicious]
         print(f"{len(refs)} referans bulundu "
-              f"({len(missing)} tanesi projede yok):")
+              f"({len(missing)} tanesi projede yok, "
+              f"{len(supheli)} tanesi şüpheli):")
         for r in refs:
             durum = "projede" if r.in_project else "EKSİK"
-            print(f"  {r.tafsir_name}: Sure {r.surah} Ayet {r.ayah} → "
-                  f"Ayet {r.ref_ayah} [{durum}]")
+            if r.suspicious:
+                durum += ", " + tr.CROSSREF_SUSPECT_MARK
+            print(f"  [{r.index}] {r.tafsir_name}: Sure {r.surah} "
+                  f"Ayet {r.ayah} → Ayet {r.ref_ayah} [{durum}]")
+            print(f"      kimlik: {r.ref_id}")
+            if r.suspicious:
+                print("      şüphe sebebi: " +
+                      tr.CROSSREF_SUSPECT_REASONS.get(
+                          r.suspicion_reason, r.suspicion_reason))
             if r.snippet:
-                print(f"    \"{r.snippet}\"")
+                print(f"      \"{r.snippet}\"")
 
     if not args.apply:
-        if missing:
-            print("Eksik ayetleri eklemek için --apply kullanın.")
+        # --json çıktısı ayrıştırılabilir kalmalı: yanına açıklama yazılmaz
+        if missing and not args.json:
+            print("Eksik ayetleri eklemek için --apply kullanın. "
+                  "Tek tek seçmek için --apply --only 3,7,12 "
+                  "(numaralar ya da kimlikler). Bağlamın tamamını görmek "
+                  "için --json kullanın.")
         return
 
-    if not missing:
+    if args.only:
+        secilen = parse_only_spec(args.only, refs)
+
+        def gorunur(r):
+            """Hedef ayet projede ve bu tefsirde listeleniyor mu?
+
+            Ayet başka bir tefsirin atfıyla eklenmiş olabilir; o zaman
+            bu tefsirde yoksayılıdır ve iş bitmiş sayılmaz.
+            """
+            return r.in_project and not project.is_ignored(
+                r.tafsir_id, r.surah, r.ref_ayah
+            )
+
+        eklenecek = [r for r in secilen if not gorunur(r)]
+        for r in secilen:
+            if gorunur(r):
+                print(f"Zaten projede: [{r.index}] Sure {r.surah} "
+                      f"Ayet {r.ref_ayah}")
+    else:
+        # Elle secim yapilmadiysa supheli atiflar eklenmez; silinmez de,
+        # listede durur ve --only ile tek tek eklenebilir.
+        eklenecek = [r for r in missing if not r.suspicious]
+        atlanan = [r for r in missing if r.suspicious]
+        if atlanan:
+            print(f"{len(atlanan)} şüpheli atıf atlandı; eklemek için "
+                  "--only ile numarasını verin: " +
+                  ", ".join(str(r.index) for r in atlanan))
+
+    if not eklenecek:
         print("Eklenecek eksik referans yok.")
         return
 
     # Aynı ayete birden çok tefsir referans verebilir:
     # ayet, yalnızca referans veren tefsirlerde listelenir.
     grouped = {}
-    for r in missing:
+    for r in eklenecek:
         grouped.setdefault((r.surah, r.ref_ayah), set()).add(r.tafsir_id)
 
+    mevcut = {(a["surah"], a["ayah"]) for a in project.data.get("ayahs", [])}
     added = 0
     for (surah_no, ayah_no), referring in grouped.items():
+        yeni = (surah_no, ayah_no) not in mevcut
         project.add_ayahs([{"surah": surah_no, "ayah": ayah_no}])
         for tid in project.data.get("tafsir_order", []):
-            if tid not in referring:
+            if tid in referring:
+                # Bu tefsir atfı veriyor: önceki koşuda yoksayılmışsa
+                # geri al, yoksa --only ile parça parça ekleyen kullanıcı
+                # ilk eklediği tefsiri kaybeder.
+                project.remove_ignore(tid, surah_no, ayahs=[ayah_no])
+            elif yeni:
                 project.set_ignore(tid, surah_no, ayahs=[ayah_no])
         added += 1
     project.save()
@@ -1122,6 +1231,14 @@ def create_parser() -> argparse.ArgumentParser:
     crossref_parser.add_argument(
         "--apply", action="store_true",
         help="Eksik referans ayetlerini projeye ekle"
+    )
+    crossref_parser.add_argument(
+        "--only", metavar="LISTE",
+        help=(
+            "Yalnızca seçilen atıfları ekle. Virgülle ayrılmış sıra "
+            "numarası, aralık (3-7) ya da kimlik verilir; örnek: "
+            "--apply --only 3,7,12"
+        )
     )
     crossref_parser.add_argument("--no-download", action="store_true")
     crossref_parser.add_argument("--json", action="store_true")

@@ -251,7 +251,7 @@ class SettingsDialog(QDialog):
 
         # Indirme listesini hazirla
         cache = CacheManager(Path(self.cache_edit.text()))
-        dl_manager = DownloadManager(cache, sources_config)
+        dl_manager = DownloadManager(cache, sources_config, surahs_config)
         items = dl_manager.prepare_download_list(
             all_ayahs, selected_ids, tefsirs_config
         )

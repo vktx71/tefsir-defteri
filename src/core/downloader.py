@@ -90,9 +90,37 @@ class DownloadManager:
         self._thread_local = threading.local()
         # Sayfa tabanlı kaynaklar için sure slug haritası
         self._surah_slug_map: dict = {}
+        self._slug_map_loaded = False
         if sureler_config:
-            for s in sureler_config:
-                self._surah_slug_map[s['no']] = self._make_slug(s['name'])
+            self._fill_slug_map(sureler_config)
+            self._slug_map_loaded = True
+
+    def _fill_slug_map(self, sureler_config: list):
+        """Sure listesinden slug haritasını doldur."""
+        for s in sureler_config:
+            self._surah_slug_map[s['no']] = self._make_slug(s['name'])
+
+    def _get_surah_slug(self, surah: int) -> str:
+        """Sure numarası için URL slug'ı döndür.
+
+        Sure listesi kurucuya verilmediyse (CLI ve ayarlar penceresi gibi
+        çağrılar) paketle gelen sureler.json bir kez okunup harita kurulur.
+        Aksi halde sayfa tabanlı kaynaklar sessizce indirilemez olur.
+        """
+        slug = self._surah_slug_map.get(surah)
+        if slug:
+            return slug
+        if not self._slug_map_loaded:
+            self._slug_map_loaded = True
+            try:
+                from src.utils.file_utils import get_resource_path, load_json
+                self._fill_slug_map(
+                    load_json(get_resource_path("config/sureler.json"))
+                )
+            except (OSError, ValueError, KeyError, TypeError):
+                return ""
+            slug = self._surah_slug_map.get(surah)
+        return slug or ""
 
     def _set_error(self, reason: str):
         """Son basarisizligin sebebini bu thread icin sakla.
@@ -579,9 +607,11 @@ class DownloadManager:
         if not base_url:
             url_template = source_config.get("url_template", "")
             if not url_template:
+                self._set_error(tr.DL_REASON_NO_SOURCE)
                 return None
-            slug = self._surah_slug_map.get(surah)
+            slug = self._get_surah_slug(surah)
             if not slug:
+                self._set_error(tr.DL_REASON_NO_SURAH_URL)
                 return None
             base_url = url_template.format(slug=slug)
 

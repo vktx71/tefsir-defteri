@@ -95,3 +95,18 @@ def mezhep_label(tafsir_info: dict) -> str:
 
     parts = [p for p in (itikad, amel) if p]
     return ", ".join(parts)
+
+
+def crossref_status_text(ref, is_added: bool) -> str:
+    """Çapraz atıf listesindeki durum kolonunun metnini üret.
+
+    Sezgisel eleme atfı listeden düşürmez; kitap künyesine ya da dipnota
+    benzeyen atıf "şüpheli" olarak işaretlenir ve kararı kullanıcı verir.
+    Durum kolonu her güncellendiğinde bu işaretin korunması gerekir.
+    """
+    from src.i18n import tr
+
+    metin = tr.CROSSREF_STATUS_EXISTS if is_added else tr.CROSSREF_STATUS_MISSING
+    if getattr(ref, "suspicious", False):
+        metin = f"{metin} ({tr.CROSSREF_SUSPECT_MARK})"
+    return metin

@@ -1,0 +1,58 @@
+fix: tahavi.com Bilmen tefsiri yeniden iniyor, capraz atif elle secilebiliyor
+
+Iki hata duzeltildi, surum 0.12.1.
+
+Bilmen tefsiri (004-001, tahavi.com): CLI ve ayarlar penceresi
+DownloadManager'i sure listesi vermeden kuruyordu; sure slug haritasi bos
+kaldigi icin sayfa adresi uretilemiyor ve her ayet sebepsiz "Indirilemedi"
+donuyordu. Yalniz surah_url_overrides tanimli sure 4 calisiyordu. Sure
+listesi artik her iki cagri yerinde veriliyor; verilmezse paketteki
+config/sureler.json bir kez okunuyor. Adres uretilemedigi durumda sebep
+yaziliyor (DL_REASON_NO_SURAH_URL). Canli ag ile dogrulandi: Nas suresinin
+alti ayeti indi.
+
+Capraz atif taramasi: anahtar kelimeden sonraki ilk sayi ayet numarasi
+sayiliyordu, Arapca tahkikli metinlerde kitap kunyesindeki cilt numarasi
+ayet atfi oluyordu (انظر "الدر المنثور" 2/ 257). Kitap atfi ile ayet atfi
+otomatik ve guvenilir bicimde ayrilamadigi icin sezgisel eleme atfi
+SILMIYOR, "supheli" isaretliyor; son karar kullanicida. Uc sebep taniniyor:
+dipnot ([[...]] icinde), kitap_adi (sayidan once tirnakli kitap adi),
+cilt_sayfa (sayidan sonra cilt bolu sayfa ayraci).
+
+Komut satiri karari tek tek verebiliyor, arayuzdeki gibi:
+- crossref --json her atfa kararli kimlik (001-001/4:28->2#1), sira
+  numarasi ve iki yanindan 300'er karakter baglam veriyor; ciktiya baska
+  satir karismiyor.
+- crossref --apply --only 3,7,12 yalniz secilenleri ekliyor; numara,
+  3-7 araligi ve kimlik karisik verilebiliyor, taninmayan degerde komut
+  duruyor.
+- Eklenen ayet yalniz atfi veren tefsirde listeleniyor. Ekleme yeniden
+  kosulabiliyor: ayni ayete atif veren ikinci tefsir birincisini artik
+  bastirmiyor.
+- --only verilmezse supheliler eklenmiyor ama listeden de dusmuyor.
+
+Arayuzde supheli atiflar durum kolonunda isaretleniyor, sebep arac
+ipucunda; onizleme alani kirk karakterlik parca yerine genis baglami
+gosteriyor.
+
+- src/core/downloader.py: _get_surah_slug, eksik adres icin hata sebebi
+- src/cli.py, src/gui/settings_dialog.py: sure listesi veriliyor
+- src/cli.py: crossref --only, genisletilmis --json ciktisi
+- src/core/crossref_detector.py: footnote_spans, in_spans,
+  book_citation_reason, make_ref_id; CrossRef kaydina ref_id, index,
+  context, suspicious, suspicion_reason alanlari
+- src/utils/text_utils.py: crossref_status_text
+- src/gui/crossref_dialog.py, src/gui/project_wizard.py: supheli isareti
+  ve genis baglam onizlemesi
+- src/i18n/tr.py: DL_REASON_NO_SURAH_URL, supheli metinleri
+- config/tefsirler.json: 004-001 notu duzeltildi
+- docs/cli-manual.md: crossref parametre cizelgesi ve elle secme akisi
+- tests/test_tahavi_sayfa_tabanli.py, tests/test_crossref_kitap_atfi.py,
+  tests/test_crossref_secmeli_ekleme.py (42 test)
+- surum 0.12.1: src/__init__.py, pyproject.toml, README.md,
+  docker-compose.yml, Flatpak metainfo degisiklik notu
+
+Testler: 481 gecti, 1 atlandi (canli ag testi ayrica kosturuldu, 9 gecti).
+Rapor: ai-box/raporlar/0.12.1-duzeltme.md
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
