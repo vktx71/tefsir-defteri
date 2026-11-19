@@ -42,3 +42,18 @@ görünmesin. CI'daki Windows işine bunu yakalayan bir sınama eklenebilir
 (stderr'de "Fontconfig error" geçerse başarısız).
 
 Çözüm (0.13.0): FONTCONFIG_PATH/FONTCONFIG_FILE msvcrt ve ucrtbase'e _wputenv ile de yazılıyor; spec, gtk/bin'deki DLL'lerin _internal kökündeki ikinci kopyasını ayıklıyor; CI'da packaging/windows/pdf_sinama.sh. Gerçek Windows'ta henüz doğrulanmadı.
+
+## Windows'ta yapılan deney (2026-11-19)
+
+Kurulu paketin kopyasında `_internal\libfontconfig-1.dll` (gtk\bin'deki
+ile bayt bayt aynı) yeniden adlandırılıp yalnız `gtk\bin` kopyası
+bırakıldı; aynı `export --format pdf` komutu uyarısız bitti. Neden ikinci
+kopya: kök kopya yüklendiğinde göreli arama kurulum kökünde `etc\fonts`
+arıyor. msvcrt ortam değişkeni varsayımına gerek kalmadı.
+
+Önerilen düzeltme: `packaging/windows/tefsir-defteri.spec` içinde
+`a.binaries` listesinden kökteki `libfontconfig-1.dll` girdisini çıkarmak
+(gtk/bin kopyası kalsın); aynı kontrolü öteki gtk DLL'leri (libpango,
+libcairo, libharfbuzz, libfreetype, libglib) için de yapmak, çünkü
+kökte ikiz kalırlarsa yine yanlış kopya yüklenebilir. Ek güvence olarak
+`FONTCONFIG_FILE` değişkenini de `fonts.conf` tam yoluna atamak zararsız.
