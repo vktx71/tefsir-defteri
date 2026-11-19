@@ -499,5 +499,12 @@ def get_theme_stylesheet(theme: str) -> str:
 def get_webview_css(theme: str) -> str:
     """WebView icin tema CSS'i."""
     if theme == "dark":
-        return DARK_WEBVIEW_CSS
-    return LIGHT_WEBVIEW_CSS
+        return _webview_font_faces() + DARK_WEBVIEW_CSS
+    return _webview_font_faces() + LIGHT_WEBVIEW_CSS
+
+
+def _webview_font_faces() -> str:
+    """Önizleme için gömülü Amiri; sistemde yoksa da nesih görünsün."""
+    from src.utils.fonts import font_face_css, scheme_url
+
+    return font_face_css(scheme_url)

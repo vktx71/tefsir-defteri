@@ -5,6 +5,7 @@ from pathlib import Path
 
 from src.core.cache import CacheManager
 from src.exporters.base import BaseExporter
+from src.utils.fonts import data_uri, font_face_css
 from src.i18n import tr
 from src.utils.arabic_transliterator import transliterate_arabic
 from src.utils.text_utils import section_lang_attrs
@@ -102,6 +103,9 @@ class HtmlExporter(BaseExporter):
             f'\n<p class="description">{safe_desc}</p>' if safe_desc else ""
         )
 
+        # Tek dosya taşınabilir kalsın diye Amiri data: URI olarak gömülür
+        font_faces = font_face_css(data_uri)
+
         return f"""<!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -111,6 +115,7 @@ img-src data:; style-src 'unsafe-inline'; font-src data:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">{desc_meta}
 <title>{safe_title}</title>
 <style>
+{font_faces}
 body {{
     font-family: Georgia, serif;
     max-width: 800px;

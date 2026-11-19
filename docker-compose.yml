@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    image: tefsir-defteri-dev:0.12.1
+    image: tefsir-defteri-dev:0.13.0
     container_name: tefsir-defteri-dev
     volumes:
       - .:/tefsir-defteri

@@ -88,6 +88,10 @@ class DownloadManager:
         self._detected_encoding = {}
         # Kaynak bazında paralel indirme için thread'e özel session
         self._thread_local = threading.local()
+        # Diyanet sure haritası bu koşuda inemediyse nedeni sure başına
+        # saklanır; sonraki ayetler haritayı yeniden istemez, aynı nedeni alır.
+        self._diyanet_map_failures = {}
+        self._diyanet_map_lock = threading.Lock()
         # Sayfa tabanlı kaynaklar için sure slug haritası
         self._surah_slug_map: dict = {}
         self._slug_map_loaded = False
@@ -450,9 +454,20 @@ class DownloadManager:
     def _get_diyanet_ayah_map(self, surah: int) -> dict:
         """Diyanet sure sayfasından ayet-tefsir ID haritasını al.
 
-        Haritayı cache dizininde saklar, tekrar çekmez.
+        Haritayı cache dizininde saklar, tekrar çekmez. İndirme başarısız
+        olursa neden o surenin bütün ayetlerine taşınır ve aynı koşuda
+        harita yeniden istenmez.
         Returns: {ayet_no: tefsir_id, ...}
         """
+        with self._diyanet_map_lock:
+            return self._get_diyanet_ayah_map_locked(surah)
+
+    def _get_diyanet_ayah_map_locked(self, surah: int) -> dict:
+        onceki_hata = self._diyanet_map_failures.get(surah)
+        if onceki_hata:
+            self._set_error(onceki_hata)
+            return {}
+
         # Onbellekte var mı kontrol et
         map_dir = self.cache.cache_dir / "sources" / "003" / "_ayah_maps"
         map_file = map_dir / f"{surah:03d}.json"
@@ -471,6 +486,11 @@ class DownloadManager:
         url = f"https://kuran.diyanet.gov.tr/tefsir/sure/{surah}"
         raw, _ = self._download_raw(url)
         if raw is None:
+            neden = tr.DL_REASON_SURAH_MAP.format(
+                self.take_last_error() or tr.DL_REASON_UNKNOWN
+            )
+            self._diyanet_map_failures[surah] = neden
+            self._set_error(neden)
             return {}
 
         html = raw.decode("utf-8", errors="replace")

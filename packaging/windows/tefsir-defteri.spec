@@ -44,6 +44,19 @@ a = Analysis(
     excludes=["tkinter", "pytest"],
     noarchive=False,
 )
+# gtk/bin'deki MSYS2 DLL'lerinin ikinci kopyasi paket kokune girmesin.
+# PyInstaller bagimlilik taramasi (WeasyPrint/cffi uzerinden) ornegin
+# libfontconfig-1.dll'i _internal kokune de koyabiliyor; kok kopya once
+# yuklenirse fontconfig ayarini "..\etc\fonts" altinda, yani yanlis
+# yerde arar. Tek kopya gtk/bin'de kalir.
+if gtk.is_dir():
+    gtk_dll = {p.name.lower() for p in (gtk / "bin").glob("*.dll")}
+    a.binaries = [
+        b for b in a.binaries
+        if not (Path(b[0]).name.lower() in gtk_dll
+                and Path(b[0]).parent == Path("."))
+    ]
+
 pyz = PYZ(a.pure)
 
 icon = str(ROOT / "resources" / "tefsir-defteri.ico")

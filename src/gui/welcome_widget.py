@@ -1,7 +1,6 @@
 """Karsilama ekrani - uygulama acildiginda gosterilir."""
 
 import json
-from datetime import datetime
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal, QSize
@@ -13,7 +12,7 @@ from PyQt6.QtGui import QPixmap, QFont, QAction
 
 from src.i18n import tr
 from src.utils.file_utils import (
-    load_recent_projects, get_resource_path
+    load_recent_projects, get_resource_path, recent_opened_local
 )
 
 
@@ -65,6 +64,11 @@ class ProjectCard(QFrame):
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(THUMB_H + 24)
+        # Klavye ve ekran okuyucu: kart odak alır, Enter/Boşluk ile açılır
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(tr.A11Y_PROJECT_CARD.format(self._name))
+        self.setAccessibleDescription(tr.A11Y_PROJECT_CARD_DESC)
+        self.setToolTip(tr.A11Y_PROJECT_CARD.format(self._name))
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -92,11 +96,7 @@ class ProjectCard(QFrame):
         # Son acilma tarihi
         last_opened = project_info.get("last_opened", "")
         if last_opened:
-            try:
-                dt = datetime.fromisoformat(last_opened)
-                date_str = dt.strftime("%d.%m.%Y %H:%M")
-            except (ValueError, TypeError):
-                date_str = last_opened
+            date_str = recent_opened_local(last_opened)
             date_label = QLabel(tr.WELCOME_LAST_OPENED.format(date_str))
             date_label.setObjectName("muted_label")
             info_layout.addWidget(date_label)
@@ -109,6 +109,8 @@ class ProjectCard(QFrame):
         self._menu_btn.setObjectName("menu_btn")
         self._menu_btn.setFixedSize(32, 32)
         self._menu_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._menu_btn.setAccessibleName(tr.A11Y_PROJECT_MENU)
+        self._menu_btn.setToolTip(tr.A11Y_PROJECT_MENU)
         self._menu_btn.clicked.connect(self._show_menu)
         layout.addWidget(self._menu_btn, alignment=Qt.AlignmentFlag.AlignTop)
 
@@ -166,6 +168,9 @@ class ProjectCard(QFrame):
                 background-color: {c["card_bg"]};
                 border: 1px solid {c["card_border"]};
                 border-radius: 8px;
+            }}
+            ProjectCard:focus {{
+                border: 2px solid {c["accent"]};
             }}
             ProjectCard:hover {{
                 background-color: {c["card_hover_bg"]};
@@ -243,6 +248,18 @@ class ProjectCard(QFrame):
         menu.exec(self._menu_btn.mapToGlobal(
             self._menu_btn.rect().bottomLeft()
         ))
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter,
+                           Qt.Key.Key_Space):
+            self.clicked.emit(self._path)
+            event.accept()
+            return
+        if event.key() == Qt.Key.Key_Menu:
+            self._show_menu()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:

@@ -39,6 +39,9 @@ class WebReaderWidget(QWidget):
         # boylece ustundeki ReaderPanel/ClosableTabWidget yakalar
         self._web_view.setAcceptDrops(False)
         self._harden_web_view()
+        # Gömülü Amiri tdfont: şemasıyla sunulur; file:// erişimi kapalı kalır
+        from src.utils.fonts import install_font_scheme_handler
+        install_font_scheme_handler(self._web_view.page().profile())
         layout.addWidget(self._web_view)
 
     def _harden_web_view(self):

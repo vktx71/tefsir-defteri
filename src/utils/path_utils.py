@@ -38,6 +38,12 @@ def safe_filename(name: str, fallback: str = "proje") -> str:
         return fallback
 
     text = unicodedata.normalize("NFC", name).translate(_TURKISH_MAP)
+    # Şapkalı ve aksanlı harfler (â, î, û, é) alt çizgiye dönmesin:
+    # ayrıştırıp birleşik işaretleri at, kalan güvensizleri sonra temizle.
+    text = "".join(
+        ch for ch in unicodedata.normalize("NFKD", text)
+        if not unicodedata.combining(ch)
+    )
     text = _UNSAFE.sub("_", text)
     text = _DOTS.sub(".", text)
     text = text.strip(" .")

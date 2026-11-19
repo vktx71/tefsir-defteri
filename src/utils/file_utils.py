@@ -487,6 +487,46 @@ def add_recent_project(name: str, path: str):
     save_recent_projects(data)
 
 
+def recent_opened_local(last_opened: str, fmt: str = "%d.%m.%Y %H:%M") -> str:
+    """Son projeler kaydındaki ISO saati yerel saate çevirip biçimle.
+
+    Kayıt UTC yazılır; saat dilimi taşımayan eski kayıtlar olduğu gibi
+    yerel kabul edilir. Çözülemeyen değer olduğu gibi döner.
+    """
+    from datetime import datetime
+
+    if not last_opened:
+        return ""
+    try:
+        dt = datetime.fromisoformat(last_opened)
+    except (TypeError, ValueError):
+        return str(last_opened)
+    if dt.tzinfo is not None:
+        dt = dt.astimezone()
+    return dt.strftime(fmt)
+
+
+def find_recent_project_by_name(name: str) -> Optional[str]:
+    """Son projeler listesinde görünen ada (ya da klasör adına) göre yol bul.
+
+    Büyük/küçük harf duyarsız eşleşir; yalnız diskte duran ilk kayıt döner.
+    """
+    if not name:
+        return None
+    wanted = name.strip().casefold()
+    for p in load_recent_projects().get("projects", []):
+        path = p.get("path") or ""
+        cands = {(p.get("name") or "").strip().casefold()}
+        try:
+            cands.add(Path(path).stem.casefold())
+            cands.add(Path(path).parent.name.casefold())
+        except (TypeError, ValueError):
+            pass
+        if wanted in cands and path and Path(path).expanduser().exists():
+            return path
+    return None
+
+
 def remove_recent_project(path: str):
     """Son projeler listesinden kaldır."""
     target = Path(path).expanduser().resolve()

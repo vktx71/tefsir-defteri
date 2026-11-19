@@ -4,7 +4,8 @@ tarih: 2026-11-19
 surum: v0.12.1
 kaynak: windows-testi
 oncelik: bos-zamanda
-durum: acik
+durum: cozuldu
+cozum_surumu: 0.13.0
 ---
 
 Windows testinde kuran.diyanet.gov.tr bağlantıyı sıfırladı (curl ile de

@@ -60,7 +60,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e . -c constraints.txt
-          pip install pyinstaller pytest
+          pip install pyinstaller pytest pypdf
 
       - name: Testleri kos
         # Linux'ta ayni testler Flatpak akisinda yayini keser. Burada
@@ -94,6 +94,15 @@ jobs:
         run: |
           ./dist/TefsirDefteri/tefsir-defteri-cli.exe --version
           ./dist/TefsirDefteri/tefsir-defteri-cli.exe manual | head -n 3
+
+      - name: PDF yazi tipi sinamasi
+        # Paketlenmis CLI ile cevrimdisi PDF uretir. stderr'de
+        # "Fontconfig error" gecerse, PDF'te MingLiU gibi CJK yazi tipi
+        # varsa ya da gomulu Amiri yoksa yayin durur.
+        env:
+          CLI: ./dist/TefsirDefteri/tefsir-defteri-cli.exe
+          PY: python
+        run: bash packaging/windows/pdf_sinama.sh
 
       - name: Inno Setup ile kurulum dosyasi
         shell: pwsh

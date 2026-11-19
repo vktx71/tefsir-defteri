@@ -4,7 +4,8 @@ tarih: 2026-11-19
 surum: v0.12.1
 kaynak: windows-testi
 oncelik: bos-zamanda
-durum: acik
+durum: cozuldu
+cozum_surumu: 0.13.0
 ---
 
 `recent_projects.json` saati UTC olarak yazıyor (`+00:00`), karşılama

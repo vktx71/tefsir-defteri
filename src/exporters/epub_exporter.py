@@ -7,7 +7,8 @@ from typing import Optional, Callable
 from ebooklib import epub
 
 from src.core.cache import CacheManager
-from src.exporters.base import BaseExporter
+from src.exporters.base import BaseExporter, prepare_cover_image
+from src.utils.fonts import FONT_MIME, font_face_css, font_paths
 from src.i18n import tr
 from src.utils.text_utils import section_lang_attrs
 from src.utils.arabic_transliterator import transliterate_arabic
@@ -70,12 +71,12 @@ class EpubExporter(BaseExporter):
         )
         cover_page = None
         if include_cover and cover_path and Path(cover_path).exists():
-            with open(cover_path, "rb") as f:
-                cover_data = f.read()
-            book.set_cover("cover.png", cover_data)
+            cover_data, cover_ext, _mime = prepare_cover_image(cover_path)
+            cover_name = f"cover{cover_ext}"
+            book.set_cover(cover_name, cover_data)
 
             # Kapak sayfasi xhtml olustur
-            cover_page = self._create_cover_page(project.name)
+            cover_page = self._create_cover_page(project.name, cover_name)
             book.add_item(cover_page)
 
         # Baslik sayfasi (proje adi + aciklama)
@@ -92,6 +93,15 @@ class EpubExporter(BaseExporter):
             content=self._get_default_css().encode("utf-8")
         )
         book.add_item(style)
+
+        # Gömülü Arapça yazı tipi: manifestte ve CSS'te
+        for font_path in font_paths():
+            book.add_item(epub.EpubItem(
+                uid=f"font-{font_path.stem}",
+                file_name=f"fonts/{font_path.name}",
+                media_type=FONT_MIME,
+                content=font_path.read_bytes(),
+            ))
 
         # Icerik bolumleri
         chapters = []
@@ -174,7 +184,8 @@ class EpubExporter(BaseExporter):
         title_page.content = content.encode("utf-8")
         return title_page
 
-    def _create_cover_page(self, title: str) -> epub.EpubHtml:
+    def _create_cover_page(self, title: str,
+                           cover_name: str = "cover.png") -> epub.EpubHtml:
         """Kapak sayfasi xhtml olustur."""
         cover_page = epub.EpubHtml(
             title="Kapak",
@@ -202,7 +213,7 @@ class EpubExporter(BaseExporter):
     </style>
 </head>
 <body>
-    <img src="cover.png" alt="Kapak" class="cover-image"/>
+    <img src="{html.escape(cover_name)}" alt="Kapak" class="cover-image"/>
 </body>
 </html>"""
 
@@ -274,7 +285,8 @@ class EpubExporter(BaseExporter):
 
     def _get_default_css(self) -> str:
         """Varsayilan EPUB CSS'i."""
-        return """
+        # CSS style/ altında, yazı tipleri fonts/ altında durur
+        return font_face_css(lambda p: f"../fonts/{p.name}") + """
 body {
     font-family: serif;
     line-height: 1.6;

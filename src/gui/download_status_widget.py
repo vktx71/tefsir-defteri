@@ -60,27 +60,27 @@ class DownloadStatusWidget(QWidget):
 
         # Metin güncelle
         self._label.setText(
-            f"İndiriliyor: {completed}/{total} 📥"
+            f"İndiriliyor: {completed}/{total}"
         )
 
     def update_status(self, status: str):
         """Durum güncelle."""
         if status == "scanning":
-            self._label.setText("Taranıyor... 🔍")
+            self._label.setText("Taranıyor...")
         elif status == "downloading":
-            self._label.setText("İndiriliyor... 📥")
+            self._label.setText("İndiriliyor...")
         elif status == "completed":
-            self._label.setText("İndirme tamamlandı ✅")
+            self._label.setText("İndirme tamamlandı")
             # 3 saniye sonra gizle
             from PyQt6.QtCore import QTimer
             QTimer.singleShot(3000, self.hide)
         elif status == "completed_with_errors":
-            self._label.setText("İndirme bitti, bazı içerikler alınamadı ⚠️")
+            self._label.setText("İndirme bitti, bazı içerikler alınamadı")
         elif status == "all_cached":
             # Tüm ayetler zaten cache'de, widget'ı hemen gizle
             self.hide()
         elif status == "error":
-            self._label.setText("İndirme hatası ⚠️")
+            self._label.setText("İndirme hatası")
         elif status == "cancelled":
             self._label.setText("İndirme iptal edildi")
             self.hide()

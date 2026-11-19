@@ -4,7 +4,8 @@ tarih: 2026-11-19
 surum: v0.12.1
 kaynak: windows-testi
 oncelik: acil
-durum: acik
+durum: cozuldu
+cozum_surumu: 0.13.0
 ---
 
 Windows 11'de kurulum dosyasıyla (TefsirDefteri-0.12.1-Kurulum.exe) kurulan
@@ -39,3 +40,5 @@ Bitti sayılması için: kurulu pakette `export --format pdf` uyarısız
 bitsin, PDF'deki yazı tiplerinde MingLiU ya da başka CJK yazı tipi
 görünmesin. CI'daki Windows işine bunu yakalayan bir sınama eklenebilir
 (stderr'de "Fontconfig error" geçerse başarısız).
+
+Çözüm (0.13.0): FONTCONFIG_PATH/FONTCONFIG_FILE msvcrt ve ucrtbase'e _wputenv ile de yazılıyor; spec, gtk/bin'deki DLL'lerin _internal kökündeki ikinci kopyasını ayıklıyor; CI'da packaging/windows/pdf_sinama.sh. Gerçek Windows'ta henüz doğrulanmadı.

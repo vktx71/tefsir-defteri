@@ -4,7 +4,8 @@ tarih: 2026-11-19
 surum: v0.12.1
 kaynak: windows-testi
 oncelik: sirada
-durum: acik
+durum: cozuldu
+cozum_surumu: 0.13.0
 ---
 
 1280x720 çözünürlüklü Windows ekranında ana pencere ilk açılışta ekranın

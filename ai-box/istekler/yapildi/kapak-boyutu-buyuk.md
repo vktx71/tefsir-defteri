@@ -4,7 +4,8 @@ tarih: 2026-11-19
 surum: v0.12.1
 kaynak: windows-testi
 oncelik: bos-zamanda
-durum: acik
+durum: cozuldu
+cozum_surumu: 0.13.0
 ---
 
 `auto_cover.png` 1696x2528 RGBA PNG ve 8,9 MB. Sekiz ayetlik deneme

@@ -4,7 +4,8 @@ tarih: 2026-11-19
 surum: v0.12.1
 kaynak: windows-testi
 oncelik: sirada
-durum: acik
+durum: cozuldu
+cozum_surumu: 0.13.0
 ---
 
 PDF, EPUB ve HTML şablonlarındaki Arapça yazı tipi zinciri
@@ -31,3 +32,5 @@ yalnız normal ve kalın kesitler yeter.
 
 Bitti sayılması için: Windows'ta PDF yazı tipi listesinde Amiri görünsün,
 EPUB içinde yazı tipi dosyası bulunsun.
+
+Çözüm (0.13.0): Amiri normal ve kalın resources/fonts altında; PDF ve HTML'e data: URI, EPUB'a dosya olarak gömülüyor, önizlemeye tdfont: şemasıyla veriliyor. Gerçek Windows'ta henüz doğrulanmadı.

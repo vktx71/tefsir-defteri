@@ -85,6 +85,7 @@ class TreeViewPanel(QWidget):
         self._btn_tafsir_based = QToolButton()
         self._btn_tafsir_based.setText("📚")
         self._btn_tafsir_based.setToolTip(tr.TREE_GROUPING_TAFSIR)
+        self._btn_tafsir_based.setAccessibleName(tr.TREE_GROUPING_TAFSIR)
         self._btn_tafsir_based.setCheckable(True)
         self._btn_tafsir_based.setChecked(True)
         self._btn_tafsir_based.clicked.connect(
@@ -95,6 +96,7 @@ class TreeViewPanel(QWidget):
         self._btn_ayah_based = QToolButton()
         self._btn_ayah_based.setText("📜")
         self._btn_ayah_based.setToolTip(tr.TREE_GROUPING_AYAH)
+        self._btn_ayah_based.setAccessibleName(tr.TREE_GROUPING_AYAH)
         self._btn_ayah_based.setCheckable(True)
         self._btn_ayah_based.clicked.connect(
             lambda: self._set_grouping("ayah_based")
@@ -112,12 +114,14 @@ class TreeViewPanel(QWidget):
         self._btn_add_ayah = QToolButton()
         self._btn_add_ayah.setText("🔖")
         self._btn_add_ayah.setToolTip(tr.TREE_ADD_AYAH)
+        self._btn_add_ayah.setAccessibleName(tr.TREE_ADD_AYAH)
         self._btn_add_ayah.clicked.connect(self.add_ayah_requested.emit)
         toolbar_layout.addWidget(self._btn_add_ayah)
 
         self._btn_add_tafsir = QToolButton()
         self._btn_add_tafsir.setText("📖")
         self._btn_add_tafsir.setToolTip(tr.TREE_ADD_TAFSIR)
+        self._btn_add_tafsir.setAccessibleName(tr.TREE_ADD_TAFSIR)
         self._btn_add_tafsir.clicked.connect(self.add_tafsir_requested.emit)
         toolbar_layout.addWidget(self._btn_add_tafsir)
 

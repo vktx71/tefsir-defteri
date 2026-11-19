@@ -17,12 +17,41 @@ def _prepare_console_encoding():
                 pass
 
 
+def _set_native_env(name: str, value: str) -> list:
+    """Ortam değişkenini Windows'taki C çalışma zamanlarına da yaz.
+
+    `os.environ` ataması yalnız Win32 ortamını ve Python'un bağlı olduğu
+    UCRT kopyasını günceller. MSYS2 mingw64 DLL'leri (fontconfig dahil)
+    msvcrt.dll'e bağlıdır; msvcrt'nin `getenv` kopyası süreç başında
+    alındığı için yeni değeri görmez. Bu yüzden değer her yüklü CRT'ye
+    `_wputenv` ile ayrıca yazılır. Yazılabilen CRT adlarını döndürür.
+    """
+    os.environ[name] = value
+    if sys.platform != "win32":
+        return []
+    import ctypes
+
+    yazilan = []
+    for crt in ("msvcrt", "ucrtbase"):
+        try:
+            fn = getattr(ctypes.cdll, crt)._wputenv
+        except (OSError, AttributeError):
+            continue
+        fn.argtypes = [ctypes.c_wchar_p]
+        fn.restype = ctypes.c_int
+        if fn(f"{name}={value}") == 0:
+            yazilan.append(crt)
+    return yazilan
+
+
 def _prepare_frozen_environment():
     """PyInstaller paketinde WeasyPrint'in Pango kutuphanelerini bulmasi.
 
     Windows paketine MSYS2'den alinan GTK kutuphaneleri "gtk/bin" dizinine
     konur (bkz. packaging/windows/pango_topla.sh); WeasyPrint bu dizini
-    WEASYPRINT_DLL_DIRECTORIES ile arar.
+    WEASYPRINT_DLL_DIRECTORIES ile arar. Fontconfig ayar dosyasi
+    "gtk/etc/fonts" altindadir; FONTCONFIG_PATH ve FONTCONFIG_FILE
+    msvcrt'ye de yazilir (bkz. _set_native_env).
     """
     base = getattr(sys, "_MEIPASS", None)
     if not base:
@@ -32,7 +61,16 @@ def _prepare_frozen_environment():
         os.environ.setdefault("WEASYPRINT_DLL_DIRECTORIES", gtk_bin)
         fonts_conf = os.path.join(base, "gtk", "etc", "fonts")
         if os.path.isdir(fonts_conf):
-            os.environ.setdefault("FONTCONFIG_PATH", fonts_conf)
+            _set_native_env(
+                "FONTCONFIG_PATH",
+                os.environ.get("FONTCONFIG_PATH") or fonts_conf,
+            )
+            conf_file = os.path.join(fonts_conf, "fonts.conf")
+            if os.path.isfile(conf_file):
+                _set_native_env(
+                    "FONTCONFIG_FILE",
+                    os.environ.get("FONTCONFIG_FILE") or conf_file,
+                )
         if hasattr(os, "add_dll_directory"):
             os.add_dll_directory(gtk_bin)
 
@@ -56,11 +94,19 @@ def main():
         from src.gui.themes import get_theme_stylesheet
         from src.utils.file_utils import load_settings
 
+        # Önizlemedeki gömülü yazı tipi şeması uygulamadan önce tanıtılmalı
+        from src.utils.fonts import register_font_scheme
+        register_font_scheme()
+
         app = QApplication(sys.argv)
         app.setApplicationName("Tefsir Defteri")
         # Masaustu ortaminin pencereyi menu girdisiyle eslestirebilmesi
         # icin gerekir; Wayland'da gorev cubugu ikonu buna bakar.
         app.setDesktopFileName("io.github.vktx71.TefsirDefteri")
+
+        # Gömülü Arapça yazı tipi (Amiri) Qt'ye tanıtılır
+        from src.utils.fonts import register_qt_fonts
+        register_qt_fonts()
 
         # Tema
         settings = load_settings()

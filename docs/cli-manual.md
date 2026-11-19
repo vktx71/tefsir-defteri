@@ -45,7 +45,12 @@ Projeler `~/Belgeler/Tefsir Defteri Projeleri/` altına oluşturulur.
 ### Proje Dosyası
 
 Komutlar `--project` ile `.tdp` dosyasını ister. Kolaylık: proje
-dizininin yolu verilirse içindeki tek `.tdp` otomatik bulunur.
+dizininin yolu verilirse içindeki tek `.tdp` otomatik bulunur. Yol
+yoksa verilen ad (ya da yolun son parçası) son projeler listesinde
+aranır: `--project "Fâtiha Çalışması"` görünen adla da çalışır.
+
+Klasör ve dosya adında Türkçe ve şapkalı harfler düz harfe çevrilir:
+"Fâtiha Çalışması" projesi `Fatiha Calismasi/Fatiha Calismasi.tdp` olur.
 
 ---
 

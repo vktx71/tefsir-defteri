@@ -27,7 +27,8 @@ from src.utils.file_utils import (
     load_json, get_resource_path, get_default_project_dir,
     load_pinned, save_pinned, load_settings, remove_recent_project,
     add_recent_project, load_recent_projects,
-    is_owned_project_dir, delete_project
+    is_owned_project_dir, delete_project,
+    find_recent_project_by_name, recent_opened_local
 )
 from src.utils.path_utils import safe_filename, safe_output_path
 from src.utils.text_utils import mezhep_label
@@ -167,7 +168,14 @@ def open_project(tdp_arg: str) -> Project:
         else:
             fail(f"Dizinde tek bir .tdp dosyası bulunamadı: {tdp_path}")
     if not tdp_path.exists():
-        fail(f"Proje dosyası bulunamadı: {tdp_path}")
+        # Yol yoksa görünen ad ya da son projeler listesindeki ad olabilir:
+        # önce verilen yolun son parçasıyla, sonra tüm argümanla ara.
+        bulunan = (find_recent_project_by_name(tdp_path.name)
+                   or find_recent_project_by_name(tdp_arg))
+        if bulunan:
+            tdp_path = Path(bulunan).expanduser()
+        else:
+            fail(f"Proje dosyası bulunamadı: {tdp_path}")
     project = Project()
     project.open(tdp_path)
     return project
@@ -384,7 +392,7 @@ def cmd_recent(args):
         return
 
     for p in projects:
-        opened = (p.get("last_opened") or "")[:10]
+        opened = recent_opened_local(p.get("last_opened") or "", "%Y-%m-%d")
         print(f"{p.get('name', '?')}  {p.get('path', '')}  {opened}")
 
 

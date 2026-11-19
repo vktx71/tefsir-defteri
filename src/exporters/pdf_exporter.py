@@ -5,7 +5,8 @@ import html
 from pathlib import Path
 
 from src.core.cache import CacheManager
-from src.exporters.base import BaseExporter
+from src.exporters.base import BaseExporter, prepare_cover_image
+from src.utils.fonts import data_uri, font_face_css
 from src.i18n import tr
 from src.utils.text_utils import section_lang_attrs
 from src.utils.html_processor import (
@@ -179,12 +180,16 @@ class PdfExporter(BaseExporter):
 
     def _get_html_header(self, title: str, font_size: int) -> str:
         """PDF için HTML başlık."""
+        # Gömülü Amiri data: URI olarak verilir; çevrimdışı getirici
+        # yerel dosyaya izin vermediği için yol değil veri kullanılır.
+        font_faces = font_face_css(data_uri)
         return f"""<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
 <title>{html.escape(title or "")}</title>
 <style>
+{font_faces}
 body {{
     font-family: serif;
     font-size: {font_size}pt;
@@ -244,12 +249,9 @@ h2 {{
         """Kapak sayfası HTML'i."""
         cover_img = ""
         if cover_path and Path(cover_path).exists():
-            # Gorseli base64 olarak encode et
-            with open(cover_path, "rb") as f:
-                cover_data = base64.b64encode(f.read()).decode("utf-8")
-            # Dosya uzantisina gore mime type
-            ext = Path(cover_path).suffix.lower()
-            mime = "image/png" if ext == ".png" else "image/jpeg"
+            # Kapak küçültülüp JPEG'e çevrilir; özgün PNG projede kalır
+            data, _ext, mime = prepare_cover_image(cover_path)
+            cover_data = base64.b64encode(data).decode("utf-8")
             cover_img = f'<img src="data:{mime};base64,{cover_data}" class="cover-image" alt="Kapak"/>'
 
         return f"""

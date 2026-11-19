@@ -176,6 +176,7 @@ DL_REASON_CACHE_WRITE = "İçerik önbelleğe yazılamadı"
 DL_REASON_CANCELLED = "İptal edildi"
 DL_REASON_EXCEPTION = "Beklenmeyen hata: {}"
 DL_REASON_UNKNOWN = "İndirilemedi"
+DL_REASON_SURAH_MAP = "Sure listesi indirilemedi: {}"
 
 # Karşılama Ekranı
 WELCOME_TITLE = "Tefsir Defteri"
@@ -186,6 +187,9 @@ WELCOME_NEW_PROJECT = "Yeni Proje Oluştur"
 WELCOME_OPEN_PROJECT = "Proje Aç"
 WELCOME_QUICK_DOC = "Hızlı Döküman Oluştur"
 WELCOME_LAST_OPENED = "Son açılma: {}"
+A11Y_PROJECT_CARD = "Projeyi aç: {}"
+A11Y_PROJECT_CARD_DESC = "Enter ya da Boşluk projeyi açar, Menü tuşu proje menüsünü açar"
+A11Y_PROJECT_MENU = "Proje menüsü"
 
 # Okuma Paneli
 READER_WELCOME = "Hoşgeldiniz"
@@ -471,12 +475,12 @@ FONT_WARNING_MSG = "Aşağıdaki fontlar sistemde bulunamadı:\n{}\nArapça meti
 
 # Arka plan indirme
 BG_DOWNLOAD_SCANNING = "Taranıyor... 🔍"
-BG_DOWNLOAD_DOWNLOADING = "İndiriliyor... 📥"
+BG_DOWNLOAD_DOWNLOADING = "İndiriliyor..."
 BG_DOWNLOAD_COMPLETED = "İndirme tamamlandı ✅"
 BG_DOWNLOAD_ERROR = "İndirme hatası ⚠️"
 BG_DOWNLOAD_COMPLETED_MISSING = "İndirme bitti; bazı ayetlerin tefsiri kaynakta yok"
 BG_DOWNLOAD_CANCELLED = "İndirme iptal edildi"
-BG_DOWNLOAD_PROGRESS = "İndiriliyor: {}/{} 📥"
+BG_DOWNLOAD_PROGRESS = "İndiriliyor: {}/{}"
 BG_DOWNLOAD_QUEUED_EXPORT = "İndirme bitince export yapılacak 📦"
 BG_DOWNLOAD_TOOLTIP = "İndirme durumunu görmek için tıklayın"
 BG_DOWNLOAD_FIRST_TIME_TOOLTIP = "💡 Ayetler arka planda indiriliyor. Detaylar için buraya tıklayın."

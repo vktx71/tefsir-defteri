@@ -52,6 +52,40 @@ from src.utils.path_utils import safe_output_path, unique_output_path
 AUTO_DOWNLOAD_CONFIRM_LIMIT = 2000
 
 
+def fit_window_geometry(rect, screens, default_size=(1200, 800)):
+    """Pencere dikdörtgenini (x, y, w, h) ekranların kullanılabilir alanına sığdır.
+
+    screens: (x, y, w, h) kullanılabilir alanlar, ilki birincil ekran.
+    Kayıtlı dikdörtgenin ortası hiçbir ekranda değilse geometri sıfırlanır:
+    varsayılan boyut birincil ekrana sığdırılıp ortalanır. Boyut ekranı
+    aşıyorsa küçültülür, taşan kenar ekrana kaydırılır.
+    """
+    if not screens:
+        return tuple(rect)
+    x, y, w, h = (int(v) for v in rect)
+    if w <= 0 or h <= 0:
+        w, h = default_size
+    cx, cy = x + w // 2, y + h // 2
+    hedef = None
+    for ekran in screens:
+        sx, sy, sw, sh = ekran
+        if sx <= cx < sx + sw and sy <= cy < sy + sh:
+            hedef = ekran
+            break
+    sifirla = hedef is None
+    if sifirla:
+        hedef = screens[0]
+        w, h = default_size
+    sx, sy, sw, sh = hedef
+    w, h = min(w, sw), min(h, sh)
+    if sifirla:
+        x, y = sx + (sw - w) // 2, sy + (sh - h) // 2
+    else:
+        x = min(max(x, sx), sx + sw - w)
+        y = min(max(y, sy), sy + sh - h)
+    return (x, y, w, h)
+
+
 class MainWindow(QMainWindow):
     """Tefsir Defteri ana penceresi."""
 
@@ -138,12 +172,24 @@ class MainWindow(QMainWindow):
         )
 
     def _apply_geometry(self):
-        """Pencere boyutlarını uygula."""
+        """Pencere boyutlarını uygula; ekranın kullanılabilir alanına sığdır."""
+        from PyQt6.QtGui import QGuiApplication
+
         geo = self._settings.get("window_geometry", {})
-        self.setGeometry(
+        istenen = (
             geo.get("x", 100), geo.get("y", 100),
             geo.get("width", 1200), geo.get("height", 800)
         )
+        ekranlar = []
+        birincil = QGuiApplication.primaryScreen()
+        if birincil is not None:
+            ekranlar.append(birincil.availableGeometry())
+        for ekran in QGuiApplication.screens():
+            alan = ekran.availableGeometry()
+            if alan not in ekranlar:
+                ekranlar.append(alan)
+        alanlar = [(a.x(), a.y(), a.width(), a.height()) for a in ekranlar]
+        self.setGeometry(*fit_window_geometry(istenen, alanlar))
         if geo.get("maximized", False):
             self.showMaximized()
 
