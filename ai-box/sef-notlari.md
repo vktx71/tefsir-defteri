@@ -30,10 +30,9 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
 
 ## Sıra
 
-- 0.13.2 yayımlandı (19 Kasım): kesme işareti, Diyanet boş harita nedeni,
-  proje kartı düğme tabanlı (Invoke), HTML Amiri gömme ayarı. Windows testi
-  bekleniyor; özellikle kartın UI Automation'da Button görünmesi.
-- Amiri ve durum çubuğu soruları kullanıcı tarafından yanıtlandı.
-- docker-compose.yml geliştirme imajı etiketi 0.13.1'de kaldı; zararsız,
-  bir sonraki sürümle yükseltilebilir.
+- 0.13.3 yayımlandı (19 Kasım): Proje Ayarları "Kapak yok" seçeneği,
+  etiketler kutulara bağlandı (accessibleName, setBuddy), docker-compose
+  etiketi güncellendi. Windows testi bekleniyor; özellikle ad ve açıklama
+  kutularının UI Automation'da adlarıyla görünmesi.
+- 0.13.2'nin proje kartı (Button, Invoke) Windows doğrulaması da bekliyor.
 - Gözcü g9 açık, son tarih 3 Aralık; model claude/opus.
