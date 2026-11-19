@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.i18n import tr
+from src.gui.a11y import buddy_label, accessible_text
 from src.gui import msgbox
 from src.gui.cache_move_dialog import CacheMoveDialog
 from src.gui.cache_move_progress_dialog import CacheMoveProgressDialog
@@ -41,8 +42,8 @@ class SettingsDialog(QDialog):
 
         # Tema
         theme_layout = QHBoxLayout()
-        theme_layout.addWidget(QLabel(tr.SETTINGS_THEME))
         self.theme_combo = QComboBox()
+        theme_layout.addWidget(buddy_label(tr.SETTINGS_THEME, self.theme_combo))
         self.theme_combo.addItem(tr.SETTINGS_THEME_DARK, "dark")
         self.theme_combo.addItem(tr.SETTINGS_THEME_LIGHT, "light")
         current_theme = self._settings.get("theme", "dark")
@@ -63,12 +64,12 @@ class SettingsDialog(QDialog):
         cache_layout = QVBoxLayout()
 
         cache_path_layout = QHBoxLayout()
-        cache_path_layout.addWidget(QLabel(tr.SETTINGS_CACHE_DIR))
         # Ayarda yol yazmiyorsa kullanicinin karsisina bos bir kutu
         # cikmasin: uygulamanin gercekte kullandigi varsayilan gosterilir.
         self.cache_edit = QLineEdit(
             self._settings.get("cache_dir") or str(get_cache_dir())
         )
+        cache_path_layout.addWidget(buddy_label(tr.SETTINGS_CACHE_DIR, self.cache_edit))
         cache_path_layout.addWidget(self.cache_edit)
         cache_browse = QPushButton(tr.BTN_BROWSE)
         cache_browse.clicked.connect(self._browse_cache)
@@ -114,10 +115,10 @@ class SettingsDialog(QDialog):
 
         # Varsayilan proje dizini
         project_layout = QHBoxLayout()
-        project_layout.addWidget(QLabel(tr.SETTINGS_PROJECT_DIR))
         self.project_dir_edit = QLineEdit(
             self._settings.get("default_project_dir", "")
         )
+        project_layout.addWidget(buddy_label(tr.SETTINGS_PROJECT_DIR, self.project_dir_edit))
         project_layout.addWidget(self.project_dir_edit)
         project_browse = QPushButton(tr.BTN_BROWSE)
         project_browse.clicked.connect(self._browse_project_dir)

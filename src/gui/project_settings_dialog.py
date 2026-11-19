@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QPixmap
 
 from src.i18n import tr
+from src.gui.a11y import buddy_label, accessible_text
 from src.utils.file_utils import get_resource_path
 from src.utils.cover_generator import generate_cover
 
@@ -70,14 +71,14 @@ class ProjectSettingsDialog(QDialog):
         form_layout = QVBoxLayout(form_widget)
 
         # Proje adi
-        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_NAME))
         self.name_edit = QLineEdit(self._data.get("name", ""))
+        form_layout.addWidget(buddy_label(tr.WIZARD_PROJECT_NAME, self.name_edit))
         self.name_edit.textChanged.connect(self._on_text_changed)
         form_layout.addWidget(self.name_edit)
 
         # Aciklama
-        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_DESC))
         self.desc_edit = QTextEdit()
+        form_layout.addWidget(buddy_label(tr.WIZARD_PROJECT_DESC, self.desc_edit))
         self.desc_edit.setPlainText(self._data.get("description", ""))
         self.desc_edit.setMaximumHeight(80)
         self.desc_edit.textChanged.connect(self._on_text_changed)
@@ -110,17 +111,23 @@ class ProjectSettingsDialog(QDialog):
         self._cover_buttons = QButtonGroup(self)
         self.radio_auto = QRadioButton(tr.WIZARD_COVER_AUTO)
         self.radio_custom = QRadioButton(tr.WIZARD_COVER_CUSTOM)
+        self.radio_none = QRadioButton(tr.WIZARD_COVER_NONE)
         self._cover_buttons.addButton(self.radio_auto)
         self._cover_buttons.addButton(self.radio_custom)
+        self._cover_buttons.addButton(self.radio_none)
 
-        cover_settings = self._data.get("cover_settings", {})
-        if cover_settings.get("type") == "custom":
+        cover_settings = self._data.get("cover_settings") or {}
+        cover_type = cover_settings.get("type")
+        if cover_type == "custom":
             self.radio_custom.setChecked(True)
+        elif cover_type == "none":
+            self.radio_none.setChecked(True)
         else:
             self.radio_auto.setChecked(True)
 
         cover_layout.addWidget(self.radio_auto)
         cover_layout.addWidget(self.radio_custom)
+        cover_layout.addWidget(self.radio_none)
         cover_group.setLayout(cover_layout)
         form_layout.addWidget(cover_group)
 
@@ -137,17 +144,29 @@ class ProjectSettingsDialog(QDialog):
         preview_w = 220
         preview_h = int(preview_w / 0.671)
         self.cover_label.setFixedSize(preview_w, preview_h)
+        self.cover_label.setAccessibleName(accessible_text(tr.COVER_PREVIEW))
         preview_layout.addWidget(self.cover_label)
         preview_layout.addStretch()
         layout.addWidget(preview_widget, 1)
 
         # Mevcut kapagi goster
         self._show_current_cover()
+        self._cover_buttons.buttonToggled.connect(self._on_cover_type_toggled)
 
         return widget
 
+    def _on_cover_type_toggled(self, button, checked):
+        """Kapak turu degisince onizlemeyi guncelle."""
+        if checked:
+            self._cover_timer.stop()
+            self._show_current_cover()
+
     def _show_current_cover(self):
         """Mevcut kapak resmini goster."""
+        if self.radio_none.isChecked():
+            self.cover_label.clear()
+            self.cover_label.setText(tr.COVER_PREVIEW_NONE)
+            return
         if self._project_dir:
             auto_cover = self._project_dir / "auto_cover.png"
             if auto_cover.exists():
@@ -208,8 +227,8 @@ class ProjectSettingsDialog(QDialog):
         layout.addWidget(self.pdf_toc)
 
         font_layout = QHBoxLayout()
-        font_layout.addWidget(QLabel(tr.EXPORT_FONT_SIZE))
         self.pdf_font_size = QSpinBox()
+        font_layout.addWidget(buddy_label(tr.EXPORT_FONT_SIZE, self.pdf_font_size))
         self.pdf_font_size.setRange(8, 24)
         self.pdf_font_size.setValue(pdf.get("font_size", 12))
         font_layout.addWidget(self.pdf_font_size)
@@ -263,9 +282,15 @@ class ProjectSettingsDialog(QDialog):
             if self.radio_tafsir.isChecked()
             else "ayah_based"
         )
-        self._data["cover_settings"]["type"] = (
-            "auto" if self.radio_auto.isChecked() else "custom"
-        )
+        if self.radio_none.isChecked():
+            cover_type = "none"
+        elif self.radio_custom.isChecked():
+            cover_type = "custom"
+        else:
+            cover_type = "auto"
+        cover = dict(self._data.get("cover_settings") or {})
+        cover["type"] = cover_type
+        self._data["cover_settings"] = cover
 
         export = self._data.setdefault("export_settings", {})
         export["pdf"] = {

@@ -1,10 +1,11 @@
 ---
 baslik: Proje Ayarları kapaksız projeyi sessizce otomatik kapağa çeviriyor
 tarih: 2026-11-19
-surum: v0.13.2
+surum: v0.13.3
 kaynak: windows-testi
 oncelik: sirada
-durum: acik
+cozum_surumu: v0.13.3
+durum: cozuldu
 ---
 
 `new --cover yok` ile açılan projede (`project info`: "Kapak: none")
@@ -20,3 +21,5 @@ seçeneği hiç yok. `src/gui/project_settings_dialog.py`:
 İstenen: üçüncü seçenek "Kapak yok" (CLI'daki `--cover yok` karşılığı);
 pencere açılırken mevcut tür doğru seçilsin, `none` iken önizleme boş
 ya da "kapak yok" yazısı göstersin. Bu Windows'a özgü değil.
+
+Çözüm (v0.13.3): Genel sekmesine "Kapak Yok" seçeneği eklendi; açılışta mevcut tür seçiliyor, none kaydedilince korunuyor, önizlemede "Kapak yok" yazıyor.

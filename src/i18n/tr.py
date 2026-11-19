@@ -99,6 +99,7 @@ WIZARD_GROUPING_AYAH_DESC = "Her ayet altında o ayetin farklı tefsirleri liste
 WIZARD_COVER_SETTING = "Kapak Ayarı:"
 WIZARD_COVER_AUTO = "Otomatik Oluştur"
 WIZARD_COVER_CUSTOM = "Elle Yükle"
+WIZARD_COVER_NONE = "Kapak Yok"
 
 WIZARD_SELECT_ALL = "Tümünü Seç"
 WIZARD_DESELECT_ALL = "Tümünü Kaldır"
@@ -301,6 +302,7 @@ ABOUT_TEXT = "Tefsir Defteri v{}\n\nKur'ân-ı Kerîm tefsirlerini indirip, düz
 
 # Kapak önizleme
 COVER_PREVIEW = "Kapak Önizleme:"
+COVER_PREVIEW_NONE = "Kapak yok"
 
 # Ayet seçimi
 SELECTED_AYAHS = "Seçilen Ayetler:"

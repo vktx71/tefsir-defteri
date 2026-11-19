@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.i18n import tr
+from src.gui.a11y import buddy_label, accessible_text
 from src.gui import msgbox
 from src.utils.text_utils import crossref_status_text
 
@@ -81,6 +82,7 @@ class CrossRefDialog(QDialog):
         for source_id, info in self._source_keywords.items():
             line_edit = QLineEdit(info["keyword"])
             label = tr.CROSSREF_KEYWORD_LABEL.format(info["name"])
+            line_edit.setAccessibleName(accessible_text(label))
             keyword_layout.addRow(label, line_edit)
             self._keyword_inputs[source_id] = line_edit
 
@@ -122,9 +124,9 @@ class CrossRefDialog(QDialog):
         layout.addWidget(self._result_tree)
 
         # Snippet onizleme
-        self._snippet_label = QLabel(tr.CROSSREF_SNIPPET_LABEL)
-        layout.addWidget(self._snippet_label)
         self._snippet_view = QTextEdit()
+        self._snippet_label = buddy_label(tr.CROSSREF_SNIPPET_LABEL, self._snippet_view)
+        layout.addWidget(self._snippet_label)
         self._snippet_view.setReadOnly(True)
         self._snippet_view.setMaximumHeight(60)
         layout.addWidget(self._snippet_view)

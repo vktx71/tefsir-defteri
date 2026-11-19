@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.i18n import tr
+from src.gui.a11y import buddy_label, accessible_text
 from src.utils.file_utils import load_pinned, save_pinned
 from src.utils.text_utils import lang_label, mezhep_label
 
@@ -105,8 +106,8 @@ class TafsirPinListWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         filter_row = QHBoxLayout()
-        filter_row.addWidget(QLabel(tr.TAFSIR_LANG_FILTER))
         self.lang_combo = QComboBox()
+        filter_row.addWidget(buddy_label(tr.TAFSIR_LANG_FILTER, self.lang_combo))
         self.lang_combo.addItem(tr.TAFSIR_LANG_ALL, "")
         for code in self._available_languages():
             self.lang_combo.addItem(lang_label(code), code)

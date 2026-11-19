@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.i18n import tr
+from src.gui.a11y import buddy_label, accessible_text
 
 
 class AyahManagerDialog(QDialog):
@@ -30,8 +31,8 @@ class AyahManagerDialog(QDialog):
 
         # Süre seçimi
         surah_layout = QHBoxLayout()
-        surah_layout.addWidget(QLabel(tr.WIZARD_SELECT_SURAH))
         self.surah_combo = QComboBox()
+        surah_layout.addWidget(buddy_label(tr.WIZARD_SELECT_SURAH, self.surah_combo))
         for s in surahs_config:
             self.surah_combo.addItem(f"{s['no']}. {s['name']}", s)
         self.surah_combo.currentIndexChanged.connect(

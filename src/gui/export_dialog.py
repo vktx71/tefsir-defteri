@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.i18n import tr
+from src.gui.a11y import buddy_label, accessible_text
 from src.gui import msgbox
 from src.gui.cache_check_dialog import CacheCheckDialog
 from src.utils.file_utils import open_file_manager
@@ -78,8 +79,8 @@ class ExportDialog(QDialog):
 
         # Format secimi
         format_layout = QHBoxLayout()
-        format_layout.addWidget(QLabel(tr.EXPORT_FORMAT))
         self.format_combo = QComboBox()
+        format_layout.addWidget(buddy_label(tr.EXPORT_FORMAT, self.format_combo))
         self.format_combo.addItem("EPUB", "epub")
         self.format_combo.addItem("PDF", "pdf")
         self.format_combo.addItem("HTML", "html")

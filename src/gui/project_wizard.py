@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QPixmap
 
 from src.i18n import tr
+from src.gui.a11y import buddy_label, accessible_text
 from src.utils.file_utils import get_default_project_dir, get_resource_path
 from src.utils.text_utils import crossref_status_text
 from src.utils.cover_generator import generate_cover
@@ -41,22 +42,22 @@ class SettingsPage(QWizardPage):
         form_layout = QVBoxLayout(form_widget)
 
         # Proje adi
-        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_NAME))
         self.name_edit = QLineEdit()
+        form_layout.addWidget(buddy_label(tr.WIZARD_PROJECT_NAME, self.name_edit))
         self.name_edit.textChanged.connect(self._on_text_changed)
         form_layout.addWidget(self.name_edit)
 
         # Proje aciklamasi
-        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_DESC))
         self.desc_edit = QTextEdit()
+        form_layout.addWidget(buddy_label(tr.WIZARD_PROJECT_DESC, self.desc_edit))
         self.desc_edit.setMaximumHeight(80)
         self.desc_edit.textChanged.connect(self._on_text_changed)
         form_layout.addWidget(self.desc_edit)
 
         # Proje yolu
         path_layout = QHBoxLayout()
-        form_layout.addWidget(QLabel(tr.WIZARD_PROJECT_PATH))
         self.path_edit = QLineEdit(str(get_default_project_dir()))
+        form_layout.addWidget(buddy_label(tr.WIZARD_PROJECT_PATH, self.path_edit))
         path_layout.addWidget(self.path_edit)
         browse_btn = QPushButton(tr.BTN_BROWSE)
         browse_btn.clicked.connect(self._browse_path)
@@ -207,8 +208,8 @@ class AyahSelectionPage(QWizardPage):
 
         # Sure secimi
         surah_layout = QHBoxLayout()
-        surah_layout.addWidget(QLabel(tr.WIZARD_SELECT_SURAH))
         self.surah_combo = QComboBox()
+        surah_layout.addWidget(buddy_label(tr.WIZARD_SELECT_SURAH, self.surah_combo))
         self.surah_combo.addItem("Seçin...", "placeholder")
         self.surah_combo.addItem(tr.WIZARD_ALL_SURAHS, None)
         for s in surahs_config:
@@ -241,6 +242,7 @@ class AyahSelectionPage(QWizardPage):
         range_layout = QHBoxLayout()
         self.range_input = QLineEdit()
         self.range_input.setPlaceholderText(tr.AYAH_RANGE_PLACEHOLDER)
+        self.range_input.setAccessibleName(tr.AYAH_RANGE_PLACEHOLDER)
         range_layout.addWidget(self.range_input)
 
         # Uygula butonu (sadece ✓ ikonu)
@@ -643,11 +645,11 @@ class TafsirSelectionPage(QWizardPage):
         layout.addWidget(self._result_tree)
 
         # Snippet onizleme
-        self._snippet_label = QLabel(tr.CROSSREF_SNIPPET_LABEL)
+        self._snippet_view = QTextEdit()
+        self._snippet_label = buddy_label(tr.CROSSREF_SNIPPET_LABEL, self._snippet_view)
         self._snippet_label.setVisible(False)
         layout.addWidget(self._snippet_label)
 
-        self._snippet_view = QTextEdit()
         self._snippet_view.setReadOnly(True)
         self._snippet_view.setMaximumHeight(60)
         self._snippet_view.setVisible(False)
@@ -1059,11 +1061,11 @@ class ExportFormatPage(QWizardPage):
         info_layout = QVBoxLayout(info_group)
         self._name_input = QLineEdit()
         self._name_input.setPlaceholderText(tr.QUICK_DOC_NAME)
-        info_layout.addWidget(QLabel(tr.QUICK_DOC_NAME))
+        info_layout.addWidget(buddy_label(tr.QUICK_DOC_NAME, self._name_input))
         info_layout.addWidget(self._name_input)
         self._desc_input = QLineEdit()
         self._desc_input.setPlaceholderText(tr.QUICK_DOC_DESC)
-        info_layout.addWidget(QLabel(tr.QUICK_DOC_DESC))
+        info_layout.addWidget(buddy_label(tr.QUICK_DOC_DESC, self._desc_input))
         info_layout.addWidget(self._desc_input)
         layout.addWidget(info_group)
 
@@ -1107,6 +1109,7 @@ class ExportFormatPage(QWizardPage):
         save_layout = QHBoxLayout(save_group)
         self._save_path = QLineEdit()
         self._save_path.setReadOnly(True)
+        self._save_path.setAccessibleName(accessible_text(tr.QUICK_DOC_SAVE_PATH))
         save_layout.addWidget(self._save_path)
         browse_btn = QPushButton(tr.BTN_BROWSE)
         browse_btn.clicked.connect(self._browse_save_path)

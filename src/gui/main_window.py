@@ -1742,6 +1742,8 @@ class MainWindow(QMainWindow):
             return
 
         cover_settings = self._project.data.get("cover_settings", {})
+        if cover_settings.get("type") == "none":
+            return
         if cover_settings.get("type") == "custom":
             if self._project.cover_path():
                 return

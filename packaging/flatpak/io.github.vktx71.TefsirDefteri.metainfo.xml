@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.13.3" date="2026-11-19">
+      <description>
+        <p>Project Settings has a third cover option, "No cover"; a project created without a cover keeps that setting instead of silently switching to an automatic cover, and the preview says so. Text boxes, number boxes and drop-down lists in Project Settings, the new project wizard and the other windows are tied to their labels, so screen readers announce their names.</p>
+        <p xml:lang="tr">Proje Ayarları'nda üçüncü kapak seçeneği "Kapak Yok" geldi; kapaksız açılan proje ayarlar kaydedilince sessizce otomatik kapağa dönmüyor, önizlemede "Kapak yok" yazıyor. Proje Ayarları, yeni proje sihirbazı ve öteki pencerelerdeki metin kutuları, sayı kutuları ve açılır listeler etiketlerine bağlandı; ekran okuyucu adlarını okuyor.</p>
+      </description>
+    </release>
     <release version="0.13.2" date="2026-11-19">
       <description>
         <p>Fixes from Windows testing. The recent project card is now a button for screen readers, so the "activate" command (UI Automation Invoke) opens the project. Apostrophes are dropped from project folder names instead of becoming underscores (Âyetü'l-Kürsî becomes Ayetul-Kursi). When the Diyanet surah list comes back empty or blocked, every ayah now shows the reason. HTML export has a new setting to leave out the embedded Arabic typeface (about 1.2 MB smaller), also available as --no-embed-font on the command line.</p>
