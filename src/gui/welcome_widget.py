@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, pyqtSignal, QSize
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QScrollArea, QFrame, QMenu
+    QPushButton, QScrollArea, QFrame, QMenu, QSizePolicy
 )
 from PyQt6.QtGui import QPixmap, QFont, QAction
 
@@ -47,10 +47,15 @@ THUMB_W = 80
 THUMB_H = 120
 
 
-class ProjectCard(QFrame):
-    """Son proje karti."""
+class ProjectCard(QPushButton):
+    """Son proje karti.
 
-    clicked = pyqtSignal(str)
+    Düğme tabanlıdır: ekran okuyucular (UI Automation Invoke, NVDA
+    "etkinleştir") kartı düğme olarak görür ve varsayılan eylem projeyi
+    açar. Açma isteği ``open_requested`` sinyaliyle bildirilir.
+    """
+
+    open_requested = pyqtSignal(str)
     delete_requested = pyqtSignal(str)
     remove_from_recent_requested = pyqtSignal(str)
     export_requested = pyqtSignal(str, str)  # path, format
@@ -64,6 +69,12 @@ class ProjectCard(QFrame):
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(THUMB_H + 24)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding,
+                           QSizePolicy.Policy.Fixed)
+        self.setAutoDefault(False)
+        # Fare, Boşluk ve erişilebilirlik "press" eylemi buradan geçer
+        super().clicked.connect(lambda _=False: self.open_requested.emit(
+            self._path))
         # Klavye ve ekran okuyucu: kart odak alır, Enter/Boşluk ile açılır
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(tr.A11Y_PROJECT_CARD.format(self._name))
@@ -250,9 +261,8 @@ class ProjectCard(QFrame):
         ))
 
     def keyPressEvent(self, event):
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter,
-                           Qt.Key.Key_Space):
-            self.clicked.emit(self._path)
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.click()
             event.accept()
             return
         if event.key() == Qt.Key.Key_Menu:
@@ -261,13 +271,6 @@ class ProjectCard(QFrame):
             return
         super().keyPressEvent(event)
 
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
-            # Menü butonuna tıklanmışsa kartta açma yapma
-            if self._menu_btn.geometry().contains(event.pos()):
-                return
-            self.clicked.emit(self._path)
-        super().mousePressEvent(event)
 
 
 class WelcomeWidget(QWidget):
@@ -406,7 +409,7 @@ class WelcomeWidget(QWidget):
 
         for proj in projects:
             card = ProjectCard(proj, self._theme)
-            card.clicked.connect(self.recent_project_selected.emit)
+            card.open_requested.connect(self.recent_project_selected.emit)
             card.delete_requested.connect(self.project_delete_requested.emit)
             card.remove_from_recent_requested.connect(
                 self.project_remove_from_recent_requested.emit

@@ -4,7 +4,8 @@ tarih: 2026-11-19
 surum: v0.13.1
 kaynak: kullanici
 oncelik: bos-zamanda
-durum: acik
+durum: cozuldu
+cozum_surumu: v0.13.2
 ---
 
 0.13.0'dan beri HTML dışa aktarımı Amiri yazı tipini her zaman gömüyor,
@@ -21,3 +22,5 @@ ayar olsun.
 
 Not: durum çubuğundaki emojinin kaldırılması kullanıcı tarafından
 onaylandı; geri getirilmeyecek.
+
+Çözüm: export_settings.html.embed_font (varsayılan true), proje ayarlarında HTML sekmesinde onay kutusu, CLI --no-embed-font, cli-manual'a yazıldı.

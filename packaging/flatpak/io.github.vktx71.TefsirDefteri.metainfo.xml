@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.13.2" date="2026-11-19">
+      <description>
+        <p>Fixes from Windows testing. The recent project card is now a button for screen readers, so the "activate" command (UI Automation Invoke) opens the project. Apostrophes are dropped from project folder names instead of becoming underscores (Âyetü'l-Kürsî becomes Ayetul-Kursi). When the Diyanet surah list comes back empty or blocked, every ayah now shows the reason. HTML export has a new setting to leave out the embedded Arabic typeface (about 1.2 MB smaller), also available as --no-embed-font on the command line.</p>
+        <p xml:lang="tr">Windows testinden çıkan düzeltmeler. Son proje kartı ekran okuyucuya düğme olarak görünüyor, "etkinleştir" komutu (UI Automation Invoke) projeyi açıyor. Proje klasör adında kesme işareti alt çizgiye dönmüyor, atılıyor (Âyetü'l-Kürsî, Ayetul-Kursi olur). Diyanet sure listesi boş ya da engelli gelirse nedeni her ayete yazılıyor. HTML dışa aktarımına Arapça yazı tipini gömmeme ayarı geldi (dosya yaklaşık 1,2 MB küçülür); komut satırında --no-embed-font.</p>
+      </description>
+    </release>
     <release version="0.13.0" date="2026-11-19">
       <description>
         <p>Fixes from Windows testing. On Windows the PDF export now loads its fontconfig settings, so English text no longer falls back to a Chinese typeface. The Arabic typeface Amiri is bundled and embedded in PDF, EPUB and HTML exports and used in the preview, so Arabic looks the same on every system. Icon buttons and the recent project card have readable names for screen readers, and the card opens with Enter. The main window fits the screen on first start and when a saved position is off screen. Project folder names keep accented letters as plain letters (Fâtiha becomes Fatiha), and --project also accepts a recent project's name. The cover is shrunk to JPEG inside EPUB and PDF, a failed Diyanet surah list reports its reason for every ayah, and the welcome screen shows the last opened time in local time.</p>

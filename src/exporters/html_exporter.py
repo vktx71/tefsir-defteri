@@ -38,10 +38,17 @@ class HtmlExporter(BaseExporter):
             html_settings.get("include_toc"), True
         )
 
+        embed_font = self.resolve_option(
+            options, "embed_font",
+            html_settings.get("embed_font"), True
+        )
+
         description = project.data.get("description", "")
 
         parts = []
-        parts.append(self._get_html_header(project.name, description))
+        parts.append(self._get_html_header(
+            project.name, description, embed_font=embed_font
+        ))
 
         # İçerik ve TOC verisi
         toc_entries = []
@@ -90,7 +97,8 @@ class HtmlExporter(BaseExporter):
         return True
 
     def _get_html_header(self, title: str,
-                        description: str = "") -> str:
+                        description: str = "",
+                        embed_font: bool = True) -> str:
         """HTML başlık."""
         # Proje adi ve aciklamasi guvenilmez veri olarak kacislanir
         safe_title = html.escape(title or "")
@@ -103,8 +111,9 @@ class HtmlExporter(BaseExporter):
             f'\n<p class="description">{safe_desc}</p>' if safe_desc else ""
         )
 
-        # Tek dosya taşınabilir kalsın diye Amiri data: URI olarak gömülür
-        font_faces = font_face_css(data_uri)
+        # Tek dosya taşınabilir kalsın diye Amiri data: URI olarak gömülür;
+        # ayar kapalıysa gömülmez, CSS yazı tipi zinciri olduğu gibi kalır
+        font_faces = font_face_css(data_uri) if embed_font else ""
 
         return f"""<!DOCTYPE html>
 <html lang="tr">

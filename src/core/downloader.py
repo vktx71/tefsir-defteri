@@ -517,6 +517,13 @@ class DownloadManager:
                     "slug": sure_slug
                 }
 
+        if not ayah_map:
+            # Engel ya da boş sayfa: nedeni yaz, aynı koşuda yeniden isteme
+            neden = tr.DL_REASON_SURAH_MAP_EMPTY
+            self._diyanet_map_failures[surah] = neden
+            self._set_error(neden)
+            return {}
+
         # Haritayı cache'e kaydet
         if ayah_map:
             map_dir.mkdir(parents=True, exist_ok=True)

@@ -177,6 +177,7 @@ DL_REASON_CANCELLED = "İptal edildi"
 DL_REASON_EXCEPTION = "Beklenmeyen hata: {}"
 DL_REASON_UNKNOWN = "İndirilemedi"
 DL_REASON_SURAH_MAP = "Sure listesi indirilemedi: {}"
+DL_REASON_SURAH_MAP_EMPTY = "Sure listesi boş geldi (sayfada ayet bağlantısı bulunamadı)"
 
 # Karşılama Ekranı
 WELCOME_TITLE = "Tefsir Defteri"
@@ -220,6 +221,12 @@ PROJECT_SETTINGS_HTML = "HTML"
 # Dışa aktarma ayarları
 EXPORT_INCLUDE_COVER = "Kapak ekle"
 EXPORT_INCLUDE_TOC = "İçindekiler ekle"
+EXPORT_EMBED_FONT = "HTML'ye Arapça yazı tipini göm"
+EXPORT_EMBED_FONT_TIP = (
+    "Amiri yazı tipi HTML dosyasının içine konur; Arapça metin her "
+    "bilgisayarda aynı görünür ama dosya yaklaşık 1,2 MB büyür. Kapalıyken "
+    "okuyucunun bilgisayarındaki Arapça yazı tipi kullanılır."
+)
 EXPORT_FONT_SIZE = "Yazı boyutu:"
 EXPORT_MERGE_REPEATS = "Ardışık ayetlerde aynı tefsir metnini tek bölümde birleştir"
 EXPORT_MERGE_REPEATS_TIP = (

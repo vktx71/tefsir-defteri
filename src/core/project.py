@@ -42,7 +42,8 @@ DEFAULT_TDP = {
             "include_cover": True
         },
         "html": {
-            "include_toc": True
+            "include_toc": True,
+            "embed_font": True
         },
         "last_format": "epub"
     }

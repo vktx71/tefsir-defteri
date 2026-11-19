@@ -44,6 +44,8 @@ def safe_filename(name: str, fallback: str = "proje") -> str:
         ch for ch in unicodedata.normalize("NFKD", text)
         if not unicodedata.combining(ch)
     )
+    # Kesme işareti ("Kur'an", "Âyetü'l-Kürsî") alt çizgiye dönmesin, atılsın.
+    text = re.sub(r"['\u2018\u2019\u02bc\u02bf\u02be`´]", "", text)
     text = _UNSAFE.sub("_", text)
     text = _DOTS.sub(".", text)
     text = text.strip(" .")

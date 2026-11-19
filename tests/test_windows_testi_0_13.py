@@ -429,7 +429,7 @@ def test_proje_karti_klavyeyle_acilir(qt_app, tmp_path):
     assert kart._menu_btn.accessibleName() == "Proje menüsü"
 
     acilan = []
-    kart.clicked.connect(acilan.append)
+    kart.open_requested.connect(acilan.append)
     kart.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return,
                                  Qt.KeyboardModifier.NoModifier))
     assert acilan == [str(tmp_path / "p.tdp")]

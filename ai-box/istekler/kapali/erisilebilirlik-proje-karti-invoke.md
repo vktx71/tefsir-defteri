@@ -4,7 +4,8 @@ tarih: 2026-11-19
 surum: v0.13.1
 kaynak: windows-testi
 oncelik: sirada
-durum: acik
+durum: cozuldu
+cozum_surumu: v0.13.2
 ---
 
 0.13.1'de karşılama ekranındaki proje kartı odak alıyor ve klavyeyle
@@ -27,3 +28,5 @@ düz biçimli `QPushButton`) tabanına almak, ya da `QAccessible`
 fabrikasıyla `Role.Button` ve `pressAction` döndüren bir arayüz
 kaydetmek. Bitti sayılması için: Windows'ta Invoke kartı açsın, rol
 `Button` görünsün.
+
+Çözüm: ProjectCard artık QPushButton tabanlı (Role.Button, press eylemi click()); açma sinyali open_requested. Windows'ta Invoke ile doğrulanması bekleniyor.

@@ -244,6 +244,13 @@ class ProjectSettingsDialog(QDialog):
         self.html_toc.setChecked(html.get("include_toc", True))
         layout.addWidget(self.html_toc)
 
+        self.html_embed_font = QCheckBox(tr.EXPORT_EMBED_FONT)
+        self.html_embed_font.setChecked(html.get("embed_font", True))
+        self.html_embed_font.setAccessibleName(tr.EXPORT_EMBED_FONT)
+        self.html_embed_font.setAccessibleDescription(tr.EXPORT_EMBED_FONT_TIP)
+        self.html_embed_font.setToolTip(tr.EXPORT_EMBED_FONT_TIP)
+        layout.addWidget(self.html_embed_font)
+
         layout.addStretch()
         return widget
 
@@ -270,7 +277,8 @@ class ProjectSettingsDialog(QDialog):
             "include_cover": self.epub_cover.isChecked()
         }
         export["html"] = {
-            "include_toc": self.html_toc.isChecked()
+            "include_toc": self.html_toc.isChecked(),
+            "embed_font": self.html_embed_font.isChecked()
         }
 
         self.accept()

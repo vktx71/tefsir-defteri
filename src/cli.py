@@ -962,6 +962,11 @@ def cmd_export(args):
     options = {}
     if args.no_toc:
         options["include_toc"] = False
+    if getattr(args, "no_embed_font", False):
+        if args.format != "html":
+            print("Uyarı: --no-embed-font yalnız HTML çıktısında geçerlidir.",
+                  file=sys.stderr)
+        options["embed_font"] = False
 
     try:
         success = exporter.export(
@@ -1282,6 +1287,11 @@ def create_parser() -> argparse.ArgumentParser:
     )
     export_parser.add_argument("--no-cover", action="store_true",
                                help="Kapak ekleme")
+    export_parser.add_argument(
+        "--no-embed-font", action="store_true",
+        help=("HTML'ye Amiri yazı tipini gömme (dosya yaklaşık 1,2 MB "
+              "küçülür; Arapça okuyucunun yazı tipiyle gösterilir)")
+    )
     export_parser.add_argument(
         "--birlestirme", action="store_true",
         help=("Ardışık ayetlerde birebir aynı tefsir metnini tek bölümde "

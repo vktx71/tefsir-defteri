@@ -315,6 +315,7 @@ tefsir-defteri export --project Proje.tdp --format html \
 | `--output` | Çıktı yolu (varsayılan: proje exports dizini) |
 | `--no-toc` | İçindekiler bölümü ekleme. EPUB'da gezinme belgesi biçim gereği korunur, yalnızca okuma sırasına konmaz |
 | `--no-cover` | Kapak ekleme |
+| `--no-embed-font` | Yalnız HTML: Amiri yazı tipini dosyaya gömme. Dosya yaklaşık 1,2 MB küçülür; Arapça metin okuyucunun bilgisayarındaki yazı tipiyle gösterilir. Verilmezse projenin ayarı geçerlidir (varsayılan: göm) |
 | `--birlestirme` | Ardışık ayetlerde birebir aynı tefsir metnini birleştirme; her ayet ayrı bölüm olsun |
 
 Klasik tefsirler ayetleri gruplayarak yorumlar ve kaynak aynı metni
