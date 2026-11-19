@@ -1,0 +1,25 @@
+# ai-box İndeksi
+
+Bu dosya yz-alan-indeks ile üretilir, elle düzenlenmez. Usul: ~/yz-bellek/moduller/gelistirme/yz-alan/KURALLAR.md
+Oturum başında bunu ve ozet.md dosyasını oku; ayrıntı için yoldaki dosyayı aç.
+İlk proje tanımı: project.md.
+
+## Açık istekler
+
+### Etiketsiz (eski düzen, önceliği belirlenmemiş)
+
+- altafsir.com kaynağından yeni Arapça tefsirler (?): istekler/altafsir-yeni-arapca-tefsirler.md
+- Arapça, Türkçe ve İngilizce dışındaki diller (?): istekler/diger-diller.md
+- Hata: 005-016 kaydı yanlış etiketli (?): istekler/ibn-teymiyye-yanlis-etiket.md
+- Yeni kaynak: tafsir.app (الباحث القرآني) - 009 (?): istekler/tafsir-app-yeni-kaynak.md
+- Yeni kaynak: tefsirkutuphanesi.net (008) (?): istekler/tefsirkutuphanesi-yeni-kaynak.md
+- crossref kitap atıflarını ayet atfı sanıyor (?): istekler/yapildi/crossref-kitap-atfi-ayet-saniliyor.md
+- tahavi.com Ömer Nasuhi Bilmen tefsiri indirilemiyor (?): istekler/yapildi/tahavi-bilmen-indirilemiyor.md
+- Yerelden kaynak ekleme özelliği (?): istekler/yerel-kaynak-ekleme.md
+
+Kapalı istek sayısı: 9 (istekler/kapali/ altında).
+UYARI: eski targets.txt duruyor; yz-alan usulündeki geçiş adımlarına göre ayır.
+
+## Son istemler
+
+Kayıtlı istem yok.

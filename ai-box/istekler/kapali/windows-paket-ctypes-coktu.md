@@ -4,7 +4,8 @@ tarih: 2026-11-19
 surum: v0.13.0
 kaynak: windows-testi
 oncelik: acil
-durum: acik
+durum: cozuldu
+cozum_surumu: v0.13.1
 ---
 
 v0.13.0 etiketiyle koşan Windows yayın işi "Paket duman testi"
@@ -45,3 +46,5 @@ Fontconfig uyarısı kayboldu; geri kalan DLL'leri atmaya gerek yok.
 
 Bitti sayılması için: Windows yayın işi yeşil bitsin, yayında kurulum
 dosyası bulunsun.
+
+Çözüm (0.13.1): spec süzgeci açık fontconfig/pango/cairo/harfbuzz/freetype listesine daraltıldı, add_dll_directory ortam ayarından önceye alındı, ctypes içe aktarması korundu; flatpak apt adımlarına Acquire::Retries=5 eklendi.

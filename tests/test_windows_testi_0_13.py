@@ -388,7 +388,7 @@ def test_frozen_ortam_fontconfig_yolunu_atar(tmp_path, monkeypatch):
 def test_spec_kok_dll_kopyasini_ayiklar():
     spec = (Path(__file__).resolve().parents[1]
             / "packaging" / "windows" / "tefsir-defteri.spec").read_text()
-    assert "a.binaries = [" in spec and "gtk_dll" in spec
+    assert "a.binaries = [" in spec and "KOKTEN_ATILACAK_DLL" in spec
 
 
 # --- Erişilebilirlik ----------------------------------------------------

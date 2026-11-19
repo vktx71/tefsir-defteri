@@ -29,7 +29,12 @@ def _set_native_env(name: str, value: str) -> list:
     os.environ[name] = value
     if sys.platform != "win32":
         return []
-    import ctypes
+    try:
+        import ctypes
+    except ImportError:
+        # _ctypes yuklenemezse (eksik libffi gibi) uygulama yine acilsin;
+        # PDF disa aktarimi yalniz uyariyla devam eder.
+        return []
 
     yazilan = []
     for crt in ("msvcrt", "ucrtbase"):
@@ -58,6 +63,9 @@ def _prepare_frozen_environment():
         return
     gtk_bin = os.path.join(base, "gtk", "bin")
     if os.path.isdir(gtk_bin):
+        # DLL arama yolu ctypes ve fontconfig ayarindan once eklenmeli.
+        if hasattr(os, "add_dll_directory"):
+            os.add_dll_directory(gtk_bin)
         os.environ.setdefault("WEASYPRINT_DLL_DIRECTORIES", gtk_bin)
         fonts_conf = os.path.join(base, "gtk", "etc", "fonts")
         if os.path.isdir(fonts_conf):
@@ -71,8 +79,6 @@ def _prepare_frozen_environment():
                     "FONTCONFIG_FILE",
                     os.environ.get("FONTCONFIG_FILE") or conf_file,
                 )
-        if hasattr(os, "add_dll_directory"):
-            os.add_dll_directory(gtk_bin)
 
 
 def main():

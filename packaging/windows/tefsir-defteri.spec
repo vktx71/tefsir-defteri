@@ -44,16 +44,23 @@ a = Analysis(
     excludes=["tkinter", "pytest"],
     noarchive=False,
 )
-# gtk/bin'deki MSYS2 DLL'lerinin ikinci kopyasi paket kokune girmesin.
+# Fontconfig/Pango ailesinin kok kopyasi paket kokune girmesin.
 # PyInstaller bagimlilik taramasi (WeasyPrint/cffi uzerinden) ornegin
 # libfontconfig-1.dll'i _internal kokune de koyabiliyor; kok kopya once
 # yuklenirse fontconfig ayarini "..\etc\fonts" altinda, yani yanlis
-# yerde arar. Tek kopya gtk/bin'de kalir.
+# yerde arar. Yalniz bu acik liste atilir. libffi, zlib, bz2, lzma,
+# expat, gcc, winpthread, stdc++ gibi Python eklentilerinin (_ctypes.pyd
+# vb.) kendi dizininde aradigi DLL'ler KOKTE KALMALIDIR (0.13.0 coktu).
+KOKTEN_ATILACAK_DLL = {
+    "libfontconfig-1.dll",
+    "libpango-1.0-0.dll", "libpangoft2-1.0-0.dll",
+    "libpangowin32-1.0-0.dll", "libpangocairo-1.0-0.dll",
+    "libcairo-2.dll", "libharfbuzz-0.dll", "libfreetype-6.dll",
+}
 if gtk.is_dir():
-    gtk_dll = {p.name.lower() for p in (gtk / "bin").glob("*.dll")}
     a.binaries = [
         b for b in a.binaries
-        if not (Path(b[0]).name.lower() in gtk_dll
+        if not (Path(b[0]).name.lower() in KOKTEN_ATILACAK_DLL
                 and Path(b[0]).parent == Path("."))
     ]
 

@@ -85,8 +85,8 @@ jobs:
         # bir kosunun sonunda ortaya cikiyor. Burada saniyeler icinde
         # anlasilsin.
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             appstream desktop-file-utils
           appstreamcli validate --no-net --explain \
             packaging/flatpak/io.github.vktx71.TefsirDefteri.metainfo.xml
@@ -100,8 +100,8 @@ jobs:
 
       - name: Qt icin sistem kutuphaneleri
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             libegl1 libgl1 libdbus-1-3 libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
             libxcb-shape0 libxcb-xinerama0 libxkbcommon0
@@ -140,7 +140,7 @@ jobs:
 
       - name: Flatpak araclarini kur
         run: |
-          sudo apt-get update
+          sudo apt-get -o Acquire::Retries=5 update
           # elfutils: flatpak-builder hata ayiklama sembollerini
           # ayirirken eu-strip ve eu-elfcompress araclarini cagirir,
           # bunlar bu pakette gelir. Yoksa derleme lxml gibi derlenmis
@@ -150,7 +150,7 @@ jobs:
           # gdk-pixbuf'un SVG yukleyicisine ihtiyac duyar. Ubuntu bu
           # yukleyiciyi librsvg2-2 icinde degil bu pakette dagitir;
           # yoksa simge okunamaz ve meta veri uretimi durur.
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             flatpak flatpak-builder ostree elfutils \
             librsvg2-2 librsvg2-common
           flatpak --version
