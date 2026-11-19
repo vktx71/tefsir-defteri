@@ -30,6 +30,8 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
 
 ## Sıra
 
-- 0.13.0 yayımlandı (Windows testinden sekiz istek). Uzmanın iki açık sorusu
-  kullanıcıya soruldu: HTML'ye Amiri her zaman gömülüyor (1,2 MB), durum
-  çubuğundaki simgeler kaldırıldı.
+- 0.13.1 yayımlandı: Windows kurulum dosyası ve Flatpak (Flatpak elle main'den
+  tetiklendi; CI'a libarchive-tools eklendi). Windows testi bekleniyor.
+- Kullanıcıya soruldu, cevap yok: HTML'ye Amiri her zaman gömülsün mü;
+  durum çubuğu simgesi kalksın mı.
+- Gözcü g9 açık, son tarih 3 Aralık; model claude/opus.
