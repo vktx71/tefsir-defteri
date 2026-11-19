@@ -30,9 +30,7 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
 
 ## Sıra
 
-- 0.13.3 yayımlandı (19 Kasım): Proje Ayarları "Kapak yok" seçeneği,
-  etiketler kutulara bağlandı (accessibleName, setBuddy), docker-compose
-  etiketi güncellendi. Windows testi bekleniyor; özellikle ad ve açıklama
-  kutularının UI Automation'da adlarıyla görünmesi.
-- 0.13.2'nin proje kartı (Button, Invoke) Windows doğrulaması da bekliyor.
-- Gözcü g9 açık, son tarih 3 Aralık; model claude/opus.
+- 19 Kasım akşamı döngü bitti: 0.13.3 Windows'ta temiz geçti, açık istek yok.
+  Gözcü g9 duraklatıldı (kahya-gorev duzenle g9 --ac ile yeniden açılır).
+- Arapça önizlemenin ekranda Amiri ile göründüğü gözle doğrulanmadı;
+  kullanıcı Windows'ta kitap oluştururken bakacak.
