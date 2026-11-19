@@ -30,8 +30,10 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
 
 ## Sıra
 
-- 0.13.1 yayımlandı: Windows kurulum dosyası ve Flatpak (Flatpak elle main'den
-  tetiklendi; CI'a libarchive-tools eklendi). Windows testi bekleniyor.
-- Kullanıcıya soruldu, cevap yok: HTML'ye Amiri her zaman gömülsün mü;
-  durum çubuğu simgesi kalksın mı.
+- 0.13.2 yayımlandı (19 Kasım): kesme işareti, Diyanet boş harita nedeni,
+  proje kartı düğme tabanlı (Invoke), HTML Amiri gömme ayarı. Windows testi
+  bekleniyor; özellikle kartın UI Automation'da Button görünmesi.
+- Amiri ve durum çubuğu soruları kullanıcı tarafından yanıtlandı.
+- docker-compose.yml geliştirme imajı etiketi 0.13.1'de kaldı; zararsız,
+  bir sonraki sürümle yükseltilebilir.
 - Gözcü g9 açık, son tarih 3 Aralık; model claude/opus.
