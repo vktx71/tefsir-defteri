@@ -152,7 +152,7 @@ jobs:
           # yoksa simge okunamaz ve meta veri uretimi durur.
           sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             flatpak flatpak-builder ostree elfutils \
-            librsvg2-2 librsvg2-common
+            librsvg2-2 librsvg2-common libarchive-tools
           flatpak --version
           flatpak-builder --version
           eu-strip --version | head -1
