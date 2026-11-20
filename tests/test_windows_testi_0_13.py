@@ -313,7 +313,9 @@ def _pdf_acik_bayt(yol: Path) -> bytes:
 
 
 def test_epub_html_pdf_amiri_gomer(tmp_path):
-    pytest.importorskip("weasyprint")
+    from tests.helpers import weasyprint_gerekli
+
+    weasyprint_gerekli()
     cli, proje = _cli_ile_proje(tmp_path)
     kapak = _buyuk_kapak(tmp_path / "kapak.png")
     cli("cover", "--project", str(proje), "--image", str(kapak))

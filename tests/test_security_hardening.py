@@ -14,7 +14,7 @@ from src.utils.html_processor import sanitize_html_for_display
 from src.utils.path_utils import (
     is_within, resolve_within, safe_filename, safe_output_path
 )
-from tests.helpers import write_png
+from tests.helpers import weasyprint_gerekli, write_png
 
 
 @pytest.fixture
@@ -347,6 +347,7 @@ class TestPdfOfflineFetcher:
             _offline_url_fetcher("file:///etc/passwd")
 
     def test_data_uri_allowed(self):
+        weasyprint_gerekli()
         from src.exporters.pdf_exporter import _offline_url_fetcher
 
         result = _offline_url_fetcher(
@@ -359,6 +360,7 @@ class TestPdfFontGuard:
     """Yazi tipi olmayan sistemde PDF cokme yerine hata vermeli."""
 
     def test_missing_fonts_raise_runtime_error(self, temp_dir, monkeypatch):
+        weasyprint_gerekli()
         from src.exporters import pdf_exporter
 
         monkeypatch.setattr(
@@ -373,3 +375,19 @@ class TestPdfFontGuard:
             exporter.export(
                 project, temp_dir / "cikti.pdf", content_list=[]
             )
+
+
+def test_weasyprint_gerekli_oserror_atlar(monkeypatch):
+    """Pango yoksa (OSError) yardımcı testi atlamalı, kırmamalı."""
+    import builtins
+
+    gercek = builtins.__import__
+
+    def sahte(ad, *a, **k):
+        if ad == "weasyprint":
+            raise OSError("cannot load library 'libgobject-2.0-0'")
+        return gercek(ad, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", sahte)
+    with pytest.raises(pytest.skip.Exception, match="libgobject"):
+        weasyprint_gerekli()

@@ -3,7 +3,7 @@
 ## Desteklenen sürümler
 
 Güvenlik düzeltmeleri yalnızca en son yayınlanan sürüm için yapılır.
-Şu an desteklenen sürüm: 0.14.0.
+Şu an desteklenen sürüm: 0.14.1.
 
 ## Açık bildirimi
 

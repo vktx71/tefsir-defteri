@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.14.1" date="2026-11-20">
+      <description>
+        <p>Windows build fix: PDF tests are skipped on build machines without the Pango drawing libraries, so the Windows package is published again. The application itself is unchanged.</p>
+        <p xml:lang="tr">Windows derleme düzeltmesi: Pango çizim kütüphaneleri olmayan derleme makinesinde PDF testleri atlanıyor, Windows paketi yeniden yayımlanıyor. Uygulamanın davranışı değişmedi.</p>
+      </description>
+    </release>
     <release version="0.14.0" date="2026-11-20">
       <description>
         <p>Pre-release fixes from two code reviews: safer cache deletion, kept selection when the tafsir order changes, partial downloads no longer counted as complete, EPUB splitting keeps headings and right-to-left direction, safer Arabic wrapping, a cleaner Windows install, and updated locked dependencies. The new project wizard now has a file picker for a custom cover and warns "You did not choose a cover file" instead of going on without one. Export asks before overwriting an existing file.</p>
