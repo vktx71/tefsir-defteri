@@ -30,7 +30,8 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
 
 ## Sıra
 
-- 19 Kasım akşamı döngü bitti: 0.13.3 Windows'ta temiz geçti, açık istek yok.
-  Gözcü g9 duraklatıldı (kahya-gorev duzenle g9 --ac ile yeniden açılır).
-- Arapça önizlemenin ekranda Amiri ile göründüğü gözle doğrulanmadı;
-  kullanıcı Windows'ta kitap oluştururken bakacak.
+- 20 Kasım: yayın öncesi inceleme (Astra, Fable, birleşik rapor ai-box/yayin-oncesi-rapor-birlesik.md)
+  düzeltmeleri 0.14.0, Windows CI Pango atlaması 0.14.1 yayında (exe ve Flatpak çıktı).
+- Gözcü g9 açık. Sırada windows-ci-testler-pango-oncesi.md: PDF testleri Windows'ta atlanmadan koşsun.
+- Ertelenenler (ekran okuyucu ile gerçek sınama vb.) birleşik raporda "ertelendi" diye duruyor.
+- Dikkat: önce main gönderilir, sonra etiket; ikisini paralel gönderme.
