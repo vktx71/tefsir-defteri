@@ -16,12 +16,21 @@ def write_png(path: Path, size: tuple = (4, 4)) -> Path:
 def weasyprint_gerekli():
     """WeasyPrint ve çizim kütüphaneleri (Pango/GTK) yoksa testi atla.
 
-    Windows CI makinesinde Pango kurulu değildir; WeasyPrint içe
-    aktarılırken libgobject yüklenemez ve OSError düşer.
+    Pango kurulu olmayan Windows makinesinde WeasyPrint içe aktarılırken
+    libgobject yüklenemez ve OSError düşer.
+
+    Windows yayın işinde (CI) Pango testlerden önce kurulur ve
+    TEFSIR_PDF_TESTLERI_ZORUNLU=1 verilir; o zaman atlamak yerine test
+    düşer, PDF sınaması sessizce kaybolmaz.
     """
+    import os
+
     import pytest
 
     try:
         import weasyprint  # noqa: F401
     except (ImportError, OSError) as hata:
-        pytest.skip(f"WeasyPrint çizim kütüphaneleri yüklenemedi: {hata}")
+        ileti = f"WeasyPrint çizim kütüphaneleri yüklenemedi: {hata}"
+        if os.environ.get("TEFSIR_PDF_TESTLERI_ZORUNLU") == "1":
+            pytest.fail(ileti + " (TEFSIR_PDF_TESTLERI_ZORUNLU=1)")
+        pytest.skip(ileti)

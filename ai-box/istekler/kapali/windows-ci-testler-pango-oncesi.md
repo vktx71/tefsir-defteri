@@ -4,7 +4,8 @@ tarih: 2026-11-20
 surum: v0.14.0
 kaynak: windows-testi
 oncelik: acil
-durum: acik
+cozum_surumu: v0.14.2
+durum: cozuldu
 ---
 
 v0.14.0 etiketinin Windows yayın işi (koşu 44732852678) "Testleri kos"
@@ -51,3 +52,5 @@ seçilen dalınkini kullanır, bunu bir kez kontrol et.
 
 Bitti sayılması için: Windows yayın işi yeşil bitsin ve bu üç test
 Windows'ta atlanmadan geçsin.
+
+Çözüm (v0.14.2): "MSYS2 ve Pango" (id: msys2) artık "Testleri kos"tan önce; test adımına WEASYPRINT_DLL_DIRECTORIES ve FONTCONFIG_PATH MSYS2 kurulumundan veriliyor, TEFSIR_PDF_TESTLERI_ZORUNLU=1 ile Pango yüklenemezse PDF testleri atlanmak yerine düşüyor. Windows yayın işinin yeşil bittiği etiket koşusunda doğrulanacak.

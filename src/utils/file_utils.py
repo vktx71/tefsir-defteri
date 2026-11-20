@@ -4,10 +4,13 @@ import contextlib
 import json
 import os
 import platform
+import re
 import sys
 import shutil
+import stat as _stat
 import subprocess
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -77,6 +80,79 @@ def atomic_write_bytes(file_path: Path, payload: bytes):
     _atomic_write(file_path, "wb", lambda f: f.write(payload))
 
 
+# Hedef dosya başka bir programda açıkken (Windows'ta PDF okuyucular
+# dosyayı silme paylaşımı vermeden açar) os.replace PermissionError verir.
+# Okuyucu kısa süreli bir kilitse birkaç kez yeniden denenir.
+_REPLACE_RETRIES = 5
+_REPLACE_DELAY = 0.2
+
+# Yarıda öldürülen dışa aktarmadan kalan geçici dosyalar bu yaştan
+# eskiyse silinir; daha yenisi o an süren başka bir dışa aktarmanın olabilir.
+_STALE_TEMP_AGE = 3600
+
+
+class OutputFileLockedError(PermissionError):
+    """Çıktı dosyası başka bir programda açık olduğu için yazılamadı.
+
+    İleti kullanıcıya olduğu gibi gösterilir; arayüz bunu hata günlüğüne
+    yazmadan iletişim penceresiyle bildirir.
+    """
+
+    def __init__(self, file_path: Path):
+        self.file_path = Path(file_path)
+        super().__init__(
+            f"{self.file_path.name} başka bir programda açık. "
+            "Kapatıp yeniden deneyin."
+        )
+
+    def __str__(self) -> str:
+        return self.args[0]
+
+
+def _clean_stale_output_temps(file_path: Path, max_age: float = _STALE_TEMP_AGE):
+    """`atomic_output_path` artığı `.<ad>.XXXXXXXX<uzantı>` dosyalarını sil.
+
+    Yalnızca mkstemp'in ürettiği biçimdeki (8 karakterlik rastgele parça),
+    sembolik bağlantı olmayan ve `max_age` saniyeden eski düz dosyalar
+    silinir. Windows'ta nokta ile başlayan dosya gizli değildir; kalıntı
+    kullanıcının gözüne çarpar.
+    """
+    file_path = Path(file_path)
+    pattern = re.compile(
+        r"^\." + re.escape(file_path.stem)
+        + r"\.[a-z0-9_]{8}" + re.escape(file_path.suffix or ".tmp") + r"$"
+    )
+    now = time.time()
+    try:
+        entries = list(file_path.parent.iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        if not pattern.match(entry.name):
+            continue
+        try:
+            st = entry.lstat()
+            if not _stat.S_ISREG(st.st_mode):
+                continue
+            if now - st.st_mtime < max_age:
+                continue
+            entry.unlink()
+        except OSError:
+            pass
+
+
+def _replace_with_retry(src: str, dst: Path):
+    """os.replace; hedef kilitliyse birkaç kez bekleyip yeniden dene."""
+    for attempt in range(_REPLACE_RETRIES + 1):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt >= _REPLACE_RETRIES:
+                raise OutputFileLockedError(dst) from None
+            time.sleep(_REPLACE_DELAY)
+
+
 @contextlib.contextmanager
 def atomic_output_path(file_path: Path):
     """Çıktıyı geçici dosyaya yazdırıp başarıda hedefin yerine koy.
@@ -84,10 +160,14 @@ def atomic_output_path(file_path: Path):
     Üçüncü taraf yazıcılar (EbookLib, WeasyPrint) dosya yolu ister; bu
     yardımcı aynı dizinde geçici bir yol verir. Blok hatasız biterse
     `os.replace()` ile hedef değiştirilir, hata olursa geçici dosya
-    silinir ve önceki sağlam kitap yerinde kalır.
+    silinir ve önceki sağlam kitap yerinde kalır. Hedef başka bir
+    programda açıksa birkaç kez yeniden denenir, olmazsa
+    `OutputFileLockedError` yükselir. Başlarken önceki yarıda kalmış
+    dışa aktarmaların eski geçici dosyaları temizlenir.
     """
     file_path = Path(file_path)
     file_path.parent.mkdir(parents=True, exist_ok=True)
+    _clean_stale_output_temps(file_path)
     fd, tmp_name = tempfile.mkstemp(
         dir=str(file_path.parent),
         prefix=f".{file_path.stem}.",
@@ -96,7 +176,7 @@ def atomic_output_path(file_path: Path):
     os.close(fd)
     try:
         yield Path(tmp_name)
-        os.replace(tmp_name, file_path)
+        _replace_with_retry(tmp_name, file_path)
         tmp_name = None
     finally:
         if tmp_name and os.path.exists(tmp_name):

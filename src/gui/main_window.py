@@ -41,7 +41,8 @@ from src.gui.background_download_detail_dialog import (
 from src.utils.file_utils import (
     load_settings, save_settings,
     load_recent_projects, add_recent_project,
-    get_resource_path, open_file_manager, get_cache_dir
+    get_resource_path, open_file_manager, get_cache_dir,
+    OutputFileLockedError,
 )
 from src.utils.cover_generator import generate_cover
 from src.utils.path_utils import (
@@ -1027,6 +1028,9 @@ class MainWindow(QMainWindow):
             if last_output:
                 open_file_manager(last_output)
 
+        except OutputFileLockedError as e:
+            from src.gui import msgbox
+            msgbox.warning(self, tr.EXPORT_TITLE, str(e))
         except Exception as e:
             from src.gui import msgbox
             msgbox.warning(
@@ -2000,7 +2004,8 @@ class MainWindow(QMainWindow):
                     raise ValueError(f"Bilinmeyen format: {format_name}")
 
                 output_file = safe_output_path(
-                    output_dir, project_name, exporter.file_extension
+                    output_dir, project_name, exporter.file_extension,
+                    fallback=Path(temp_project.project_dir).name,
                 )
 
                 # Kapak yolu (proje dizinine kapsamlanmış)
@@ -2040,6 +2045,9 @@ class MainWindow(QMainWindow):
             finally:
                 progress.close()
 
+        except OutputFileLockedError as e:
+            # Cikti dosyasi baska programda acik: ileti oldugu gibi
+            msgbox.warning(self, tr.EXPORT_TITLE, str(e))
         except Exception as e:
             msgbox.warning(self, tr.ERROR, str(e))
 

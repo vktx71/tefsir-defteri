@@ -1,3 +1,9 @@
 
 ## 0.14.1 (2026-11-20)
 > Windows CI: Pango yoksa PDF testleri atlanıyor
+
+## 0.14.2 (2026-11-20)
+> Windows CI: MSYS2/Pango testlerden önce, PDF testleri atlanmadan koşuyor (TEFSIR_PDF_TESTLERI_ZORUNLU)
+> Açık çıktı dosyasına dışa aktarma: yeniden deneme ve Türkçe ileti, arayüzde uyarı penceresi
+> Dışa aktarma başında bir saatten eski geçici kalıntıların silinmesi
+> Latin dışı adlı projede çıktı adı proje klasörünün adı

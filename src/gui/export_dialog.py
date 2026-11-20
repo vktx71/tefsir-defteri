@@ -13,7 +13,7 @@ from src.i18n import tr
 from src.gui.a11y import buddy_label, accessible_text
 from src.gui import msgbox
 from src.gui.cache_check_dialog import CacheCheckDialog
-from src.utils.file_utils import open_file_manager
+from src.utils.file_utils import OutputFileLockedError, open_file_manager
 from src.utils.path_utils import project_exports_dir, safe_output_path
 
 
@@ -26,6 +26,9 @@ class ExportWorker(QThread):
     def __init__(self, exporter, project, output_path,
                  content_list, cover_path):
         super().__init__()
+        # Hata iletisi kullaniciya oldugu gibi gosterilecekse True
+        # (ornegin cikti dosyasi baska programda acik)
+        self.user_message = False
         self._exporter = exporter
         self._project = project
         self._output_path = output_path
@@ -48,6 +51,9 @@ class ExportWorker(QThread):
             self.progress.emit(100, tr.EXPORT_COMPLETE)
             self.finished.emit(success, "")
 
+        except OutputFileLockedError as e:
+            self.user_message = True
+            self.finished.emit(False, str(e))
         except Exception as e:
             self.finished.emit(False, str(e))
 
@@ -226,7 +232,8 @@ class ExportDialog(QDialog):
         output_path = safe_output_path(
             exports_dir,
             self._project.name,
-            exporter.file_extension
+            exporter.file_extension,
+            fallback=Path(project_dir).name,
         )
 
         # Hedef dosya varsa kullaniciya sor; Hayir derse vazgec
@@ -293,6 +300,11 @@ class ExportDialog(QDialog):
             self.format_combo.setEnabled(True)
             self.export_btn.setEnabled(True)
 
+            if error and getattr(self._worker, "user_message", False):
+                # Cikti dosyasi acik: hata degil, kullanicinin cozebilecegi
+                # bir durum; ileti oldugu gibi gosterilir
+                msgbox.warning(self, tr.EXPORT_TITLE, error)
+                return
             msgbox.warning(
                 self, tr.EXPORT_TITLE,
                 tr.EXPORT_ERROR.format(error or tr.EXPORT_ERR_UNKNOWN)

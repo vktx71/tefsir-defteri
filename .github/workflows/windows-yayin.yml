@@ -70,22 +70,31 @@ jobs:
           pip install -e . -c constraints.txt
           pip install pyinstaller pytest pypdf
 
-      - name: Testleri kos
-        # Test profili gecici dizine yalitildi (tests/conftest.py); bir
-        # test hatasi kurulum paketinin yayimlanmasini durdurur.
-        timeout-minutes: 15
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: pytest -q
-
       - name: MSYS2 ve Pango
         # WeasyPrint PDF icin Pango ister; Windows'a Python paketiyle
-        # gelmez. Kutuphaneler MSYS2'den toplanip pakete gomulur.
+        # gelmez. Kutuphaneler MSYS2'den toplanip pakete gomulur. Testler
+        # de PDF'i gercekten sinasin diye bu adim testlerden once kosar.
+        id: msys2
         uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
           update: false
           install: mingw-w64-x86_64-pango mingw-w64-x86_64-gdk-pixbuf2
+
+      - name: Testleri kos
+        # Test profili gecici dizine yalitildi (tests/conftest.py); bir
+        # test hatasi kurulum paketinin yayimlanmasini durdurur.
+        # WeasyPrint Pango'yu MSYS2 kurulumundan yukler (paketlenmis
+        # uygulamadaki gibi WEASYPRINT_DLL_DIRECTORIES ile).
+        # TEFSIR_PDF_TESTLERI_ZORUNLU: Pango yuklenemezse PDF testleri
+        # atlanmaz, duser; CI'da PDF sinamasi sessizce kaybolmasin.
+        timeout-minutes: 15
+        env:
+          QT_QPA_PLATFORM: offscreen
+          WEASYPRINT_DLL_DIRECTORIES: ${{ steps.msys2.outputs.msys2-location }}\mingw64\bin
+          FONTCONFIG_PATH: ${{ steps.msys2.outputs.msys2-location }}\mingw64\etc\fonts
+          TEFSIR_PDF_TESTLERI_ZORUNLU: '1'
+        run: pytest -q
 
       - name: Pango kutuphanelerini topla
         shell: msys2 {0}

@@ -388,6 +388,7 @@ def test_weasyprint_gerekli_oserror_atlar(monkeypatch):
             raise OSError("cannot load library 'libgobject-2.0-0'")
         return gercek(ad, *a, **k)
 
+    monkeypatch.delenv("TEFSIR_PDF_TESTLERI_ZORUNLU", raising=False)
     monkeypatch.setattr(builtins, "__import__", sahte)
     with pytest.raises(pytest.skip.Exception, match="libgobject"):
         weasyprint_gerekli()

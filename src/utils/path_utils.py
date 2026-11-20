@@ -122,9 +122,15 @@ def project_exports_dir(project_dir: Path) -> Path:
     return exports
 
 
-def safe_output_path(base_dir: Path, name: str, extension: str) -> Path:
-    """Dışa aktarım için base_dir içinde kalan güvenli çıktı yolu üret."""
-    filename = f"{safe_filename(name, 'disa-aktarim')}{extension}"
+def safe_output_path(base_dir: Path, name: str, extension: str,
+                     fallback: str = "disa-aktarim") -> Path:
+    """Dışa aktarım için base_dir içinde kalan güvenli çıktı yolu üret.
+
+    Ad Latin harfe çevrilemiyorsa (Arapça adlı proje) `fallback`
+    kullanılır; proje dışa aktarmalarında bu proje klasörünün adıdır.
+    """
+    fallback = safe_filename(fallback, "disa-aktarim") if fallback else "disa-aktarim"
+    filename = f"{safe_filename(name, fallback)}{extension}"
     return Path(base_dir) / filename
 
 

@@ -33,6 +33,8 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
 
 - 20 Kasım: yayın öncesi inceleme (Astra, Fable, birleşik rapor ai-box/yayin-oncesi-rapor-birlesik.md)
   düzeltmeleri 0.14.0, Windows CI Pango atlaması 0.14.1 yayında (exe ve Flatpak çıktı).
-- Gözcü g9 açık. Sırada windows-ci-testler-pango-oncesi.md: PDF testleri Windows'ta atlanmadan koşsun.
+- 0.14.2: Windows CI'da Pango testlerden önce, PDF testleri zorunlu kipte (TEFSIR_PDF_TESTLERI_ZORUNLU);
+  açık dosyaya dışa aktarmada yeniden deneme ve anlaşılır ileti, eski geçici dosya temizliği,
+  Latin dışı adlı projede çıktı adı klasör adı. Gözcü g9 açık.
 - Ertelenenler (ekran okuyucu ile gerçek sınama vb.) birleşik raporda "ertelendi" diye duruyor.
 - Dikkat: önce main gönderilir, sonra etiket; ikisini paralel gönderme.

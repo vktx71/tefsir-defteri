@@ -960,7 +960,8 @@ def cmd_export(args):
         output_path = safe_output_path(
             exports_dir,
             project.name,
-            exporter.file_extension
+            exporter.file_extension,
+            fallback=project.project_dir.name,
         )
 
     content_list = export_manager.build_ordered_content(

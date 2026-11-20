@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.14.2" date="2026-11-20">
+      <description>
+        <p>Export no longer fails with a raw "access denied" error when the output file is open in another program (for example a PDF reader): it retries for a moment, then says the file is open in another program and should be closed. Leftover temporary files from an interrupted export are cleaned up. Projects with an Arabic or other non-Latin name now export under the project folder name instead of "disa-aktarim". Windows build: PDF tests now really run on Windows with Pango.</p>
+        <p xml:lang="tr">Çıktı dosyası başka bir programda (örneğin PDF okuyucuda) açıkken dışa aktarma ham "erişim engellendi" hatası vermiyor: kısa bir süre yeniden deniyor, olmazsa dosyanın başka bir programda açık olduğunu ve kapatılması gerektiğini söylüyor. Yarıda kalan dışa aktarmadan kalan geçici dosyalar temizleniyor. Arapça ya da Latin dışı adlı projede çıktı "disa-aktarim" yerine proje klasörünün adını alıyor. Windows derlemesi: PDF testleri artık Windows'ta Pango ile gerçekten koşuyor.</p>
+      </description>
+    </release>
     <release version="0.14.1" date="2026-11-20">
       <description>
         <p>Windows build fix: PDF tests are skipped on build machines without the Pango drawing libraries, so the Windows package is published again. The application itself is unchanged.</p>
