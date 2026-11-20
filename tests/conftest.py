@@ -54,6 +54,10 @@ def yalitilmis_ortam(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("APPDATA", str(ev / "AppData" / "Roaming"))
     monkeypatch.setenv("LOCALAPPDATA", str(ev / "AppData" / "Local"))
     monkeypatch.setenv("XDG_DOCUMENTS_DIR", str(ev / "Belgeler"))
+    # Windows'ta SHGetFolderPathA (fontconfig'in fonts.conf'u acarken
+    # cagirdigi) yonlendirilen klasor yoksa duser; klasorler var olmali.
+    for alt in (("AppData", "Roaming"), ("AppData", "Local"), ("Belgeler",)):
+        ev.joinpath(*alt).mkdir(parents=True, exist_ok=True)
 
     return ev
 

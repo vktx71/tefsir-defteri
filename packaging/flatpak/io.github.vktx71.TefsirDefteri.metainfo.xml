@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.14.3" date="2026-11-20">
+      <description>
+        <p>Windows build fix: the test environment now creates the redirected AppData and Documents folders, so the font configuration loads during PDF tests. The application itself is unchanged.</p>
+        <p xml:lang="tr">Windows derleme düzeltmesi: test ortamı yönlendirilen AppData ve Belgeler klasörlerini artık oluşturuyor, PDF testlerinde yazı tipi yapılandırması yükleniyor. Uygulamanın davranışı değişmedi.</p>
+      </description>
+    </release>
     <release version="0.14.2" date="2026-11-20">
       <description>
         <p>Export no longer fails with a raw "access denied" error when the output file is open in another program (for example a PDF reader): it retries for a moment, then says the file is open in another program and should be closed. Leftover temporary files from an interrupted export are cleaned up. Projects with an Arabic or other non-Latin name now export under the project folder name instead of "disa-aktarim". Windows build: PDF tests now really run on Windows with Pango.</p>
