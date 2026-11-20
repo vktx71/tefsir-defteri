@@ -28,7 +28,7 @@
       EPUB, PDF or HTML e-book with a generated cover.
     </p>
     <p>
-      Seven sources and fifty-eight commentaries are defined. The source
+      Ten sources and one hundred eighteen commentaries are defined. The source
       material follows the Ahl al-Sunnah corpus.
     </p>
     <p xml:lang="tr">
@@ -43,7 +43,7 @@
       da üretilmiş bir EPUB, PDF veya HTML e-kitap olarak dışa aktarılır.
     </p>
     <p xml:lang="tr">
-      Yedi kaynak ve elli sekiz tefsir tanımlıdır. Kaynak kapsamı Ehl-i Sünnet
+      On kaynak ve yüz on sekiz tefsir tanımlıdır. Kaynak kapsamı Ehl-i Sünnet
       külliyatıdır.
     </p>
 
@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.14.0" date="2026-11-20">
+      <description>
+        <p>Pre-release fixes from two code reviews: safer cache deletion, kept selection when the tafsir order changes, partial downloads no longer counted as complete, EPUB splitting keeps headings and right-to-left direction, safer Arabic wrapping, a cleaner Windows install, and updated locked dependencies. The new project wizard now has a file picker for a custom cover and warns "You did not choose a cover file" instead of going on without one. Export asks before overwriting an existing file.</p>
+        <p xml:lang="tr">İki kod incelemesinden çıkan yayın öncesi düzeltmeler: önbellek silme daha güvenli, tefsir sırası değişince seçim düşmüyor, yarım indirme "indirildi" sayılmıyor, EPUB bölmede başlık ve sağdan sola yön korunuyor, Arapça sarma daha güvenli, Windows kurulumu eski dosyaları temizliyor, kilitli bağımlılıklar güncellendi. Yeni proje sihirbazında "Elle Yükle" için kapak dosyası seçici geldi; dosya seçilmeden ilerlenirse "Kapak dosyası seçmediniz." uyarısı çıkıyor. Dışa aktarmada hedef dosya varsa üzerine yazmadan önce soruluyor.</p>
+      </description>
+    </release>
     <release version="0.13.3" date="2026-11-19">
       <description>
         <p>Project Settings has a third cover option, "No cover"; a project created without a cover keeps that setting instead of silently switching to an automatic cover, and the preview says so. Text boxes, number boxes and drop-down lists in Project Settings, the new project wizard and the other windows are tied to their labels, so screen readers announce their names.</p>

@@ -81,6 +81,63 @@ def _prepare_frozen_environment():
                 )
 
 
+_HATA_GUNLUGU_SINIRI = 512 * 1024
+_hook_busy = False
+
+
+def _log_uncaught(text: str):
+    """Hata dökümünü veri dizinindeki günlüğe ekle; günlük yolunu döndür."""
+    from datetime import datetime
+    from src.utils.file_utils import get_data_dir
+    try:
+        path = get_data_dir() / "hata-gunlugu.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.stat().st_size > _HATA_GUNLUGU_SINIRI:
+            path.unlink()
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"--- {datetime.now().isoformat(timespec='seconds')}\n")
+            f.write(text)
+        return path
+    except OSError:
+        return None
+
+
+def _handle_uncaught(exc_type, exc, tb):
+    """Yakalanmayan istisnayı günlüğe yaz ve kullanıcıya göster.
+
+    PyQt6 bir Qt yuvasında yakalanmayan istisnada süreci sonlandırır;
+    kaydedilmemiş değişiklikler kaybolur. Bu kanca istisnayı yutar,
+    döküm günlüğe yazılır ve uygulama açık kalır.
+    """
+    global _hook_busy
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc, tb)
+        return
+    import traceback
+    text = "".join(traceback.format_exception(exc_type, exc, tb))
+    try:
+        sys.stderr.write(text)
+    except (OSError, ValueError, AttributeError):
+        pass
+    log_path = _log_uncaught(text)
+    if _hook_busy:
+        return
+    _hook_busy = True
+    try:
+        from PyQt6.QtWidgets import QApplication
+        if QApplication.instance() is not None:
+            from src.gui import msgbox
+            from src.i18n import tr
+            msgbox.warning(
+                None, tr.ERROR,
+                tr.UNEXPECTED_ERROR.format(exc, log_path or "-")
+            )
+    except Exception:
+        pass
+    finally:
+        _hook_busy = False
+
+
 def main():
     """Ana giriş noktası."""
     _prepare_console_encoding()
@@ -104,7 +161,15 @@ def main():
         from src.utils.fonts import register_font_scheme
         register_font_scheme()
 
+        # QtWebEngine Linux'ta okuma panelini ekran okuyucuya (Orca)
+        # ancak bu degisken tanimliysa acar
+        if sys.platform.startswith("linux"):
+            os.environ.setdefault(
+                "QTWEBENGINE_ENABLE_LINUX_ACCESSIBILITY", "1"
+            )
+
         app = QApplication(sys.argv)
+        sys.excepthook = _handle_uncaught
         app.setApplicationName("Tefsir Defteri")
         # Masaustu ortaminin pencereyi menu girdisiyle eslestirebilmesi
         # icin gerekir; Wayland'da gorev cubugu ikonu buna bakar.

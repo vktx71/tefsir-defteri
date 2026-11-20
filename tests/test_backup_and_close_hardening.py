@@ -223,6 +223,10 @@ class TestProjeKapatma:
         sahte = type("Pencere", (), {})()
         sahte._project = _SahteProje(hata=True)
         sahte._save_ui_state = lambda: None
+        sahte._try_save_project = (
+            lambda closing=False:
+            mw.MainWindow._try_save_project(sahte, closing)
+        )
 
         sonuc = mw.MainWindow._close_active_project(sahte)
 
@@ -235,6 +239,10 @@ class TestProjeKapatma:
         sahte = type("Pencere", (), {})()
         sahte._project = _SahteProje(hata=False)
         sahte._save_ui_state = lambda: None
+        sahte._try_save_project = (
+            lambda closing=False:
+            mw.MainWindow._try_save_project(sahte, closing)
+        )
 
         sonuc = mw.MainWindow._close_active_project(sahte)
 

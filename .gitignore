@@ -37,3 +37,6 @@ ai-box/raporlar/.gorev.md
 ai-box/raporlar/.log/
 ai-box/raporlar/.calisiyor
 ai-box/raporlar/.dongu.conf
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/

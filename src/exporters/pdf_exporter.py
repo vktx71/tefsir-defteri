@@ -48,17 +48,34 @@ def _system_has_fonts() -> bool:
         return True
 
 
-def _offline_url_fetcher(url: str, *args, **kwargs):
-    """WeasyPrint için yalnızca gömülü data: kaynaklarına izin ver.
+def _make_offline_fetcher():
+    """WeasyPrint için yalnızca gömülü data: kaynaklarına izin veren getirici.
 
-    Kaynaktan gelen içerik uzak sunucuya veya yerel dosyalara
-    başvuruyorsa istek yapılmaz.
+    WeasyPrint 70 ile default_url_fetcher kaldırıldı; yerine URLFetcher
+    alt sınıfı verilir. Kaynaktan gelen içerik uzak sunucuya veya yerel
+    dosyalara başvuruyorsa istek yapılmaz, yönlendirme izlenmez.
     """
-    if url.lower().startswith("data:"):
-        from weasyprint.urls import default_url_fetcher
+    from weasyprint.urls import URLFetcher
 
-        return default_url_fetcher(url, *args, **kwargs)
-    raise ValueError(f"Harici kaynak engellendi: {url[:80]}")
+    class OfflineURLFetcher(URLFetcher):
+        def __init__(self):
+            super().__init__(
+                allowed_protocols={"data"}, allow_redirects=False
+            )
+
+        def fetch(self, url, headers=None):
+            if not str(url).lower().startswith("data:"):
+                raise ValueError(f"Harici kaynak engellendi: {url[:80]}")
+            return super().fetch(url, headers)
+
+    return OfflineURLFetcher()
+
+
+def _offline_url_fetcher(url: str, *args, **kwargs):
+    """Tek bir adresi çevrimdışı kurala göre getir (data: dışı engellenir)."""
+    if not url.lower().startswith("data:"):
+        raise ValueError(f"Harici kaynak engellendi: {url[:80]}")
+    return _make_offline_fetcher().fetch(url)
 
 
 class PdfExporter(BaseExporter):
@@ -173,8 +190,11 @@ class PdfExporter(BaseExporter):
 
         # Yalnizca gomulu data: kaynaklarina izin veren getirici ile
         # PDF motorunun uzak veya yerel dosya cozmesi engellenir
-        html_doc = HTML(string=full_html, url_fetcher=_offline_url_fetcher)
-        html_doc.write_pdf(str(output_path))
+        html_doc = HTML(string=full_html, url_fetcher=_make_offline_fetcher())
+        # Atomik yazma: yarida kalan yazma onceki kitabi bozmaz
+        from src.utils.file_utils import atomic_output_path
+        with atomic_output_path(output_path) as tmp_path:
+            html_doc.write_pdf(str(tmp_path))
 
         return True
 

@@ -3,7 +3,7 @@
 import re
 from typing import List
 
-from bs4 import BeautifulSoup, NavigableString
+from bs4 import BeautifulSoup, NavigableString, Tag
 
 
 # Arapça Unicode aralığı
@@ -58,6 +58,11 @@ _UNSAFE_URL_RE = re.compile(
     re.IGNORECASE
 )
 
+# URL değerinden atılan denetim karakterleri ve boşluklar
+_URL_CTRL_RE = re.compile(r'[\x00-\x20\x7f]+')
+_URL_SCHEME_RE = re.compile(r'^([a-z][a-z0-9+.-]*):')
+_SAFE_URL_SCHEMES = {"http", "https", "mailto"}
+
 _CSS_URL_RE = re.compile(r'url\s*\(', re.IGNORECASE)
 _CSS_EXPR_RE = re.compile(r'(expression|javascript:|@import)', re.IGNORECASE)
 
@@ -95,19 +100,31 @@ def sanitize_html_for_display(html_content: str,
                 del tag[attr]
                 continue
 
-            # Tehlikeli URL şemaları ve uzak kaynaklar
+            # ping özniteliği tıklamada uzak sunucuya istek gönderir
+            if attr_lower == "ping":
+                del tag[attr]
+                continue
+
+            # Tehlikeli URL şemaları ve uzak kaynaklar. İzin listesi
+            # kullanılır: denetim karakterleri ve boşluklar atıldıktan sonra
+            # (java&#9;script:, &#1;javascript:) yalnız http, https ve
+            # mailto şemaları kalabilir.
             if attr_lower in _URL_ATTRS:
                 value = tag.get(attr)
                 if isinstance(value, list):
                     value = " ".join(value)
                 if isinstance(value, str):
+                    norm = _URL_CTRL_RE.sub("", value).lower()
                     # Gömülü görseller için data: URI'lerine izin ver
                     is_inline_image = (
                         attr_lower == "src"
                         and tag.name == "img"
-                        and value.lower().startswith("data:image/")
+                        and norm.startswith("data:image/")
                     )
-                    if _UNSAFE_URL_RE.match(value) and not is_inline_image:
+                    scheme = _URL_SCHEME_RE.match(norm)
+                    scheme = scheme.group(1) if scheme else None
+                    if (scheme and scheme not in _SAFE_URL_SCHEMES
+                            and not is_inline_image):
                         del tag[attr]
                         continue
                     # srcset uzak adres listesi taşır; görüntüleme
@@ -116,8 +133,13 @@ def sanitize_html_for_display(html_content: str,
                         del tag[attr]
                         continue
                     # Uzak adresler istek ya da dış gezinme başlatır;
-                    # metin korunur, adres düşer
-                    if (_REMOTE_URL_RE.match(value)
+                    # metin korunur, adres düşer. "https:evil" ve ters
+                    # bölüyle başlayan (SMB) adresler de uzaktır.
+                    is_remote = (
+                        scheme in ("http", "https")
+                        or norm.startswith(("//", "\\\\", "/\\", "\\/"))
+                    )
+                    if (is_remote
                             and not (allow_remote_images
                                      and attr_lower == "src"
                                      and tag.name == "img")):
@@ -183,7 +205,8 @@ def wrap_arabic_text(html_content: str) -> str:
     soup = BeautifulSoup(html_content, "lxml")
 
     for text_node in soup.find_all(string=True):
-        if not isinstance(text_node, NavigableString):
+        # Yorum, CDATA gibi alt turler duz metin degildir; sarilmaz
+        if type(text_node) is not NavigableString:
             continue
 
         parent = text_node.parent
@@ -198,29 +221,30 @@ def wrap_arabic_text(html_content: str) -> str:
         if not ARABIC_PATTERN.search(text):
             continue
 
-        # Arapça parçaları sar
-        parts = []
+        # Arapça parçaları sar. Yeni düğümler doğrudan kurulur; metin
+        # yeniden HTML olarak çözümlenmez. Aksi halde temizlenmiş
+        # metindeki "&lt;script&gt;" gerçek bir etikete dönüşür ve
+        # "x<y" gibi masum metin bozuk etikete çevrilir.
+        nodes = []
         last_end = 0
-
         for match in ARABIC_PATTERN.finditer(text):
             start, end = match.span()
-
             if start > last_end:
-                parts.append(text[last_end:start])
-
-            arabic_text = match.group()
-            parts.append(
-                f'<span lang="ar" dir="rtl">{arabic_text}</span>'
-            )
+                nodes.append(NavigableString(text[last_end:start]))
+            span = soup.new_tag("span", attrs={"lang": "ar", "dir": "rtl"})
+            span.string = match.group()
+            nodes.append(span)
             last_end = end
-
         if last_end < len(text):
-            parts.append(text[last_end:])
+            nodes.append(NavigableString(text[last_end:]))
 
-        if parts:
-            new_content = "".join(parts)
-            new_soup = BeautifulSoup(new_content, "lxml")
-            text_node.replace_with(new_soup)
+        if nodes:
+            first = nodes[0]
+            text_node.replace_with(first)
+            prev = first
+            for node in nodes[1:]:
+                prev.insert_after(node)
+                prev = node
 
     # lxml body etiketini ekler, sadece body içeriğini al
     body = soup.find("body")
@@ -237,9 +261,11 @@ def fix_encoding_artifacts(html_content: str) -> str:
     yer değiştirir. Windows-1254 → Windows-1256 yanlış kod çözümünden kaynaklı.
 
     Koşulsuz değiştirmeler:
+      U+FEFF (BOM)      → kaldır
+
+    Latin harfe bitişik ve Arapça harfe bitişik olmayan yön işaretleri:
       U+200E (LRM)      → ı  (ince i)
       U+200F (RLM)      → ş  (s ile cedilla)
-      U+FEFF (BOM)      → kaldır
 
     Bağlama duyarlı değiştirmeler (sadece Latin/Türkçe harf önünde):
       U+0650 (kasra)    → ö   (örn. gِre → göre)
@@ -255,8 +281,14 @@ def fix_encoding_artifacts(html_content: str) -> str:
         return html_content
 
     # Koşulsuz değiştirmeler
-    html_content = html_content.replace('\u200e', 'ı')
-    html_content = html_content.replace('\u200f', 'ş')
+    # LRM ve RLM yalnız Latin harfe bitişikken bozuk harftir; Arapça
+    # metindeki gerçek yön işaretleri korunur
+    _LAT = 'a-zA-ZğüşıöçĞÜŞİÖÇâîûÂÎÛ'
+    _AR = '\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff'
+    for mark, harf in (('\u200e', 'ı'), ('\u200f', 'ş')):
+        html_content = re.sub(
+            rf'(?<=[{_LAT}]){mark}(?![{_AR}])|(?<![{_AR}]){mark}(?=[{_LAT}])',
+            harf, html_content)
     html_content = html_content.replace('\ufeff', '')
 
     # Bağlama duyarlı değiştirmeler: sadece Latin/Türkçe harf önünde
@@ -371,51 +403,48 @@ def split_large_html(html_content: str,
     body = soup.find("body")
     container = body if body else soup
 
-    # Sadece üst seviye blok elementleri al (recursive=False)
-    block_tags = {"p", "div", "blockquote", "table", "ul", "ol"}
-    block_elements = [
-        c for c in container.children
-        if hasattr(c, "name") and c.name in block_tags
-    ]
+    # Bütün çocuklar (başlık, çıplak metin, br, span dahil) sırayla
+    # dolaşılır; hiçbiri atılmaz. Büyük bir kapsayıcıya inildiğinde onun
+    # etiketi ve öznitelikleri (dir="rtl", lang gibi) her parçada
+    # yeniden açılır, böylece sağdan sola yön ve dil bilgisi kaybolmaz.
+    # Paragraf bölünmez.
+    def _wrapper(elem):
+        shell = soup.new_tag(elem.name, attrs=dict(elem.attrs))
+        text = str(shell)
+        close = f"</{elem.name}>"
+        if text.endswith(close):
+            return text[:-len(close)], close
+        return text, ""
 
-    # Eğer hiç blok element yoksa, bölme yapma
-    if not block_elements:
-        return [html_content]
+    def _split_nodes(nodes, open_tag="", close_tag=""):
+        pieces = []
+        for node in nodes:
+            node_str = str(node)
+            if (len(node_str) > max_chars and isinstance(node, Tag)
+                    and node.name != "p" and node.contents):
+                inner_open, inner_close = _wrapper(node)
+                pieces.extend(
+                    _split_nodes(list(node.children), inner_open, inner_close)
+                )
+            else:
+                pieces.append(node_str)
 
-    def _flatten_element(elem):
-        """Büyük elementi iç bloklarına ayır, küçükse olduğu gibi döndür."""
-        elem_str = str(elem)
-        if len(elem_str) <= max_chars or elem.name == "p":
-            return [elem_str]
-        # İç blokları bul
-        inner = [
-            c for c in elem.children
-            if hasattr(c, "name") and c.name in block_tags
-        ]
-        if not inner:
-            inner = elem.find_all("p")
-        if inner:
-            return [str(p) for p in inner]
-        return [elem_str]
-
-    # Paragraf bazlı bölme
-    parts = []
-    current_part = []
-    current_size = 0
-
-    for elem in block_elements:
-        pieces = _flatten_element(elem)
+        limit = max(1, max_chars - len(open_tag) - len(close_tag))
+        chunks = []
+        current = []
+        size = 0
         for piece in pieces:
-            piece_len = len(piece)
-            if current_size + piece_len > max_chars and current_part:
-                parts.append("".join(current_part))
-                current_part = []
-                current_size = 0
-            current_part.append(piece)
-            current_size += piece_len
+            if size + len(piece) > limit and current:
+                chunks.append(open_tag + "".join(current) + close_tag)
+                current = []
+                size = 0
+            current.append(piece)
+            size += len(piece)
+        if current:
+            chunks.append(open_tag + "".join(current) + close_tag)
+        return chunks
 
-    if current_part:
-        parts.append("".join(current_part))
+    parts = _split_nodes(list(container.children))
 
     # Çok küçük parçaları öncekiyle birleştir
     if len(parts) > 1:

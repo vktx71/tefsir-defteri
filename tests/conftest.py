@@ -46,5 +46,14 @@ def yalitilmis_ortam(tmp_path_factory, monkeypatch):
     for ad in XDG_DEGISKENLERI:
         monkeypatch.delenv(ad, raising=False)
 
+    # Windows'ta uygulama ev dizinine degil APPDATA, LOCALAPPDATA ve kayit
+    # defterindeki Belgeler yoluna bakar; Linux'ta da onceden tanimli
+    # XDG_DOCUMENTS_DIR gercek belgeler dizinine yoneltir. Ucu de gecici
+    # profilin altina alinir (Belgeler yolu ortam degiskeniyle kayit
+    # defterinden once cozulur).
+    monkeypatch.setenv("APPDATA", str(ev / "AppData" / "Roaming"))
+    monkeypatch.setenv("LOCALAPPDATA", str(ev / "AppData" / "Local"))
+    monkeypatch.setenv("XDG_DOCUMENTS_DIR", str(ev / "Belgeler"))
+
     return ev
 

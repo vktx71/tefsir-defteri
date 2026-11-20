@@ -75,7 +75,15 @@ def is_newer(candidate: str, current: str = __version__) -> bool:
     cand, cur = parse_version(candidate), parse_version(current)
     if not cand:
         return False
-    return cand > cur
+
+    # 0.13 ile 0.13.0 ayni surumdur; sondaki sifirlar karsilastirmayi
+    # bozmasin
+    def _trim(parts):
+        parts = list(parts)
+        while parts and parts[-1] == 0:
+            parts.pop()
+        return tuple(parts)
+    return _trim(cand) > _trim(cur)
 
 
 def fetch_latest_release(session: Optional[requests.Session] = None
@@ -103,6 +111,10 @@ def parse_release(data: dict, current: str = __version__
     if not isinstance(data, dict) or data.get("draft") or data.get("prerelease"):
         return None
     version = str(data.get("tag_name", "")).lstrip("vV")
+    # Surum dosya adina girer; yalniz rakam ve noktadan olusmali
+    # ("v99.0/../../x" gibi bir etiket kabul edilmez)
+    if not re.fullmatch(r"\d+(\.\d+)*", version):
+        return None
     if not is_newer(version, current):
         return None
 

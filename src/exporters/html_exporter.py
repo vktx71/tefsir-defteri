@@ -91,8 +91,11 @@ class HtmlExporter(BaseExporter):
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(output_path, "w", encoding="utf-8") as f:
-            f.write("\n".join(parts))
+        # Atomik yazma: yarida kalan yazma onceki kitabi bozmaz
+        from src.utils.file_utils import atomic_output_path
+        with atomic_output_path(output_path) as tmp_path:
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                f.write("\n".join(parts))
 
         return True
 

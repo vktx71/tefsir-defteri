@@ -14,7 +14,7 @@ from src.gui.a11y import buddy_label, accessible_text
 from src.gui import msgbox
 from src.gui.cache_check_dialog import CacheCheckDialog
 from src.utils.file_utils import open_file_manager
-from src.utils.path_utils import safe_output_path
+from src.utils.path_utils import project_exports_dir, safe_output_path
 
 
 class ExportWorker(QThread):
@@ -153,6 +153,12 @@ class ExportDialog(QDialog):
                 if not reply:
                     return  # İptal
 
+                # Kuyruktaki dışa aktarma açık proje nesnesini izlemez:
+                # arada başka proje açılır ya da kapatılırsa kitap yanlış
+                # projeden, yanlış dizine üretilmesin. Projenin bu anki
+                # bağımsız kopyası kullanılır.
+                self._detach_project()
+
                 # Export'u kuyruğa al
                 bg_dl.queue_export(self._start_export)
 
@@ -166,6 +172,22 @@ class ExportDialog(QDialog):
 
         # İndirme yok veya tamamlandı, normal export
         self._start_export()
+
+    def _detach_project(self):
+        """Dışa aktarmayı projenin o anki bağımsız kopyasına bağla."""
+        import copy
+        from src.core.exporter import ExportManager
+        from src.core.project import Project
+
+        snapshot = Project()
+        snapshot.adopt(self._project)
+        snapshot.data = copy.deepcopy(self._project.data)
+        manager = ExportManager(snapshot, self._export_manager.cache)
+        manager._exporters = dict(self._export_manager._exporters)
+        self._project = snapshot
+        self._export_manager = manager
+        # Kopya diske yazilmaz; asil proje nesnesinin kaydini ezmesin
+        self._detached = True
 
     def _start_export(self):
         """Export işlemini başlat (gerçek export kodu)."""
@@ -192,11 +214,32 @@ class ExportDialog(QDialog):
         self.status_label.setText(tr.EXPORT_STEP_PREPARING)
 
         project_dir = self._project.project_dir
+        try:
+            exports_dir = project_exports_dir(project_dir)
+        except (RuntimeError, OSError) as e:
+            msgbox.warning(self, tr.EXPORT_TITLE, tr.EXPORT_ERROR.format(e))
+            self.format_combo.setEnabled(True)
+            self.export_btn.setEnabled(True)
+            self.progress_bar.setVisible(False)
+            self.status_label.setVisible(False)
+            return
         output_path = safe_output_path(
-            project_dir / "exports",
+            exports_dir,
             self._project.name,
             exporter.file_extension
         )
+
+        # Hedef dosya varsa kullaniciya sor; Hayir derse vazgec
+        if output_path.exists() and not msgbox.question(
+            self, tr.EXPORT_OVERWRITE_TITLE,
+            tr.EXPORT_OVERWRITE_QUESTION.format(str(output_path)),
+            default_no=True
+        ):
+            self.format_combo.setEnabled(True)
+            self.export_btn.setEnabled(True)
+            self.progress_bar.setVisible(False)
+            self.status_label.setVisible(False)
+            return
 
         # Kapak yolu (proje dizinine kapsamlanmış)
         cover_path = self._project.cover_path()
@@ -226,12 +269,20 @@ class ExportDialog(QDialog):
         self.status_label.setText(message)
 
     def _on_finished(self, success, error, format_name, output_path):
-        if success:
+        if success and getattr(self, "_detached", False):
+            open_file_manager(output_path)
+            self.accept()
+        elif success:
             # Son formati kaydet
             self._project.data.setdefault(
                 "export_settings", {}
             )["last_format"] = format_name
-            self._project.save()
+            try:
+                self._project.save()
+            except (RuntimeError, OSError):
+                # Kitap uretildi; yalniz son bicim tercihi yazilamadi.
+                # Proje degismis kalir, sonraki kayitta yazilir.
+                self._project.modified = True
 
             # Dosya gezginini ac
             open_file_manager(output_path)
@@ -275,8 +326,9 @@ class ExportDialog(QDialog):
 
         from src.gui.download_dialog import DownloadDialog
         dl_dialog = DownloadDialog(dl_manager, missing, self)
-        dl_dialog.exec()
-        return True
+        # Kullanici indirmeyi iptal ettiyse (Iptal ya da Escape) kitap
+        # uretilmez; eksik icerikle onceki tam kitabin yerine yazilmasin
+        return dl_dialog.exec() == DownloadDialog.DialogCode.Accepted
 
     def done(self, result):
         """Kapanmadan once calisan worker'i bekle.

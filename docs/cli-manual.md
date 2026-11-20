@@ -340,8 +340,12 @@ indirilmez. `--all` tüm tefsirlerin tüm ayetlerini indirir (uzun sürer).
 
 `--temizle-hatali`, Altafsir'den tefsiri olmayan ayet için sitenin tüm
 sayfası olarak kaydedilmiş eski kayıtları "kaynakta yok" işaretçisine
-çevirir. 0.8.3 sürümünden itibaren bu kayıtlar okunurken kendiliğinden
-düzeltilir; komut yalnızca toplu temizlik içindir.
+çevirir. Sitenin "tefsir yok" cümlesini taşıyan kayıtlar okunurken de
+kendiliğinden düzeltilir; yalnız boyutu şüpheli olan kayıtlar okunurken
+silinmez, onları bu komut düzeltir.
+
+`--clear` yalnız uygulamanın indirdiği tefsir dosyalarını siler; önbellek
+dizinine elle konmuş başka dosyalara dokunmaz.
 
 #### İndirme çıktısı
 
@@ -409,3 +413,5 @@ tefsir-defteri export \
 
 - `0`: Başarılı
 - `1`: Hata (mesaj standart hata çıkışına `HATA:` önekiyle yazılır)
+- `2`: `cache` komutunda en az bir öge ağ ya da sunucu hatası yüzünden
+  indirilemedi. Kaynakta tefsiri olmayan ayet (`yok`) hata sayılmaz.

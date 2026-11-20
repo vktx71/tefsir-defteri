@@ -101,10 +101,24 @@ class UpdateDownloadDialog(QDialog):
         self.reject()
 
     def reject(self):
+        """Iptal: is parcacigi bitmeden pencere kapatilmaz.
+
+        Ag okumasi 60 saniyeye kadar surebilir; bes saniyede bitmezse
+        pencere acik kalir ve is parcacigi bittiginde kapanir. Calisan
+        bir QThread'in sahibi yok edilirse uygulama coker.
+        """
         if self._worker.isRunning():
             self._worker.cancel()
-            self._worker.wait(5000)
+            if not self._worker.wait(5000):
+                if not getattr(self, "_closing_after_worker", False):
+                    self._closing_after_worker = True
+                    self.status_label.setText(tr.DOWNLOAD_CANCELLING)
+                    self._worker.finished.connect(self._finish_reject)
+                return
         super().reject()
+
+    def _finish_reject(self):
+        QDialog.reject(self)
 
 
 def run_update_flow(parent, info, silent: bool = False):

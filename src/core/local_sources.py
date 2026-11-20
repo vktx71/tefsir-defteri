@@ -37,6 +37,7 @@ CacheManager.register_local_sources ile saglanir; onbellek yoneticisi
 yerel kaynagin dosya yolunu depoya cozer ve o kaynaga hicbir sey yazmaz.
 """
 
+import codecs
 import json
 from pathlib import Path
 from typing import Optional
@@ -78,6 +79,28 @@ def load_registry() -> dict:
 
 def save_registry(registry: dict):
     save_json(_registry_path(), registry)
+
+
+# Kaldirilan yerel kaynaklarin kimlikleri burada tutulur ve bir daha
+# verilmez. Aksi halde A kitapligiyla kaydedilmis bir proje, A kaldirilip
+# B eklendiginde ayni kimlikle B'nin metnini basar.
+EMEKLI_KIMLIK_DOSYASI = "yerel-kaynak-kullanilmis-kimlikler.json"
+
+
+def _retired_ids() -> set:
+    path = get_config_dir() / EMEKLI_KIMLIK_DOSYASI
+    try:
+        data = load_json(path)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return set()
+    if not isinstance(data, list):
+        return set()
+    return {str(x) for x in data if str(x).isdigit()}
+
+
+def _retire_id(source_id: str):
+    ids = _retired_ids() | {str(source_id)}
+    save_json(get_config_dir() / EMEKLI_KIMLIK_DOSYASI, sorted(ids))
 
 
 def is_local_source(source_config: Optional[dict]) -> bool:
@@ -125,6 +148,28 @@ def read_kunye(base_path: Path) -> dict:
             raise LocalSourceError(
                 f"{KUNYE_DOSYASI} tefsir {i}: dizin depo içinde olmalı"
             )
+    # Yanlis kodlama ya da dosya kalibi her okumada hata verirdi; ekleme
+    # sirasinda reddedilir
+    kodlama = data.get("kodlama")
+    if kodlama is not None:
+        try:
+            codecs.lookup(str(kodlama))
+        except LookupError as exc:
+            raise LocalSourceError(
+                f"{KUNYE_DOSYASI}: bilinmeyen kodlama '{kodlama}'"
+            ) from exc
+    kalip = data.get("dosya_kalibi")
+    if kalip is not None:
+        try:
+            ornek = str(kalip).format(tefsir_dizin="t", sure_no=1, ayet_no=1)
+        except (KeyError, IndexError, ValueError, AttributeError) as exc:
+            raise LocalSourceError(
+                f"{KUNYE_DOSYASI}: geçersiz dosya_kalibi '{kalip}'"
+            ) from exc
+        if ornek.startswith(("/", "\\")) or ".." in Path(ornek).parts:
+            raise LocalSourceError(
+                f"{KUNYE_DOSYASI}: dosya_kalibi depo içinde olmalı"
+            )
     return data
 
 
@@ -164,7 +209,8 @@ def build_configs(source_id: str, base_path: Path, kunye: dict) -> tuple:
 
 
 def _next_source_id(registry: dict, sources: dict) -> str:
-    used = {int(k) for k in list(registry) + list(sources) if str(k).isdigit()}
+    keys = list(registry) + list(sources) + list(_retired_ids())
+    used = {int(k) for k in keys if str(k).isdigit()}
     candidate = ILK_YEREL_KIMLIK
     while candidate in used:
         candidate += 1
@@ -195,6 +241,7 @@ def remove_local_source(source_id: str) -> bool:
         return False
     del registry[source_id]
     save_registry(registry)
+    _retire_id(source_id)
     return True
 
 

@@ -134,7 +134,10 @@ class EpubExporter(BaseExporter):
         # Yaz
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        epub.write_epub(str(output_path), book, {})
+        # Atomik yazma: yarida kalan yazma onceki kitabi bozmaz
+        from src.utils.file_utils import atomic_output_path
+        with atomic_output_path(output_path) as tmp_path:
+            epub.write_epub(str(tmp_path), book, {})
 
         report_progress(100, tr.EXPORT_COMPLETE)
 

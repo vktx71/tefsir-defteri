@@ -1,5 +1,6 @@
 """Proje yönetimi - oluştur, aç, kaydet."""
 
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,7 +11,9 @@ from src.utils.file_utils import (
     atomic_write_bytes, atomic_write_json, get_resource_path, load_json,
     write_project_marker
 )
-from src.utils.path_utils import safe_filename, is_within, resolve_within
+from src.utils.path_utils import (
+    safe_filename, is_within, resolve_within, project_slug,
+)
 
 
 DEFAULT_TDP = {
@@ -149,6 +152,25 @@ def _clean_text(value, limit: int, default: str = "") -> str:
     return text.strip()[:limit]
 
 
+def clean_description(value, limit: int = None) -> str:
+    """Proje açıklamasını temizle; satır sonları korunur.
+
+    Arayüz çok satırlı açıklamaya izin verir. Satır sonları tek boşluğa
+    indirilirse açıklama yeniden açılışta sessizce değişir.
+    """
+    if limit is None:
+        limit = MAX_DESCRIPTION_LENGTH
+    if not isinstance(value, str):
+        return ""
+    value = value.replace("\r\n", "\n").replace("\r", "\n")
+    text = "".join(
+        " " if ch == "\t" else ch
+        for ch in value
+        if ch in " \n\t" or ch.isprintable()
+    )
+    return text.strip()[:limit]
+
+
 def _validate_ui_state(value) -> dict:
     """Panel, sekme ve ağaç durumunu iç içe şemaya göre doğrula.
 
@@ -224,9 +246,7 @@ def validate_tdp(data) -> dict:
         data.get("version"), 20, DEFAULT_TDP["version"]
     ) or DEFAULT_TDP["version"]
     clean["name"] = _clean_text(data.get("name"), MAX_TEXT_LENGTH)
-    clean["description"] = _clean_text(
-        data.get("description"), MAX_DESCRIPTION_LENGTH
-    )
+    clean["description"] = clean_description(data.get("description"))
     clean["created_at"] = _clean_text(data.get("created_at"), 40)
     clean["updated_at"] = _clean_text(data.get("updated_at"), 40)
 
@@ -335,6 +355,32 @@ def validate_tdp(data) -> dict:
     return clean
 
 
+def _schema_tuple(text) -> tuple:
+    parts = []
+    for piece in str(text or "").split("."):
+        if not piece.isdigit():
+            break
+        parts.append(int(piece))
+    return tuple(parts)
+
+
+def is_newer_schema(version) -> bool:
+    """TDP dosyası bu uygulamanın bildiğinden yeni bir şemayla mı yazılmış."""
+    return _schema_tuple(version) > _schema_tuple(DEFAULT_TDP["version"])
+
+
+class ProjectConflictError(RuntimeError):
+    """Proje dosyası açıldıktan sonra başka bir yerden değiştirildi."""
+
+
+def _file_digest(path: Path) -> Optional[str]:
+    """Dosyanın SHA-256 özeti; dosya yoksa ya da okunamıyorsa None."""
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
 class Project:
     """TDP proje dosyası yönetimi."""
 
@@ -342,6 +388,19 @@ class Project:
         self.data = None
         self.path = None
         self.modified = False
+        # Son açılış ya da kayıtta diskte görülen dosyanın özeti. Kayıt
+        # öncesinde disk bu özetten farklıysa dosyayı başka bir pencere
+        # ya da program değiştirmiştir; üzerine yazılmaz.
+        self._disk_digest: Optional[str] = None
+        self.read_only = False
+
+    def adopt(self, other: "Project"):
+        """Başka bir Project nesnesinin açık projesini devral."""
+        self.data = other.data
+        self.path = other.path
+        self.modified = other.modified
+        self._disk_digest = other._disk_digest
+        self.read_only = getattr(other, "read_only", False)
 
     @property
     def is_open(self) -> bool:
@@ -412,8 +471,6 @@ class Project:
 
     def set_custom_cover(self, source: Path) -> Path:
         """Özel kapağı proje dizinine kopyala ve TDP'ye dosya adını yaz."""
-        import shutil
-
         source = Path(source).expanduser().resolve()
         if not source.is_file():
             raise FileNotFoundError(
@@ -440,8 +497,11 @@ class Project:
 
         suffix = ".png" if fmt == "PNG" else ".jpg"
         dest = self.project_dir / f"custom_cover{suffix}"
-        if not (dest.exists() and source == dest.resolve()):
-            shutil.copy2(source, dest)
+        if not (dest.exists() and not dest.is_symlink()
+                and source == dest.resolve()):
+            # Atomik değiştirme hedefteki sembolik bağlantıyı izlemez;
+            # proje dışındaki bir dosya ezilmez
+            atomic_write_bytes(dest, source.read_bytes())
 
         self.data["cover_settings"] = {
             "type": "custom", "custom_path": dest.name
@@ -460,7 +520,7 @@ class Project:
         güvenli bir karşılığı kullanılır.
         """
         base_dir = Path(project_dir)
-        slug = safe_filename(name)
+        slug = project_slug(base_dir, name)
         project_dir = base_dir / slug
         if not is_within(base_dir, project_dir):
             raise RuntimeError(tr.ERR_PROJECT_INVALID_NAME)
@@ -529,9 +589,10 @@ class Project:
                 )
             )
 
+        raw = None
         try:
-            with open(tdp_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
+            raw = tdp_path.read_bytes()
+            data = json.loads(raw.decode("utf-8"))
         except (json.JSONDecodeError, OSError, UnicodeDecodeError) as e:
             # Yarım kalmış yazma sonrası dosya bozulmuş olabilir;
             # yanındaki son sağlam kopya varsa ondan aç
@@ -541,9 +602,18 @@ class Project:
                     tr.ERR_PROJECT_LOAD.format(str(e))
                 ) from e
 
+        # Daha yeni bir sürümün yazdığı proje salt okunur açılır: bu
+        # sürüm yalnız bildiği alanları tutar, kaydetmek tanınmayan
+        # alanları dosyadan silerdi
+        self.read_only = isinstance(data, dict) and is_newer_schema(
+            data.get("version")
+        )
         self.data = validate_tdp(data)
         self.path = tdp_path
         self.modified = False
+        self._disk_digest = (
+            hashlib.sha256(raw).hexdigest() if raw is not None else None
+        )
 
     @staticmethod
     def _backup_path(tdp_path: Path) -> Path:
@@ -608,15 +678,40 @@ class Project:
             # Yedek alınamazsa kaydetmeyi engelleme
             pass
 
-    def save(self):
+    def has_disk_conflict(self) -> bool:
+        """Dosya açıldıktan ya da son kayıttan sonra değişti mi."""
+        if not self.path or self._disk_digest is None:
+            return False
+        # Diskteki dosya bozuk ya da yoksa korunacak bir surum yoktur;
+        # bellekteki proje onu onarir
+        raw = self._read_sound_tdp(self.path)
+        if raw is None:
+            return False
+        return hashlib.sha256(raw).hexdigest() != self._disk_digest
+
+    def save(self, force: bool = False):
         """Projeyi kaydet.
 
         Yazma atomiktir; ayrıca bir önceki sağlam sürüm `.tdp.bak`
         olarak saklanır, böylece yarım yazma kullanıcı verisini
         götürmez.
+
+        Dosya bu nesne açtıktan sonra başka bir pencere ya da komut
+        satırı tarafından değiştirildiyse kayıt yapılmaz ve
+        ProjectConflictError yükseltilir; böylece ikinci pencere
+        birincinin kaydını sessizce geri almaz. force=True bu denetimi
+        atlar.
         """
         if not self.is_open or not self.path:
             raise RuntimeError(tr.ERR_NO_PROJECT)
+
+        if getattr(self, "read_only", False):
+            raise RuntimeError(tr.ERR_PROJECT_NEWER_SCHEMA)
+
+        if not force and self.has_disk_conflict():
+            raise ProjectConflictError(
+                tr.ERR_PROJECT_CONFLICT.format(str(self.path))
+            )
 
         self.data["updated_at"] = datetime.now(timezone.utc).isoformat()
 
@@ -628,6 +723,7 @@ class Project:
                 tr.ERR_PROJECT_SAVE.format(str(e))
             ) from e
 
+        self._disk_digest = _file_digest(self.path)
         self.modified = False
 
     def close(self):
@@ -635,6 +731,8 @@ class Project:
         self.data = None
         self.path = None
         self.modified = False
+        self._disk_digest = None
+        self.read_only = False
 
     def add_ayahs(self, ayahs: list):
         """Projeye ayet ekle."""

@@ -18,6 +18,21 @@ from src.utils.file_utils import get_resource_path
 from src.utils.cover_generator import generate_cover
 
 
+
+def _cap_description(edit):
+    """Açıklama kutusunu kayıt sınırında tut; sınır ilk kayıttan önce
+    uygulanır, yeniden açılışta metin kısalmaz."""
+    from src.core.project import MAX_DESCRIPTION_LENGTH
+    text = edit.toPlainText()
+    if len(text) <= MAX_DESCRIPTION_LENGTH:
+        return
+    edit.blockSignals(True)
+    edit.setPlainText(text[:MAX_DESCRIPTION_LENGTH])
+    cursor = edit.textCursor()
+    cursor.movePosition(cursor.MoveOperation.End)
+    edit.setTextCursor(cursor)
+    edit.blockSignals(False)
+
 class ProjectSettingsDialog(QDialog):
     """Proje ayarlari dialogu - sekmeli."""
 
@@ -81,6 +96,9 @@ class ProjectSettingsDialog(QDialog):
         form_layout.addWidget(buddy_label(tr.WIZARD_PROJECT_DESC, self.desc_edit))
         self.desc_edit.setPlainText(self._data.get("description", ""))
         self.desc_edit.setMaximumHeight(80)
+        self.desc_edit.textChanged.connect(
+            lambda: _cap_description(self.desc_edit)
+        )
         self.desc_edit.textChanged.connect(self._on_text_changed)
         form_layout.addWidget(self.desc_edit)
 

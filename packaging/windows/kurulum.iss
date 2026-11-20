@@ -58,6 +58,14 @@ Name: "{autodesktop}\Tefsir Defteri"; Filename: "{app}\TefsirDefteri.exe"; Tasks
 [Run]
 Filename: "{app}\TefsirDefteri.exe"; Description: "{cm:LaunchProgram,Tefsir Defteri}"; Flags: nowait postinstall skipifsilent
 
+[InstallDelete]
+; Ustune kurulumda eski surumun kutuphaneleri kalmasin. Yeni pakette
+; bilerek cikarilan bir DLL (orn. ikinci libfontconfig kopyasi) eski
+; kurulumdan kalirsa yazi tipi ve PDF davranisi bozulur. _internal
+; yalniz uygulama dosyalarini tasir; kullanici verisi %APPDATA% ve
+; Belgeler altindadir.
+Type: filesandordirs; Name: "{app}\_internal"
+
 [UninstallDelete]
 ; PyInstaller'in olusturdugu onbellek dosyalari
 Type: filesandordirs; Name: "{app}\_internal"

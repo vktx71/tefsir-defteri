@@ -1,5 +1,6 @@
 """Dosya işlemleri yardımcı fonksiyonları."""
 
+import contextlib
 import json
 import os
 import platform
@@ -74,6 +75,35 @@ def atomic_write_bytes(file_path: Path, payload: bytes):
     kendisi düz dosyayla değiştirilir.
     """
     _atomic_write(file_path, "wb", lambda f: f.write(payload))
+
+
+@contextlib.contextmanager
+def atomic_output_path(file_path: Path):
+    """Çıktıyı geçici dosyaya yazdırıp başarıda hedefin yerine koy.
+
+    Üçüncü taraf yazıcılar (EbookLib, WeasyPrint) dosya yolu ister; bu
+    yardımcı aynı dizinde geçici bir yol verir. Blok hatasız biterse
+    `os.replace()` ile hedef değiştirilir, hata olursa geçici dosya
+    silinir ve önceki sağlam kitap yerinde kalır.
+    """
+    file_path = Path(file_path)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(file_path.parent),
+        prefix=f".{file_path.stem}.",
+        suffix=file_path.suffix or ".tmp",
+    )
+    os.close(fd)
+    try:
+        yield Path(tmp_name)
+        os.replace(tmp_name, file_path)
+        tmp_name = None
+    finally:
+        if tmp_name and os.path.exists(tmp_name):
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
 
 
 def _owned_registry_path() -> Path:

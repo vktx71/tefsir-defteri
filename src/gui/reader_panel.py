@@ -74,8 +74,24 @@ class WebReaderWidget(QWidget):
             # Guvenlik ayarlari uygulanamazsa okuyucu yine calismali
             pass
 
+    def reapply_theme(self, theme: str):
+        """Acik icerigi yeni temayla yeniden ciz.
+
+        Tema yalniz ilk gosterimde uygulaniyordu; acik sekmede tema
+        degisince eski renkler kaliyordu.
+        """
+        last = getattr(self, "_last_render", None)
+        if last is None:
+            return
+        kind, args = last
+        if kind == "content":
+            self.set_content(args[0], theme)
+        else:
+            self.set_welcome(args[0], args[1], theme)
+
     def set_content(self, html_content: str, theme: str = "dark"):
         """HTML icerigini goster."""
+        self._last_render = ("content", (html_content,))
         css = get_webview_css(theme)
 
         # Arapca metinleri etiketle ve translitere et
@@ -105,6 +121,7 @@ class WebReaderWidget(QWidget):
     def set_welcome(self, project_name: str = "",
                     cover_path: str = "", theme: str = "dark"):
         """Karsilama mesajini goster."""
+        self._last_render = ("welcome", (project_name, cover_path))
         css = get_webview_css(theme)
 
         cover_html = ""
@@ -334,8 +351,23 @@ class ReaderPanel(QWidget):
         )
 
     def set_theme(self, theme: str):
-        """Temayi degistir."""
+        """Temayi degistir; acik sekmeler yeni temayla yeniden cizilir."""
+        if theme == self._theme:
+            return
         self._theme = theme
+        for i in range(self._tab_widget.count()):
+            widget = self._tab_widget.widget(i)
+            if hasattr(widget, "reapply_theme"):
+                widget.reapply_theme(theme)
+
+    def clear_tabs(self):
+        """Butun sekmeleri sinyal uretmeden kaldir (proje gecisi)."""
+        self._showing_welcome = False
+        while self._tab_widget.count():
+            widget = self._tab_widget.widget(0)
+            self._tab_widget.removeTab(0)
+            if widget is not None:
+                widget.deleteLater()
 
     def get_tab_states(self) -> list:
         """Sekme durumlarini getir (TDP kaydi icin)."""
@@ -572,6 +604,15 @@ class SplittableReaderArea(QWidget):
         self._cover_path = cover_path
         panel = self.get_active_panel()
         panel.show_welcome(project_name, cover_path)
+
+    def clear_all_tabs(self):
+        """Butun panellerdeki sekmeleri kaldir.
+
+        Proje gecisinde onceki projenin okuma sekmeleri yeni projede
+        gorunmesin ve yeni projenin durumuna kaydedilmesin.
+        """
+        for panel in self._panels:
+            panel.clear_tabs()
 
     def get_all_panel_states(self) -> list:
         """Tum panel durumlarini getir."""

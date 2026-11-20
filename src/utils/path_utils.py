@@ -88,6 +88,40 @@ def resolve_within(base: Path, relative: str) -> Optional[Path]:
     return resolved
 
 
+def project_slug(base_dir: Path, name: str) -> str:
+    """Proje dizini adı. Ad Latin harfe çevrilemiyorsa (Arapça, Kiril)
+    "proje", "proje-2"... gibi boş bir ad seçilir; böylece ikinci Arapça
+    adlı proje "dizin zaten var" hatası almaz."""
+    slug = safe_filename(name, "")
+    if slug:
+        return slug
+    base_dir = Path(base_dir)
+    n = 1
+    while True:
+        aday = "proje" if n == 1 else f"proje-{n}"
+        yol = base_dir / aday
+        if not yol.exists() or (yol.is_dir() and not any(yol.iterdir())):
+            return aday
+        n += 1
+
+
+def project_exports_dir(project_dir: Path) -> Path:
+    """Projenin exports dizini; proje dışına çıkıyorsa hata yükselt.
+
+    exports bir sembolik bağlantıysa ya da çözümlenmiş yolu proje
+    dizininin dışındaysa olağan dışa aktarma kullanıcının proje dışındaki
+    bir dosyasını değiştirebilir; bu durumda yazılmaz.
+    """
+    project_dir = Path(project_dir)
+    exports = project_dir / "exports"
+    if exports.is_symlink() or not is_within(project_dir, exports):
+        raise RuntimeError(
+            f"Dışa aktarma dizini proje klasörünün dışını gösteriyor: {exports}"
+        )
+    exports.mkdir(parents=True, exist_ok=True)
+    return exports
+
+
 def safe_output_path(base_dir: Path, name: str, extension: str) -> Path:
     """Dışa aktarım için base_dir içinde kalan güvenli çıktı yolu üret."""
     filename = f"{safe_filename(name, 'disa-aktarim')}{extension}"

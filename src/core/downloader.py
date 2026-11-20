@@ -28,8 +28,16 @@ def detect_encoding(raw_bytes: bytes) -> str:
     """Karakter kodlamasını tespit et.
 
     Sırasıyla utf-8, windows-1254, iso-8859-9, windows-1256, latin-1 dener.
-    Türkçeye özgü karakter içeren ilk kodlamayı döndürür.
+    Türkçeye özgü karakter içeren ilk kodlamayı döndürür. Metin katı
+    UTF-8 olarak çözülebiliyorsa UTF-8 döner: tek baytlık Türkçe kodlamalar
+    neredeyse hiçbir zaman geçerli UTF-8 üretmez, oysa emoji, Kiril ya da
+    Çince içeren UTF-8 sayfa windows-1254 ile de "çözülebilir".
     """
+    try:
+        raw_bytes.decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError:
+        pass
     for encoding in ENCODINGS_TO_TRY:
         try:
             text = raw_bytes.decode(encoding)
@@ -43,6 +51,10 @@ def detect_encoding(raw_bytes: bytes) -> str:
 
 
 # Tek bir ayet tefsiri indirmesinin sonucu
+# Diyanet sure haritasi alinamadiginda ayni sure icin bu kadar saniye
+# yeniden denenmez
+DIYANET_MAP_FAILURE_TTL = 120
+
 RESULT_DOWNLOADED = "downloaded"
 RESULT_NOT_FOUND = "not_found"
 RESULT_ERROR = "error"
@@ -463,10 +475,16 @@ class DownloadManager:
             return self._get_diyanet_ayah_map_locked(surah)
 
     def _get_diyanet_ayah_map_locked(self, surah: int) -> dict:
-        onceki_hata = self._diyanet_map_failures.get(surah)
-        if onceki_hata:
-            self._set_error(onceki_hata)
-            return {}
+        # Basarisizlik yalniz kisa bir sure hatirlanir: ayni toplu
+        # indirmede ayni sure icin harita tekrar tekrar istenmez, ama ag
+        # geri geldiginde uygulamayi yeniden baslatmak gerekmez
+        kayit = self._diyanet_map_failures.get(surah)
+        if kayit:
+            onceki_hata, zaman = kayit
+            if time.monotonic() - zaman < DIYANET_MAP_FAILURE_TTL:
+                self._set_error(onceki_hata)
+                return {}
+            self._diyanet_map_failures.pop(surah, None)
 
         # Onbellekte var mı kontrol et
         map_dir = self.cache.cache_dir / "sources" / "003" / "_ayah_maps"
@@ -489,7 +507,7 @@ class DownloadManager:
             neden = tr.DL_REASON_SURAH_MAP.format(
                 self.take_last_error() or tr.DL_REASON_UNKNOWN
             )
-            self._diyanet_map_failures[surah] = neden
+            self._diyanet_map_failures[surah] = (neden, time.monotonic())
             self._set_error(neden)
             return {}
 
@@ -520,7 +538,7 @@ class DownloadManager:
         if not ayah_map:
             # Engel ya da boş sayfa: nedeni yaz, aynı koşuda yeniden isteme
             neden = tr.DL_REASON_SURAH_MAP_EMPTY
-            self._diyanet_map_failures[surah] = neden
+            self._diyanet_map_failures[surah] = (neden, time.monotonic())
             self._set_error(neden)
             return {}
 

@@ -60,9 +60,16 @@ jobs:
         # yaratir. Elle tetiklemede ise bir dal da derlenebilir: etiket
         # degismez oldugu icin, etiketten sonra paketlemede cikan bir
         # hata ancak dal derlenerek giderilir. O durumda yayinin surumu
-        # koddan okunur.
+        # koddan okunur. Ref kabuga ortam degiskeniyle gecer ve izin
+        # verilen karakterlerle sinirlanir; metne gomulmez.
+        env:
+          GIRDI_REF: ${{ github.event.inputs.etiket || github.ref_name }}
         run: |
-          ref="${{ github.event.inputs.etiket || github.ref_name }}"
+          ref="${GIRDI_REF}"
+          if ! printf '%s' "${ref}" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
+            echo "::error::Gecersiz ref."
+            exit 1
+          fi
           kod_surumu="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/__init__.py)"
           echo "ref: ${ref}, koddaki surum: ${kod_surumu}"
           case "${ref}" in

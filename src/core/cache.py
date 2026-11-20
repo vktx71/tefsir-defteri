@@ -1,9 +1,10 @@
 """Önbellek yönetimi."""
 
+import os
 from pathlib import Path
 from typing import Optional
 
-from src.utils.file_utils import get_cache_dir, get_data_dir
+from src.utils.file_utils import _atomic_write, get_cache_dir, get_data_dir
 
 
 DEFAULT_CACHE_DIR = get_cache_dir()
@@ -19,6 +20,81 @@ SUSPICIOUS_CONTENT_SIZE = 40 * 1024
 
 # Isaretci dosyasi bu boyutu asamaz; buyuk dosyalar okunmadan elenir
 _NOT_FOUND_PROBE_LIMIT = 256
+
+# Uygulamanin onbellege yazdigi dosya uzantilari. Silme islemleri yalniz
+# bu dosyalari kaldirir; kullanicinin onbellek dizinine koydugu baska
+# dosyalar korunur.
+_CACHE_SUFFIXES = (".html", ".htm")
+
+# Yeniden indirme sirasinda eski kopyanin bekletildigi dosya eki. Yeni
+# metin inmezse eski kopya geri konur.
+STASH_SUFFIX = ".yedek"
+
+
+def _has_content(path: Path) -> bool:
+    """Dosya var ve icinde bosluktan baska bir sey var mi.
+
+    Yarida kalmis ya da bos yazilmis bir onbellek dosyasi "indirildi"
+    sayilmamalidir; yoksa o ayet bir daha indirilmez ve kitaba bos girer.
+    """
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return False
+    if size == 0:
+        return False
+    if size > _NOT_FOUND_PROBE_LIMIT:
+        return True
+    try:
+        return bool(path.read_bytes().strip())
+    except OSError:
+        return False
+
+
+def remove_cache_files(sources_dir: Path) -> None:
+    """Onbellek dizinindeki uygulama dosyalarini sil, digerlerini koru.
+
+    Yalniz `sources/<kaynak>/tefsirs/` altindaki .html ve .htm dosyalari
+    silinir; ardindan bosalan dizinler kaldirilir. Kullanici yanlislikla
+    kisisel bir klasoru onbellek yapmis olsa bile oradaki baska dosyalar
+    silinmez.
+    """
+    sources_dir = Path(sources_dir)
+    if not sources_dir.is_dir() or sources_dir.is_symlink():
+        return
+    for source_dir in sources_dir.iterdir():
+        if source_dir.is_symlink() or not source_dir.is_dir():
+            continue
+        _remove_source_files(source_dir)
+    _remove_empty_dirs(sources_dir, keep_root=True)
+
+
+def _remove_source_files(source_dir: Path) -> None:
+    tefsirs = source_dir / "tefsirs"
+    if tefsirs.is_symlink() or not tefsirs.is_dir():
+        return
+    for root, dirs, files in os.walk(tefsirs, followlinks=False):
+        for name in files:
+            path = Path(root) / name
+            base = name[:-len(STASH_SUFFIX)] if name.endswith(
+                STASH_SUFFIX) else name
+            if Path(base).suffix in _CACHE_SUFFIXES and not path.is_symlink():
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+    _remove_empty_dirs(source_dir, keep_root=False)
+
+
+def _remove_empty_dirs(top: Path, keep_root: bool) -> None:
+    for root, dirs, files in os.walk(top, topdown=False, followlinks=False):
+        path = Path(root)
+        if keep_root and path == top:
+            continue
+        try:
+            path.rmdir()
+        except OSError:
+            pass
 
 
 class CacheManager:
@@ -128,23 +204,28 @@ class CacheManager:
     def is_cached(self, source_id: str, surah: int,
                   tefsir_id: str, ayah: int) -> bool:
         """Dosyanın önbellekte olup olmadığını kontrol et."""
-        path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
-        if path.exists():
-            return True
+        return self._find_cached_file(
+            source_id, surah, tefsir_id, ayah
+        ) is not None
 
-        # .htm uzantısını da dene
-        htm_path = path.with_suffix(".htm")
-        return htm_path.exists()
+    def _find_cached_file(self, source_id: str, surah: int,
+                          tefsir_id: str, ayah: int) -> Optional[Path]:
+        """Icerigi olan onbellek dosyasini bul (.html, sonra .htm).
+
+        Bos dosya yok sayilir: yarida kalan bir yazma kalici olarak
+        "indirildi" sayilmasin.
+        """
+        path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
+        for candidate in (path, path.with_suffix(".htm")):
+            if _has_content(candidate):
+                return candidate
+        return None
 
     def get_cached_content(self, source_id: str, surah: int,
                            tefsir_id: str, ayah: int) -> Optional[str]:
         """Önbellekteki dosya içeriğini oku."""
-        path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
-
-        if not path.exists():
-            path = path.with_suffix(".htm")
-
-        if not path.exists():
+        path = self._find_cached_file(source_id, surah, tefsir_id, ayah)
+        if path is None:
             return None
 
         encoding = "utf-8"
@@ -157,9 +238,13 @@ class CacheManager:
             return None
 
         # Eski onbellekte "tefsir yok" sayfasi icerik olarak kaydedilmis
-        # olabilir; okunurken isaretciye cevrilir ki kitaba girmesin
+        # olabilir; okunurken isaretci dondurulur ki kitaba girmesin.
+        # Dosya yalniz kesin isaret (sitenin "tefsir yok" cumlesi)
+        # varsa isaretciyle degistirilir; yalniz boyuta dayanan tahminde
+        # okuma yolu dosyaya yazmaz, gercek uzun bir metin silinmez.
         if self.is_invalid_content(source_id, content):
-            self.save_not_found(source_id, surah, tefsir_id, ayah)
+            if self._has_missing_phrase(source_id, content):
+                self.save_not_found(source_id, surah, tefsir_id, ayah)
             return NOT_FOUND_MARKER
 
         return self._maybe_resplit(source_id, surah, tefsir_id, ayah, content)
@@ -175,6 +260,13 @@ class CacheManager:
         if source_id == "005":
             return len(content.encode("utf-8")) > SUSPICIOUS_CONTENT_SIZE
         return False
+
+    @staticmethod
+    def _has_missing_phrase(source_id: str, content: str) -> bool:
+        return any(
+            marker in content
+            for marker in CacheManager.not_found_markers(source_id)
+        )
 
     def purge_invalid(self, source_id: str = "005") -> int:
         """Hatali kayitlari isaretciye cevir; cevrilen dosya sayisini dondur."""
@@ -221,10 +313,8 @@ class CacheManager:
         if self.is_local_source(source_id):
             return
         path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
-        path.parent.mkdir(parents=True, exist_ok=True)
-
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(content)
+        # Atomik yazma: kesinti yarim dosya birakmaz
+        _atomic_write(path, "w", lambda f: f.write(content))
 
     def get_cache_size(self) -> int:
         """Önbellek boyutunu byte olarak hesapla."""
@@ -243,11 +333,12 @@ class CacheManager:
         return count
 
     def clear_cache(self):
-        """Tum onbellegi temizle."""
-        import shutil
-        sources_dir = self.cache_dir / "sources"
-        if sources_dir.exists():
-            shutil.rmtree(sources_dir)
+        """Tum onbellegi temizle.
+
+        Yalniz uygulamanin yazdigi tefsir dosyalari silinir; onbellek
+        dizinindeki yabanci dosyalar korunur.
+        """
+        remove_cache_files(self.cache_dir / "sources")
         self._ensure_dirs()
 
     def save_not_found(self, source_id: str, surah: int,
@@ -307,11 +398,52 @@ class CacheManager:
             deleted = True
         return deleted
 
+    def stash_cached(self, source_id: str, surah: int,
+                     tefsir_id: str, ayah: int) -> list:
+        """Yeniden indirme oncesi onbellek dosyasini kenara al.
+
+        Dosya silinmez, yanina STASH_SUFFIX ekiyle tasinir; boylece
+        indirme basarisiz olursa ya da iptal edilirse restore_stashed
+        eski metni geri koyar. (asil_yol, bekleyen_yol) ciftlerini dondurur.
+        """
+        if self.is_local_source(source_id):
+            return []
+        path = self.get_cache_path(source_id, surah, tefsir_id, ayah)
+        pairs = []
+        for candidate in (path, path.with_suffix(".htm")):
+            if candidate.is_file() and not candidate.is_symlink():
+                stash = candidate.with_name(candidate.name + STASH_SUFFIX)
+                os.replace(candidate, stash)
+                pairs.append((candidate, stash))
+        return pairs
+
+    @staticmethod
+    def restore_stashed(pairs: list) -> int:
+        """Yeni metni inmemis dosyalarin eski kopyasini geri koy.
+
+        Yeni metin indiyse bekleyen eski kopya silinir. Geri konan dosya
+        sayisini dondurur.
+        """
+        restored = 0
+        for orig, stash in pairs:
+            orig, stash = Path(orig), Path(stash)
+            if not stash.exists():
+                continue
+            siblings = (orig.with_suffix(".html"), orig.with_suffix(".htm"))
+            try:
+                if any(_has_content(p) for p in siblings):
+                    stash.unlink()
+                else:
+                    os.replace(stash, orig)
+                    restored += 1
+            except OSError:
+                pass
+        return restored
+
     def clear_source_cache(self, source_id: str):
         """Belirli bir kaynağin onbellegini temizle."""
-        import shutil
         if self.is_local_source(source_id):
             return
         source_dir = self.cache_dir / "sources" / source_id
-        if source_dir.exists():
-            shutil.rmtree(source_dir)
+        if source_dir.is_dir() and not source_dir.is_symlink():
+            _remove_source_files(source_dir)

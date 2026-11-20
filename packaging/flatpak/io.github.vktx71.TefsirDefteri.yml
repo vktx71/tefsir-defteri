@@ -35,6 +35,8 @@ finish-args:
   - --talk-name=org.a11y.Bus
   # Okuma paneli QtWebEngine kullanir
   - --env=QTWEBENGINEPROCESS_PATH=/app/bin/QtWebEngineProcess
+  # Okuma paneli Orca gibi ekran okuyuculara acik olsun
+  - --env=QTWEBENGINE_ENABLE_LINUX_ACCESSIBILITY=1
 
 cleanup:
   - /include
@@ -95,6 +97,9 @@ modules:
         ${FLATPAK_DEST}/share/metainfo/${FLATPAK_ID}.metainfo.xml
       - install -Dm644 resources/${FLATPAK_ID}.svg
         ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
+      # Uygulamanin GPL lisansi paketle birlikte dagitilir
+      - install -Dm644 LICENSE
+        ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/LICENSE
     sources:
       - type: dir
         path: ../..

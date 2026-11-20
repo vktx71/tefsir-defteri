@@ -16,6 +16,19 @@ from src.utils.text_utils import mezhep_label
 class DraggableTreeWidget(QTreeWidget):
     """Yaprak dugumlerden surukleme destekli agac widget'i."""
 
+    # Enter ya da Return ile secili oge etkinlestirildi. Ayet acmak
+    # yalniz cift tiklamaya bagli oldugundan klavyeyle acilamiyordu.
+    enter_pressed = pyqtSignal(object)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            item = self.currentItem()
+            if item is not None and item.childCount() == 0:
+                self.enter_pressed.emit(item)
+                event.accept()
+                return
+        super().keyPressEvent(event)
+
     def startDrag(self, supportedActions):
         item = self.currentItem()
         if not item or item.childCount() > 0:
@@ -141,6 +154,9 @@ class TreeViewPanel(QWidget):
             self._show_context_menu
         )
         self._tree.itemDoubleClicked.connect(self._on_item_double_clicked)
+        self._tree.enter_pressed.connect(
+            lambda item: self._on_item_double_clicked(item, 0)
+        )
 
         layout.addWidget(self._tree)
 

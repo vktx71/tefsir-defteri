@@ -298,7 +298,13 @@ class CrossRefDialog(QDialog):
 
             button.setText(tr.CROSSREF_REMOVE_AYAH)
 
-        self._project.save()
+        try:
+            self._project.save()
+        except (RuntimeError, OSError) as e:
+            # Degisiklik bellekte kalir; ana pencere kapanista yeniden
+            # kaydetmeyi dener
+            self._project.modified = True
+            msgbox.warning(self, tr.WARNING, str(e))
 
         # Aynı ayete referans veren diğer butonları güncelle
         self._update_all_buttons_for_ayah(

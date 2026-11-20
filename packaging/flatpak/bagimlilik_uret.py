@@ -13,6 +13,7 @@ Betik upstream'deki flatpak-pip-generator aracini gecici bir dizine
 indirip calistirir; agi olan bir makinede calistirilmalidir.
 """
 
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -20,9 +21,16 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+# Uretec gozden gecirilmis bir commit'e ve icerik ozetine sabitlenir;
+# degisebilir bir dalin dosyasi denetimsiz calistirilmaz. Uretec
+# guncellenecekse yeni commit'in dosyasi okunup ikisi birlikte degistirilir.
+URETEC_COMMIT = "9d86d336a39b9af38b86f114b6ce5820fe260f91"
+URETEC_SHA256 = (
+    "b69db8f3b506ec471274a75aaf3f40989afd8670df132467b1d44d38700dd62f"
+)
 URETEC_ADRESI = (
     "https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/"
-    "master/pip/flatpak-pip-generator.py"
+    f"{URETEC_COMMIT}/pip/flatpak-pip-generator.py"
 )
 
 BURASI = Path(__file__).resolve().parent
@@ -42,10 +50,15 @@ def main() -> int:
         print("[bilgi] flatpak-pip-generator indiriliyor...")
         try:
             with urllib.request.urlopen(URETEC_ADRESI) as yanit:
-                uretec.write_bytes(yanit.read())
+                icerik = yanit.read()
         except OSError as hata:
             print(f"[hata] Uretec indirilemedi: {hata}", file=sys.stderr)
             return 1
+        if hashlib.sha256(icerik).hexdigest() != URETEC_SHA256:
+            print("[hata] Uretec ozeti beklenenle uyusmuyor; calistirilmadi.",
+                  file=sys.stderr)
+            return 1
+        uretec.write_bytes(icerik)
 
         # Uretec requirements-parser modulune ihtiyac duyar; ana ortami
         # kirletmemek icin kendi sanal ortaminda calistirilir.

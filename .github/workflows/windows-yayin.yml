@@ -40,8 +40,16 @@ jobs:
 
       - name: Etiket ile kodun surumu ayni mi
         id: surum
+        # Etiket kabuga ortam degiskeniyle gecer ve surum bicimiyle
+        # sinirlanir; ozel karakterli bir ref betigi degistiremez.
+        env:
+          GIRDI_ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
         run: |
-          etiket="${{ github.event.inputs.etiket || github.ref_name }}"
+          etiket="${GIRDI_ETIKET}"
+          if ! printf '%s' "${etiket}" | grep -Eq '^v[0-9]+(\.[0-9]+)*$'; then
+            echo "::error::Gecersiz etiket bicimi."
+            exit 1
+          fi
           kod_surumu="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/__init__.py)"
           echo "etiket: ${etiket}, koddaki surum: ${kod_surumu}"
           if [ "${etiket}" != "v${kod_surumu}" ]; then
@@ -63,10 +71,8 @@ jobs:
           pip install pyinstaller pytest pypdf
 
       - name: Testleri kos
-        # Linux'ta ayni testler Flatpak akisinda yayini keser. Burada
-        # yalnizca bilgi amaclidir: Windows'a ozgu bir test hatasi ilk
-        # paketi engellemesin, ama kayitta gorunsun.
-        continue-on-error: true
+        # Test profili gecici dizine yalitildi (tests/conftest.py); bir
+        # test hatasi kurulum paketinin yayimlanmasini durdurur.
         timeout-minutes: 15
         env:
           QT_QPA_PLATFORM: offscreen
@@ -126,10 +132,25 @@ jobs:
         run: |
           etiket="${{ steps.surum.outputs.etiket }}"
           surum="${{ steps.surum.outputs.surum }}"
+          # Yeni yayin once taslak olarak acilir; kurulum dosyasi ve ozeti
+          # yuklenip dogrulandiktan sonra gorunur yapilir. Yukleme yarida
+          # kesilirse kullanicilar ve guncelleyici eksik yayin gormez.
+          yeni=0
           if ! gh release view "$etiket" >/dev/null 2>&1; then
             gh release create "$etiket" --title "Tefsir Defteri $surum" \
-              --generate-notes
+              --generate-notes --draft
+            yeni=1
           fi
           gh release upload "$etiket" --clobber \
             "dist/TefsirDefteri-$surum-Kurulum.exe" \
             "dist/TefsirDefteri-$surum-Kurulum.exe.sha256"
+          varliklar="$(gh release view "$etiket" --json assets --jq '.assets[].name')"
+          for ad in "TefsirDefteri-$surum-Kurulum.exe" "TefsirDefteri-$surum-Kurulum.exe.sha256"; do
+            if ! printf '%s\n' "$varliklar" | grep -Fxq "$ad"; then
+              echo "::error::$ad yayinda yok; yayin taslak birakildi."
+              exit 1
+            fi
+          done
+          if [ "$yeni" = 1 ]; then
+            gh release edit "$etiket" --draft=false
+          fi

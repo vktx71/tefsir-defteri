@@ -44,7 +44,9 @@ from src.utils.file_utils import (
     get_resource_path, open_file_manager, get_cache_dir
 )
 from src.utils.cover_generator import generate_cover
-from src.utils.path_utils import safe_output_path, unique_output_path
+from src.utils.path_utils import (
+    project_exports_dir, safe_output_path, unique_output_path
+)
 
 
 # Bu esigin uzerindeki otomatik indirme isleri kullaniciya kapsam
@@ -318,6 +320,9 @@ class MainWindow(QMainWindow):
         )
         self._bg_download_manager.status_changed.connect(
             self._on_download_status_changed
+        )
+        self._bg_download_manager.status_changed.connect(
+            self._restore_pending_stashes
         )
         self._bg_download_manager.download_completed.connect(
             self._on_download_completed
@@ -664,9 +669,14 @@ class MainWindow(QMainWindow):
         self._welcome_widget.set_theme(theme)
         self._reader_area.set_theme(theme)
         self._settings["theme"] = theme
-        s = load_settings()
-        s.update(self._settings)
-        save_settings(s)
+        # Yalniz tema anahtari yazilir; acilista okunan eski sozluk
+        # diskteki guncel ayarlarin (sabit tefsirler gibi) uzerine yazilmaz
+        try:
+            s = load_settings()
+            s["theme"] = theme
+            save_settings(s)
+        except (OSError, TypeError, ValueError) as e:
+            self.statusBar().showMessage(tr.SETTINGS_SAVE_ERROR.format(e))
         self._update_theme_menu(theme)
 
     def _update_theme_menu(self, theme: str):
@@ -739,14 +749,50 @@ class MainWindow(QMainWindow):
         if not self._project.is_open:
             return True
         self._save_ui_state()
-        try:
-            if self._project.modified:
-                self._project.save()
-        except (RuntimeError, OSError) as e:
-            msgbox.warning(self, tr.WARNING, str(e))
+        if self._project.modified and not self._try_save_project(
+            closing=True
+        ):
             return False
         self._project.close()
         return True
+
+    def _try_save_project(self, closing: bool = False) -> bool:
+        """Projeyi kaydet; hatayi kullaniciya bildir, istisna sizdirma.
+
+        Kayit hatasi (disk dolu, izin yok) Qt yuvasindan disari cikarsa
+        uygulama kapanir ve degisiklikler kaybolur; burada yakalanir.
+        Dosya baska bir pencere ya da program tarafindan degistirildiyse
+        kullaniciya uzerine yazilip yazilmayacagi sorulur (varsayilan
+        Hayir). Kapanista Hayir denirse dosyaya dokunulmadan kapatilir.
+
+        Returns: kaydedildiyse ya da kapanista kaydetmeden gecilecekse True
+        """
+        from src.core.project import ProjectConflictError
+        if getattr(self._project, "read_only", False):
+            # Daha yeni surumun projesi: kaydedilmez; kapanista dosyaya
+            # dokunmadan gecilir
+            if not closing:
+                msgbox.warning(self, tr.WARNING, tr.ERR_PROJECT_NEWER_SCHEMA)
+            return closing
+        try:
+            self._project.save()
+            return True
+        except ProjectConflictError:
+            if msgbox.question(
+                self, tr.WARNING,
+                tr.PROJECT_CONFLICT_OVERWRITE.format(str(self._project.path)),
+                default_no=True
+            ):
+                try:
+                    self._project.save(force=True)
+                    return True
+                except (RuntimeError, OSError) as e:
+                    msgbox.warning(self, tr.WARNING, str(e))
+                    return False
+            return closing
+        except (RuntimeError, OSError) as e:
+            msgbox.warning(self, tr.WARNING, str(e))
+            return False
 
     def _new_project(self):
         """Yeni proje olustur."""
@@ -789,8 +835,7 @@ class MainWindow(QMainWindow):
                 )
                 return
 
-            self._project.data = new_project.data
-            self._project.path = new_project.path
+            self._project.adopt(new_project)
             self._project.modified = False
 
             # Referanstan eklenen ayetler için ignores ayarla
@@ -807,9 +852,18 @@ class MainWindow(QMainWindow):
                                 [ayah["ayah"]]
                             )
 
-            # Ignores varsa kaydet
+            # Elle secilen kapagi proje dizinine kopyala
+            custom_cover = settings.get("custom_cover_path")
+            if settings["cover_type"] == "custom" and custom_cover:
+                try:
+                    self._project.set_custom_cover(Path(custom_cover))
+                except (RuntimeError, OSError) as e:
+                    msgbox.warning(self, tr.WARNING, str(e))
+
+            # Ignores varsa kaydet; hata pencereyi kapatmaz, proje
+            # degismis olarak kalir ve kullanici yeniden kaydedebilir
             if self._project.modified:
-                self._project.save()
+                self._try_save_project()
 
             # Kapak olustur
             if settings["cover_type"] == "auto":
@@ -833,6 +887,7 @@ class MainWindow(QMainWindow):
             self._update_recent_menu()
 
             # Panelleri sifirla ve proje calisma alanina gec
+            self._reader_area.clear_all_tabs()
             self._reader_area.apply_settings(1, "horizontal")
             self._update_panel_menus(1, "horizontal")
             self._tree_panel.update_tree(self._project.data)
@@ -1015,10 +1070,10 @@ class MainWindow(QMainWindow):
 
         try:
             # Panelleri 1'e sifirla, proje acilinca TDP'den ayarlanacak
+            self._reader_area.clear_all_tabs()
             self._reader_area.apply_settings(1, "horizontal")
 
-            self._project.data = candidate.data
-            self._project.path = candidate.path
+            self._project.adopt(candidate)
             self._project.modified = False
             add_recent_project(self._project.name, path)
             self._update_recent_menu()
@@ -1045,6 +1100,8 @@ class MainWindow(QMainWindow):
                 f"{tr.APP_NAME} - {self._project.name}"
             )
             self.statusBar().showMessage(tr.STATUS_READY)
+            if getattr(self._project, "read_only", False):
+                msgbox.warning(self, tr.WARNING, tr.ERR_PROJECT_NEWER_SCHEMA)
         except Exception as e:
             msgbox.warning(
                 self, tr.APP_NAME,
@@ -1055,14 +1112,16 @@ class MainWindow(QMainWindow):
         """Projeyi kaydet."""
         if self._project.is_open:
             self._save_ui_state()
-            self._project.save()
-            self.statusBar().showMessage(tr.STATUS_READY)
+            if self._try_save_project():
+                self.statusBar().showMessage(tr.STATUS_READY)
 
     def _close_project(self):
-        """Projeyi kapat."""
-        if self._project.is_open and self._project.modified:
-            self._project.save()
-        self._project.close()
+        """Projeyi kapat.
+
+        Kayit basarisiz olursa proje acik kalir; degisiklikler kaybolmaz.
+        """
+        if not self._close_active_project():
+            return
         self._tree_panel.update_tree({})
         self._show_welcome_screen()
 
@@ -1199,13 +1258,24 @@ class MainWindow(QMainWindow):
     def _save_ui_state(self):
         """Panel durumunu TDP'ye kaydet."""
         if self._project.is_open and not self._restoring_state:
+            import json
+            before = json.dumps(
+                self._project.data.get("ui_state"), sort_keys=True
+            )
+            was_modified = self._project.modified
             panels = self._reader_area.get_all_panel_states()
             self._project.update_ui_state(panels)
             # Treeview genisletme durumunu kaydet
             self._project.data["ui_state"]["expanded_nodes"] = (
                 self._tree_panel.get_expanded_keys()
             )
-            self._project.modified = True
+            # Arayuz durumu degismediyse proje degismis sayilmaz; yoksa
+            # yalniz pencereyi kapatmak bile diske yazip baska bir
+            # pencerenin kaydini ezebilir
+            after = json.dumps(
+                self._project.data.get("ui_state"), sort_keys=True
+            )
+            self._project.modified = was_modified or before != after
             # Menu isaretlerini guncelle
             self._update_panel_menus(
                 self._reader_area.panel_count,
@@ -1684,8 +1754,9 @@ class MainWindow(QMainWindow):
         if not source_id or not source_tefsir_id:
             return
 
-        # Onbellekteki dosyayi sil
-        self._cache.delete_cached(
+        # Eski kopya silinmez, kenara alinir; yeni metin inmezse
+        # (ag hatasi, iptal) geri konur
+        stashed = self._cache.stash_cached(
             source_id, surah, source_tefsir_id, ayah
         )
 
@@ -1698,7 +1769,22 @@ class MainWindow(QMainWindow):
             "tafsir_name": tafsir_info.get("name", tafsir_id)
         }]
         dialog = DownloadDialog(self._download_manager, items, self)
-        dialog.exec()
+        try:
+            dialog.exec()
+        finally:
+            self._cache.restore_stashed(stashed)
+
+    def _restore_pending_stashes(self, status: str = None):
+        """Toplu yeniden indirme bitince inmeyen metinleri geri koy."""
+        terminal = {"completed", "completed_with_errors", "error",
+                    "cancelled", "all_cached"}
+        if status is not None and status not in terminal:
+            return
+        pending = getattr(self, "_pending_stashes", None)
+        if not pending:
+            return
+        self._pending_stashes = []
+        self._cache.restore_stashed(pending)
 
     def _redownload_all_project(self):
         """Projedeki tüm tefsirlerin önbelleğini silip yeniden indir."""
@@ -1721,7 +1807,10 @@ class MainWindow(QMainWindow):
         if reply != QMessageBox.StandardButton.Yes:
             return
 
-        # Tüm proje önbelleğini temizle
+        # Tüm proje önbelleği kenara alınır; indirme bitince inmeyen
+        # metinler geri konur (bkz. _restore_pending_stashes)
+        self._restore_pending_stashes()
+        stashed = []
         for tafsir_id in tafsirs:
             tafsir_info = self._tefsirs_config.get(tafsir_id, {})
             source_id = tafsir_info.get("source_id")
@@ -1729,9 +1818,10 @@ class MainWindow(QMainWindow):
             if not source_id or not source_tefsir_id:
                 continue
             for ayah in ayahs:
-                self._cache.delete_cached(
+                stashed.extend(self._cache.stash_cached(
                     source_id, ayah["surah"], source_tefsir_id, ayah["ayah"]
-                )
+                ))
+        self._pending_stashes = stashed
 
         # Arka planda yeniden indir
         self._start_background_download(ayahs, tafsirs)
@@ -1857,7 +1947,7 @@ class MainWindow(QMainWindow):
 
             msgbox.information(self, tr.APP_NAME, tr.PROJECT_DELETED)
         except Exception as e:
-            msgbox.error(self, tr.ERROR, str(e))
+            msgbox.warning(self, tr.ERROR, str(e))
 
     def _remove_project_from_recent(self, project_path: str):
         """Projeyi son projelerden kaldır (dosyayı silmeden)."""
@@ -1893,8 +1983,7 @@ class MainWindow(QMainWindow):
 
             # Export yap
             try:
-                output_dir = temp_project.project_dir / "exports"
-                output_dir.mkdir(exist_ok=True)
+                output_dir = project_exports_dir(temp_project.project_dir)
 
                 # Çıktı dosya yolunu oluştur
                 project_name = temp_project.data.get("name", "export")
@@ -2136,28 +2225,30 @@ class MainWindow(QMainWindow):
         if not self._stop_background_download():
             event.ignore()
             return
+        # Yarida kalan toplu yeniden indirmenin eski metinleri geri konur
+        self._restore_pending_stashes()
 
-        # Pencere boyutlarini kaydet
-        if not self.isMaximized():
-            geo = self.geometry()
-            self._settings["window_geometry"] = {
-                "x": geo.x(), "y": geo.y(),
-                "width": geo.width(), "height": geo.height(),
-                "maximized": False
-            }
-        else:
-            self._settings["window_geometry"]["maximized"] = True
-
-        s = load_settings()
-        s.update(self._settings)
-        save_settings(s)
-
-        # Projeyi kaydet; kaydedilemiyorsa kullaniciya sormadan cikma
-        if self._project.is_open:
+        # Projeyi once kaydet; kaydedilemiyorsa kullaniciya sormadan
+        # cikma. Ayar dosyasinin yazilamamasi proje kurtarma sorusunu
+        # engellememeli.
+        if self._project.is_open and not getattr(
+                self._project, "read_only", False):
             self._save_ui_state()
             if self._project.modified:
+                from src.core.project import ProjectConflictError
                 try:
                     self._project.save()
+                except ProjectConflictError:
+                    # Hayir: diskteki (baska pencerenin) surum korunur
+                    if msgbox.question(
+                        self, tr.WARNING,
+                        tr.PROJECT_CONFLICT_OVERWRITE.format(
+                            str(self._project.path)
+                        ),
+                        default_no=True
+                    ) and not self._force_save_on_close():
+                        event.ignore()
+                        return
                 except (RuntimeError, OSError) as e:
                     if not msgbox.question(
                         self, tr.WARNING,
@@ -2166,4 +2257,50 @@ class MainWindow(QMainWindow):
                         event.ignore()
                         return
 
+        # Pencere boyutlarini kaydet. Yalniz bu pencerenin degistirdigi
+        # anahtarlar diskteki guncel ayarlarin uzerine yazilir; baska bir
+        # pencerenin (ayarlar, sabit tefsirler) kaydettigi degerler
+        # acilista okunan eski sozlukle ezilmez.
+        if not self.isMaximized():
+            geo = self.geometry()
+            geometry = {
+                "x": geo.x(), "y": geo.y(),
+                "width": geo.width(), "height": geo.height(),
+                "maximized": False
+            }
+        else:
+            geometry = dict(self._settings.get("window_geometry") or {})
+            geometry["maximized"] = True
+        self._settings["window_geometry"] = geometry
+
+        try:
+            s = load_settings()
+            s["window_geometry"] = geometry
+            save_settings(s)
+        except (OSError, TypeError, ValueError):
+            # Ayar yazilamamasi kapanisi engellemez
+            pass
+
+        # Acilistaki surum sorgusu suruyorsa pencere yok edilmez: is
+        # parcacigi sahipsiz kalir ve uygulama coker. Pencere gizlenir,
+        # sorgu bitince kapanis yeniden denenir.
+        worker = getattr(self, "_update_worker", None)
+        if worker is not None and worker.isRunning():
+            if not getattr(self, "_close_after_update_check", False):
+                self._close_after_update_check = True
+                worker.finished.connect(self.close)
+            self.hide()
+            event.ignore()
+            return
+
         event.accept()
+
+    def _force_save_on_close(self) -> bool:
+        """Kapanista celiskili dosyanin uzerine yaz; basarisizsa sor."""
+        try:
+            self._project.save(force=True)
+            return True
+        except (RuntimeError, OSError) as e:
+            return msgbox.question(
+                self, tr.WARNING, tr.CLOSE_SAVE_FAILED.format(str(e))
+            )

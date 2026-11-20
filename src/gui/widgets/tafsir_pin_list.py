@@ -55,11 +55,19 @@ class _TafsirRowWidget(QWidget):
         layout.addWidget(self.lbl)
         layout.addStretch()
 
+        # Ekran okuyucu satiri adiyla okusun: onay kutusu ve sabitleme
+        # dugmesi metinsizdi
+        self._label_text = label
+        self.checkbox.setAccessibleName(label)
+        self.lbl.setBuddy(self.checkbox)
+        self._update_pin_appearance(is_pinned)
+
     def _update_pin_appearance(self, pinned: bool):
         self.pin_btn.setText("📌" if pinned else "📍")
-        self.pin_btn.setToolTip(
-            tr.TAFSIR_UNPIN_TOOLTIP if pinned else tr.TAFSIR_PIN_TOOLTIP
-        )
+        tip = tr.TAFSIR_UNPIN_TOOLTIP if pinned else tr.TAFSIR_PIN_TOOLTIP
+        self.pin_btn.setToolTip(tip)
+        label = getattr(self, "_label_text", "")
+        self.pin_btn.setAccessibleName(f"{tip}: {label}" if label else tip)
 
     def _on_pin_toggled(self, checked: bool):
         self._update_pin_appearance(checked)
@@ -117,6 +125,8 @@ class TafsirPinListWidget(QWidget):
         layout.addLayout(filter_row)
 
         self.list_widget = QListWidget()
+        # Liste odaktayken Bosluk secili tefsirin onay kutusunu degistirir
+        self.list_widget.installEventFilter(self)
         layout.addWidget(self.list_widget)
 
         self._populate(self._initial_checked)
@@ -165,6 +175,7 @@ class TafsirPinListWidget(QWidget):
         label = tafsir_display_label(info, self._sources)
         item = QListWidgetItem()
         item.setData(Qt.ItemDataRole.UserRole, tid)
+        item.setData(Qt.ItemDataRole.AccessibleTextRole, label)
         # Yüksekliği widget'a bırak
         item.setSizeHint(__import__("PyQt6.QtCore", fromlist=["QSize"]).QSize(0, 28))
         widget = _TafsirRowWidget(
@@ -274,6 +285,58 @@ class TafsirPinListWidget(QWidget):
 
     def _is_separator(self, item) -> bool:
         return item is not None and item.data(Qt.ItemDataRole.UserRole) is None
+
+    def eventFilter(self, obj, event):
+        from PyQt6.QtCore import QEvent
+        if (obj is self.list_widget
+                and event.type() == QEvent.Type.KeyPress
+                and event.key() == Qt.Key.Key_Space):
+            item = self.list_widget.currentItem()
+            if item is not None and not self._is_separator(item):
+                w = self.list_widget.itemWidget(item)
+                if w is not None:
+                    w.checkbox.toggle()
+                    return True
+        return super().eventFilter(obj, event)
+
+    def move_current(self, step: int) -> bool:
+        """Secili satiri bir tefsir yukari (-1) ya da asagi (+1) tasi.
+
+        QListWidget.takeItem setItemWidget ile konmus satir bilesenini yok
+        eder; bilesen yeniden kurulmazsa onay kutusu kaybolur ve tefsir
+        secimden duser (Tefsir Ekle/Cikar penceresinde projeden cikarilir).
+        Burada satirin onay ve sabitleme durumu okunur, oge tasinir ve
+        bilesen ayni durumla yeniden kurulur. Bolum basliklari atlanir.
+        """
+        lw = self.list_widget
+        row = lw.currentRow()
+        item = lw.item(row)
+        if item is None or self._is_separator(item):
+            return False
+        target = row + step
+        if self._is_separator(lw.item(target)):
+            target += step
+        if target < 0 or target >= lw.count():
+            return False
+
+        tid = item.data(Qt.ItemDataRole.UserRole)
+        old_widget = lw.itemWidget(item)
+        checked = bool(old_widget and old_widget.checkbox.isChecked())
+        pinned = tid in self._pinned
+        indent = not pinned
+        info = self._tefsirs.get(tid) or {}
+
+        lw.removeItemWidget(item)
+        item = lw.takeItem(row)
+        lw.insertItem(target, item)
+        widget = _TafsirRowWidget(
+            tid, tafsir_display_label(info, self._sources) if info else tid,
+            checked, pinned, indent=indent
+        )
+        widget.pin_toggled.connect(self._on_pin_toggled)
+        lw.setItemWidget(item, widget)
+        lw.setCurrentRow(target)
+        return True
 
     def select_all(self):
         for i in range(self.list_widget.count()):

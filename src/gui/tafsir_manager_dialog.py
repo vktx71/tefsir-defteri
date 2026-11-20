@@ -78,31 +78,10 @@ class TafsirManagerDialog(QDialog):
         self._pin_list.deselect_all()
 
     def _move_up(self):
-        row = self.tafsir_list.currentRow()
-        if row <= 0:
-            return
-        prev_row = row - 1
-        if self._is_separator(self.tafsir_list.item(prev_row)):
-            prev_row -= 1
-        if prev_row < 0:
-            return
-        item = self.tafsir_list.takeItem(row)
-        self.tafsir_list.insertItem(prev_row, item)
-        self.tafsir_list.setCurrentRow(prev_row)
+        self._pin_list.move_current(-1)
 
     def _move_down(self):
-        row = self.tafsir_list.currentRow()
-        count = self.tafsir_list.count()
-        if row >= count - 1:
-            return
-        next_row = row + 1
-        if self._is_separator(self.tafsir_list.item(next_row)):
-            next_row += 1
-        if next_row >= count:
-            return
-        item = self.tafsir_list.takeItem(row)
-        self.tafsir_list.insertItem(next_row, item)
-        self.tafsir_list.setCurrentRow(next_row)
+        self._pin_list.move_current(1)
 
     def get_selected(self) -> list:
         """Seçili tefsir ID'lerini döndür.

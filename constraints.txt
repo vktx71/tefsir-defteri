@@ -1,4 +1,5 @@
-# Python 3.11 icin test edilmis surum kilidi (v0.6.1)
+# Python 3.11 icin test edilmis surum kilidi (v0.14.0, 20 Kasim 2026
+# guvenlik yukseltmesi)
 #
 # Ayni uygulama etiketinin farkli tarihlerde ayni kodla kurulmasini
 # saglar. Guncelleme icin: sanal ortamda paketleri yukselt, testleri
@@ -19,9 +20,9 @@
 # yukseltmesinden sonra kilit yeniden uretilmelidir.
 
 # Kurulum araclari (her kurulumda en yeni surume yukseltilmez)
-pip==26.0.1
-wheel==0.46.3
-setuptools==80.10.2
+pip==26.3
+wheel==0.48.0
+setuptools==84.2.1
 
 # Uygulama bagimliliklari
 PyQt6==6.10.2
@@ -29,34 +30,34 @@ PyQt6-Qt6==6.10.2
 PyQt6_sip==13.11.0
 PyQt6-WebEngine==6.10.0
 PyQt6-WebEngine-Qt6==6.10.2
-beautifulsoup4==4.14.3
-lxml==6.0.2
+beautifulsoup4==4.15.0
+lxml==6.1.3
 EbookLib==0.20
-weasyprint==68.1
-requests==2.32.5
-pillow==12.1.1
+weasyprint==70.0
+requests==2.34.2
+pillow==13.0.0
 
 # Gelistirme bagimliliklari
-pytest==9.0.2
+pytest==9.2.0
 pytest-cov==7.0.0
 
 # Dolayli bagimliliklar (uygulama)
-brotli==1.2.0
-certifi==2026.1.4
+brotli==1.2.1
+certifi==2026.10.23
 cffi==2.0.0
 charset-normalizer==3.4.4
 cssselect2==0.8.0
 fonttools==4.61.1
-idna==3.11
+idna==3.20
 packaging==25.0
 pycparser==3.0
 pydyf==0.12.1
 pyphen==0.17.2
 six==1.17.0
-soupsieve==2.8.3
+soupsieve==4.1.2
 tinycss2==1.5.1
 tinyhtml5==2.0.0
-urllib3==2.6.3
+urllib3==2.8.0
 webencodings==0.5.1
 zopfli==0.4.0
 
@@ -64,5 +65,5 @@ zopfli==0.4.0
 coverage==7.13.4
 iniconfig==2.3.0
 pluggy==1.6.0
-Pygments==2.19.2
+Pygments==2.21.0
 typing_extensions==4.15.0

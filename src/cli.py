@@ -8,6 +8,7 @@ import argparse
 import json
 import re
 import shutil
+import os
 import sys
 from pathlib import Path
 from typing import Optional
@@ -30,7 +31,9 @@ from src.utils.file_utils import (
     is_owned_project_dir, delete_project,
     find_recent_project_by_name, recent_opened_local
 )
-from src.utils.path_utils import safe_filename, safe_output_path
+from src.utils.path_utils import (
+    project_exports_dir, project_slug, safe_filename, safe_output_path
+)
 from src.utils.text_utils import mezhep_label
 from src.utils.cover_generator import generate_cover
 
@@ -55,6 +58,10 @@ def get_cache() -> CacheManager:
     if cache_dir:
         return CacheManager(Path(cache_dir).expanduser())
     return CacheManager()
+
+
+# cache komutunda indirilemeyen oge kaldiginda donen cikis kodu
+EXIT_DOWNLOAD_ERRORS = 2
 
 
 def fail(message: str):
@@ -199,7 +206,7 @@ def download_items(ayahs: list, tafsir_ids: list, quiet: bool = False):
     if not items:
         if not quiet:
             print("İndirilecek öge yok.")
-        return
+        return {"errors": 0, "not_found": 0}
 
     total = len(items)
     print(f"{total} ayet tefsiri kontrol ediliyor / indiriliyor...")
@@ -249,6 +256,7 @@ def download_items(ayahs: list, tafsir_ids: list, quiet: bool = False):
         stats["error_items"],
         "Bu ayetler indirilemedi; komutu yeniden çalıştırmayı deneyin.",
     )
+    return stats
 
 
 def apply_cover_setting(project: Project, cover_arg: str):
@@ -346,7 +354,7 @@ def cmd_new(args):
     if uyari:
         fail(uyari)
 
-    slug = safe_filename(args.name)
+    slug = project_slug(project_dir, args.name)
     if (project_dir / slug).exists():
         fail(f"Bu isimde bir proje dizini zaten var: "
              f"{project_dir / slug}")
@@ -945,8 +953,12 @@ def cmd_export(args):
         output_path = Path(args.output).expanduser()
         output_path.parent.mkdir(parents=True, exist_ok=True)
     else:
+        try:
+            exports_dir = project_exports_dir(project.project_dir)
+        except (RuntimeError, OSError) as e:
+            fail(str(e))
         output_path = safe_output_path(
-            project.project_dir / "exports",
+            exports_dir,
             project.name,
             exporter.file_extension
         )
@@ -1020,20 +1032,46 @@ def cmd_cache(args):
         ayahs = []
         if args.surahs:
             surah_map = {s["no"]: s for s in surahs}
-            for part in args.surahs.split(","):
-                part = part.strip()
-                if "-" in part:
-                    start, end = part.split("-")
-                    surah_range = range(int(start), int(end) + 1)
-                else:
-                    surah_range = [int(part)]
-                for surah_no in surah_range:
-                    surah_info = surah_map.get(surah_no)
-                    if surah_info:
-                        for i in range(1, surah_info["ayah_count"] + 1):
-                            ayahs.append({"surah": surah_no, "ayah": i})
+            for surah_no in parse_surah_list(args.surahs, surah_map):
+                surah_info = surah_map[surah_no]
+                for i in range(1, surah_info["ayah_count"] + 1):
+                    ayahs.append({"surah": surah_no, "ayah": i})
 
-    download_items(ayahs, tafsir_ids)
+    stats = download_items(ayahs, tafsir_ids)
+    # Ag ya da islem hatasi varsa basarisiz cikis kodu: indirmeyi izleyip
+    # basarili donuste disa aktarmaya gecen betik eksik kitap uretmesin.
+    # Kaynakta olmayan ayet hata sayilmaz.
+    if stats and stats.get("errors"):
+        print(
+            f"HATA: {stats['errors']} öge indirilemedi.", file=sys.stderr
+        )
+        sys.exit(EXIT_DOWNLOAD_ERRORS)
+
+
+def parse_surah_list(text: str, surah_map: dict) -> list:
+    """"1,2,5-7" bicimindeki sure listesini dogrula ve coz."""
+    result = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            if "-" in part:
+                start, end = part.split("-", 1)
+                start, end = int(start), int(end)
+            else:
+                start = end = int(part)
+        except ValueError:
+            fail(f"Geçersiz sure listesi: {part}")
+        if start > end:
+            fail(f"Geçersiz sure aralığı: {part}")
+        for surah_no in range(start, end + 1):
+            if surah_no not in surah_map:
+                fail(f"Sure numarası 1 ile 114 arasında olmalı: {surah_no}")
+            result.append(surah_no)
+    if not result:
+        fail("Sure listesi boş.")
+    return result
 
 
 def cmd_manual(args):
@@ -1343,7 +1381,21 @@ def run_cli():
     args = parser.parse_args()
 
     handler = _COMMANDS.get(args.command)
-    if handler:
-        handler(args)
-    else:
+    if not handler:
         parser.print_help()
+        return
+    try:
+        handler(args)
+    except BrokenPipeError:
+        # "manual | head" gibi kullanimda okuyan taraf kapandi
+        try:
+            sys.stdout = open(os.devnull, "w")
+        except OSError:
+            pass
+        sys.exit(0)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (RuntimeError, ValueError, OSError, RecursionError) as e:
+        # Belgelendigi gibi hata "HATA:" onekiyle yazilir, iz dokumu
+        # basilmaz
+        fail(str(e) or type(e).__name__)

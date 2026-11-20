@@ -4,7 +4,7 @@ Kur'an-ı Kerim tefsirlerini çeşitli çevrimiçi kaynaklardan indirip
 düzenleyen ve EPUB, PDF veya HTML e-kitap olarak dışa aktaran bir
 masaüstü uygulaması.
 
-Sürüm: 0.13.3 — Lisans: GPL-3.0-only
+Sürüm: 0.14.0 — Lisans: GPL-3.0-only
 
 ## Ne işe yarar
 
@@ -33,6 +33,15 @@ flatpak run io.github.vktx71.TefsirDefteri
 
 Depo GPG ile imzalanmıştır; doğrulama için gereken ortak anahtar depo
 tanımının içindedir.
+
+Uygulama KDE çalışma zamanını (`org.kde.Platform` 6.11) kullanır; bu
+çalışma zamanı Flathub'dan gelir. Sisteminizde Flathub deposu ekli
+değilse kurulumdan önce ekleyin:
+
+```
+flatpak remote-add --if-not-exists flathub \
+    https://dl.flathub.org/repo/flathub.flatpakrepo
+```
 
 Kaynaktan derleyerek kurmak için:
 
@@ -137,14 +146,18 @@ diskinizde kalır, uygulama yalnız okur. Ayrıntı `tefsir-defteri manual`.
 
 ## Desteklenen platformlar
 
-Linux üzerinde geliştirilir ve test edilir. Windows ve macOS'ta
-çalışması beklenir ancak düzenli olarak test edilmez. Python 3.11
-veya üzeri gerekir.
+Linux üzerinde geliştirilir; Linux ve Windows'ta her sürüm test edilir.
+Linux için Flatpak ve kaynaktan kurulum, Windows için kurulum paketi
+yayımlanır. macOS için paket yoktur; kaynaktan çalışması beklenir ama
+test edilmez. Kaynaktan çalıştırmak için Python 3.11 veya üzeri gerekir.
 
 ## Veri ve gizlilik
 
 Uygulama yalnızca yapılandırmada tanımlı tefsir kaynaklarına bağlanır.
-Telemetri toplamaz, veri göndermez. İndirilen içerik ve projeleriniz
+Tek istisna Windows paketindeki güncelleme denetimidir: açılışta
+api.github.com adresine en son sürümü sorar; istekte uygulamanın sürüm
+numarası yer alır. Bu denetim Uygulama Ayarları'ndan kapatılabilir.
+Telemetri toplamaz, kişisel veri göndermez. İndirilen içerik ve projeleriniz
 yalnızca kendi makinenizde tutulur:
 
 - Projeler: seçtiğiniz dizin, varsayılan olarak belgeler klasörünüzün

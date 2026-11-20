@@ -7,6 +7,11 @@ from src import __version__ as APP_VERSION  # tek kaynak: src/__init__.py
 # Genel mesajlar
 WARNING = "Uyarı"
 ERROR = "Hata"
+UNEXPECTED_ERROR = (
+    "Beklenmeyen bir hata oluştu: {}\n\n"
+    "Uygulama açık kalmaya devam ediyor; değişikliklerinizi kaydedin. "
+    "Hata ayrıntısı şu dosyaya yazıldı: {}"
+)
 INFO = "Bilgi"
 
 # Menü - Dosya
@@ -100,6 +105,12 @@ WIZARD_COVER_SETTING = "Kapak Ayarı:"
 WIZARD_COVER_AUTO = "Otomatik Oluştur"
 WIZARD_COVER_CUSTOM = "Elle Yükle"
 WIZARD_COVER_NONE = "Kapak Yok"
+WIZARD_COVER_FILE = "Kapak dosyası:"
+WIZARD_COVER_BROWSE = "Kapak Seç..."
+WIZARD_COVER_FILTER = "Resimler (*.png *.jpg *.jpeg)"
+WIZARD_COVER_FILE_MISSING = "Kapak dosyası seçmediniz."
+EXPORT_OVERWRITE_TITLE = "Dosya var"
+EXPORT_OVERWRITE_QUESTION = "Dosya var, üzerine yazılsın mı?\n{}"
 
 WIZARD_SELECT_ALL = "Tümünü Seç"
 WIZARD_DESELECT_ALL = "Tümünü Kaldır"
@@ -195,7 +206,7 @@ A11Y_PROJECT_MENU = "Proje menüsü"
 
 # Okuma Paneli
 READER_WELCOME = "Hoşgeldiniz"
-READER_WELCOME_MSG = "Sol taraftaki panelden bir seçeneğe çift tıklayın veya sürükleyip bu alana bırakın."
+READER_WELCOME_MSG = "Sol taraftaki panelden bir seçeneğe çift tıklayın, Enter tuşuna basın veya sürükleyip bu alana bırakın."
 READER_NO_CONTENT = "Bu tefsirde ilgili ayet bulunmamaktadır."
 
 # Treeview
@@ -337,6 +348,11 @@ CACHE_CHECK_MESSAGE = "Önbellek kontrol ediliyor..."
 
 # Önbellek silme onay
 CACHE_DELETE_CONFIRM = "Tüm önbellek dosyaları silinecek. Emin misiniz?"
+CACHE_DELETE_CONFIRM_PATH = (
+    "Şu dizindeki indirilmiş tefsir dosyaları silinecek:\n{}\n\n"
+    "Bu dizindeki başka dosyalara dokunulmaz. Emin misiniz?"
+)
+SETTINGS_SAVE_ERROR = "Ayarlar kaydedilemedi: {}"
 
 # Yeniden indirme onay
 REDOWNLOAD_ALL_CONFIRM = "Projedeki tüm tefsirlerin önbelleği silinip yeniden indirilecek.\n\nDevam etmek istiyor musunuz?"
@@ -397,6 +413,16 @@ ERR_PROJECT_TOO_LARGE = (
     "Proje dosyası çok büyük ({} KB). İzin verilen en fazla boyut: {} KB."
 )
 ERR_PROJECT_SAVE = "Proje kaydedilirken hata oluştu: {}"
+ERR_PROJECT_NEWER_SCHEMA = (
+    "Bu proje uygulamanın daha yeni bir sürümüyle kaydedilmiş. Bilinmeyen "
+    "alanlar kaybolmasın diye bu sürümde salt okunur açıldı; değişiklikler "
+    "kaydedilmez. Uygulamayı güncelleyin."
+)
+ERR_PROJECT_CONFLICT = (
+    "Proje dosyası açıldıktan sonra başka bir pencere ya da program "
+    "tarafından değiştirildi; üzerine yazılmadı:\n{}\n\n"
+    "Diskteki sürümü korumak için projeyi kapatıp yeniden açın."
+)
 ERR_DOWNLOAD = "İndirme sırasında hata oluştu: {}"
 ERR_EXPORT = "Dışa aktarma sırasında hata oluştu: {}"
 ERR_CACHE = "Önbellek hatası: {}"
@@ -514,5 +540,11 @@ BG_DOWNLOAD_START_BLOCKED = "Önceki arka plan indirmesi durdurulamadı, yeni in
 
 # Önbellek yeniden bağlama ve kapanış hataları
 CACHE_BUSY_ERROR = "Arka plan indirmesi durdurulamadı. Önbellek dizini şu anda değiştirilemiyor.\n\nİndirme bittikten sonra yeniden deneyin."
+PROJECT_CONFLICT_OVERWRITE = (
+    "Proje dosyası açıldıktan sonra başka bir pencere ya da program "
+    "tarafından değiştirildi:\n{}\n\n"
+    "Bu penceredeki sürüm diskteki sürümün üzerine yazılsın mı? "
+    "Hayır derseniz dosyaya dokunulmaz."
+)
 CLOSE_SAVE_FAILED = "Proje kaydedilemedi: {}\n\nÇıkılırsa kaydedilmemiş değişiklikler kaybolacak. Yine de çıkılsın mı?"
 NEW_PROJECT_NOT_OPENED = "Açık proje kaydedilemediği için yeni projeye geçilmedi.\n\nYeni proje şu dosyada oluşturuldu:\n{}"

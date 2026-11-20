@@ -1,6 +1,5 @@
 """Uygulama ayarlari dialogu."""
 
-import shutil
 from pathlib import Path
 
 from PyQt6.QtWidgets import (
@@ -207,14 +206,47 @@ class SettingsDialog(QDialog):
         if path:
             self.project_dir_edit.setText(path)
 
+    def _active_cache_dir(self) -> Path:
+        """Gercekte kullanilan onbellek dizini.
+
+        Kutudaki metin henuz kaydedilmemis olabilir; silme ve indirme
+        islemleri kayitli (ana pencerenin kullandigi) dizinde yapilir.
+        """
+        main_win = self.parent()
+        cache = getattr(main_win, "_cache", None)
+        cache_dir = getattr(cache, "cache_dir", None)
+        if cache_dir:
+            return Path(cache_dir)
+        return Path(self._settings.get("cache_dir") or str(get_cache_dir()))
+
+    def _stop_background_downloads(self) -> bool:
+        main_win = self.parent()
+        manager = getattr(main_win, "_bg_download_manager", None)
+        if manager is None:
+            return True
+        if manager.cancel_and_wait():
+            return True
+        msgbox.warning(self, tr.CACHE_CHECK_TITLE, tr.CACHE_BUSY_ERROR)
+        return False
+
     def _delete_cache(self):
         """Onbellegi sil (onay ile)."""
-        if msgbox.question(
-            self, tr.SETTINGS_DELETE_CACHE, tr.CACHE_DELETE_CONFIRM
+        cache_dir = self._active_cache_dir()
+        if not msgbox.question(
+            self, tr.SETTINGS_DELETE_CACHE,
+            tr.CACHE_DELETE_CONFIRM_PATH.format(cache_dir / "sources")
         ):
-            from src.core.cache import CacheManager
-            cache = CacheManager(Path(self.cache_edit.text()))
-            cache.clear_cache()
+            return
+        if not self._stop_background_downloads():
+            return
+        from src.core.cache import CacheManager
+        try:
+            CacheManager(cache_dir).clear_cache()
+        except OSError as e:
+            msgbox.warning(
+                self, tr.SETTINGS_DELETE_CACHE,
+                tr.CACHE_MOVE_ERROR.format(str(e))
+            )
 
     def _download_all(self):
         """Topluca tefsir indirme secim penceresi ac."""
@@ -251,7 +283,7 @@ class SettingsDialog(QDialog):
                 })
 
         # Indirme listesini hazirla
-        cache = CacheManager(Path(self.cache_edit.text()))
+        cache = CacheManager(self._active_cache_dir())
         dl_manager = DownloadManager(cache, sources_config, surahs_config)
         items = dl_manager.prepare_download_list(
             all_ayahs, selected_ids, tefsirs_config
@@ -319,7 +351,13 @@ class SettingsDialog(QDialog):
                     elif option == CacheMoveDialog.DELETE:
                         # Eski cache'i sil
                         try:
-                            shutil.rmtree(old_sources)
+                            # Yalniz uygulamanin dosyalari silinir
+                            from src.core.cache import remove_cache_files
+                            remove_cache_files(old_sources)
+                            try:
+                                old_sources.rmdir()
+                            except OSError:
+                                pass
                             msgbox.information(
                                 self, tr.CACHE_CHECK_TITLE,
                                 tr.CACHE_DELETE_SUCCESS
@@ -342,7 +380,20 @@ class SettingsDialog(QDialog):
         self._settings["default_project_dir"] = (
             self.project_dir_edit.text()
         )
-        save_settings(self._settings)
+        # Diskteki guncel ayarlara yalniz bu pencerenin anahtarlari
+        # yazilir; pencere acikken kaydedilen sabit tefsirler korunur
+        fresh = load_settings()
+        for key in ("theme", "check_updates", "cache_dir",
+                    "default_project_dir"):
+            fresh[key] = self._settings[key]
+        self._settings = fresh
+        try:
+            save_settings(self._settings)
+        except OSError as e:
+            msgbox.warning(
+                self, tr.SETTINGS_TITLE, tr.SETTINGS_SAVE_ERROR.format(e)
+            )
+            return
         self.accept()
 
     def get_settings(self) -> dict:

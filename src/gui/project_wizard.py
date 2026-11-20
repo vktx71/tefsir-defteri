@@ -22,6 +22,21 @@ from src.gui.download_dialog import DownloadWorker
 from src.gui.widgets.download_log_tabs import DownloadLogTabs
 
 
+
+def _cap_description(edit):
+    """Açıklama kutusunu kayıt sınırında tut; sınır ilk kayıttan önce
+    uygulanır, yeniden açılışta metin kısalmaz."""
+    from src.core.project import MAX_DESCRIPTION_LENGTH
+    text = edit.toPlainText()
+    if len(text) <= MAX_DESCRIPTION_LENGTH:
+        return
+    edit.blockSignals(True)
+    edit.setPlainText(text[:MAX_DESCRIPTION_LENGTH])
+    cursor = edit.textCursor()
+    cursor.movePosition(cursor.MoveOperation.End)
+    edit.setTextCursor(cursor)
+    edit.blockSignals(False)
+
 class SettingsPage(QWizardPage):
     """Adim 1: Proje ayarlari."""
 
@@ -51,6 +66,9 @@ class SettingsPage(QWizardPage):
         self.desc_edit = QTextEdit()
         form_layout.addWidget(buddy_label(tr.WIZARD_PROJECT_DESC, self.desc_edit))
         self.desc_edit.setMaximumHeight(80)
+        self.desc_edit.textChanged.connect(
+            lambda: _cap_description(self.desc_edit)
+        )
         self.desc_edit.textChanged.connect(self._on_text_changed)
         form_layout.addWidget(self.desc_edit)
 
@@ -96,12 +114,41 @@ class SettingsPage(QWizardPage):
         self.radio_auto = QRadioButton(tr.WIZARD_COVER_AUTO)
         self.radio_auto.setChecked(True)
         self.radio_custom = QRadioButton(tr.WIZARD_COVER_CUSTOM)
+        self.radio_none = QRadioButton(tr.WIZARD_COVER_NONE)
+        self.radio_none.setAccessibleName(
+            accessible_text(tr.WIZARD_COVER_NONE)
+        )
 
         self._cover_buttons.addButton(self.radio_auto)
         self._cover_buttons.addButton(self.radio_custom)
+        self._cover_buttons.addButton(self.radio_none)
 
         cover_layout.addWidget(self.radio_auto)
         cover_layout.addWidget(self.radio_custom)
+        cover_layout.addWidget(self.radio_none)
+
+        # Elle yuklenen kapagin dosyasi
+        cover_file_row = QHBoxLayout()
+        self.cover_file_edit = QLineEdit()
+        self.cover_file_edit.setReadOnly(True)
+        self.cover_file_edit.setAccessibleName(
+            accessible_text(tr.WIZARD_COVER_FILE)
+        )
+        self.cover_file_btn = QPushButton(tr.WIZARD_COVER_BROWSE)
+        self.cover_file_btn.setAccessibleName(
+            accessible_text(tr.WIZARD_COVER_BROWSE)
+        )
+        self.cover_file_btn.clicked.connect(self._browse_cover)
+        cover_file_row.addWidget(
+            buddy_label(tr.WIZARD_COVER_FILE, self.cover_file_edit)
+        )
+        cover_file_row.addWidget(self.cover_file_edit, 1)
+        cover_file_row.addWidget(self.cover_file_btn)
+        cover_layout.addLayout(cover_file_row)
+        self._update_cover_file_enabled()
+        self.radio_custom.toggled.connect(self._update_cover_file_enabled)
+        self._cover_buttons.buttonToggled.connect(self._on_cover_type_toggled)
+
         cover_group.setLayout(cover_layout)
         form_layout.addWidget(cover_group)
 
@@ -136,6 +183,46 @@ class SettingsPage(QWizardPage):
         )
         if path:
             self.path_edit.setText(path)
+
+    def _update_cover_file_enabled(self, *_):
+        """Kapak dosyasi secimi yalnizca 'Elle Yukle' seciliyken etkin."""
+        enabled = self.radio_custom.isChecked()
+        self.cover_file_edit.setEnabled(enabled)
+        self.cover_file_btn.setEnabled(enabled)
+
+    def _on_cover_type_toggled(self, button, checked):
+        """Kapak turu degisince onizlemeyi guncelle."""
+        if not checked:
+            return
+        self._cover_timer.stop()
+        if self.radio_none.isChecked():
+            self.cover_label.clear()
+            self.cover_label.setText(tr.COVER_PREVIEW_NONE)
+        elif self.radio_auto.isChecked():
+            self.cover_label.setText("")
+            self._generate_cover_preview()
+        else:
+            self.cover_label.setText("")
+            self._show_blank_template()
+
+    def _browse_cover(self):
+        """Kapak resmi secici ac."""
+        path, _ = QFileDialog.getOpenFileName(
+            self, tr.WIZARD_COVER_FILE, str(Path.home()),
+            tr.WIZARD_COVER_FILTER
+        )
+        if path:
+            self.cover_file_edit.setText(path)
+
+    def validatePage(self) -> bool:
+        """Elle yukle secildiyse kapak dosyasi secilmis olmali."""
+        if (self.radio_custom.isChecked()
+                and not self.cover_file_edit.text().strip()):
+            from src.gui import msgbox
+            msgbox.warning(self, tr.WARNING, tr.WIZARD_COVER_FILE_MISSING)
+            self.cover_file_btn.setFocus()
+            return False
+        return True
 
     def _show_blank_template(self):
         """Bos sablon kapagi goster."""
@@ -190,7 +277,13 @@ class SettingsPage(QWizardPage):
                 else "ayah_based"
             ),
             "cover_type": (
-                "auto" if self.radio_auto.isChecked() else "custom"
+                "none" if self.radio_none.isChecked()
+                else "custom" if self.radio_custom.isChecked()
+                else "auto"
+            ),
+            "custom_cover_path": (
+                self.cover_file_edit.text().strip()
+                if self.radio_custom.isChecked() else ""
             )
         }
 
@@ -665,31 +758,10 @@ class TafsirSelectionPage(QWizardPage):
         self._pin_list.deselect_all()
 
     def _move_up(self):
-        row = self.tafsir_list.currentRow()
-        if row <= 0:
-            return
-        prev_row = row - 1
-        if self._is_separator(self.tafsir_list.item(prev_row)):
-            prev_row -= 1
-        if prev_row < 0:
-            return
-        item = self.tafsir_list.takeItem(row)
-        self.tafsir_list.insertItem(prev_row, item)
-        self.tafsir_list.setCurrentRow(prev_row)
+        self._pin_list.move_current(-1)
 
     def _move_down(self):
-        row = self.tafsir_list.currentRow()
-        count = self.tafsir_list.count()
-        if row >= count - 1:
-            return
-        next_row = row + 1
-        if self._is_separator(self.tafsir_list.item(next_row)):
-            next_row += 1
-        if next_row >= count:
-            return
-        item = self.tafsir_list.takeItem(row)
-        self.tafsir_list.insertItem(next_row, item)
-        self.tafsir_list.setCurrentRow(next_row)
+        self._pin_list.move_current(1)
 
     def get_selected_tafsirs(self) -> list:
         """Secili tefsirleri sirasiyla dondur."""
@@ -980,19 +1052,28 @@ class DownloadPage(QWizardPage):
 
         # Son sayfa ise sihirbazi otomatik kapat, degilse sonrakine gec
         wizard = self.wizard()
-        if wizard.currentId() == wizard.pageIds()[-1]:
-            QTimer.singleShot(500, wizard.accept)
-        else:
-            QTimer.singleShot(500, wizard.next)
+        # Kullanici bu arada Iptal derse gecikmeli ilerleme calismasin
+        def _ilerle():
+            if getattr(wizard, "_iptal_edildi", False):
+                return
+            if wizard.currentId() == wizard.pageIds()[-1]:
+                wizard.accept()
+            else:
+                wizard.next()
+        QTimer.singleShot(500, _ilerle)
 
-    def cleanupPage(self):
-        """Sayfa terk edilirken worker'i durdur."""
+    def stop_worker(self):
+        """Indirmeyi durdur ve is parcacigi bitene kadar bekle."""
         if hasattr(self, '_timer'):
             self._timer.stop()
         if self._worker and self._worker.isRunning():
             self._worker.cancel()
             self._worker.wait()
         self._worker = None
+
+    def cleanupPage(self):
+        """Sayfa terk edilirken worker'i durdur."""
+        self.stop_worker()
         self._is_complete = False
         self.log_tabs.clear()
         self.progress_bar.setValue(0)
@@ -1206,6 +1287,14 @@ class QuickDocWizard(QWizard):
         self.setButtonText(QWizard.WizardButton.BackButton, tr.WIZARD_PREVIOUS)
         self.setButtonText(QWizard.WizardButton.CancelButton, tr.WIZARD_CANCEL)
         self.setButtonText(QWizard.WizardButton.FinishButton, tr.WIZARD_FINISH)
+
+    def reject(self):
+        """Iptal: QWizard sayfanin cleanupPage'ini cagirmaz; indirme
+        surer ve sihirbaz yok edilince calisan is parcacigi sahipsiz
+        kalirdi. Once indirme durdurulur."""
+        self._iptal_edildi = True
+        self.download_page.stop_worker()
+        super().reject()
 
     def get_quick_doc_settings(self) -> dict:
         """Hızlı döküman ayarlarını döndür."""

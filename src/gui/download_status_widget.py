@@ -39,11 +39,29 @@ class DownloadStatusWidget(QWidget):
         # Tooltip
         self.setToolTip("İndirme durumunu görmek için tıklayın")
 
+        # Klavyeyle ulasilabilsin: Tab ile odaklanir, Enter ya da Bosluk
+        # ayrinti penceresini acar. Ekran okuyucu icin ad ve rol verilir.
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName("İndirme durumu")
+        self.setAccessibleDescription(
+            "Ayrıntıları açmak için Enter ya da Boşluk tuşuna basın"
+        )
+        self._progress_bar.setAccessibleName("İndirme ilerlemesi")
+
     def mousePressEvent(self, event):
         """Tıklama olayı."""
         if event.button() == Qt.MouseButton.LeftButton:
             self.clicked.emit()
         super().mousePressEvent(event)
+
+    def keyPressEvent(self, event):
+        """Enter, Return ya da Bosluk tiklama gibi davranir."""
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter,
+                           Qt.Key.Key_Space):
+            self.clicked.emit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def update_progress(self, cached: int, downloaded: int, remaining: int):
         """İlerleme güncelle."""

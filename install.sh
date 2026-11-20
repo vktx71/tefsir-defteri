@@ -218,6 +218,14 @@ copy_sources() {
     --exclude '.devcontainer/'
     --exclude 'packaging/build/'
     --exclude 'packaging/dist/'
+    # Gelistirme ve proje yonetimi dosyalari kurulu uygulamaya gitmez
+    --exclude 'ai-box/'
+    --exclude 'graft/'
+    --exclude '.claude/'
+    --exclude '.idea/'
+    --exclude '*.egg-info/'
+    # Koktaki buyuk kapak gorseli kullanilmiyor (resources/cover.png var)
+    --exclude '/cover.png'
   )
 
   if command -v rsync >/dev/null 2>&1; then
@@ -231,6 +239,8 @@ copy_sources() {
     run_root cp -a "${SRC_DIR}/src"     "${INSTALL_DIR}/"
     run_root cp -a "${SRC_DIR}/config"  "${INSTALL_DIR}/"
     run_root cp -a "${SRC_DIR}/resources" "${INSTALL_DIR}/"
+    # Kilavuz (manual komutu ve Yardim menusu) docs altindadir
+    run_root cp -a "${SRC_DIR}/docs"    "${INSTALL_DIR}/"
     [ -f "${SRC_DIR}/pyproject.toml" ] && run_root cp -a "${SRC_DIR}/pyproject.toml" "${INSTALL_DIR}/"
     [ -f "${SRC_DIR}/constraints.txt" ] && run_root cp -a "${SRC_DIR}/constraints.txt" "${INSTALL_DIR}/"
     local lock
@@ -301,8 +311,11 @@ install_launcher() {
   cat > "$tmp" <<EOF
 #!/usr/bin/env bash
 # ${APP_NAME} baslatici
-cd "${INSTALL_DIR}" || exit 1
-exec "${VENV_DIR}/bin/python" -m src.main "\$@"
+# Calisma dizini degistirilmez: komut satirinda verilen goreli yollar
+# (orn. --project ./x.tdp) kullanicinin bulundugu dizine gore cozulur.
+# Uygulama dizini arama yolunun basina konur; bulunulan dizindeki baska
+# bir "src" paketi yuklenmez.
+exec "${VENV_DIR}/bin/python" -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from src.main import main; main()' "${INSTALL_DIR}" "\$@"
 EOF
   run_root install -Dm755 "$tmp" "$LAUNCHER"
   rm -f "$tmp"
