@@ -1,3 +1,8 @@
+---
+durum: cozuldu
+cozum_surumu: v0.14.3
+---
+
 # Windows CI: 0.14.2 yayini test_epub_html_pdf_amiri_gomer'de dustu
 
 Kaynak: Windows test ajani, 2026-11-20. Kosu 44760932643 (v0.14.2), "Testleri kos" adimi.
