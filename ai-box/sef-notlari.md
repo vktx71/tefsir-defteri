@@ -13,7 +13,8 @@
 
 ## Devir
 
-`devret-hisar --arac yedek-claude --model claude-opus-5-5 --efor low --dizin <proje> --zaman-asimi 7200 "..."`
+`devret-hisar --arac claude --model claude-opus-5-5 --efor low --dizin <proje> --zaman-asimi 7200 "..."`
+(20 Kasım: yedek-claude kredisi bitti; şimdilik ana hesap `--arac claude`. Kredi gelince yedek-claude.)
 Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
 (imza yok), değişikliği hazırlanmış (staged) bırakır.
 
