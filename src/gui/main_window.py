@@ -46,7 +46,7 @@ from src.utils.file_utils import (
 )
 from src.utils.cover_generator import generate_cover
 from src.utils.path_utils import (
-    project_exports_dir, safe_output_path, unique_output_path
+    is_web_url, project_exports_dir, safe_output_path, unique_output_path
 )
 
 
@@ -1747,7 +1747,9 @@ class MainWindow(QMainWindow):
         """Kaynaktaki sayfayi varsayilan tarayicida ac."""
         import webbrowser
         url = self._get_source_url(surah, ayah, tafsir_id)
-        if url:
+        # Windows'ta webbrowser.open os.startfile'a düşebilir; yalnız
+        # web adresleri açılır (file:, yerel yol, özel şema açılmaz)
+        if url and is_web_url(url):
             webbrowser.open(url)
 
     def _redownload_ayah(self, surah: int, ayah: int, tafsir_id: str):
@@ -2235,6 +2237,14 @@ class MainWindow(QMainWindow):
             return
         # Yarida kalan toplu yeniden indirmenin eski metinleri geri konur
         self._restore_pending_stashes()
+
+        # Kuyruktan başlamış dışa aktarma gizli bir ExportDialog'da
+        # sürüyor olabilir; QThread çalışırken pencere yok edilirse
+        # uygulama çöker. Yerel ve kısa olduğundan bitmesi beklenir.
+        for dialog in self.findChildren(ExportDialog):
+            worker = getattr(dialog, "_worker", None)
+            if worker is not None and worker.isRunning():
+                worker.wait()
 
         # Projeyi once kaydet; kaydedilemiyorsa kullaniciya sormadan
         # cikma. Ayar dosyasinin yazilamamasi proje kurtarma sorusunu

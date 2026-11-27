@@ -90,7 +90,11 @@ def check_url(url: str, allowed_hosts) -> str:
     if not hostname:
         raise BlockedRequestError("Adreste ana bilgisayar adı yok")
 
-    port = parsed.port
+    try:
+        port = parsed.port
+    except ValueError:
+        # ":99999" ya da sayısal olmayan port
+        raise BlockedRequestError("Geçersiz port") from None
     if port is not None and port not in ALLOWED_PORTS:
         raise BlockedRequestError(f"İzin verilmeyen port: {port}")
 

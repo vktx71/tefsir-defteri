@@ -8,6 +8,7 @@ from typing import Callable, Optional
 from bs4 import BeautifulSoup
 
 from src.core.cache import CacheManager, NOT_FOUND_MARKER
+from src.core.project import is_valid_ayah
 
 # HTML etiketlerini temizlemek icin
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -233,6 +234,8 @@ class CrossRefDetector:
                 ref_ayah = ref["ref_ayah"]
                 if ref_ayah == item["ayah"]:
                     continue  # Kendine referans, atla
+                if not is_valid_ayah(item["surah"], ref_ayah):
+                    continue  # Surede olmayan ayet numarası ("bkz: 0")
                 nth = occurrence.get(ref_ayah, 0) + 1
                 occurrence[ref_ayah] = nth
                 in_project = (item["surah"], ref_ayah) in project_ayahs
@@ -290,6 +293,10 @@ class CrossRefDetector:
         kw = keyword.strip()
         # Ara kelime: sadece harflerden olusan kelime + opsiyonel noktalama
         mid = r"(?:[^\d\s]+[.:]?\s*)"
+        # Yalnız boşluk/noktalamadan oluşan anahtar kelime her sayıyı
+        # atıf sanardı
+        if not kw.rstrip(".:").strip():
+            return []
         if kw and kw[-1] in (":", "."):
             kw_base = re.escape(kw[:-1])
             pattern = kw_base + r"[.:]?\s*(" + mid + r"{0,2})(\d+)"

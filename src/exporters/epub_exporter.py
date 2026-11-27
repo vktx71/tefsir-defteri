@@ -13,7 +13,7 @@ from src.i18n import tr
 from src.utils.text_utils import section_lang_attrs
 from src.utils.arabic_transliterator import transliterate_arabic
 from src.utils.html_processor import (
-    clean_ayah_markers, fix_encoding_artifacts,
+    clean_ayah_markers, fix_encoding_for_language,
     sanitize_html_for_epub, split_large_html
 )
 
@@ -52,8 +52,6 @@ class EpubExporter(BaseExporter):
         book.set_language("tr")
 
         description = project.data.get("description", "")
-        if description:
-            book.add_author(description)
         if description:
             book.add_metadata('DC', 'description', description)
 
@@ -249,7 +247,9 @@ class EpubExporter(BaseExporter):
                 chapter_idx += 1
                 file_name = f"chapter_{chapter_idx:04d}.xhtml"
 
-                fixed = fix_encoding_artifacts(part_content)
+                fixed = fix_encoding_for_language(
+                    part_content, item.get("language", "")
+                )
                 cleaned = clean_ayah_markers(fixed)
                 cleaned = transliterate_arabic(cleaned)
                 sanitized = sanitize_html_for_epub(cleaned)

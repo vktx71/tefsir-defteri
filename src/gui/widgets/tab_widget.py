@@ -80,6 +80,13 @@ class ClosableTabWidget(QTabWidget):
         self.tabCloseRequested.connect(self._close_tab)
 
         ClosableTabWidget._instances[id(self)] = self
+        # Panel setParent(None) + deleteLater ile kapatıldığında closeEvent
+        # gelmez; kayıt C++ nesnesi yok edilirken temizlenir (aksi halde
+        # silinmiş nesneye erişim ve sızıntı). Kimlik yakalanır, self değil.
+        key = id(self)
+        self.destroyed.connect(
+            lambda *_: ClosableTabWidget._instances.pop(key, None)
+        )
 
     def _close_tab(self, index: int):
         """Sekmeyi kapat."""
@@ -135,12 +142,20 @@ class ClosableTabWidget(QTabWidget):
 
         # Agactan suruklenen oge
         if mime.hasFormat("application/x-tefsir-tree-item"):
-            raw = bytes(mime.data("application/x-tefsir-tree-item")).decode()
-            data = json.loads(raw)
+            # Sürükle-bırak verisi başka uygulamadan da gelebilir
+            try:
+                raw = bytes(
+                    mime.data("application/x-tefsir-tree-item")
+                ).decode()
+                data = json.loads(raw)
+                surah = int(data["surah"])
+                ayah = int(data["ayah"])
+                tafsir_id = str(data["tafsir_id"])
+            except (ValueError, KeyError, TypeError, UnicodeDecodeError):
+                event.ignore()
+                return
             self._remove_welcome_tabs()
-            self.tree_item_dropped.emit(
-                data["surah"], data["ayah"], data["tafsir_id"]
-            )
+            self.tree_item_dropped.emit(surah, ayah, tafsir_id)
             event.acceptProposedAction()
             return
 
@@ -148,10 +163,14 @@ class ClosableTabWidget(QTabWidget):
             super().dropEvent(event)
             return
 
-        data = bytes(mime.data("application/x-tefsir-tab")).decode()
-        source_id_str, tab_index_str = data.split(":")
-        source_id = int(source_id_str)
-        tab_index = int(tab_index_str)
+        try:
+            data = bytes(mime.data("application/x-tefsir-tab")).decode()
+            source_id_str, tab_index_str = data.split(":")
+            source_id = int(source_id_str)
+            tab_index = int(tab_index_str)
+        except (ValueError, UnicodeDecodeError):
+            event.ignore()
+            return
 
         # Kendine drop yapilmaz
         if source_id == id(self):
@@ -159,7 +178,7 @@ class ClosableTabWidget(QTabWidget):
             return
 
         source = ClosableTabWidget._instances.get(source_id)
-        if not source or tab_index >= source.count():
+        if not source or not 0 <= tab_index < source.count():
             event.ignore()
             return
 

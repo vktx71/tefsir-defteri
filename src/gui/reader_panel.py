@@ -127,15 +127,22 @@ class WebReaderWidget(QWidget):
         cover_html = ""
         if cover_path and Path(cover_path).exists():
             try:
-                img = Image.open(cover_path)
-                # Minimal ama anlasilir thumbnail olustur
-                max_h = 240
-                if img.height > max_h:
-                    ratio = max_h / img.height
-                    new_w = int(img.width * ratio)
-                    img = img.resize((new_w, max_h), Image.LANCZOS)
-                buf = io.BytesIO()
-                img.save(buf, format="JPEG", quality=85)
+                # with: Windows'ta dosya kilitli kalmasın
+                with Image.open(cover_path) as src_img:
+                    img = src_img
+                    # Minimal ama anlasilir thumbnail olustur
+                    max_h = 240
+                    if img.height > max_h:
+                        ratio = max_h / img.height
+                        new_w = int(img.width * ratio)
+                        img = img.resize((new_w, max_h), Image.LANCZOS)
+                    # JPEG saydamlık taşımaz: RGBA/P kapak beyaz zemine
+                    if img.mode != "RGB":
+                        rgba = img.convert("RGBA")
+                        img = Image.new("RGB", rgba.size, (255, 255, 255))
+                        img.paste(rgba, mask=rgba.split()[-1])
+                    buf = io.BytesIO()
+                    img.save(buf, format="JPEG", quality=85)
                 b64 = base64.b64encode(buf.getvalue()).decode("ascii")
                 cover_html = (
                     f'<img src="data:image/jpeg;base64,{b64}" '

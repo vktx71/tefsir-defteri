@@ -16,9 +16,10 @@ import re
 from pathlib import Path
 from typing import Dict, Optional
 
-_CONFIG_PATH = (
-    Path(__file__).parent.parent.parent / "config" / "kaynaklar.json"
-)
+from src.utils.file_utils import get_resource_path
+
+# PyInstaller paketinde config/ sys._MEIPASS altındadır
+_CONFIG_PATH = get_resource_path("config/kaynaklar.json")
 
 # "7. Ayet", "7-9. Ayet", "7 . âyet" gibi başlıkları yakalar
 DEFAULT_HEADING_PATTERN = (

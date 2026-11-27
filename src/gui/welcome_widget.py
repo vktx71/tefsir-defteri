@@ -14,6 +14,31 @@ from src.i18n import tr
 from src.utils.file_utils import (
     load_recent_projects, get_resource_path, recent_opened_local
 )
+from src.utils.path_utils import resolve_within
+from src.core.project import MAX_COVER_BYTES, MAX_TDP_BYTES
+
+
+def _safe_project_file(project_dir: Path, name: str):
+    """Kapak adını proje dizini içinde çöz; dışarı çıkan yol None.
+
+    Paylaşılan .tdp'deki `../` ya da `\\\\sunucu\\pay` yolu başka bir
+    dosyayı okutamaz (Windows'ta SMB/NTLM sızıntısı da önlenir).
+    """
+    # Eski projeler mutlak yol saklamış olabilir; yalnız dosya adı alınır
+    filename = name.replace("\\", "/").rsplit("/", 1)[-1]
+    if not filename:
+        return None
+    resolved = resolve_within(project_dir, filename)
+    if resolved is None:
+        return None
+    try:
+        if resolved.is_symlink() or not resolved.is_file():
+            return None
+        if resolved.stat().st_size > MAX_COVER_BYTES:
+            return None
+    except OSError:
+        return None
+    return resolved
 
 
 # Tema renkleri
@@ -137,8 +162,12 @@ class ProjectCard(QPushButton):
                 project_dir = tdp_path.parent
 
                 # TDP'den cover_settings oku
+                if tdp_path.stat().st_size > MAX_TDP_BYTES:
+                    raise ValueError("tdp too large")
                 with open(tdp_path, "r", encoding="utf-8") as f:
                     data = json.load(f)
+                if not isinstance(data, dict):
+                    raise ValueError("tdp invalid")
 
                 cover_settings = data.get("cover_settings", {})
                 cover_type = cover_settings.get("type", "auto")
@@ -146,8 +175,12 @@ class ProjectCard(QPushButton):
                 if cover_type == "custom":
                     custom_path = cover_settings.get("custom_path")
                     if custom_path:
-                        cp = project_dir / custom_path
-                        if cp.exists():
+                        # Project.cover_path ile aynı kural: yalnız dosya
+                        # adı, proje dizini içinde (../ ve UNC yolu yok)
+                        cp = _safe_project_file(
+                            project_dir, str(custom_path)
+                        )
+                        if cp is not None:
                             pixmap = QPixmap(str(cp))
 
                 if pixmap is None:

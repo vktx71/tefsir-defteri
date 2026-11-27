@@ -10,7 +10,7 @@ from src.utils.fonts import data_uri, font_face_css
 from src.i18n import tr
 from src.utils.text_utils import section_lang_attrs
 from src.utils.html_processor import (
-    clean_ayah_markers, fix_encoding_artifacts, sanitize_html_for_epub,
+    clean_ayah_markers, fix_encoding_for_language,
     sanitize_html_for_display, wrap_arabic_text,
 )
 
@@ -121,6 +121,11 @@ class PdfExporter(BaseExporter):
             options, "include_toc", pdf_settings.get("include_toc"), True
         )
         font_size = pdf_settings.get("font_size", 12)
+        # Bellekteki ayar doğrulanmamış olabilir; CSS'e yalnız sayı girer
+        if (not isinstance(font_size, (int, float))
+                or isinstance(font_size, bool)
+                or not 6 <= font_size <= 72):
+            font_size = 12
 
         html_parts = []
         html_parts.append(self._get_html_header(project.name, font_size))
@@ -164,7 +169,9 @@ class PdfExporter(BaseExporter):
 
                 toc_entries.append((title, anchor))
 
-                content = fix_encoding_artifacts(content)
+                content = fix_encoding_for_language(
+                    content, item.get("language", "")
+                )
                 content = clean_ayah_markers(content)
                 content = sanitize_html_for_display(content)
                 content = wrap_arabic_text(content)
@@ -179,7 +186,9 @@ class PdfExporter(BaseExporter):
         # TOC ekle
         if include_toc and toc_entries:
             toc_html = self._build_toc(toc_entries)
-            html_parts.insert(2 if include_cover else 1, toc_html)
+            # 0: başlık, 1: kapak ya da başlık sayfası; içindekiler ondan
+            # sonra gelir
+            html_parts.insert(2, toc_html)
 
         html_parts.append("</body></html>")
         full_html = "\n".join(html_parts)

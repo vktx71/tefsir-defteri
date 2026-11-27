@@ -55,6 +55,8 @@ def detect_encoding(raw_bytes: bytes) -> str:
 # yeniden denenmez
 DIYANET_MAP_FAILURE_TTL = 120
 
+_SLUG_MAP_LOCK = threading.Lock()
+
 RESULT_DOWNLOADED = "downloaded"
 RESULT_NOT_FOUND = "not_found"
 RESULT_ERROR = "error"
@@ -126,15 +128,21 @@ class DownloadManager:
         slug = self._surah_slug_map.get(surah)
         if slug:
             return slug
-        if not self._slug_map_loaded:
-            self._slug_map_loaded = True
-            try:
-                from src.utils.file_utils import get_resource_path, load_json
-                self._fill_slug_map(
-                    load_json(get_resource_path("config/sureler.json"))
-                )
-            except (OSError, ValueError, KeyError, TypeError):
-                return ""
+        # Paralel kaynak thread'leri aynı anda girebilir; harita
+        # doldurulmadan "yüklendi" görülüp boş okunmamalı
+        with _SLUG_MAP_LOCK:
+            if not self._slug_map_loaded:
+                try:
+                    from src.utils.file_utils import (
+                        get_resource_path, load_json
+                    )
+                    self._fill_slug_map(
+                        load_json(get_resource_path("config/sureler.json"))
+                    )
+                except (OSError, ValueError, KeyError, TypeError):
+                    return ""
+                finally:
+                    self._slug_map_loaded = True
             slug = self._surah_slug_map.get(surah)
         return slug or ""
 
@@ -299,7 +307,8 @@ class DownloadManager:
                                 source_config: dict) -> str:
         """Sayfadaki iframe içeriğini HTTP ile çekip döndür.
 
-        iframe bulunamazsa veya indirme başarısız olursa orijinal html döner.
+        iframe bulunamazsa orijinal html döner; iframe var ama içeriği
+        indirilemezse None döner (çağıran yeniden dener).
         """
         soup = BeautifulSoup(html, "lxml")
 
@@ -338,10 +347,13 @@ class DownloadManager:
                 return self._decode_content(
                     response.content, source_config["id"]
                 )
-        except (BlockedRequestError, requests.RequestException):
-            pass
+            self._set_error(f"HTTP {response.status_code}")
+        except (BlockedRequestError, requests.RequestException) as exc:
+            self._set_error(str(exc))
 
-        return html
+        # iframe vardı ama içeriği alınamadı: dıştaki sarmalayıcı sayfa
+        # tefsir değildir; önbelleğe yazılmasın, yeniden denensin
+        return None
 
     def _extract_content_by_selector(self, html: str,
                                      selector: str,
@@ -1060,6 +1072,14 @@ class DownloadManager:
                 if cancel_check and cancel_check():
                     return
 
+                # Sayfa tabanlı (split_by_ayah) kaynakta önceki indirme
+                # surenin bütün ayetlerini yazmış olabilir; önbellekten
+                # dönen öğe için siteye istek gitmez, bekleme de gerekmez
+                was_cached = self.cache.is_cached(
+                    item["source_id"], item["surah"],
+                    item["tefsir_id"], item["ayah"]
+                )
+
                 # Beklenmeyen bir istisna thread'i öldürürse sayaçlar
                 # güncellenmez ve eksik indirme başarılı görünür;
                 # download_ayah_detailed her öğeyi kendi hata sınırı
@@ -1096,7 +1116,7 @@ class DownloadManager:
                 # Rate limiting: yalnızca kendi kaynağını bekletir.
                 # Hata durumunda sunucuyu rahatlatmak için daha uzun bekle.
                 # Kaynakta olmayan tefsir hata sayilmaz, bekleme uzamaz.
-                if i < len(queue) - 1:
+                if i < len(queue) - 1 and not was_cached:
                     delay = random.uniform(*delay_range)
                     if result == RESULT_ERROR:
                         delay *= 2

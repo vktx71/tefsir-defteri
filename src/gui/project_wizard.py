@@ -44,7 +44,9 @@ class SettingsPage(QWizardPage):
         super().__init__(parent)
         self.setTitle(tr.WIZARD_STEP_SETTINGS)
 
-        self._cover_timer = QTimer()
+        # Ebeveyn: pencere kapanınca zamanlayıcı da silinir, kapanmış
+        # widget üzerinde önizleme üretilmez
+        self._cover_timer = QTimer(self)
         self._cover_timer.setSingleShot(True)
         self._cover_timer.setInterval(3000)
         self._cover_timer.timeout.connect(self._generate_cover_preview)

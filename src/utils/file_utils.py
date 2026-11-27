@@ -53,7 +53,7 @@ def _atomic_write(file_path: Path, mode: str, writer):
             writer(f)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp_name, file_path)
+        _replace_retry_permission(tmp_name, file_path)
         tmp_name = None
     finally:
         if tmp_name and os.path.exists(tmp_name):
@@ -139,6 +139,19 @@ def _clean_stale_output_temps(file_path: Path, max_age: float = _STALE_TEMP_AGE)
             entry.unlink()
         except OSError:
             pass
+
+
+def _replace_retry_permission(src: str, dst: Path):
+    """os.replace; Windows'ta Defender/OneDrive kısa süre kilitlerse
+    birkaç kez yeniden dener, sonunda özgün PermissionError yükselir."""
+    for attempt in range(_REPLACE_RETRIES + 1):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt >= _REPLACE_RETRIES:
+                raise
+            time.sleep(_REPLACE_DELAY)
 
 
 def _replace_with_retry(src: str, dst: Path):

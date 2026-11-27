@@ -24,6 +24,8 @@ class TafsirManagerDialog(QDialog):
         self._current = set(current_tafsirs)
         self._tafsir_order = tafsir_order or list(current_tafsirs)
         self._sources_config = sources_config or {}
+        # Kullanıcı Yukarı/Aşağı ile sıraladıysa listedeki sıra esas alınır
+        self._reordered = False
 
         layout = QVBoxLayout(self)
 
@@ -78,10 +80,12 @@ class TafsirManagerDialog(QDialog):
         self._pin_list.deselect_all()
 
     def _move_up(self):
-        self._pin_list.move_current(-1)
+        if self._pin_list.move_current(-1):
+            self._reordered = True
 
     def _move_down(self):
-        self._pin_list.move_current(1)
+        if self._pin_list.move_current(1):
+            self._reordered = True
 
     def get_selected(self) -> list:
         """Seçili tefsir ID'lerini döndür.
@@ -89,6 +93,8 @@ class TafsirManagerDialog(QDialog):
         Mevcut aktif tefsirler kendi sıralarını korur, yeni eklenenler sona gelir.
         """
         checked = self._pin_list.get_selected_ordered()
+        if self._reordered:
+            return checked
         checked_set = set(checked)
 
         # Mevcut sırayı koru, hâlâ seçili olanları al

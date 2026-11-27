@@ -53,7 +53,8 @@ def safe_filename(name: str, fallback: str = "proje") -> str:
 
     if not text:
         return fallback
-    if text.split(".")[0].upper() in _RESERVED_NAMES:
+    # Windows "CON .txt" adını da aygıt sayar: nokta öncesi boşluk atılır
+    if text.split(".")[0].rstrip(" ").upper() in _RESERVED_NAMES:
         text = f"_{text}"
 
     return text[:MAX_NAME_LENGTH].strip(" .") or fallback
@@ -162,3 +163,13 @@ def unique_output_path(path: Path, limit: int = 999) -> Path:
     raise FileExistsError(
         f"Cakismayan bir cikti adi uretilemedi: {path}"
     )
+
+
+def is_web_url(url: str) -> bool:
+    """Adres yalnız http/https şemalı ve ana bilgisayar adlı mı?"""
+    from urllib.parse import urlparse
+    try:
+        parsed = urlparse(str(url).strip())
+    except ValueError:
+        return False
+    return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc)

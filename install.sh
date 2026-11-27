@@ -89,7 +89,7 @@ ensure_sudo() {
   local cevap
   read -r cevap
   case "$cevap" in
-    e|E|evet|Evet|EVET|h|H|hi|hii|yes|y|Y)
+    e|E|evet|Evet|EVET|yes|y|Y)
       ;;
     *)
       err "Onay alinamadi. Kurulum iptal edildi."

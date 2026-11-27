@@ -9,6 +9,11 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 # Arapça Unicode aralığı
 ARABIC_PATTERN = re.compile(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+')
 
+# Yalnız süslü parantez ve ayet numarasından oluşan paragraf
+_AYAH_MARKER_ONLY_RE = re.compile(
+    r'[\s\u00a0\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9.,:\-/()]*'
+)
+
 # EPUB'da tamamen kaldırılacak etiketler (içeriğiyle birlikte)
 DECOMPOSE_TAGS = {
     "script", "noscript", "style",
@@ -20,6 +25,9 @@ DECOMPOSE_TAGS = {
     "map", "area",
     "nav",
     "object", "embed",
+    # Uzak kaynak, yönlendirme ya da etkin içerik taşıyabilenler
+    "meta", "link", "base", "frame", "frameset", "applet", "track",
+    "portal", "template",
 }
 
 # EPUB'da sarmalayıcısı kaldırılacak etiketler (içerik korunur)
@@ -44,6 +52,8 @@ UNSAFE_TAGS = {
     "object", "embed", "applet", "form", "input", "button",
     "textarea", "select", "option", "base", "meta", "link",
     "audio", "video", "source", "track", "canvas", "portal",
+    # Yabancı isim uzayları (SMIL animate, foreignObject) ve şablonlar
+    "svg", "math", "template",
     # Stil blokları @import ve url() ile uzak istek başlatabilir;
     # satır içi style özelliği ayrıca denetlenir
     "style",
@@ -63,7 +73,8 @@ _URL_CTRL_RE = re.compile(r'[\x00-\x20\x7f]+')
 _URL_SCHEME_RE = re.compile(r'^([a-z][a-z0-9+.-]*):')
 _SAFE_URL_SCHEMES = {"http", "https", "mailto"}
 
-_CSS_URL_RE = re.compile(r'url\s*\(', re.IGNORECASE)
+# url(, image-set( ve CSS kaçışlı yazım (\\75rl() uzak istek başlatabilir
+_CSS_URL_RE = re.compile(r'url\s*\(|image-set\s*\(|\\', re.IGNORECASE)
 _CSS_EXPR_RE = re.compile(r'(expression|javascript:|@import)', re.IGNORECASE)
 
 # Uzak sunucuya giden mutlak adresler ve protokolsüz (//host) adresler
@@ -120,6 +131,7 @@ def sanitize_html_for_display(html_content: str,
                         attr_lower == "src"
                         and tag.name == "img"
                         and norm.startswith("data:image/")
+                        and not norm.startswith("data:image/svg")
                     )
                     scheme = _URL_SCHEME_RE.match(norm)
                     scheme = scheme.group(1) if scheme else None
@@ -155,8 +167,10 @@ def sanitize_html_for_display(html_content: str,
     if not allow_remote_images:
         for img in soup.find_all("img"):
             src = img.get("src", "")
-            if not (isinstance(src, str)
-                    and src.lower().startswith("data:image/")):
+            norm_src = (_URL_CTRL_RE.sub("", src).lower()
+                        if isinstance(src, str) else "")
+            if not (norm_src.startswith("data:image/")
+                    and not norm_src.startswith("data:image/svg")):
                 img.decompose()
 
     body = soup.find("body")
@@ -184,10 +198,12 @@ def clean_ayah_markers(html_content: str) -> str:
         if re.match(r"^\d+$", text):
             first_h3.decompose()
 
-    # 2) Sondaki süslü parantez: U+FD3E ve U+FD3F içeren <p> etiketi
+    # 2) Sondaki süslü parantez: yalnız ayet numarası taşıyan <p> etiketi.
+    # İçinde ayet alıntısı (﴿...﴾) geçen gerçek tefsir paragrafı korunur.
     for p_tag in soup.find_all("p"):
         p_text = p_tag.get_text()
-        if "\uFD3E" in p_text or "\uFD3F" in p_text:
+        if (("\uFD3E" in p_text or "\uFD3F" in p_text)
+                and _AYAH_MARKER_ONLY_RE.fullmatch(p_text)):
             p_tag.decompose()
 
     body = soup.find("body")
@@ -310,6 +326,20 @@ def fix_encoding_artifacts(html_content: str) -> str:
     return html_content
 
 
+# Bozuk kodlama düzeltmesi yalnız Türkçe kaynaklar içindir; İngilizce ve
+# Arapça metinde LRM/RLM ve Arapça harfler gerçek karakterdir
+_ENCODING_FIX_LANGS = {"", "tr"}
+
+
+def fix_encoding_for_language(html_content: str, language: str) -> str:
+    """fix_encoding_artifacts'ı yalnız Türkçe (ya da dili bilinmeyen)
+    içeriğe uygula."""
+    lang = (language or "").strip().lower().split("-")[0]
+    if lang in _ENCODING_FIX_LANGS:
+        return fix_encoding_artifacts(html_content)
+    return html_content
+
+
 def sanitize_html_for_epub(html_content: str) -> str:
     """EPUB validasyonu için HTML temizle.
 
@@ -361,7 +391,9 @@ def sanitize_html_for_epub(html_content: str) -> str:
             if (attr_lower in FORBIDDEN_ATTRS
                     or attr == "id"
                     or attr_lower.startswith("_")
-                    or attr_lower.startswith("on")):
+                    or attr_lower.startswith("on")
+                    or attr_lower in _URL_ATTRS
+                    or attr_lower == "ping"):
                 attrs_to_remove.append(attr)
         for attr in attrs_to_remove:
             del tag[attr]
@@ -376,6 +408,12 @@ def sanitize_html_for_epub(html_content: str) -> str:
         style = tag.get("style", "")
         if "url(" in style.lower():
             style = _BG_URL_RE.sub("", style)
+        # Kalan url()/image-set()/kaçışlı yazım/expression içeren stil
+        # tamamen düşer
+        if _CSS_URL_RE.search(style) or _CSS_EXPR_RE.search(style):
+            del tag["style"]
+            continue
+        if style != tag.get("style", ""):
             if style.strip():
                 tag["style"] = style.strip()
             else:

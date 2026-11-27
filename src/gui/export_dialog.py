@@ -211,6 +211,11 @@ class ExportDialog(QDialog):
             )
             return
 
+        # Kuyruktan çağrıldıysa pencere kapanmıştır; ilerleme ve sorular
+        # görünsün diye yeniden gösterilir
+        if not self.isVisible():
+            self.show()
+
         # UI'yi export moduna al
         self.format_combo.setEnabled(False)
         self.export_btn.setEnabled(False)

@@ -68,22 +68,57 @@ def _font_dizinleri() -> list:
 FONT_DIRS = _font_dizinleri()
 
 
+_FONT_EXTS = {".ttf", ".otf", ".ttc"}
+_system_font_cache = {}
+
+
+def _bundled_font() -> Optional[str]:
+    """Uygulamayla gelen Amiri yazı tipi (PyInstaller paketinde de)."""
+    from src.utils.file_utils import get_resource_path
+    path = get_resource_path("resources/fonts/Amiri-Regular.ttf")
+    return str(path) if path.is_file() else None
+
+
 def find_font(project_dir: Path = None) -> Optional[str]:
     """Uygun fontu bul.
 
     Arama sırası:
     1. Proje dizininde font.ttf
-    2. Sistemde Amiri
-    3. Sistemde Crimson Text
-    4. DejaVu Serif / Liberation Serif (fallback)
+    2. Uygulamayla gelen Amiri (Windows'ta sistemde Amiri yoktur)
+    3. Sistemde Amiri, Crimson Text, DejaVu Serif / Liberation Serif
+
+    Sistem taraması pahalıdır (her ad için rglob); sonuç önbelleğe alınır.
     """
     # Proje dizininde font.ttf
     if project_dir:
         local_font = project_dir / "font.ttf"
-        if local_font.exists():
+        if local_font.is_file():
             return str(local_font)
 
-    # Sistem fontları
+    bundled = _bundled_font()
+    if bundled:
+        return bundled
+
+    if "system" not in _system_font_cache:
+        _system_font_cache["system"] = _find_system_font()
+    return _system_font_cache["system"]
+
+
+def _find_system_font() -> Optional[str]:
+    """Sistem font dizinlerinde FONT_SEARCH_ORDER sırasıyla ara."""
+    # Dizinleri bir kez tara
+    candidates = []
+    for font_dir in FONT_DIRS:
+        try:
+            if not font_dir.is_dir():
+                continue
+            for font_file in font_dir.rglob("*"):
+                if (font_file.suffix.lower() in _FONT_EXTS
+                        and font_file.is_file()):
+                    candidates.append(font_file)
+        except OSError:
+            continue
+
     for font_name in FONT_SEARCH_ORDER[1:]:
         # PIL font adlarıyla dene
         try:
@@ -93,14 +128,11 @@ def find_font(project_dir: Path = None) -> Optional[str]:
             pass
 
         # Dizinlerde ara
-        for font_dir in FONT_DIRS:
-            if not font_dir.exists():
-                continue
-            for font_file in font_dir.rglob("*"):
-                if font_file.name.lower() == font_name.lower():
-                    return str(font_file)
-                if font_file.stem.lower() == font_name.lower():
-                    return str(font_file)
+        wanted = font_name.lower()
+        for font_file in candidates:
+            if (font_file.name.lower() == wanted
+                    or font_file.stem.lower() == wanted):
+                return str(font_file)
 
     return None
 

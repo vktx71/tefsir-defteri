@@ -601,6 +601,15 @@ class Project:
                 raise RuntimeError(
                     tr.ERR_PROJECT_LOAD.format(str(e))
                 ) from e
+            raw = None
+
+        # Geçerli JSON ama şemaya uymayan ana dosya (ör. `[]`) için de
+        # sağlam yedek denenir
+        if not isinstance(data, dict):
+            backup = self._load_backup(tdp_path)
+            if isinstance(backup, dict):
+                data = backup
+                raw = None
 
         # Daha yeni bir sürümün yazdığı proje salt okunur açılır: bu
         # sürüm yalnız bildiği alanları tutar, kaydetmek tanınmayan
@@ -742,6 +751,10 @@ class Project:
         existing = {(a["surah"], a["ayah"]) for a in self.data["ayahs"]}
         for ayah in ayahs:
             key = (ayah["surah"], ayah["ayah"])
+            # Var olmayan ayet (ör. çapraz atıftan gelen "bkz: 0") eklenmez;
+            # açılışta validate_tdp zaten eleyecekti
+            if not is_valid_ayah(*key):
+                continue
             if key not in existing:
                 self.data["ayahs"].append(ayah)
                 existing.add(key)
@@ -835,6 +848,11 @@ class Project:
             del self.data["ignores"][tafsir_id][surah_key]
         else:
             existing = self.data["ignores"][tafsir_id].get(surah_key, [])
+            if existing == "*":
+                # Tüm sure yoksayılmışken tek tek ayet geri alınırsa
+                # kalan ayetler açık liste olarak tutulur
+                count = surah_ayah_counts().get(surah)
+                existing = list(range(1, count + 1)) if count else []
             if isinstance(existing, list):
                 to_remove = set(normalize_ayah_numbers(ayahs))
                 remaining = [

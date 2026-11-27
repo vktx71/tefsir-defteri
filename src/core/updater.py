@@ -98,10 +98,18 @@ def fetch_latest_release(session: Optional[requests.Session] = None
         "User-Agent", f"tefsir-defteri/{__version__}"
     )
     response, _ = safe_get(
-        session, RELEASE_API_URL, ALLOWED_HOSTS,
+        session, _require_https(RELEASE_API_URL), ALLOWED_HOSTS,
         max_bytes=2 * 1024 * 1024,
     )
-    data = response.json()
+    # 403 (istek sınırı) ya da 5xx yanıtı "güncelsiniz" sayılmamalı
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"Sürüm bilgisi alınamadı (HTTP {response.status_code})"
+        )
+    try:
+        data = response.json()
+    except ValueError as e:
+        raise RuntimeError("Sürüm bilgisi okunamadı") from e
     return parse_release(data)
 
 
@@ -118,16 +126,23 @@ def parse_release(data: dict, current: str = __version__
     if not is_newer(version, current):
         return None
 
+    # Varlık adları etiketin sürümünden üretilir; başka sürümün dosyası
+    # ya da başka kurulumun özeti seçilmez
+    installer_name = f"TefsirDefteri-{version}-Kurulum.exe"
     installer = checksum = None
     size = 0
     for asset in data.get("assets", []) or []:
+        if not isinstance(asset, dict):
+            continue
         name = str(asset.get("name", ""))
         url = asset.get("browser_download_url", "")
-        if INSTALLER_PATTERN.match(name):
+        if name == installer_name:
             installer = url
-            size = int(asset.get("size", 0) or 0)
-        elif INSTALLER_PATTERN.match(name[:-len(".sha256")]) \
-                and name.endswith(".sha256"):
+            try:
+                size = int(asset.get("size", 0) or 0)
+            except (TypeError, ValueError):
+                size = 0
+        elif name == installer_name + ".sha256":
             checksum = url
     if not installer:
         return None
@@ -141,7 +156,7 @@ def _stream_to_file(session: requests.Session, url: str, dest: Path,
                     progress: Optional[Callable[[int, int], None]] = None,
                     cancel_check: Optional[Callable[[], bool]] = None):
     """Buyuk dosyayi yonlendirmeleri dogrulayarak diske akit."""
-    current = check_url(url, ALLOWED_HOSTS)
+    current = check_url(_require_https(url), ALLOWED_HOSTS)
     for _ in range(MAX_REDIRECTS + 1):
         response = session.get(
             current, timeout=(10, 60), allow_redirects=False, stream=True
@@ -152,30 +167,42 @@ def _stream_to_file(session: requests.Session, url: str, dest: Path,
             if not location:
                 raise BlockedRequestError("Yönlendirme hedefi belirtilmemiş")
             current = check_url(
-                requests.compat.urljoin(current, location), ALLOWED_HOSTS
+                _require_https(requests.compat.urljoin(current, location)),
+                ALLOWED_HOSTS,
             )
             continue
-        response.raise_for_status()
-        declared = response.headers.get("Content-Length")
-        total = int(declared) if declared and declared.isdigit() else 0
-        if total > MAX_INSTALLER_BYTES:
+        try:
+            _write_response(response, dest, progress, cancel_check)
+        finally:
             response.close()
-            raise BlockedRequestError(f"Dosya çok büyük: {total} bayt")
-        done = 0
-        with open(dest, "wb") as f:
-            for chunk in response.iter_content(chunk_size=256 * 1024):
-                if cancel_check is not None and cancel_check():
-                    response.close()
-                    raise InterruptedError("İndirme iptal edildi")
-                f.write(chunk)
-                done += len(chunk)
-                if done > MAX_INSTALLER_BYTES:
-                    response.close()
-                    raise BlockedRequestError("Dosya çok büyük")
-                if progress:
-                    progress(done, total)
         return
     raise BlockedRequestError("Çok fazla yönlendirme")
+
+
+def _require_https(url: str) -> str:
+    """Güncelleme trafiği yalnız HTTPS ile yapılır."""
+    if not str(url).lower().startswith("https://"):
+        raise BlockedRequestError("Güncelleme adresi HTTPS değil")
+    return url
+
+
+def _write_response(response, dest: Path, progress, cancel_check):
+    response.raise_for_status()
+    declared = response.headers.get("Content-Length")
+    total = int(declared) if declared and declared.isdigit() else 0
+    if total > MAX_INSTALLER_BYTES:
+        raise BlockedRequestError(f"Dosya çok büyük: {total} bayt")
+    done = 0
+    with open(dest, "wb") as f:
+        for chunk in response.iter_content(chunk_size=256 * 1024):
+            if cancel_check is not None and cancel_check():
+                raise InterruptedError("İndirme iptal edildi")
+            f.write(chunk)
+            done += len(chunk)
+            if done > MAX_INSTALLER_BYTES:
+                raise BlockedRequestError("Dosya çok büyük")
+            if progress:
+                progress(done, total)
 
 
 def sha256_of(path: Path) -> str:
@@ -206,21 +233,35 @@ def download_installer(info: UpdateInfo, dest_dir: Optional[Path] = None,
     if not info.checksum_url:
         raise RuntimeError("Yayında sha256 özeti yok; kurulum doğrulanamaz")
     response, _ = safe_get(
-        session, info.checksum_url, ALLOWED_HOSTS, max_bytes=4096
+        session, _require_https(info.checksum_url), ALLOWED_HOSTS,
+        max_bytes=4096,
     )
-    expected = response.text.strip().split()[0].lower()
+    fields = (response.text or "").strip().split()
+    expected = fields[0].lower() if fields else ""
     if not re.fullmatch(r"[0-9a-f]{64}", expected):
         raise RuntimeError("Özet dosyası okunamadı")
 
-    _stream_to_file(session, info.installer_url, dest, progress, cancel_check)
-
-    actual = sha256_of(dest)
-    if actual != expected:
-        dest.unlink(missing_ok=True)
-        raise RuntimeError(
-            "İndirilen dosyanın özeti yayındakiyle uyuşmuyor; kurulum "
-            "iptal edildi"
+    # Önce benzersiz geçici dosyaya yazılır; iptal, ağ hatası ya da özet
+    # uyuşmazlığında yarım dosya kalmaz, iki örnek aynı hedefe yazmaz
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=dest.name + ".", suffix=".part", dir=str(dest_dir)
+    )
+    os.close(fd)
+    part = Path(tmp_name)
+    try:
+        _stream_to_file(
+            session, info.installer_url, part, progress, cancel_check
         )
+        actual = sha256_of(part)
+        if actual != expected:
+            raise RuntimeError(
+                "İndirilen dosyanın özeti yayındakiyle uyuşmuyor; kurulum "
+                "iptal edildi"
+            )
+        os.replace(part, dest)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
     return dest
 
 

@@ -10,7 +10,8 @@ from src.i18n import tr
 from src.utils.arabic_transliterator import transliterate_arabic
 from src.utils.text_utils import section_lang_attrs
 from src.utils.html_processor import (
-    clean_ayah_markers, sanitize_html_for_display
+    clean_ayah_markers, fix_encoding_for_language,
+    sanitize_html_for_display
 )
 
 
@@ -69,6 +70,9 @@ class HtmlExporter(BaseExporter):
 
                 toc_entries.append((title, anchor))
 
+                content = fix_encoding_for_language(
+                    content, item.get("language", "")
+                )
                 content = clean_ayah_markers(content)
                 content = sanitize_html_for_display(content)
                 content = transliterate_arabic(content)

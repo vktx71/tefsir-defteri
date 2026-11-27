@@ -10,6 +10,7 @@ import re
 import shutil
 import os
 import sys
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -218,15 +219,19 @@ def download_items(ayahs: list, tafsir_ids: list, quiet: bool = False):
         downloader.RESULT_ERROR: "HATA",
     }
 
+    # Her kaynak kendi thread'inde iner; sayaç ve satır yazımı kilitli
+    yazim_kilidi = threading.Lock()
+
     def her_oge(sonuc, item, sebep):
-        sayac["n"] += 1
-        satir = (
-            f"  [{sayac['n']}/{total}] {isaret.get(sonuc, '?')} : "
-            f"{downloader.item_label(item)}"
-        )
-        if sebep and sonuc != downloader.RESULT_DOWNLOADED:
-            satir += f" - {sebep}"
-        print(satir, flush=True)
+        with yazim_kilidi:
+            sayac["n"] += 1
+            satir = (
+                f"  [{sayac['n']}/{total}] {isaret.get(sonuc, '?')} : "
+                f"{downloader.item_label(item)}"
+            )
+            if sebep and sonuc != downloader.RESULT_DOWNLOADED:
+                satir += f" - {sebep}"
+            print(satir, flush=True)
 
     stats = dm.download_with_progress(items, item_callback=her_oge)
 
@@ -678,7 +683,7 @@ def cmd_project(args):
     if sub == "order":
         ids = [t.strip() for t in args.tafsirs.split(",") if t.strip()]
         current = set(project.data.get("tafsir_order", []))
-        if set(ids) != current:
+        if set(ids) != current or len(ids) != len(set(ids)):
             fail("Sıralama listesi projedeki tefsirlerin tamamını "
                  f"içermeli. Projedekiler: {', '.join(sorted(current))}")
         project.set_tafsir_order(ids)
@@ -708,10 +713,17 @@ def cmd_project(args):
         return
 
     if sub == "download":
-        download_items(
+        stats = download_items(
             project.data.get("ayahs", []),
             project.data.get("tafsir_order", [])
         )
+        # cache komutuyla aynı sözleşme: indirme hatası başarısız çıkış
+        if stats and stats.get("errors"):
+            print(
+                f"HATA: {stats['errors']} öge indirilemedi.",
+                file=sys.stderr,
+            )
+            sys.exit(EXIT_DOWNLOAD_ERRORS)
         return
 
     if sub == "delete":
@@ -728,9 +740,13 @@ def cmd_project(args):
                 f"Yalnızca proje dosyası silinecek: {target}"
             )
         if not args.yes:
-            answer = input(
-                f"{notice}\nOnaylıyor musunuz? [e/H]: "
-            ).strip().lower()
+            try:
+                answer = input(
+                    f"{notice}\nOnaylıyor musunuz? [e/H]: "
+                ).strip().lower()
+            except EOFError:
+                # Etkileşimsiz stdin: onay yok sayılır
+                answer = ""
             if answer not in ("e", "evet"):
                 print("İptal edildi.")
                 return
@@ -1031,6 +1047,8 @@ def cmd_cache(args):
             fail("--tafsirs, --all, --info veya --clear belirtin.")
         tafsir_ids = resolve_tafsir_ids(args.tafsirs, tefsirs)
         ayahs = []
+        if not args.surahs:
+            fail("--tafsirs ile birlikte --surahs belirtin (ya da --all).")
         if args.surahs:
             surah_map = {s["no"]: s for s in surahs}
             for surah_no in parse_surah_list(args.surahs, surah_map):

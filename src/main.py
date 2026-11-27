@@ -66,19 +66,16 @@ def _prepare_frozen_environment():
         # DLL arama yolu ctypes ve fontconfig ayarindan once eklenmeli.
         if hasattr(os, "add_dll_directory"):
             os.add_dll_directory(gtk_bin)
-        os.environ.setdefault("WEASYPRINT_DLL_DIRECTORIES", gtk_bin)
+        # Paket kendi kitaplıklarını kullanır: makinedeki GTK/MSYS2/GIMP
+        # kurulumunun değişkenleri sürüm uyuşmazlığı ve yanlış yazı tipi
+        # getirirdi, bu yüzden var olan değer ezilir
+        os.environ["WEASYPRINT_DLL_DIRECTORIES"] = gtk_bin
         fonts_conf = os.path.join(base, "gtk", "etc", "fonts")
         if os.path.isdir(fonts_conf):
-            _set_native_env(
-                "FONTCONFIG_PATH",
-                os.environ.get("FONTCONFIG_PATH") or fonts_conf,
-            )
+            _set_native_env("FONTCONFIG_PATH", fonts_conf)
             conf_file = os.path.join(fonts_conf, "fonts.conf")
             if os.path.isfile(conf_file):
-                _set_native_env(
-                    "FONTCONFIG_FILE",
-                    os.environ.get("FONTCONFIG_FILE") or conf_file,
-                )
+                _set_native_env("FONTCONFIG_FILE", conf_file)
 
 
 _HATA_GUNLUGU_SINIRI = 512 * 1024
