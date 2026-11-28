@@ -38,7 +38,7 @@ def test_ctypes_yoksa_set_native_env_cokmez(monkeypatch):
 
     monkeypatch.setattr(m.sys, "platform", "win32")
     monkeypatch.setattr(builtins, "__import__", sahte)
-    monkeypatch.delenv("TD_DENEME", raising=False)
+    monkeypatch.setenv("TD_DENEME", "")
     assert m._set_native_env("TD_DENEME", "x") == []
     assert os.environ["TD_DENEME"] == "x"
 
@@ -49,6 +49,7 @@ def test_dll_dizini_ortam_ayarindan_once_eklenir(tmp_path, monkeypatch):
     (tmp_path / "gtk" / "bin").mkdir()
     (fonts / "fonts.conf").write_text("<fontconfig/>")
     sira = []
+    monkeypatch.setenv("WEASYPRINT_DLL_DIRECTORIES", "")
     monkeypatch.setattr(m.sys, "_MEIPASS", str(tmp_path), raising=False)
     monkeypatch.setattr(os, "add_dll_directory",
                         lambda p: sira.append("dll"), raising=False)
