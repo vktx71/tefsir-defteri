@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.15.0" date="2026-11-28">
+      <description>
+        <p>Security, data-integrity, and Windows packaging fixes from multi-model code review, plus Microsoft Store MSIX packaging support and privacy policy page.</p>
+        <p xml:lang="tr">Çoklu inceleme bulgularına göre güvenlik, veri bütünlüğü ve Windows paketleme düzeltmeleri; Microsoft Store MSIX paketleme desteği ve gizlilik politikası sayfası eklendi.</p>
+      </description>
+    </release>
     <release version="0.14.3" date="2026-11-20">
       <description>
         <p>Windows build fix: the test environment now creates the redirected AppData and Documents folders, so the font configuration loads during PDF tests. The application itself is unchanged.</p>
