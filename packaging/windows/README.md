@@ -53,3 +53,41 @@ venv\Scripts\pyinstaller --noconfirm packaging\windows\tefsir-defteri.spec
 - Pango gömme CI'da sınanır; tek bir makinede elle doğrulanmadı. PDF
   çalışmazsa uygulama ne kurulacağını söyleyen hata verir, EPUB ve HTML
   etkilenmez.
+
+## Microsoft Store (MSIX)
+
+Aynı PyInstaller çıktısı hem Inno Setup'a hem `makeappx pack` aracına
+verilir; ikinci bir derleme yapılmaz. Partner Center'daki **Product identity**
+sayfasından aşağıdaki iki değeri GitHub deposunda Actions değişkeni veya
+secret olarak tanımlayın (değişken önceliklidir):
+
+- `MSIX_PACKAGE_NAME`: Package/Identity/Name (mağazanın ayırdığı paket adı).
+- `MSIX_PUBLISHER`: Package/Identity/Publisher (`CN=...` tam kimliği).
+
+`Veysel Karani Tekgöz` görünen yayımcı adıdır; `CN=...` yerine kullanılmaz.
+İkisi de yoksa MSIX adımı bildirimle atlanır ve klasik EXE yayını sürer.
+Yalnız biri varsa veya değerler geçersizse yayın durur; yer tutucularla
+sahte bir mağaza paketi yayımlanmaz.
+
+`msix/AppxManifest.xml` açık yer tutucular içeren şablondur. Betik XML
+kaçışlarını güvenle işler. Mağaza sürümü `(major + 1).minor.patch.0`
+olarak üretilir: örneğin uygulama `0.14.3` iken paket `1.14.3.0` olur.
+Bu eşleme sonraki sürümlerde de korunmalıdır; Store ilk bileşenin sıfır
+olmamasını ve son bileşenin sıfır olmasını ister.
+
+Paket x64 ve en az Windows 10 1809 içindir. `Assets/` altındaki 44, 50
+ve 150 piksel PNG dosyaları `resources/tefsir-defteri.ico` ikonundan
+üretilmiştir. Windows SDK içindeki en yeni x64 `makeappx.exe` bulunur;
+varsayılan manifest doğrulaması kapatılmaz. EXE ve MSIX dosyaları,
+yanlarındaki SHA-256 özetleriyle GitHub Release'e eklenir.
+
+MSIX, Partner Center'a gönderilmek üzere imzasız üretilir; mağaza
+imzalamayı yapar. Doğrudan Windows'a kurmak için uygun sertifikayla
+imzalama ve sertifikaya güvenme gerekir. MSIX paketinde uygulama içi
+GitHub güncelleyicisi, yardım menüsü seçeneği ve otomatik denetim
+kapalıdır; güncellemeleri Microsoft Store yönetir. Klasik EXE davranışı
+korunur. Gerçek mağaza kurulumu ayrıca Windows'ta sınanmalıdır.
+
+Gizlilik sayfası `docs/gizlilik.html` dosyasındadır. GitHub Pages kaynağı
+`docs/` olarak ayarlandığında `/gizlilik.html` adresinden sunulur; aynı
+sayfa Microsoft Store ve Google Play gizlilik bağlantısı olarak kullanılabilir.

@@ -127,17 +127,59 @@ jobs:
             /DKaynak=..\..\dist\TefsirDefteri `
             packaging\windows\kurulum.iss
 
+      - name: Ayni derlemeden Microsoft Store MSIX paketi
+        id: msix
+        shell: pwsh
+        env:
+          MSIX_PACKAGE_NAME: ${{ vars.MSIX_PACKAGE_NAME || secrets.MSIX_PACKAGE_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER || secrets.MSIX_PUBLISHER }}
+          APP_VERSION: ${{ steps.surum.outputs.surum }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:MSIX_PACKAGE_NAME -and !$env:MSIX_PUBLISHER) {
+            Write-Host '::notice::MSIX_PACKAGE_NAME ve MSIX_PUBLISHER tanimli degil; MSIX atlandi, klasik EXE uretilir.'
+            'created=false' >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          if (!$env:MSIX_PACKAGE_NAME -or !$env:MSIX_PUBLISHER) {
+            throw 'MSIX icin hem MSIX_PACKAGE_NAME hem MSIX_PUBLISHER tanimlanmali.'
+          }
+          $stage = Join-Path $env:RUNNER_TEMP 'tefsir-msix'
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item 'dist/TefsirDefteri/*' $stage -Recurse
+          Copy-Item 'packaging/windows/msix/Assets' $stage -Recurse
+          python packaging/windows/msix/manifest_hazirla.py "$stage/AppxManifest.xml" $env:APP_VERSION
+          if ($LASTEXITCODE -ne 0) { throw 'MSIX manifest hazirlanamadi.' }
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin" -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Name } -Descending |
+            Where-Object { Test-Path (Join-Path $_.FullName 'x64/makeappx.exe') } |
+            Select-Object -First 1
+          if (!$sdk) { throw 'Windows SDK makeappx.exe bulunamadi.' }
+          $makeappx = Join-Path $sdk.FullName 'x64/makeappx.exe'
+          & $makeappx pack /d $stage /p "dist/TefsirDefteri-$env:APP_VERSION-x64.msix" /o
+          if ($LASTEXITCODE -ne 0) { throw 'makeappx paket dogrulamasi/uretimi basarisiz.' }
+          'created=true' >> $env:GITHUB_OUTPUT
+
       - name: sha256 ozeti
+        env:
+          MSIX_CREATED: ${{ steps.msix.outputs.created }}
         run: |
           cd dist
           dosya="TefsirDefteri-${{ steps.surum.outputs.surum }}-Kurulum.exe"
           sha256sum "$dosya" > "$dosya.sha256"
+          if [ "$MSIX_CREATED" = true ]; then
+            msix="TefsirDefteri-${{ steps.surum.outputs.surum }}-x64.msix"
+            sha256sum "$msix" > "$msix.sha256"
+          fi
           cat "$dosya.sha256"
           ls -la
 
       - name: GitHub Release'e yukle
         env:
           GH_TOKEN: ${{ github.token }}
+          MSIX_CREATED: ${{ steps.msix.outputs.created }}
         run: |
           etiket="${{ steps.surum.outputs.etiket }}"
           surum="${{ steps.surum.outputs.surum }}"
@@ -150,11 +192,15 @@ jobs:
               --generate-notes --draft
             yeni=1
           fi
-          gh release upload "$etiket" --clobber \
-            "dist/TefsirDefteri-$surum-Kurulum.exe" \
-            "dist/TefsirDefteri-$surum-Kurulum.exe.sha256"
+          dosyalar=("TefsirDefteri-$surum-Kurulum.exe" "TefsirDefteri-$surum-Kurulum.exe.sha256")
+          if [ "$MSIX_CREATED" = true ]; then
+            dosyalar+=("TefsirDefteri-$surum-x64.msix" "TefsirDefteri-$surum-x64.msix.sha256")
+          fi
+          yollar=()
+          for ad in "${dosyalar[@]}"; do yollar+=("dist/$ad"); done
+          gh release upload "$etiket" --clobber "${yollar[@]}"
           varliklar="$(gh release view "$etiket" --json assets --jq '.assets[].name')"
-          for ad in "TefsirDefteri-$surum-Kurulum.exe" "TefsirDefteri-$surum-Kurulum.exe.sha256"; do
+          for ad in "${dosyalar[@]}"; do
             if ! printf '%s\n' "$varliklar" | grep -Fxq "$ad"; then
               echo "::error::$ad yayinda yok; yayin taslak birakildi."
               exit 1

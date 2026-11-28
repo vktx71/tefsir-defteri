@@ -126,6 +126,8 @@ def run_update_flow(parent, info, silent: bool = False):
 
     Kurulum baslatilirsa uygulamayi kapatmak icin True doner.
     """
+    if updater.is_msix_package():
+        return False
     if info is None:
         if not silent:
             msgbox.information(parent, tr.UPDATE_TITLE, tr.UPDATE_UP_TO_DATE)

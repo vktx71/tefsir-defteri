@@ -53,6 +53,8 @@ class SettingsDialog(QDialog):
 
         # Guncelleme denetimi
         self.update_check = QCheckBox(tr.SETTINGS_CHECK_UPDATES)
+        from src.utils.windows_package import is_msix_package
+        self.update_check.setEnabled(not is_msix_package())
         self.update_check.setChecked(
             bool(self._settings.get("check_updates", True))
         )

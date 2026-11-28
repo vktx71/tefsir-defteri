@@ -1,7 +1,7 @@
 """Uygulama ici guncelleme denetimi (Windows kurulum paketi icin).
 
-Flatpak ve kaynaktan kurulumlar kendi guncelleme yollarina sahiptir; bu
-modul yalnizca PyInstaller ile paketlenmis Windows surumunde etkin olur.
+Flatpak, Microsoft Store ve kaynaktan kurulumlar kendi guncelleme yollarina
+sahiptir; bu modul klasik PyInstaller Windows kurulumunda etkin olur.
 Yeni surum GitHub Releases uzerinden bulunur, kurulum dosyasi indirilip
 sha256 ozetiyle dogrulanir ve Inno Setup kurulumu sessiz kipte
 baslatilir. Kurulum eski surumun ustune yazar.
@@ -20,6 +20,7 @@ from typing import Callable, Optional
 import requests
 
 from src import __version__
+from src.utils.windows_package import is_msix_package
 from src.core.net_guard import (
     BlockedRequestError, MAX_REDIRECTS, check_url, safe_get,
 )
@@ -54,8 +55,9 @@ class UpdateInfo:
 
 
 def is_windows_bundle() -> bool:
-    """Guncelleyicinin calisacagi ortam: PyInstaller paketi, Windows."""
-    return bool(getattr(sys, "frozen", False)) and platform.system() == "Windows"
+    """Kendi kendini güncelleyebilen klasik Windows PyInstaller paketi."""
+    return (bool(getattr(sys, "frozen", False))
+            and platform.system() == "Windows" and not is_msix_package())
 
 
 def parse_version(text: str) -> tuple:
@@ -93,6 +95,8 @@ def fetch_latest_release(session: Optional[requests.Session] = None
     Ag hatasi ve engellenen istekler cagirana yukselir; kullaniciya
     gosterilip gosterilmeyecegine cagiran karar verir.
     """
+    if is_msix_package():
+        return None
     session = session or requests.Session()
     session.headers.setdefault(
         "User-Agent", f"tefsir-defteri/{__version__}"
@@ -222,6 +226,8 @@ def download_installer(info: UpdateInfo, dest_dir: Optional[Path] = None,
     Ozet dosyasi yayinda yoksa dogrulama yapilamaz; boyle bir surum
     kurulmaz, hata yukselir. Yayin akisi ozeti her zaman uretir.
     """
+    if is_msix_package():
+        raise RuntimeError("Mağaza paketinde güncellemeleri Microsoft Store yönetir")
     session = session or requests.Session()
     session.headers.setdefault(
         "User-Agent", f"tefsir-defteri/{__version__}"
@@ -273,6 +279,8 @@ def launch_installer(installer: Path) -> None:
     /RESTARTAPPLICATIONS: kurulum bitince uygulamayi yeniden acar.
     Cagiran, kurulum baslar baslamaz uygulamayi kapatmalidir.
     """
+    if is_msix_package():
+        raise RuntimeError("Mağaza paketinde güncellemeleri Microsoft Store yönetir")
     if platform.system() != "Windows":
         raise RuntimeError("Kurulum yalnızca Windows'ta başlatılabilir")
     flags = 0
@@ -287,5 +295,7 @@ def launch_installer(installer: Path) -> None:
 
 def open_release_page() -> None:
     """Guncelleyicinin calismadigi ortamda yayin sayfasini tarayicida ac."""
+    if is_msix_package():
+        return
     import webbrowser
     webbrowser.open(RELEASE_PAGE_URL)

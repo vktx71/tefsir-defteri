@@ -505,6 +505,8 @@ class MainWindow(QMainWindow):
         # Yardım menüsü
         help_menu = menubar.addMenu(tr.MENU_HELP)
         update_action = help_menu.addAction(tr.MENU_CHECK_UPDATES)
+        from src.utils.windows_package import is_msix_package
+        update_action.setVisible(not is_msix_package())
         update_action.triggered.connect(
             lambda: self._check_updates(silent=False)
         )
@@ -1472,8 +1474,8 @@ class MainWindow(QMainWindow):
     def _schedule_update_check(self):
         """Acilista, yalnizca kendini guncelleyebilen pakette denetle.
 
-        Flatpak kendi guncelleme yoluna sahiptir; kaynaktan kurulumda
-        kullanici git ile gunceller. Denetim pencere gorundukten birkac
+        Microsoft Store ve Flatpak kendi guncelleme yoluna sahiptir;
+        kaynaktan kurulumda kullanici git ile gunceller. Denetim pencere gorundukten birkac
         saniye sonra baslar ki acilis gecikmesin.
         """
         from src.core.updater import is_windows_bundle
@@ -1485,6 +1487,9 @@ class MainWindow(QMainWindow):
 
     def _check_updates(self, silent: bool = False):
         """Son surumu arka planda sor; sonucu _on_update_checked isler."""
+        from src.utils.windows_package import is_msix_package
+        if is_msix_package():
+            return
         from src.gui.update_dialog import UpdateCheckWorker
         if getattr(self, "_update_worker", None) is not None \
                 and self._update_worker.isRunning():

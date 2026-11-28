@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <!-- Partner Center > Product identity değerleriyle doldurulur. -->
+  <Identity Name="__PACKAGE_IDENTITY_NAME__" Publisher="__PUBLISHER_IDENTITY__"
+            Version="__VERSION__" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Tefsir Defteri</DisplayName>
+    <PublisherDisplayName>Veysel Karani Tekgöz</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Kur'an tefsirlerini okuma ve e-kitap oluşturma uygulaması.</Description>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="tr-TR" />
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="TefsirDefteri" Executable="TefsirDefteri.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Tefsir Defteri"
+          Description="Kur'an tefsirlerini okuma ve e-kitap oluşturma uygulaması."
+          BackgroundColor="transparent"
+          Square44x44Logo="Assets\Square44x44Logo.png"
+          Square150x150Logo="Assets\Square150x150Logo.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
