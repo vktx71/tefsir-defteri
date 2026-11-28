@@ -91,3 +91,12 @@ korunur. Gerçek mağaza kurulumu ayrıca Windows'ta sınanmalıdır.
 Gizlilik sayfası `docs/gizlilik.html` dosyasındadır. GitHub Pages kaynağı
 `docs/` olarak ayarlandığında `/gizlilik.html` adresinden sunulur; aynı
 sayfa Microsoft Store ve Google Play gizlilik bağlantısı olarak kullanılabilir.
+
+### Güncel Mağaza Kaydı (28 Kasım 2026)
+
+- **Geliştirici hesabı:** Bireysel geliştirici, `Veysel Karani Tekgöz`
+- **Store ID:** `9NKDH95TWM4K` (`https://apps.microsoft.com/detail/9NKDH95TWM4K`)
+- **Paket adı (`MSIX_PACKAGE_NAME`):** `VeyselKaraniTekgz.TefsirDefteri` (GitHub Actions değişkeninde tanımlı)
+- **Yayımcı kimliği (`MSIX_PUBLISHER`):** `CN=9950CE7B-46F2-477C-88F7-F403B701D264` (GitHub Actions değişkeninde tanımlı)
+- **Gizlilik politikası URL:** `https://vktx71.github.io/tefsir-defteri/gizlilik.html`
+- **Durum:** Ad ayırtıldı, ilk MSIX paketi (`v0.15.0`, `TefsirDefteri-0.15.0-x64.msix`) GitHub Release üzerinde üretildi. Henüz mağazaya gönderilmedi; ad ayırtması 90 gün (yaklaşık 28 Şubat 2027) geçerlidir.
