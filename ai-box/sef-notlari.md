@@ -42,3 +42,9 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
   çoklu arama kelimesi, proje ve uygulama ayarı). Offscreen deneme betiği çalışma klasöründe
   (QtWebEngineWidgets QApplication'dan önce içe aktarılmalı; XDG_CONFIG_HOME ile ayrı ayar).
   Store gönderimi kullanıcı kararını bekliyor.
+- 2 Aralık: 0.17.1 yayında (F6 panel geçişi, koyu PDF, CLI yok sayma, quran.com hiza
+  denetimi, Tefsir Kütüphanesi yeni adres). Belgeler docs/ altında GitHub Pages'te,
+  iki belge sınama turu yapıldı (Codex + temiz Claude; agy devret aracında efor hatası).
+  Örnek kitaplar docs/ornekler (İhlas, 13 tefsir). Store taslağı: paket 0.16.0, özellikler
+  tamam; fiyat, yaş anketi, ekran görüntüleri, İngilizce sayfa, runFullTrust gerekçesi kaldı.
+  Bekleyen: Android (yeni bağlam), ağaç kısayolu (düşünülecek), Urduca 006-011/006-013 hizasız.
