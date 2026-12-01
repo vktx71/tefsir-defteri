@@ -88,3 +88,17 @@ o sayfa yazılacak, ana sayfadaki indirme bölümü güncellenecek.
 # Belgeler: Windows kurulum ekran görüntüsü (açık)
 docs/nasil/kurulum.html için Windows kurulum sihirbazının ilk ekranı
 Windows makinesindeki ajana çektirilecek (docs/img/kurulum-windows.png).
+
+# Klavyeyle proje ağacına dönüş (düşünülecek, kullanıcı 1 Aralık 2026)
+Okuma panelinden ağaca doğrudan kısayol yok (Shift+Tab üç kez). Ctrl+1 gibi
+bir kısayol önerildi; kullanıcı "üzerine kafa yormak gerekecek, sonra bakarız"
+dedi. Bütün klavye düzeni birlikte ele alınmalı.
+
+# Veri hatası: Rusça Sa'di tefsiri (006-018, quran.com 170) bir grup kaymış
+quran.com API'de tafsirs/170/by_ayah/112:1 İhlas yerine Tebbet (111:5 grubu,
+Ebu Leheb) metni dönüyor; 111:1 ise Nasr (110:3) ile başlıyor. Kaynak verisi
+kayık. Uygulama bunu bilmeden gösteriyor. Seçenek: kaynağı devre dışı bırak,
+verses alanına göre doğru grubu seç ya da kullanıcıya uyarı. İncelenecek.
+
+# Tefsir Kütüphanesi (008-001) İhlas indirmesi "Adres güvenlik denetiminden
+geçmedi" hatası verdi (1 Aralık 2026, örnek kitap hazırlarken). İncelenecek.
