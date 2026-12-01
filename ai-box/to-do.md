@@ -71,3 +71,17 @@ Elle koşulan `depo_uret.sh` ve `depo_yayinla.sh` betiklerinin aynısını
 
 Çalışması için iki depo sırrı tanımlanmalı: `FLATPAK_GPG_ANAHTARI` ve
 `DEPO_SSH_ANAHTARI`. Ayrıntı `packaging/flatpak/README.md` dosyasında.
+
+# PDF'i koyu temayla alma (beklemede, kullanıcı fikri 1 Aralık 2026)
+PDF dışa aktarmada koyu tema seçeneği: açık, koyu ya da ikisi birden
+(iki ayrı PDF). Varsayılan Ayarlar'da seçilsin, dışa aktarma penceresinde
+de değiştirilebilsin. EPUB'a gerek yok; okuyucu cihaz kendi temasını uygular.
+
+# Android uygulaması (beklemede, kullanıcı kararı 1 Aralık 2026)
+Android sürümü geliştirilecek; yeni bir bağlamda başlatılacak. Belgelerde
+docs/android.html "hazırlanıyor" sayfası şimdiden bağlı; uygulama gelince
+o sayfa yazılacak, ana sayfadaki indirme bölümü güncellenecek.
+
+# Belgeler: Windows kurulum ekran görüntüsü (açık)
+docs/nasil/kurulum.html için Windows kurulum sihirbazının ilk ekranı
+Windows makinesindeki ajana çektirilecek (docs/img/kurulum-windows.png).
