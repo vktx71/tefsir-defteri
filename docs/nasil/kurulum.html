@@ -30,6 +30,10 @@
         <li>Dosyayı çalıştırın. Kurulum yalnız sizin kullanıcı hesabınıza yapılır, yönetici izni istemez. Eski sürüm varsa üstüne yazar.</li>
         <li>Windows SmartScreen uyarı gösterirse "Ek bilgi", ardından "Yine de çalıştır" seçin. Kurulum dosyası imzalı olmadığı için bu uyarı çıkabilir.</li>
       </ol>
+      <p>Uygulama <code>%LOCALAPPDATA%\Programs\Tefsir Defteri</code> klasörüne kurulur. Başlat menüsünde "Tefsir Defteri" adıyla görünür; masaüstü kısayolu kurulumda isteğe bağlı bir seçenektir. Projeleriniz ve ayarlarınız bu klasörde değil, Belgeler ve kullanıcı ayarları altında durur; kaldırma ya da yeniden kurma onlara dokunmaz.</p>
+      <p>Komut satırı aracı aynı klasördeki <code>tefsir-defteri-cli.exe</code> dosyasıdır. Kurulum bu klasörü PATH'e eklemez; komutu tam yoluyla çalıştırın ya da klasörü PATH'e kendiniz ekleyin:</p>
+      <pre><code>"%LOCALAPPDATA%\Programs\Tefsir Defteri\tefsir-defteri-cli.exe" manual</code></pre>
+      <p>Microsoft Store sürümü henüz yayında değildir; şimdilik yalnız sürüm sayfasındaki kurulum dosyası kullanılır.</p>
       <figure><figcaption>Windows kurulum sihirbazının ilk ekranı</figcaption></figure>
     </section>
     <section aria-labelledby="linux">
@@ -45,6 +49,7 @@ flatpak install tefsir-defteri io.github.vktx71.TefsirDefteri</code></pre>
     <section aria-labelledby="guncelle">
       <h2 id="guncelle">Güncelleme</h2>
       <p class="not">Windows'ta uygulama açılışta yeni sürüm olup olmadığını denetler. Yeni sürüm varsa sorar; onaylarsanız indirir, kurar ve kendini yeniden başlatır. Elle denetlemek için Yardım menüsünde "Güncellemeleri Denetle..." seçin. Açılıştaki denetimi Araçlar menüsünden "Uygulama Ayarları..." penceresinde kapatabilirsiniz.</p>
+      <p class="not">Güncelleme "Güncelleme yapılamadı: …" ya da "Güncelleme denetlenemedi: …" iletisiyle başarısız olursa uygulama eski sürümle çalışmayı sürdürür; projeleriniz etkilenmez. İnternet bağlantısını denetleyip yeniden deneyin. Yine olmazsa <a href="https://github.com/vktx71/tefsir-defteri/releases/latest">sürüm sayfasından</a> yeni kurulum dosyasını indirip eski sürümün üstüne kurun.</p>
       <p class="not">Linux'ta (Flatpak) güncelleme <code>flatpak update</code> komutuyla gelir. Uygulama yeni sürüm bulursa kendini güncelleyemeyeceğini söyler ve sürüm sayfasını açmayı önerir.</p>
     </section>
   </main>

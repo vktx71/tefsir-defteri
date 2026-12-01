@@ -36,10 +36,15 @@
         <li>"Genişletilmiş yönlendirme taraması" işaretlenirse tüm ayetlerde arama yapılır. İşaretsizse yalnız kısa içerikli ayetler, yani başka ayete yönlendiren ayetler taranır.</li>
         <li>"Tara" düğmesine basın. Sonuçlarda Konum, Yönlendirme ve Durum sütunları vardır. Durum "Projede mevcut", "Projede yok" ya da "Yok sayıldı" olur.</li>
         <li>Bir sonucu seçince "Eşleşen metin" ve "Bağlam" görünür. Kitap künyesi ya da dipnot gibi görünen sonuçlar "şüpheli" diye işaretlenir; kararı siz verirsiniz.</li>
-        <li>Projede olmayan ayet için "Ayeti Ekle", eklediğinizi geri almak için "Ayeti Kaldır" düğmesini kullanın.</li>
-        <li>Yanlış eşleşmeler için "Yok Say" düğmesine basın. Yok sayılan sonuç sayıya katılmaz. "Yok sayılanları göster" işaretlenince yeniden görünür; "Yok Saymayı Geri Al" ile geri alınır.</li>
+        <li>Projede olmayan ayet için "Ayeti Ekle", eklediğinizi geri almak için "Ayeti Kaldır" düğmesini kullanın. Birden çok sonucu seçip "Seçilenleri Projeye Ekle" ile birlikte de ekleyebilirsiniz.</li>
+        <li>Yanlış eşleşmeler için "Yok Say" düğmesine basın. Yok sayılan sonuç sayıya katılmaz ve bu projede kalıcı olarak yok sayılır. "Yok sayılanları göster" işaretlenince yeniden görünür; "Yok Saymayı Geri Al" ile geri alınır.</li>
       </ol>
       <figure><img src="../img/yonlendirme-penceresi.png" alt="Yönlendirme Taraması penceresi: arama kelimeleri, sonuç tablosu ve bağlam" width="800" height="500"><figcaption>Yönlendirme Taraması penceresi: arama kelimeleri, sonuç tablosu ve bağlam</figcaption></figure>
+    </section>
+    <section aria-labelledby="eslesme">
+      <h2 id="eslesme">Eşleşme nasıl yapılır, yanlış eşleşme örneği</h2>
+      <p>Uygulama arama kelimesinden sonra gelen ilk sayıyı ayet numarası sayar; arada en çok iki kelime olabilir. Sure adına bakılmaz: atıf her zaman okunan ayetin suresine bağlanır. Örneğin Bakara 10'un tefsirindeki "Bkz. Ayet 15" Bakara 15 olarak bulunur. Atıf başka bir sureyi gösteriyorsa onu Yok Say ile geçin ve ayeti "Ayet Ekle/Çıkar..." penceresinden elle ekleyin. Surede olmayan bir numara (surenin ayet sayısından büyük) hiç listelenmez.</p>
+      <p>Bu yüzden ayet olmayan sayılar da eşleşebilir. "Bkz. Buhârî, hadis 15" yazan bir dipnot, okunan surenin 15. ayetine yönlendirme gibi görünür ve şüpheli diye işaretlenmeyebilir. "Bağlam" alanını okuyup böyle sonuçları "Yok Say" ile geçin.</p>
     </section>
     <section aria-labelledby="kelime">
       <h2 id="kelime">Varsayılan arama kelimeleri</h2>

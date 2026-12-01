@@ -52,3 +52,9 @@ def test_ic_baglantilar_ve_alt_metin():
             elif u.fragment and hedef.suffix == ".html" and u.fragment not in _oku(hedef).kimlikler:
                 hatalar.append(f"{sayfa.relative_to(DOCS)}: çapa yok {b}")
     assert not hatalar, "\n".join(hatalar)
+
+
+def test_nojekyll_var():
+    """GitHub Pages Jekyll'i kapatılmalı; yoksa ajanlar/SKILL.md 404 olur."""
+    assert (DOCS / ".nojekyll").is_file()
+    assert (DOCS / "ajanlar" / "SKILL.md").is_file()

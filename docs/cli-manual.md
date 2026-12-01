@@ -31,8 +31,10 @@ belirtimi tırnak içine alın: `--ayahs "1;2:255"`
 
 ### Tefsir ID'leri
 
-Tefsirler `KAYNAK-SIRA` biçiminde ID taşır, örnek: `001-006`
-(Fahreddin Râzî). Tam listeyi `tefsir-defteri tafsirs` verir.
+Tefsirler `KAYNAK-SIRA` biçiminde ID taşır. Türkçe örnekler:
+`001-001` (Beydâvî), `001-002` (Celâleyn), `001-006` (Fahreddin Râzî),
+`001-011` (Taberî), `003-001` (Kur'an Yolu, Diyanet).
+Yalnız Türkçe tefsirleri görmek için: `tefsir-defteri tafsirs --language tr`. Tam listeyi `tefsir-defteri tafsirs` verir.
 Tefsir isteyen komutlarda `--tafsirs` boş bırakılırsa **sabit tefsir
 listesi** kullanılır (bkz. `pin`).
 
@@ -214,8 +216,27 @@ tefsir-defteri project delete --project Proje.tdp [--yes]
   listeleme dışı kayıtlar.
 - **set**: Proje ayarlarını değiştirir. Ad/açıklama değişince kapağı
   yenilemek için `--cover auto` da ekleyin.
-- **add-ayahs / add-tafsirs**: Ekler ve eksik içerikleri hemen indirir
-  (`--no-download` ile indirme ertelenebilir).
+- **add-ayahs / add-tafsirs**: Ekler, projeyi kaydeder ve eksik içerikleri
+  hemen indirir (`--no-download` ile indirme ertelenebilir; sonra
+  `project download` ile indirilir).
+
+  | Alt komut | Parametre | Açıklama |
+  |---|---|---|
+  | `add-ayahs` | `--project` | Zorunlu, `.tdp` yolu, proje dizini ya da proje adı |
+  | `add-ayahs` | `--ayahs SPEC` | Zorunlu, ayet belirtimi (bkz. Ayet Belirtimi) |
+  | `add-ayahs` | `--no-download` | İçeriği indirme |
+  | `add-tafsirs` | `--project` | Zorunlu |
+  | `add-tafsirs` | `--tafsirs LISTE` | Virgüllü tefsir ID listesi; verilmezse sabit liste |
+  | `add-tafsirs` | `--no-download` | İçeriği indirme |
+
+  ```bash
+  tefsir-defteri project add-ayahs --project "Fâtiha Çalışması" \
+      --ayahs "2:1-5;112"
+  # 9 ayet eklendi.   (Bakara 1-5 ve İhlâs'ın 4 ayeti)
+  tefsir-defteri project add-tafsirs --project "Fâtiha Çalışması" \
+      --tafsirs "001-002,003-001" --no-download
+  # Eklendi: 001-002, 003-001
+  ```
 - **remove-ayahs**: Ayeti ve ona ait listeleme dışı kayıtları temizler.
 - **order**: Tefsirlerin çıktı sıralamasını belirler; projedeki
   tefsirlerin tamamı, istenen sırayla verilmelidir.
@@ -275,6 +296,38 @@ Her kayıtta şu alanlar bulunur:
 - `suspicious` ve `suspicion_reason`: sezgisel eleme atfı kitap künyesine
   benzetmişse doğru olur; atıf listeden düşürülmez, yalnızca işaretlenir
 - `in_project`: hedef ayet projede var mı
+
+Örnek çıktı (tek kayıt, bağlam kısaltıldı):
+
+```json
+[
+  {
+    "no": 1,
+    "id": "001-001/2:10->15#1",
+    "tafsir_id": "001-001",
+    "tafsir_name": "Beydavi Tefsiri",
+    "surah": 2,
+    "ayah": 10,
+    "ref_ayah": 15,
+    "in_project": false,
+    "suspicious": false,
+    "suspicion_reason": "",
+    "suspicion_note": "",
+    "snippet": "... (bkz: ayet 15) ...",
+    "context": "..."
+  }
+]
+```
+
+Atıfta sure adı aranmaz; `ref_ayah` her zaman `surah` alanındaki
+sureye bağlanır. "Bkz. Buhârî, hadis 15" gibi ayet olmayan sayılar da
+eşleşebilir ve her zaman şüpheli işaretlenmez; `context` okunarak
+elenmelidir.
+
+Komut satırında yönlendirmeyi kalıcı olarak yok sayan bir komut yoktur.
+Arayüzdeki "Yok Say" kararları projeye kaydedilir ama `crossref` komutu
+bunları süzmez; JSON çıktısında da görünürler. Komut satırında yanlış
+eşleşmeleri `--only` ile dışarıda bırakın.
 
 Sonra yalnız seçilenler eklenir. Numara, aralık ve kimlik karışık verilebilir:
 
