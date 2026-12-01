@@ -33,10 +33,37 @@ belirtimi tırnak içine alın: `--ayahs "1;2:255"`
 
 Tefsirler `KAYNAK-SIRA` biçiminde ID taşır. Türkçe örnekler:
 `001-001` (Beydâvî), `001-002` (Celâleyn), `001-006` (Fahreddin Râzî),
-`001-011` (Taberî), `003-001` (Kur'an Yolu, Diyanet).
+`001-011` (Taberî).
 Yalnız Türkçe tefsirleri görmek için: `tefsir-defteri tafsirs --language tr`. Tam listeyi `tefsir-defteri tafsirs` verir.
+Sitede dile göre bölümlü katalog: <https://vktx71.github.io/tefsir-defteri/tefsirler.html>
 Tefsir isteyen komutlarda `--tafsirs` boş bırakılırsa **sabit tefsir
 listesi** kullanılır (bkz. `pin`).
+
+### Windows kabuğu
+
+Windows kurulumu komutu PATH'e eklemez. Örneklerdeki `tefsir-defteri`
+yerine tam yolu yazın. Satır sonundaki `\` Linux kabuğuna özgüdür;
+Windows'ta komutu tek satıra yazın ya da satırı cmd'de `^`,
+PowerShell'de ters tırnakla (`` ` ``) bölün.
+
+Komut isteminde (cmd):
+
+```bat
+set TD="%LOCALAPPDATA%\Programs\Tefsir Defteri\tefsir-defteri-cli.exe"
+%TD% tafsirs --language tr
+%TD% new --name "Ayetel Kursi" --ayahs "2:255" --tafsirs "001-001,001-006"
+```
+
+PowerShell'de (yol boşluk içerdiğinden başına `&` konur):
+
+```powershell
+$td = "$env:LOCALAPPDATA\Programs\Tefsir Defteri\tefsir-defteri-cli.exe"
+& $td tafsirs --language tr
+& $td new --name "Ayetel Kursi" --ayahs "2:255" --tafsirs "001-001,001-006"
+```
+
+Ayet belirtimini ve tefsir listesini her iki kabukta da çift tırnakla
+verin; PowerShell virgülü tırnaksız bırakılınca diziye çevirir.
 
 ### Varsayılan Proje Dizini
 
@@ -81,7 +108,12 @@ Tefsir > Sure > Ayet, `ayet` modunda Sure > Ayet > Tefsir.
 
 Kapak `auto` iken proje adı ve açıklamasından otomatik kapak resmi
 üretilir. Dosya yolu verilirse o resim özel kapak olarak kopyalanır.
-`yok` seçilirse kapak kullanılmaz.
+`yok` seçilirse kapak kullanılmaz. Özel kapak PNG ya da JPEG olmalı ve
+20 MB'ı geçmemelidir. Önerilen ölçü dikey 2:3 oranıdır (örneğin
+1067×1600 piksel); e-kitaba gömülürken yüksekliği 1600 pikseli aşan
+resim oranı korunarak küçültülür. Var olan projenin kapağını değiştirmek
+için: `project set --project Proje.tdp --cover yeni-kapak.png`
+(otomatiğe dönmek için `--cover auto`, kaldırmak için `--cover yok`).
 
 Eski tek sure biçimi de çalışır:
 `new --name X --surah 1 --ayahs "1-7" --tafsirs ...`

@@ -17,3 +17,7 @@ pre { overflow-x: auto; padding: .8rem; border: 1px solid; border-radius: .3rem;
 .yer-tutucu img { max-width: 100%; height: auto; }
 kbd { border: 1px solid; border-radius: .2rem; padding: 0 .3rem; }
 footer { margin-top: 4rem; font-size: 1rem; }
+table { border-collapse: collapse; width: 100%; font-size: 1rem; margin-block: 1rem; }
+caption { text-align: left; font-weight: 700; padding-bottom: .4rem; }
+th, td { border: 1px solid; padding: .3rem .5rem; text-align: left; vertical-align: top; }
+hr { margin-block: 2rem; }

@@ -26,12 +26,23 @@
     <p>Kapak ayarı sihirbazın Proje Ayarları adımında ve sonradan Dosya menüsündeki "Proje Ayarları..." penceresinin Genel sekmesinde bulunur. "Kapak Ayarı:" üç seçenek sunar:</p>
     <ul>
       <li><strong>Otomatik Oluştur:</strong> proje adı ve açıklamasından kapak üretilir.</li>
-      <li><strong>Elle Yükle:</strong> "Kapak Seç..." düğmesiyle kendi resminizi seçin. Yalnız PNG ya da JPEG kabul edilir ve dosya boyutunun bir üst sınırı vardır.</li>
+      <li><strong>Elle Yükle:</strong> "Kapak Seç..." düğmesiyle kendi resminizi seçin. Yalnız PNG ya da JPEG kabul edilir; dosya en çok 20 MB olabilir, daha büyüğünde "Kapak dosyası çok büyük. En fazla 20 MB olmalı." uyarısı çıkar.</li>
       <li><strong>Kapak Yok:</strong> e-kitapta kapak olmaz.</li>
     </ul>
     <p>Seçiminizi pencerede "Kapak Önizleme" alanında görürsünüz. Proje adını ya da açıklamasını değiştirdiyseniz otomatik kapak yeniden üretilir.</p>
     <figure><img src="../img/kapak-ayari.png" alt="Proje Ayarları penceresinin Genel sekmesi: kapak seçenekleri ve önizleme" width="800" height="500"><figcaption>Proje Ayarları penceresinin Genel sekmesi: kapak seçenekleri ve önizleme</figcaption></figure>
     <p>Kapak değişince daha önce dışa aktardığınız EPUB, PDF ya da HTML dosyası kendiliğinden güncellenmez. Yeni kapağı görmek için belgeyi yeniden dışa aktarın.</p>
+    <section aria-labelledby="olcu">
+      <h2 id="olcu">Önerilen ölçü</h2>
+      <p>E-kitap kapakları dikeydir. Resminizi 2:3 oranında, örneğin 1067×1600 piksel hazırlayın; otomatik kapak da bu orandadır. Dışa aktarırken yüksekliği 1600 pikseli aşan resim oranı korunarak küçültülür ve JPEG olarak gömülür; özgün dosyanıza dokunulmaz. Saydam bölgeler beyaz görünür.</p>
+    </section>
+    <section aria-labelledby="komut">
+      <h2 id="komut">Komut satırından kapak değiştirme</h2>
+      <pre><code>tefsir-defteri project set --project "Proje Adı" --cover kapak.png
+tefsir-defteri project set --project "Proje Adı" --cover auto
+tefsir-defteri project set --project "Proje Adı" --cover yok</code></pre>
+      <p>Birincisi kendi resminizi kapak yapar (resim proje klasörüne kopyalanır), ikincisi otomatik kapağa döner ve onu yeniden üretir, üçüncüsü kapağı kaldırır. Yeni projede aynı seçenek <code>new --cover</code> ile verilir. Windows'ta komut adı <code>tefsir-defteri-cli.exe</code>'dir; bkz. <a href="../cli-manual.html#windows-kabugu">Windows kabuğu</a>.</p>
+    </section>
     <p>Belirli bir çıktıda kapak istemiyorsanız ilgili sekmedeki "Kapak ekle" kutusunu kaldırın.</p>
   </main>
   <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>

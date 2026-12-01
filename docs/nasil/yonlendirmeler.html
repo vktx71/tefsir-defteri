@@ -42,9 +42,20 @@
       <figure><img src="../img/yonlendirme-penceresi.png" alt="Yönlendirme Taraması penceresi: arama kelimeleri, sonuç tablosu ve bağlam" width="800" height="500"><figcaption>Yönlendirme Taraması penceresi: arama kelimeleri, sonuç tablosu ve bağlam</figcaption></figure>
     </section>
     <section aria-labelledby="eslesme">
-      <h2 id="eslesme">Eşleşme nasıl yapılır, yanlış eşleşme örneği</h2>
-      <p>Uygulama arama kelimesinden sonra gelen ilk sayıyı ayet numarası sayar; arada en çok iki kelime olabilir. Sure adına bakılmaz: atıf her zaman okunan ayetin suresine bağlanır. Örneğin Bakara 10'un tefsirindeki "Bkz. Ayet 15" Bakara 15 olarak bulunur. Atıf başka bir sureyi gösteriyorsa onu Yok Say ile geçin ve ayeti "Ayet Ekle/Çıkar..." penceresinden elle ekleyin. Surede olmayan bir numara (surenin ayet sayısından büyük) hiç listelenmez.</p>
-      <p>Bu yüzden ayet olmayan sayılar da eşleşebilir. "Bkz. Buhârî, hadis 15" yazan bir dipnot, okunan surenin 15. ayetine yönlendirme gibi görünür ve şüpheli diye işaretlenmeyebilir. "Bağlam" alanını okuyup böyle sonuçları "Yok Say" ile geçin.</p>
+      <h2 id="eslesme">Eşleşme nasıl yapılır</h2>
+      <p>Uygulama arama kelimesinden sonra gelen ilk sayıyı ayet numarası sayar; arada en çok iki kelime olabilir. Sure adına bakılmaz: atıfta sure adı geçse de geçmese de atıf her zaman okunan ayetin suresine bağlanır. Surede olmayan bir numara (surenin ayet sayısından büyük) hiç listelenmez.</p>
+      <p>Aynı tefsirin aynı ayetinde aynı numaraya giden birden çok atıf varsa her biri ayrı satır olur. Her satırın kendi kimliği vardır; birini yok saymak ötekini etkilemez.</p>
+    </section>
+    <section aria-labelledby="ornek">
+      <h2 id="ornek">Örnek: üç durum</h2>
+      <p>Okunan ayet Bakara 10, tefsirde üç atıf geçiyor ve Bakara 15 projede yok. Sonuç listesinde üçü de "Bakara 15, Projede yok" olarak, üç ayrı satırda görünür:</p>
+      <ol>
+        <li><strong>Aynı sure:</strong> "Bkz. Ayet 15". Gerçekten Bakara 15'i gösteriyor. "Ayeti Ekle" ile ekleyin.</li>
+        <li><strong>Başka sure:</strong> "Bkz. Âl-i İmrân, ayet 15". Uygulama sure adını okumaz, bunu da Bakara 15 sanır. Bu satırı "Yok Say" ile geçin, Âl-i İmrân 15'i Düzenle menüsündeki "Ayet Ekle/Çıkar..." penceresinden elle ekleyin.</li>
+        <li><strong>Hadis numarası:</strong> "Bkz. Buhârî, hadis 15". Ayet değildir ama Bakara 15'e yönlendirme gibi görünür ve şüpheli diye işaretlenmeyebilir. "Bağlam" alanını okuyup "Yok Say" ile geçin.</li>
+      </ol>
+      <p>2. ve 3. satırı yok saymanız 1. satırı etkilemez; o satır listede kalır, ekleyebilirsiniz. Tersi de geçerlidir: 1. satırdan ayeti eklemek ötekileri "Yok sayıldı" yapmaz, onlar "Projede mevcut" görünür.</p>
+      <p>Komut satırında bu üç satırın kimliği sırayla <code>001-001/2:10-&gt;15#1</code>, <code>#2</code> ve <code>#3</code> ile biter (<code>001-001</code> tefsirin kimliğidir). Biri <code>crossref --ignore</code> ile yok sayılır, öteki <code>crossref --apply --only</code> ile eklenir. Numaralar atıfların metindeki sırasına göredir. Bkz. <a href="../cli-manual.html#crossref-capraz-referans-tarama">komut satırı kılavuzu</a>.</p>
     </section>
     <section aria-labelledby="kelime">
       <h2 id="kelime">Varsayılan arama kelimeleri</h2>
