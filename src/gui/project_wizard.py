@@ -16,7 +16,6 @@ from PyQt6.QtGui import QPixmap
 from src.i18n import tr
 from src.gui.a11y import buddy_label, accessible_text
 from src.utils.file_utils import get_default_project_dir, get_resource_path
-from src.utils.text_utils import crossref_status_text
 from src.utils.cover_generator import generate_cover
 from src.gui.download_dialog import DownloadWorker
 from src.gui.widgets.download_log_tabs import DownloadLogTabs
@@ -672,7 +671,6 @@ class TafsirSelectionPage(QWizardPage):
         self._cache = cache
         self._sources_config = sources_config
         self._surahs_config = surahs_config
-        self._crossref_results = []
 
         layout = QVBoxLayout(self)
 
@@ -706,50 +704,6 @@ class TafsirSelectionPage(QWizardPage):
         order_layout.addWidget(down_btn)
         layout.addLayout(order_layout)
 
-        layout.addSpacing(20)
-
-        # Capraz referans bolumu
-        crossref_label = QLabel(tr.CROSSREF_SECTION_TITLE)
-        crossref_label.setStyleSheet("font-weight: bold; font-size: 13px;")
-        layout.addWidget(crossref_label)
-
-        # Kontrol butonu
-        self._check_btn = QPushButton(tr.CROSSREF_CHECK_BUTTON)
-        self._check_btn.clicked.connect(self._check_crossrefs)
-        layout.addWidget(self._check_btn)
-
-        # Durum etiketi
-        self._status_label = QLabel("")
-        layout.addWidget(self._status_label)
-
-        # Sonuc tablosu
-        from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem
-        self._result_tree = QTreeWidget()
-        self._result_tree.setHeaderLabels([
-            tr.CROSSREF_COL_LOCATION,
-            tr.CROSSREF_COL_REF,
-            tr.CROSSREF_COL_STATUS,
-            ""  # Buton kolonu
-        ])
-        self._result_tree.setColumnWidth(0, 280)
-        self._result_tree.setColumnWidth(1, 80)
-        self._result_tree.setColumnWidth(2, 100)
-        self._result_tree.setColumnWidth(3, 80)
-        self._result_tree.currentItemChanged.connect(self._on_item_selected)
-        self._result_tree.setVisible(False)
-        layout.addWidget(self._result_tree)
-
-        # Snippet onizleme
-        self._snippet_view = QTextEdit()
-        self._snippet_label = buddy_label(tr.CROSSREF_SNIPPET_LABEL, self._snippet_view)
-        self._snippet_label.setVisible(False)
-        layout.addWidget(self._snippet_label)
-
-        self._snippet_view.setReadOnly(True)
-        self._snippet_view.setMaximumHeight(60)
-        self._snippet_view.setVisible(False)
-        layout.addWidget(self._snippet_view)
-
     def _is_separator(self, item) -> bool:
         return item is not None and item.data(Qt.ItemDataRole.UserRole) is None
 
@@ -768,173 +722,6 @@ class TafsirSelectionPage(QWizardPage):
     def get_selected_tafsirs(self) -> list:
         """Secili tefsirleri sirasiyla dondur."""
         return self._pin_list.get_selected_ordered()
-
-    def _check_crossrefs(self):
-        """Capraz referanslari kontrol et."""
-        from PyQt6.QtCore import QThread
-        from src.core.crossref_detector import CrossRefDetector
-
-        # Secili ayetleri ve tefsirleri al
-        wizard = self.wizard()
-        ayah_page = wizard.ayah_page
-        ayahs = ayah_page.get_selected_ayahs()
-        tafsirs = self.get_selected_tafsirs()
-
-        if not ayahs:
-            from src.gui import msgbox
-            msgbox.warning(
-                self,
-                tr.WARNING,
-                "Lütfen önce ayet seçin!"
-            )
-            return
-
-        if not tafsirs:
-            from src.gui import msgbox
-            msgbox.warning(
-                self,
-                tr.WARNING,
-                "Lütfen en az bir tefsir seçin!"
-            )
-            return
-
-        # UI hazirla
-        self._check_btn.setEnabled(False)
-        self._result_tree.clear()
-        self._result_tree.setVisible(False)
-        self._snippet_view.clear()
-        self._snippet_view.setVisible(False)
-        self._snippet_label.setVisible(False)
-        self._status_label.setText(tr.CROSSREF_CHECKING.format(0, len(ayahs) * len(tafsirs)))
-
-        # Detector olustur ve tara
-        detector = CrossRefDetector(self._cache, self._tefsirs, self._sources_config)
-
-        def progress_cb(scanned, total):
-            self._status_label.setText(tr.CROSSREF_CHECKING.format(scanned, total))
-
-        # Direkt tara (thread gerekli degil, cunku onceden indirilmis)
-        results = detector.scan(
-            ayahs, tafsirs,
-            progress_callback=progress_cb,
-            extended_scan=False  # Sadece kisa icerikler
-        )
-
-        self._crossref_results = results
-        self._check_btn.setEnabled(True)
-
-        if not results:
-            self._status_label.setText(tr.CROSSREF_NO_RESULT)
-            return
-
-        # Sonuclari tabloya ekle
-        from PyQt6.QtWidgets import QTreeWidgetItem
-        selected_ayahs_set = {(a["surah"], a["ayah"]) for a in ayahs}
-
-        for ref in results:
-            surah_name = self._get_surah_name(ref.surah)
-            location = f"{ref.tafsir_name} / {surah_name} / Ayet {ref.ayah}"
-            ref_text = f"Ayet {ref.ref_ayah}"
-
-            # Durum: Secili ayetlerde var mi? (supheli isareti korunur)
-            status = crossref_status_text(
-                ref, (ref.surah, ref.ref_ayah) in selected_ayahs_set
-            )
-
-            item = QTreeWidgetItem([location, ref_text, status, ""])
-            item.setData(0, Qt.ItemDataRole.UserRole, ref)
-            if getattr(ref, "suspicious", False):
-                item.setToolTip(2, tr.CROSSREF_SUSPECT_REASONS.get(
-                    ref.suspicion_reason, ref.suspicion_reason
-                ))
-            self._result_tree.addTopLevelItem(item)
-
-            # Buton her zaman ekle (toggle davranışı)
-            is_selected = (ref.surah, ref.ref_ayah) in selected_ayahs_set
-            btn = QPushButton(
-                tr.CROSSREF_REMOVE_AYAH if is_selected else tr.CROSSREF_ADD_AYAH
-            )
-            btn.clicked.connect(
-                lambda checked, r=ref, b=btn: self._toggle_ayah_in_wizard(r, b)
-            )
-            self._result_tree.setItemWidget(item, 3, btn)
-
-        self._result_tree.setVisible(True)
-        self._snippet_label.setVisible(True)
-        self._snippet_view.setVisible(True)
-        self._status_label.setText(
-            tr.CROSSREF_FOUND.format(len(results), sum(
-                1 for r in results
-                if (r.surah, r.ref_ayah) not in selected_ayahs_set
-            ))
-        )
-
-    def _get_surah_name(self, surah_no: int) -> str:
-        """Sure adini getir."""
-        for s in self._surahs_config:
-            if s["no"] == surah_no:
-                return s["name"]
-        return f"Sure {surah_no}"
-
-    def _on_item_selected(self, current, previous):
-        """Secilen sonucun snippet onizlemesini goster."""
-        if not current:
-            self._snippet_view.clear()
-            return
-        ref = current.data(0, Qt.ItemDataRole.UserRole)
-        # Kitap kunyesi ile ayet atfini ayirmak icin genis baglam gosterilir
-        metin = (getattr(ref, "context", "") or ref.snippet) if ref else ""
-        if metin:
-            self._snippet_view.setPlainText(metin)
-        else:
-            self._snippet_view.clear()
-
-    def _toggle_ayah_in_wizard(self, ref, button):
-        """Ayeti wizard'da ekle/kaldır (toggle)."""
-        wizard = self.wizard()
-        ayah_page = wizard.ayah_page
-
-        # Ayet zaten var mı?
-        existing_ayah = None
-        for a in ayah_page._selected_ayahs:
-            if a["surah"] == ref.surah and a["ayah"] == ref.ref_ayah:
-                existing_ayah = a
-                break
-
-        if existing_ayah:
-            # Kaldır
-            ayah_page._selected_ayahs.remove(existing_ayah)
-            button.setText(tr.CROSSREF_ADD_AYAH)
-        else:
-            # Ekle - referans veren tefsirde gösterilecek şekilde
-            ayah_page._selected_ayahs.append({
-                "surah": ref.surah,
-                "ayah": ref.ref_ayah,
-                "show_only_in": [ref.tafsir_id]  # Sadece bu tefsirde göster
-            })
-            button.setText(tr.CROSSREF_REMOVE_AYAH)
-
-        # Ayet listesini güncelle
-        ayah_page._update_selected_list()
-
-        # Aynı referans ayetini gösteren diğer butonları da güncelle
-        self._update_all_buttons_for_ayah(ref.surah, ref.ref_ayah, existing_ayah is None)
-
-    def _update_all_buttons_for_ayah(self, surah: int, ayah: int, is_added: bool):
-        """Aynı ayete referans veren tüm butonları güncelle."""
-        for i in range(self._result_tree.topLevelItemCount()):
-            item = self._result_tree.topLevelItem(i)
-            ref = item.data(0, Qt.ItemDataRole.UserRole)
-            if ref and ref.surah == surah and ref.ref_ayah == ayah:
-                # Buton metnini güncelle
-                btn = self._result_tree.itemWidget(item, 3)
-                if btn:
-                    btn.setText(
-                        tr.CROSSREF_REMOVE_AYAH if is_added
-                        else tr.CROSSREF_ADD_AYAH
-                    )
-                # Durum kolonunu güncelle (şüpheli işareti korunur)
-                item.setText(2, crossref_status_text(ref, is_added))
 
 
 class DownloadPage(QWizardPage):

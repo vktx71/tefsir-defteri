@@ -239,6 +239,7 @@ class TestProjeKapatma:
         sahte = type("Pencere", (), {})()
         sahte._project = _SahteProje(hata=False)
         sahte._save_ui_state = lambda: None
+        sahte._reset_crossref_state = lambda: None
         sahte._try_save_project = (
             lambda closing=False:
             mw.MainWindow._try_save_project(sahte, closing)

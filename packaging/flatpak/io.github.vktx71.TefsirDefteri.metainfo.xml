@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.16.0" date="2026-12-01">
+      <description>
+        <p>Cross-references are scanned automatically in the background when a project opens; a status bar counter shows unresolved references, and individual references can be ignored. The scan button was removed from the project wizard.</p>
+        <p xml:lang="tr">Çapraz referanslar proje açılınca arka planda kendiliğinden taranıyor; durum çubuğundaki sayaç çözülmemiş referansları gösteriyor ve tek tek referanslar yok sayılabiliyor. Sihirbazdaki tarama düğmesi kaldırıldı.</p>
+      </description>
+    </release>
     <release version="0.15.0" date="2026-11-28">
       <description>
         <p>Security, data-integrity, and Windows packaging fixes from multi-model code review, plus Microsoft Store MSIX packaging support and privacy policy page.</p>

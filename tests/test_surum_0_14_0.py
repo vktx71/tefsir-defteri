@@ -24,15 +24,15 @@ def qt_app():
 # --- Sürüm ---------------------------------------------------------------
 
 def test_surum_her_yerde_ayni():
-    assert __version__ == "0.15.0"
+    assert __version__ == "0.16.0"
     py = (KOK / "pyproject.toml").read_text(encoding="utf-8")
-    assert re.search(r'^version = "0\.15\.0"', py, re.M)
-    assert "Sürüm: 0.15.0" in (KOK / "README.md").read_text(encoding="utf-8")
+    assert re.search(r'^version = "0\.16\.0"', py, re.M)
+    assert "Sürüm: 0.16.0" in (KOK / "README.md").read_text(encoding="utf-8")
     meta = (KOK / "packaging/flatpak/"
             "io.github.vktx71.TefsirDefteri.metainfo.xml").read_text(
                 encoding="utf-8")
     ilk = re.search(r'<release version="([^"]+)"', meta).group(1)
-    assert ilk == "0.15.0"
+    assert ilk == "0.16.0"
 
 
 # --- Sihirbaz kapak denetimi ---------------------------------------------

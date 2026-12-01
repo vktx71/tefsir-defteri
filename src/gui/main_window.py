@@ -29,7 +29,8 @@ from src.gui.cache_check_dialog import CacheCheckDialog
 from src.gui.download_dialog import DownloadDialog
 from src.gui.export_dialog import ExportDialog
 from src.gui import msgbox
-from src.gui.crossref_dialog import CrossRefDialog
+from src.gui.crossref_dialog import CrossRefDialog, CrossRefWorker
+from src.gui.widgets.crossref_status_button import CrossRefStatusButton
 from src.core.crossref_detector import CrossRefDetector
 from src.gui.tafsir_manager_dialog import TafsirManagerDialog
 from src.gui.ayah_manager_dialog import AyahManagerDialog
@@ -314,6 +315,16 @@ class MainWindow(QMainWindow):
 
         # Status bar'a ekle (sağ tarafa)
         status_bar.addPermanentWidget(self._download_status_widget)
+
+        # Cozulmemis capraz referans sayaci (kalici simge + sayi)
+        self._crossref_worker = None
+        self._crossref_results = []
+        self._crossref_generation = 0
+        self._crossref_rescan_pending = False
+        self._crossref_button = CrossRefStatusButton(self)
+        self._crossref_button.clicked.connect(self._detect_crossrefs)
+        self._crossref_button.setVisible(False)
+        status_bar.addPermanentWidget(self._crossref_button)
 
         # Arka plan indirme sinyallerini bağla
         self._bg_download_manager.progress_updated.connect(
@@ -757,6 +768,7 @@ class MainWindow(QMainWindow):
         ):
             return False
         self._project.close()
+        self._reset_crossref_state()
         return True
 
     def _try_save_project(self, closing: bool = False) -> bool:
@@ -1901,10 +1913,14 @@ class MainWindow(QMainWindow):
             self._cache, self._tefsirs_config, self._sources_config
         )
         dialog = CrossRefDialog(
-            self._project, detector, self._surahs_config, self
+            self._project, detector, self._surahs_config, self,
+            initial_results=self._crossref_results,
         )
-        if dialog.exec() == CrossRefDialog.DialogCode.Accepted:
-            self._tree_panel.update_tree(self._project.data)
+        dialog.results_changed.connect(self._on_crossref_results_changed)
+        dialog.exec()
+        # Ayet ekleme/kaldirma agaci ve sayaci etkiler
+        self._tree_panel.update_tree(self._project.data)
+        self._update_crossref_count()
 
     def _export(self, format_name: str):
         """Disa aktar."""
@@ -2063,6 +2079,85 @@ class MainWindow(QMainWindow):
     # --- Arka plan indirme metodlari ---
 
     def _start_background_download(self, ayahs: list, tafsirs: list):
+        """Arka plan indirme baslat; ardindan capraz referans taramasi.
+
+        Indirme basladiysa tarama indirme bitene kadar bekler.
+        """
+        try:
+            self._start_background_download_inner(ayahs, tafsirs)
+        finally:
+            self._request_crossref_scan()
+
+    # --- Arka plan capraz referans taramasi ---
+
+    def _reset_crossref_state(self):
+        """Proje kapaninca sayaci sifirla; suren taramanin sonucu atilir."""
+        self._crossref_generation += 1
+        self._crossref_results = []
+        self._crossref_rescan_pending = False
+        self._crossref_button.set_count(0)
+        self._crossref_button.set_state("idle")
+        self._crossref_button.setVisible(False)
+
+    def _request_crossref_scan(self):
+        """Taramayi arka planda baslat; indirme ya da tarama suruyorsa ertele."""
+        if not self._project.is_open:
+            return
+        self._crossref_button.setVisible(True)
+        if self._bg_download_manager.is_active():
+            self._crossref_rescan_pending = True
+            self._crossref_button.set_state("waiting")
+            return
+        if self._crossref_worker is not None and \
+                self._crossref_worker.isRunning():
+            self._crossref_rescan_pending = True
+            return
+        self._crossref_rescan_pending = False
+
+        detector = CrossRefDetector(
+            self._cache, self._tefsirs_config, self._sources_config
+        )
+        worker = CrossRefWorker(
+            detector,
+            [dict(a) for a in self._project.data.get("ayahs", [])],
+            list(self._project.data.get("tafsirs", [])),
+            None,
+            ignored_checker=self._project.is_ignored,
+            extended_scan=False,
+        )
+        generation = self._crossref_generation
+        worker.finished.connect(
+            lambda results, g=generation: self._on_crossref_scan_finished(
+                results, g
+            )
+        )
+        self._crossref_worker = worker
+        self._crossref_button.set_state("scanning")
+        worker.start()
+
+    def _on_crossref_scan_finished(self, results: list, generation: int):
+        if generation != self._crossref_generation:
+            # Proje degisti; eski sonuc atilir ama bekleyen tarama kosar
+            if self._crossref_rescan_pending:
+                self._request_crossref_scan()
+            return
+        self._crossref_results = list(results)
+        self._crossref_button.set_state("idle")
+        self._update_crossref_count()
+        if self._crossref_rescan_pending:
+            self._request_crossref_scan()
+
+    def _on_crossref_results_changed(self, results: list):
+        """Pencerede yeniden tarama, yok sayma ya da ayet ekleme oldu."""
+        self._crossref_results = list(results)
+        self._update_crossref_count()
+
+    def _update_crossref_count(self):
+        self._crossref_button.set_count(
+            self._project.unresolved_crossref_count(self._crossref_results)
+        )
+
+    def _start_background_download_inner(self, ayahs: list, tafsirs: list):
         """Arka plan indirme baslat."""
         items = self._download_manager.prepare_download_list(
             ayahs, tafsirs, self._tefsirs_config
@@ -2116,6 +2211,8 @@ class MainWindow(QMainWindow):
 
     def _on_download_completed(self):
         """İndirme bitti (eksiksiz olmayabilir)."""
+        # Inen metinlerle capraz referans taramasini yenile
+        self._request_crossref_scan()
         stats = self._bg_download_manager.get_last_stats()
         incomplete = (
             bool(stats.get("cancelled"))
@@ -2242,6 +2339,12 @@ class MainWindow(QMainWindow):
             return
         # Yarida kalan toplu yeniden indirmenin eski metinleri geri konur
         self._restore_pending_stashes()
+
+        # Arka plan capraz referans taramasi bitmeden pencere yok edilemez
+        self._crossref_rescan_pending = False
+        if self._crossref_worker is not None and \
+                self._crossref_worker.isRunning():
+            self._crossref_worker.wait()
 
         # Kuyruktan başlamış dışa aktarma gizli bir ExportDialog'da
         # sürüyor olabilir; QThread çalışırken pencere yok edilirse

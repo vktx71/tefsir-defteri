@@ -31,6 +31,7 @@ DEFAULT_TDP = {
     "tafsirs": [],
     "tafsir_order": [],
     "ignores": {},
+    "crossref_ignored": [],
     "ui_state": {
         "panels": [],
         "expanded_nodes": []
@@ -58,6 +59,7 @@ MAX_TDP_BYTES = 8 * 1024 * 1024
 MAX_COVER_BYTES = 20 * 1024 * 1024
 MAX_TEXT_LENGTH = 500
 MAX_DESCRIPTION_LENGTH = 2000
+MAX_CROSSREF_IGNORED = 20000  # yok sayilan capraz referans ust siniri
 MAX_AYAHS = 6236          # Kur'an'daki toplam ayet sayısı
 MAX_TAFSIRS = 200
 SURAH_COUNT = 114
@@ -329,6 +331,16 @@ def validate_tdp(data) -> dict:
                 ignores[tid] = entry
     clean["ignores"] = ignores
 
+    # Elle yok sayilan capraz referanslarin kararli kimlikleri
+    crossref_ignored = []
+    raw_cri = data.get("crossref_ignored")
+    if isinstance(raw_cri, list):
+        for ref_id in raw_cri[:MAX_CROSSREF_IGNORED]:
+            ref_id = _clean_text(ref_id, 128)
+            if ref_id and ref_id not in crossref_ignored:
+                crossref_ignored.append(ref_id)
+    clean["crossref_ignored"] = crossref_ignored
+
     clean["ui_state"] = _validate_ui_state(data.get("ui_state"))
 
     raw_export = data.get("export_settings")
@@ -557,6 +569,7 @@ class Project:
         self.data["tafsirs"] = tafsirs or []
         self.data["tafsir_order"] = list(tafsirs) if tafsirs else []
         self.data["ignores"] = {}
+        self.data["crossref_ignored"] = []
         self.data["ui_state"] = {"panels": [], "expanded_nodes": []}
 
         tdp_path = project_dir / f"{slug}.tdp"
@@ -889,6 +902,40 @@ class Project:
             return _as_ayah_number(ayah) in normalize_ayah_numbers(value)
 
         return False
+
+    # --- Capraz referans yok sayma ---
+
+    def crossref_ignored_ids(self) -> set:
+        """Elle yok sayilan capraz referans kimlikleri."""
+        if not self.is_open:
+            return set()
+        return set(self.data.get("crossref_ignored", []))
+
+    def is_crossref_ignored(self, ref_id: str) -> bool:
+        return ref_id in self.crossref_ignored_ids()
+
+    def set_crossref_ignored(self, ref_id: str, ignored: bool = True):
+        """Capraz referansi yok say ya da yok saymayi geri al."""
+        if not self.is_open or not ref_id:
+            return
+        lst = self.data.setdefault("crossref_ignored", [])
+        if ignored and ref_id not in lst:
+            lst.append(ref_id)
+            self.modified = True
+        elif not ignored and ref_id in lst:
+            lst.remove(ref_id)
+            self.modified = True
+
+    def unresolved_crossref_count(self, refs: list) -> int:
+        """Projede ayet olarak bulunmayan ve yok sayilmamis atif sayisi."""
+        if not self.is_open:
+            return 0
+        ayahs = {(a["surah"], a["ayah"]) for a in self.data.get("ayahs", [])}
+        ignored = self.crossref_ignored_ids()
+        return sum(
+            1 for r in refs
+            if (r.surah, r.ref_ayah) not in ayahs and r.ref_id not in ignored
+        )
 
     def update_ui_state(self, panels: list):
         """Panel/sekme durumunu güncelle."""

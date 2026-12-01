@@ -548,3 +548,14 @@ PROJECT_CONFLICT_OVERWRITE = (
 )
 CLOSE_SAVE_FAILED = "Proje kaydedilemedi: {}\n\nÇıkılırsa kaydedilmemiş değişiklikler kaybolacak. Yine de çıkılsın mı?"
 NEW_PROJECT_NOT_OPENED = "Açık proje kaydedilemediği için yeni projeye geçilmedi.\n\nYeni proje şu dosyada oluşturuldu:\n{}"
+
+# Capraz referans yok sayma ve durum cubugu simgesi (0.16.0)
+CROSSREF_IGNORE = "Yok Say"
+CROSSREF_UNIGNORE = "Yok Saymayı Geri Al"
+CROSSREF_SHOW_IGNORED = "Yok sayılanları göster"
+CROSSREF_STATUS_IGNORED = "Yok sayıldı"
+CROSSREF_STATUS_NAME = "Çözülmemiş çapraz referans"
+CROSSREF_STATUS_TOOLTIP = "Çözülmemiş çapraz referans: {}"
+CROSSREF_STATUS_TOOLTIP_SCANNING = "Çözülmemiş çapraz referans: {} (taranıyor)"
+CROSSREF_STATUS_TOOLTIP_WAITING = "Çözülmemiş çapraz referans: {} (indirme bitince taranacak)"
+CROSSREF_STATUS_DESC = "Çapraz referans penceresini açmak için Enter ya da Boşluk tuşuna basın"

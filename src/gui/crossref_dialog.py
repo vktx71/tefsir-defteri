@@ -53,7 +53,11 @@ class CrossRefWorker(QThread):
 class CrossRefDialog(QDialog):
     """Capraz referans tespit ve ekleme dialogu."""
 
-    def __init__(self, project, detector, surahs_config, parent=None):
+    # Sonuclar ya da yok sayma/ekleme degisti; ana pencere sayaci yeniler
+    results_changed = pyqtSignal(list)
+
+    def __init__(self, project, detector, surahs_config, parent=None,
+                 initial_results=None):
         super().__init__(parent)
         self.setWindowTitle(tr.CROSSREF_TITLE)
         self.setMinimumSize(650, 500)
@@ -70,6 +74,14 @@ class CrossRefDialog(QDialog):
         )
 
         self._setup_ui()
+
+        # Arka plan taramasinin sonuclari varsa hemen goster
+        if initial_results:
+            self._results = list(initial_results)
+            self._populate()
+
+    def results(self) -> list:
+        return list(self._results)
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
@@ -115,13 +127,19 @@ class CrossRefDialog(QDialog):
             tr.CROSSREF_COL_LOCATION,
             tr.CROSSREF_COL_REF,
             tr.CROSSREF_COL_STATUS,
-            "",  # Buton kolonu
+            "",  # Ekle/kaldir kolonu
+            "",  # Yok say kolonu
         ])
         self._result_tree.setColumnWidth(0, 280)
         self._result_tree.setColumnWidth(1, 120)
         self._result_tree.setColumnWidth(2, 120)
         self._result_tree.currentItemChanged.connect(self._on_item_selected)
         layout.addWidget(self._result_tree)
+
+        # Yok sayilanlari goster (geri almak icin)
+        self._show_ignored_cb = QCheckBox(tr.CROSSREF_SHOW_IGNORED)
+        self._show_ignored_cb.toggled.connect(self._apply_ignored_filter)
+        layout.addWidget(self._show_ignored_cb)
 
         # Snippet onizleme
         self._snippet_view = QTextEdit()
@@ -222,22 +240,41 @@ class CrossRefDialog(QDialog):
         for line_edit in self._keyword_inputs.values():
             line_edit.setEnabled(True)
 
+        self._populate()
+        self.results_changed.emit(list(self._results))
+
+    def _ayah_in_project(self, surah: int, ayah: int) -> bool:
+        return any(
+            a["surah"] == surah and a["ayah"] == ayah
+            for a in self._project.data.get("ayahs", [])
+        )
+
+    def _status_for(self, ref) -> str:
+        if self._project.is_crossref_ignored(ref.ref_id):
+            return tr.CROSSREF_STATUS_IGNORED
+        return crossref_status_text(
+            ref, self._ayah_in_project(ref.surah, ref.ref_ayah)
+        )
+
+    def _populate(self):
+        """Sonuclari tabloya yaz."""
+        self._result_tree.clear()
+        self._snippet_view.clear()
+        results = self._results
+
         if not results:
             self._status_label.setText(tr.CROSSREF_NO_RESULT)
             return
 
-        # Sonuclari tabloya ekle
-        missing_count = 0
         for ref in results:
             surah_name = self._get_surah_name(ref.surah)
             location = f"{ref.tafsir_name} / {surah_name} / Ayet {ref.ayah}"
             ref_text = f"Ayet {ref.ref_ayah}"
+            in_project = self._ayah_in_project(ref.surah, ref.ref_ayah)
 
-            if not ref.in_project:
-                missing_count += 1
-            status = crossref_status_text(ref, ref.in_project)
-
-            item = QTreeWidgetItem([location, ref_text, status, ""])
+            item = QTreeWidgetItem(
+                [location, ref_text, self._status_for(ref), "", ""]
+            )
             if getattr(ref, "suspicious", False):
                 item.setToolTip(2, tr.CROSSREF_SUSPECT_REASONS.get(
                     ref.suspicion_reason, ref.suspicion_reason
@@ -247,7 +284,7 @@ class CrossRefDialog(QDialog):
 
             # Toggle butonu ekle
             btn = QPushButton(
-                tr.CROSSREF_REMOVE_AYAH if ref.in_project
+                tr.CROSSREF_REMOVE_AYAH if in_project
                 else tr.CROSSREF_ADD_AYAH
             )
             btn.clicked.connect(
@@ -255,9 +292,63 @@ class CrossRefDialog(QDialog):
             )
             self._result_tree.setItemWidget(item, 3, btn)
 
-        self._status_label.setText(
-            tr.CROSSREF_FOUND.format(len(results), missing_count)
-        )
+            ignored = self._project.is_crossref_ignored(ref.ref_id)
+            ign_btn = QPushButton(
+                tr.CROSSREF_UNIGNORE if ignored else tr.CROSSREF_IGNORE
+            )
+            ign_btn.clicked.connect(
+                lambda checked, r=ref: self._toggle_ignore(r)
+            )
+            self._result_tree.setItemWidget(item, 4, ign_btn)
+
+        self._apply_ignored_filter()
+        self._update_summary()
+
+    def _update_summary(self):
+        if not self._results:
+            return
+        self._status_label.setText(tr.CROSSREF_FOUND.format(
+            len(self._results),
+            self._project.unresolved_crossref_count(self._results),
+        ))
+
+    def _apply_ignored_filter(self, *_):
+        show = self._show_ignored_cb.isChecked()
+        for i in range(self._result_tree.topLevelItemCount()):
+            item = self._result_tree.topLevelItem(i)
+            ref = item.data(0, Qt.ItemDataRole.UserRole)
+            hidden = (not show and ref is not None
+                      and self._project.is_crossref_ignored(ref.ref_id))
+            item.setHidden(hidden)
+
+    def _save_project(self):
+        try:
+            self._project.save()
+        except (RuntimeError, OSError) as e:
+            # Degisiklik bellekte kalir; ana pencere kapanista yeniden
+            # kaydetmeyi dener
+            self._project.modified = True
+            msgbox.warning(self, tr.WARNING, str(e))
+
+    def _toggle_ignore(self, ref):
+        """Referansi yok say ya da yok saymayi geri al."""
+        ignored = not self._project.is_crossref_ignored(ref.ref_id)
+        self._project.set_crossref_ignored(ref.ref_id, ignored)
+        self._save_project()
+        for i in range(self._result_tree.topLevelItemCount()):
+            item = self._result_tree.topLevelItem(i)
+            if item.data(0, Qt.ItemDataRole.UserRole) is ref:
+                item.setText(2, self._status_for(ref))
+                btn = self._result_tree.itemWidget(item, 4)
+                if btn:
+                    btn.setText(
+                        tr.CROSSREF_UNIGNORE if ignored
+                        else tr.CROSSREF_IGNORE
+                    )
+                break
+        self._apply_ignored_filter()
+        self._update_summary()
+        self.results_changed.emit(list(self._results))
 
     def _toggle_ayah(self, ref, button):
         """Ayeti projeye ekle/kaldir (toggle)."""
@@ -298,18 +389,14 @@ class CrossRefDialog(QDialog):
 
             button.setText(tr.CROSSREF_REMOVE_AYAH)
 
-        try:
-            self._project.save()
-        except (RuntimeError, OSError) as e:
-            # Degisiklik bellekte kalir; ana pencere kapanista yeniden
-            # kaydetmeyi dener
-            self._project.modified = True
-            msgbox.warning(self, tr.WARNING, str(e))
+        self._save_project()
 
         # Aynı ayete referans veren diğer butonları güncelle
         self._update_all_buttons_for_ayah(
             ref.surah, ref.ref_ayah, not ayah_exists
         )
+        self._update_summary()
+        self.results_changed.emit(list(self._results))
 
     def _update_all_buttons_for_ayah(self, surah: int, ayah: int,
                                       is_added: bool):
@@ -326,7 +413,7 @@ class CrossRefDialog(QDialog):
                         else tr.CROSSREF_ADD_AYAH
                     )
                 # Durum kolonunu güncelle (şüpheli işareti korunur)
-                item.setText(2, crossref_status_text(ref, is_added))
+                item.setText(2, self._status_for(ref))
 
     def done(self, result):
         """Kapat/Escape ile kapanmadan once calisan taramayi bekle.
