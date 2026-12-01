@@ -38,3 +38,7 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
   Latin dışı adlı projede çıktı adı klasör adı. Gözcü g9 açık.
 - Ertelenenler (ekran okuyucu ile gerçek sınama vb.) birleşik raporda "ertelendi" diye duruyor.
 - Dikkat: önce main gönderilir, sonra etiket; ikisini paralel gönderme.
+- 1 Aralık: 0.16.0 yayında (yönlendirme taraması: otomatik tarama, yok sayma, durum simgesi,
+  çoklu arama kelimesi, proje ve uygulama ayarı). Offscreen deneme betiği çalışma klasöründe
+  (QtWebEngineWidgets QApplication'dan önce içe aktarılmalı; XDG_CONFIG_HOME ile ayrı ayar).
+  Store gönderimi kullanıcı kararını bekliyor.
