@@ -137,14 +137,37 @@ class CrossRef:
     suspicion_reason: str = ""   # supheliyse sebep kodu
 
 
+MAX_KEYWORD_LENGTH = 200
+
+
+def parse_keywords(text) -> list:
+    """Virgulle ayrilmis arama kelimelerini listeye cevir.
+
+    Bos parcalar ve tekrarlar atilir; sira korunur.
+    """
+    if not isinstance(text, str):
+        return []
+    result = []
+    for part in text.split(","):
+        part = part.strip()
+        if part and part.lower() not in (r.lower() for r in result):
+            result.append(part)
+    return result
+
+
 class CrossRefDetector:
-    """Tefsir metinlerindeki capraz referanslari tespit eder."""
+    """Tefsir metinlerindeki capraz referanslari tespit eder.
+
+    Arama kelimesi onceligi: proje ayari (keyword_overrides) > uygulama
+    ayari (app_keywords) > kaynak config varsayilani.
+    """
 
     def __init__(self, cache: CacheManager, tefsirs_config: dict,
-                 sources_config: dict):
+                 sources_config: dict, app_keywords: dict = None):
         self._cache = cache
         self._tefsirs_config = tefsirs_config
         self._sources_config = sources_config
+        self._app_keywords = dict(app_keywords or {})
 
     def scan(self, ayahs: list, tafsirs: list,
              keyword_overrides: dict = None,
@@ -202,8 +225,10 @@ class CrossRefDetector:
             source_id = item["source_id"]
 
             # Anahtar kelimeyi belirle
-            keyword = self._get_keyword(source_id, keyword_overrides)
-            if not keyword:
+            keywords = parse_keywords(
+                self._get_keyword(source_id, keyword_overrides)
+            )
+            if not keywords:
                 continue
 
             # Onbellekten oku
@@ -222,11 +247,22 @@ class CrossRefDetector:
             # icerik uzun ama keyword iceriyorsa tara
             if not extended_scan:
                 # Icerik cok uzunsa ve keyword yoksa atla
-                if len(plain) > max_content_length and keyword.lower() not in plain.lower():
+                low = plain.lower()
+                if len(plain) > max_content_length and not any(
+                    kw.lower() in low for kw in keywords
+                ):
                     continue
 
-            # Referanslari bul
-            refs = self._find_refs(plain, keyword)
+            # Referanslari bul; ayni konumu iki kelime yakalarsa bir kez
+            refs = []
+            seen_pos = set()
+            for kw in keywords:
+                for ref in self._find_refs(plain, kw):
+                    if ref["pos"] in seen_pos:
+                        continue
+                    seen_pos.add(ref["pos"])
+                    refs.append(ref)
+            refs.sort(key=lambda r: r["pos"])
             # Ayni ayet icinde ayni hedefe birden cok atif olabilir;
             # kimligin kararli olmasi icin tekrar sayaci tutulur.
             occurrence = {}
@@ -269,11 +305,17 @@ class CrossRefDetector:
 
     def _get_keyword(self, source_id: str,
                      overrides: Optional[dict]) -> str:
-        """Kaynak icin anahtar kelimeyi getir."""
+        """Kaynak icin (virgullu) arama kelimesi metnini getir."""
         if overrides and source_id in overrides:
-            return overrides[source_id]
+            return overrides[source_id] or ""
+        return self.default_keyword(source_id)
+
+    def default_keyword(self, source_id: str) -> str:
+        """Proje ayari yokken gecerli kelime: uygulama ayari > config."""
+        if source_id in self._app_keywords:
+            return self._app_keywords[source_id] or ""
         source_config = self._sources_config.get(source_id, {})
-        return source_config.get("cross_ref_keyword", "")
+        return source_config.get("cross_ref_keyword", "") or ""
 
     def _find_refs(self, content: str, keyword: str) -> list:
         """Icerik icinde anahtar kelimeyi arayip ayet numaralarini dondur.
@@ -315,6 +357,7 @@ class CrossRefDetector:
                 reason = SUSPECT_FOOTNOTE
             ayah_no = int(match.group(2))
             results.append({
+                "pos": match.end(),
                 "ref_ayah": ayah_no,
                 "snippet": _excerpt(content, match.start(), match.end(), 40),
                 "context": _excerpt(
@@ -324,8 +367,11 @@ class CrossRefDetector:
             })
         return results
 
-    def get_source_keywords(self, tafsirs: list) -> dict:
-        """Projedeki tefsirlerin kaynaklarinin anahtar kelimelerini getir.
+    def get_source_keywords(self, tafsirs: list,
+                            overrides: dict = None) -> dict:
+        """Projedeki tefsirlerin kaynaklarinin gecerli kelimelerini getir.
+
+        "default" proje ayari olmasaydi gecerli olacak kelimedir.
 
         Returns: {source_id: {"name": str, "keyword": str}}
         """
@@ -340,6 +386,7 @@ class CrossRefDetector:
             source_config = self._sources_config.get(source_id, {})
             result[source_id] = {
                 "name": source_config.get("name", source_id),
-                "keyword": source_config.get("cross_ref_keyword", ""),
+                "keyword": self._get_keyword(source_id, overrides),
+                "default": self.default_keyword(source_id),
             }
         return result

@@ -830,7 +830,11 @@ def cmd_crossref(args):
     project = open_project(args.project)
     cache = get_cache()
 
-    detector = CrossRefDetector(cache, tefsirs, sources)
+    app_keywords = load_settings().get("crossref_keywords")
+    detector = CrossRefDetector(
+        cache, tefsirs, sources,
+        app_keywords if isinstance(app_keywords, dict) else None,
+    )
     ayahs = project.data.get("ayahs", [])
     tafsirs = project.data.get("tafsir_order", [])
 
@@ -838,6 +842,7 @@ def cmd_crossref(args):
         print("Çapraz referanslar taranıyor...")
     refs = detector.scan(
         ayahs, tafsirs,
+        keyword_overrides=project.crossref_keywords(),
         ignored_checker=project.is_ignored
     )
 

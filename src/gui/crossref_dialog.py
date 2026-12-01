@@ -68,10 +68,12 @@ class CrossRefDialog(QDialog):
         self._worker = None
         self._results = []
 
-        # Kaynak anahtar kelimeleri
+        # Kaynak arama kelimeleri (proje > uygulama > config)
         self._source_keywords = detector.get_source_keywords(
-            project.data.get("tafsirs", [])
+            project.data.get("tafsirs", []), project.crossref_keywords()
         )
+        # Kelime degisip yeni kelimeyle taranmadiysa ana pencere tarar
+        self.needs_rescan = False
 
         self._setup_ui()
 
@@ -93,8 +95,11 @@ class CrossRefDialog(QDialog):
 
         for source_id, info in self._source_keywords.items():
             line_edit = QLineEdit(info["keyword"])
+            line_edit.setPlaceholderText(tr.CROSSREF_KEYWORD_PLACEHOLDER)
+            line_edit.setToolTip(tr.CROSSREF_KEYWORD_TOOLTIP)
             label = tr.CROSSREF_KEYWORD_LABEL.format(info["name"])
             line_edit.setAccessibleName(accessible_text(label))
+            line_edit.editingFinished.connect(self._store_keywords)
             keyword_layout.addRow(label, line_edit)
             self._keyword_inputs[source_id] = line_edit
 
@@ -177,14 +182,32 @@ class CrossRefDialog(QDialog):
         else:
             self._snippet_view.clear()
 
-    def _start_scan(self):
-        """Taramayi baslat."""
-        # Anahtar kelimeleri oku
-        overrides = {}
+    def _store_keywords(self) -> bool:
+        """Kutulardaki kelimeleri projeye kaydet.
+
+        Varsayilana esit kelime proje kaydi olarak tutulmaz ki uygulama
+        ayari degisince proje de onu izlesin. Bos kutu o kaynagi kapatir.
+        """
+        changed = False
         for source_id, line_edit in self._keyword_inputs.items():
             text = line_edit.text().strip()
-            if text:
-                overrides[source_id] = text
+            default = self._source_keywords[source_id]["default"]
+            value = None if text == default.strip() else text
+            if self._project.set_crossref_keyword(source_id, value):
+                changed = True
+        if changed:
+            self.needs_rescan = True
+            self._save_project()
+        return changed
+
+    def _start_scan(self):
+        """Taramayi baslat."""
+        self._store_keywords()
+        # Bos kutu da gecerli: o kaynak taranmaz
+        overrides = {
+            source_id: line_edit.text().strip()
+            for source_id, line_edit in self._keyword_inputs.items()
+        }
 
         if not any(overrides.values()):
             return
@@ -235,6 +258,7 @@ class CrossRefDialog(QDialog):
         self._timer.stop()
         self._progress_bar.setVisible(False)
         self._results = results
+        self.needs_rescan = False
 
         self._scan_btn.setEnabled(True)
         for line_edit in self._keyword_inputs.values():

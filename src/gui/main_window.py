@@ -1479,6 +1479,10 @@ class MainWindow(QMainWindow):
                     s["cache_dir"] = old_dir
                     save_settings(s)
 
+            # Varsayilan arama kelimesi degistiyse acik proje yeniden taranir
+            if dialog.crossref_keywords_changed and self._project.is_open:
+                self._on_crossref_keywords_changed()
+
             # Panel ayarlari proje bazli - settings dialog'dan etkilenmez
 
     # --- Guncelleme ---
@@ -1903,21 +1907,30 @@ class MainWindow(QMainWindow):
             self._tefsirs_config
         )
 
+    def _make_crossref_detector(self):
+        """Uygulama ayarindaki kaynak kelimeleriyle dedektor kur."""
+        app_keywords = self._settings.get("crossref_keywords")
+        return CrossRefDetector(
+            self._cache, self._tefsirs_config, self._sources_config,
+            app_keywords if isinstance(app_keywords, dict) else None,
+        )
+
     def _detect_crossrefs(self):
         """Capraz referans tespit dialogunu ac."""
         if not self._project.is_open:
             msgbox.warning(self, tr.APP_NAME, tr.ERR_NO_PROJECT)
             return
 
-        detector = CrossRefDetector(
-            self._cache, self._tefsirs_config, self._sources_config
-        )
+        detector = self._make_crossref_detector()
         dialog = CrossRefDialog(
             self._project, detector, self._surahs_config, self,
             initial_results=self._crossref_results,
         )
         dialog.results_changed.connect(self._on_crossref_results_changed)
         dialog.exec()
+        # Kelime degisti ama pencerede yeni kelimeyle taranmadiysa
+        if dialog.needs_rescan:
+            self._on_crossref_keywords_changed()
         # Ayet ekleme/kaldirma agaci ve sayaci etkiler
         self._tree_panel.update_tree(self._project.data)
         self._update_crossref_count()
@@ -2114,14 +2127,12 @@ class MainWindow(QMainWindow):
             return
         self._crossref_rescan_pending = False
 
-        detector = CrossRefDetector(
-            self._cache, self._tefsirs_config, self._sources_config
-        )
+        detector = self._make_crossref_detector()
         worker = CrossRefWorker(
             detector,
             [dict(a) for a in self._project.data.get("ayahs", [])],
             list(self._project.data.get("tafsirs", [])),
-            None,
+            self._project.crossref_keywords(),
             ignored_checker=self._project.is_ignored,
             extended_scan=False,
         )
@@ -2146,6 +2157,11 @@ class MainWindow(QMainWindow):
         self._update_crossref_count()
         if self._crossref_rescan_pending:
             self._request_crossref_scan()
+
+    def _on_crossref_keywords_changed(self):
+        """Arama kelimesi degisti; eski sonuclar gecersiz, yeniden tara."""
+        self._crossref_generation += 1
+        self._request_crossref_scan()
 
     def _on_crossref_results_changed(self, results: list):
         """Pencerede yeniden tarama, yok sayma ya da ayet ekleme oldu."""

@@ -166,13 +166,14 @@ class _Sahte:
         self._cache = mock.Mock()
         self._tefsirs_config = {}
         self._sources_config = {}
+        self._settings = {}
 
 
 def _bagla():
     from src.gui.main_window import MainWindow
     for ad in ("_request_crossref_scan", "_on_crossref_scan_finished",
                "_update_crossref_count", "_reset_crossref_state",
-               "_on_crossref_results_changed"):
+               "_on_crossref_results_changed", "_make_crossref_detector"):
         setattr(_Sahte, ad, getattr(MainWindow, ad))
 
 

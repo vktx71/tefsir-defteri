@@ -5,7 +5,8 @@ from pathlib import Path
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QComboBox, QFileDialog,
-    QGroupBox, QMessageBox, QCheckBox, QListWidget, QListWidgetItem
+    QGroupBox, QMessageBox, QCheckBox, QListWidget, QListWidgetItem,
+    QFormLayout
 )
 
 from src.i18n import tr
@@ -113,6 +114,37 @@ class SettingsDialog(QDialog):
         local_group.setLayout(local_layout)
         layout.addWidget(local_group)
         self._refresh_local_list()
+
+        # Kaynak basina varsayilan yonlendirme arama kelimesi
+        self.crossref_keywords_changed = False
+        self._crossref_inputs = {}
+        self._crossref_config = {}
+        saved_kw = self._settings.get("crossref_keywords")
+        saved_kw = saved_kw if isinstance(saved_kw, dict) else {}
+        kw_group = QGroupBox(tr.SETTINGS_CROSSREF_GROUP)
+        kw_layout = QFormLayout()
+        kw_hint = QLabel(tr.SETTINGS_CROSSREF_HINT)
+        kw_hint.setWordWrap(True)
+        kw_layout.addRow(kw_hint)
+        try:
+            all_sources = load_all_sources()
+        except Exception:
+            all_sources = {}
+        for source_id, info in all_sources.items():
+            if not isinstance(info, dict):
+                continue
+            config_kw = info.get("cross_ref_keyword", "") or ""
+            self._crossref_config[source_id] = config_kw
+            edit = QLineEdit(saved_kw.get(source_id, config_kw))
+            edit.setPlaceholderText(tr.CROSSREF_KEYWORD_PLACEHOLDER)
+            label = tr.CROSSREF_KEYWORD_LABEL.format(
+                info.get("name", source_id)
+            )
+            edit.setAccessibleName(accessible_text(label))
+            kw_layout.addRow(label, edit)
+            self._crossref_inputs[source_id] = edit
+        kw_group.setLayout(kw_layout)
+        layout.addWidget(kw_group)
 
         # Varsayilan proje dizini
         project_layout = QHBoxLayout()
@@ -382,11 +414,26 @@ class SettingsDialog(QDialog):
         self._settings["default_project_dir"] = (
             self.project_dir_edit.text()
         )
+        # Config varsayilanindan farkli kelimeler saklanir; esit olan
+        # kayit tutulmaz ki config guncellenince o izlensin
+        old_kw = self._settings.get("crossref_keywords")
+        old_kw = old_kw if isinstance(old_kw, dict) else {}
+        new_kw = {}
+        for source_id, edit in self._crossref_inputs.items():
+            text = edit.text().strip()
+            if text != self._crossref_config.get(source_id, "").strip():
+                new_kw[source_id] = text
+        # Listede olmayan (ornegin silinmis yerel) kaynaklarin kaydi korunur
+        for source_id, kw in old_kw.items():
+            if source_id not in self._crossref_inputs:
+                new_kw[source_id] = kw
+        self.crossref_keywords_changed = new_kw != old_kw
+        self._settings["crossref_keywords"] = new_kw
         # Diskteki guncel ayarlara yalniz bu pencerenin anahtarlari
         # yazilir; pencere acikken kaydedilen sabit tefsirler korunur
         fresh = load_settings()
         for key in ("theme", "check_updates", "cache_dir",
-                    "default_project_dir"):
+                    "default_project_dir", "crossref_keywords"):
             fresh[key] = self._settings[key]
         self._settings = fresh
         try:

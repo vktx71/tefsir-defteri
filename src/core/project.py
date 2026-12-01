@@ -32,6 +32,7 @@ DEFAULT_TDP = {
     "tafsir_order": [],
     "ignores": {},
     "crossref_ignored": [],
+    "crossref_keywords": {},
     "ui_state": {
         "panels": [],
         "expanded_nodes": []
@@ -341,6 +342,17 @@ def validate_tdp(data) -> dict:
                 crossref_ignored.append(ref_id)
     clean["crossref_ignored"] = crossref_ignored
 
+    # Kaynak basina projeye kaydedilmis yonlendirme arama kelimesi;
+    # bos metin o kaynagin taranmayacagini soyler
+    crossref_keywords = {}
+    raw_ckw = data.get("crossref_keywords")
+    if isinstance(raw_ckw, dict):
+        for sid, kw in list(raw_ckw.items())[:MAX_TAFSIRS]:
+            sid = _clean_text(sid, 64)
+            if sid and isinstance(kw, str):
+                crossref_keywords[sid] = _clean_text(kw, 200)
+    clean["crossref_keywords"] = crossref_keywords
+
     clean["ui_state"] = _validate_ui_state(data.get("ui_state"))
 
     raw_export = data.get("export_settings")
@@ -570,6 +582,7 @@ class Project:
         self.data["tafsir_order"] = list(tafsirs) if tafsirs else []
         self.data["ignores"] = {}
         self.data["crossref_ignored"] = []
+        self.data["crossref_keywords"] = {}
         self.data["ui_state"] = {"panels": [], "expanded_nodes": []}
 
         tdp_path = project_dir / f"{slug}.tdp"
@@ -925,6 +938,32 @@ class Project:
         elif not ignored and ref_id in lst:
             lst.remove(ref_id)
             self.modified = True
+
+    def crossref_keywords(self) -> dict:
+        """Projeye kaydedilmis kaynak basina arama kelimeleri."""
+        if not self.is_open:
+            return {}
+        return dict(self.data.get("crossref_keywords", {}))
+
+    def set_crossref_keyword(self, source_id: str, keyword):
+        """Kaynagin proje arama kelimesini kaydet; None kaydi siler.
+
+        Degisiklik olduysa True dondurur.
+        """
+        if not self.is_open or not source_id:
+            return False
+        d = self.data.setdefault("crossref_keywords", {})
+        if keyword is None:
+            if source_id not in d:
+                return False
+            del d[source_id]
+        else:
+            keyword = keyword.strip()
+            if d.get(source_id) == keyword:
+                return False
+            d[source_id] = keyword
+        self.modified = True
+        return True
 
     def unresolved_crossref_count(self, refs: list) -> int:
         """Projede ayet olarak bulunmayan ve yok sayilmamis atif sayisi."""
