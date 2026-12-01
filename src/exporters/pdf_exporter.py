@@ -9,6 +9,7 @@ from src.exporters.base import BaseExporter, prepare_cover_image
 from src.utils.fonts import data_uri, font_face_css
 from src.i18n import tr
 from src.utils.text_utils import section_lang_attrs
+from src.utils.color_adjuster import adjust_html_colors
 from src.utils.html_processor import (
     clean_ayah_markers, fix_encoding_for_language,
     sanitize_html_for_display, wrap_arabic_text,
@@ -78,6 +79,53 @@ def _offline_url_fetcher(url: str, *args, **kwargs):
     return _make_offline_fetcher().fetch(url)
 
 
+PDF_THEMES = ("light", "dark", "both")
+DARK_SUFFIX = "-koyu"
+
+# Koyu PDF renkleri: tam siyah degil, koyu gri zemin; hepsi zemine karsi
+# WCAG AA (4.5:1) ustunde karsitlikta
+DARK_PDF_COLORS = {
+    "background": "#1e1e24",
+    "text": "#e6e6ec",
+    "heading_rule": "#8a8a9a",
+    "link": "#8cb4ff",
+    "accent": "#f2c46d",
+}
+
+
+def normalize_pdf_theme(value) -> str:
+    """Gecersiz tema degerini 'light' yap."""
+    return value if value in PDF_THEMES else "light"
+
+
+def default_pdf_theme() -> str:
+    """Uygulama ayarlarindaki varsayilan PDF temasi."""
+    try:
+        from src.utils.file_utils import load_settings
+        return normalize_pdf_theme(load_settings().get("pdf_theme"))
+    except Exception:
+        return "light"
+
+
+def dark_pdf_path(output_path: Path) -> Path:
+    """Koyu PDF'in yolu: ad sonuna '-koyu' eklenir."""
+    output_path = Path(output_path)
+    return output_path.with_name(
+        f"{output_path.stem}{DARK_SUFFIX}{output_path.suffix}"
+    )
+
+
+def pdf_theme_outputs(output_path: Path, theme: str) -> list:
+    """Temaya gore uretilecek (yol, tema) ciftleri."""
+    output_path = Path(output_path)
+    theme = normalize_pdf_theme(theme)
+    if theme == "light":
+        return [(output_path, "light")]
+    if theme == "dark":
+        return [(dark_pdf_path(output_path), "dark")]
+    return [(output_path, "light"), (dark_pdf_path(output_path), "dark")]
+
+
 class PdfExporter(BaseExporter):
     """PDF formatında dışa aktarma."""
 
@@ -127,8 +175,26 @@ class PdfExporter(BaseExporter):
                 or not 6 <= font_size <= 72):
             font_size = 12
 
+        theme = options.get("pdf_theme")
+        theme = (normalize_pdf_theme(theme) if theme
+                 else default_pdf_theme())
+        output_path = Path(output_path)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        for path, variant in pdf_theme_outputs(output_path, theme):
+            self._write_pdf(
+                HTML, project, path, content_list, cover_path,
+                include_cover, include_toc, font_size, variant
+            )
+        return True
+
+    def _write_pdf(self, HTML, project, output_path, content_list,
+                   cover_path, include_cover, include_toc, font_size,
+                   theme: str = "light"):
+        """Tek bir temayla PDF yaz."""
         html_parts = []
-        html_parts.append(self._get_html_header(project.name, font_size))
+        html_parts.append(
+            self._get_html_header(project.name, font_size, theme)
+        )
 
         description = project.data.get("description", "")
 
@@ -175,6 +241,11 @@ class PdfExporter(BaseExporter):
                 content = clean_ayah_markers(content)
                 content = sanitize_html_for_display(content)
                 content = wrap_arabic_text(content)
+                if theme == "dark":
+                    # Kaynaktaki koyu yazi renkleri koyu zeminde kaybolmasin
+                    content = adjust_html_colors(
+                        content, min_lightness=0.70, max_bg_lightness=0.22
+                    )
                 attrs = section_lang_attrs(item.get("language", ""))
                 html_parts.append(
                     f'<div class="section" id="{anchor}"{attrs}>'
@@ -194,8 +265,6 @@ class PdfExporter(BaseExporter):
         full_html = "\n".join(html_parts)
 
         # PDF oluştur
-        output_path = Path(output_path)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Yalnizca gomulu data: kaynaklarina izin veren getirici ile
         # PDF motorunun uzak veya yerel dosya cozmesi engellenir
@@ -205,9 +274,20 @@ class PdfExporter(BaseExporter):
         with atomic_output_path(output_path) as tmp_path:
             html_doc.write_pdf(str(tmp_path))
 
-        return True
+    @staticmethod
+    def _dark_css() -> str:
+        """Koyu tema ek CSS'i."""
+        c = DARK_PDF_COLORS
+        return f"""
+@page {{ background: {c["background"]}; }}
+html, body {{ background: {c["background"]}; color: {c["text"]}; }}
+h2 {{ border-bottom-color: {c["heading_rule"]}; }}
+a {{ color: {c["link"]}; }}
+sup {{ color: {c["accent"]}; }}
+"""
 
-    def _get_html_header(self, title: str, font_size: int) -> str:
+    def _get_html_header(self, title: str, font_size: int,
+                         theme: str = "light") -> str:
         """PDF için HTML başlık."""
         # Gömülü Amiri data: URI olarak verilir; çevrimdışı getirici
         # yerel dosyaya izin vermediği için yol değil veri kullanılır.
@@ -269,6 +349,7 @@ h2 {{
     font-size: 1.2em;
     line-height: 2;
 }}
+{self._dark_css() if theme == "dark" else ""}
 </style>
 </head>
 <body>"""

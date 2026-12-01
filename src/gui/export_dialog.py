@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
+    QWidget,
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QComboBox, QPushButton, QFileDialog, QMessageBox,
     QProgressBar, QCheckBox
@@ -24,8 +25,9 @@ class ExportWorker(QThread):
     finished = pyqtSignal(bool, str)  # basari, hata mesaji
 
     def __init__(self, exporter, project, output_path,
-                 content_list, cover_path):
+                 content_list, cover_path, options=None):
         super().__init__()
+        self._options = dict(options or {})
         # Hata iletisi kullaniciya oldugu gibi gosterilecekse True
         # (ornegin cikti dosyasi baska programda acik)
         self.user_message = False
@@ -45,7 +47,8 @@ class ExportWorker(QThread):
                 self._project, self._output_path,
                 content_list=self._content_list,
                 cover_path=self._cover_path,
-                progress_callback=self._on_progress
+                progress_callback=self._on_progress,
+                **self._options
             )
 
             self.progress.emit(100, tr.EXPORT_COMPLETE)
@@ -105,6 +108,25 @@ class ExportDialog(QDialog):
 
         format_layout.addWidget(self.format_combo)
         layout.addLayout(format_layout)
+
+        # PDF temasi (yalniz PDF seciliyken gorunur)
+        from src.exporters.pdf_exporter import default_pdf_theme
+        self.pdf_theme_combo = QComboBox()
+        self.pdf_theme_combo.addItem(tr.PDF_THEME_LIGHT, "light")
+        self.pdf_theme_combo.addItem(tr.PDF_THEME_DARK, "dark")
+        self.pdf_theme_combo.addItem(tr.PDF_THEME_BOTH, "both")
+        idx = self.pdf_theme_combo.findData(default_pdf_theme())
+        self.pdf_theme_combo.setCurrentIndex(max(idx, 0))
+        self._pdf_theme_row = QWidget()
+        theme_layout = QHBoxLayout(self._pdf_theme_row)
+        theme_layout.setContentsMargins(0, 0, 0, 0)
+        theme_layout.addWidget(
+            buddy_label(tr.PDF_THEME_LABEL, self.pdf_theme_combo))
+        theme_layout.addWidget(self.pdf_theme_combo)
+        layout.addWidget(self._pdf_theme_row)
+        self.format_combo.currentIndexChanged.connect(
+            self._update_pdf_theme_visibility)
+        self._update_pdf_theme_visibility()
 
         # Gruplu ayetlerde tekrar eden metni birlestir
         self.merge_check = QCheckBox(tr.EXPORT_MERGE_REPEATS)
@@ -195,6 +217,10 @@ class ExportDialog(QDialog):
         # Kopya diske yazilmaz; asil proje nesnesinin kaydini ezmesin
         self._detached = True
 
+    def _update_pdf_theme_visibility(self, *_):
+        self._pdf_theme_row.setVisible(
+            self.format_combo.currentData() == "pdf")
+
     def _start_export(self):
         """Export işlemini başlat (gerçek export kodu)."""
         # Eksik onbellek kontrolu
@@ -218,6 +244,7 @@ class ExportDialog(QDialog):
 
         # UI'yi export moduna al
         self.format_combo.setEnabled(False)
+        self.pdf_theme_combo.setEnabled(False)
         self.export_btn.setEnabled(False)
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
@@ -230,6 +257,7 @@ class ExportDialog(QDialog):
         except (RuntimeError, OSError) as e:
             msgbox.warning(self, tr.EXPORT_TITLE, tr.EXPORT_ERROR.format(e))
             self.format_combo.setEnabled(True)
+            self.pdf_theme_combo.setEnabled(True)
             self.export_btn.setEnabled(True)
             self.progress_bar.setVisible(False)
             self.status_label.setVisible(False)
@@ -241,13 +269,26 @@ class ExportDialog(QDialog):
             fallback=Path(project_dir).name,
         )
 
+        options = {}
+        targets = [output_path]
+        if format_name == "pdf":
+            from src.exporters.pdf_exporter import pdf_theme_outputs
+            options["pdf_theme"] = self.pdf_theme_combo.currentData()
+            targets = [p for p, _ in pdf_theme_outputs(
+                output_path, options["pdf_theme"])]
+        existing = [p for p in targets if p.exists()]
+        # Dosya gezgini uretilen ilk dosyayi gostersin
+        shown_path = targets[0]
+
         # Hedef dosya varsa kullaniciya sor; Hayir derse vazgec
-        if output_path.exists() and not msgbox.question(
+        if existing and not msgbox.question(
             self, tr.EXPORT_OVERWRITE_TITLE,
-            tr.EXPORT_OVERWRITE_QUESTION.format(str(output_path)),
+            tr.EXPORT_OVERWRITE_QUESTION.format(
+                "\n".join(str(p) for p in existing)),
             default_no=True
         ):
             self.format_combo.setEnabled(True)
+            self.pdf_theme_combo.setEnabled(True)
             self.export_btn.setEnabled(True)
             self.progress_bar.setVisible(False)
             self.status_label.setVisible(False)
@@ -266,12 +307,12 @@ class ExportDialog(QDialog):
         # Worker baslat
         self._worker = ExportWorker(
             exporter, self._project, output_path,
-            content_list, cover_path
+            content_list, cover_path, options
         )
         self._worker.progress.connect(self._on_progress)
         self._worker.finished.connect(
             lambda success, error: self._on_finished(
-                success, error, format_name, output_path
+                success, error, format_name, shown_path
             )
         )
         self._worker.start()
@@ -303,6 +344,7 @@ class ExportDialog(QDialog):
             self.progress_bar.setVisible(False)
             self.status_label.setVisible(False)
             self.format_combo.setEnabled(True)
+            self.pdf_theme_combo.setEnabled(True)
             self.export_btn.setEnabled(True)
 
             if error and getattr(self._worker, "user_message", False):

@@ -72,7 +72,10 @@ Elle koşulan `depo_uret.sh` ve `depo_yayinla.sh` betiklerinin aynısını
 Çalışması için iki depo sırrı tanımlanmalı: `FLATPAK_GPG_ANAHTARI` ve
 `DEPO_SSH_ANAHTARI`. Ayrıntı `packaging/flatpak/README.md` dosyasında.
 
-# PDF'i koyu temayla alma (beklemede, kullanıcı fikri 1 Aralık 2026)
+# PDF'i koyu temayla alma ✓
+Çözüldü (0.17.0): PDF dışa aktarmada Açık, Koyu ve İkisi birden seçenekleri;
+varsayılan Ayarlar'da, Dışa Aktar penceresinde ve `--pdf-tema` ile değiştirilebilir.
+
 PDF dışa aktarmada koyu tema seçeneği: açık, koyu ya da ikisi birden
 (iki ayrı PDF). Varsayılan Ayarlar'da seçilsin, dışa aktarma penceresinde
 de değiştirilebilsin. EPUB'a gerek yok; okuyucu cihaz kendi temasını uygular.

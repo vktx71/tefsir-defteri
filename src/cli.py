@@ -803,11 +803,13 @@ def parse_only_spec(spec: str, refs: list) -> list:
     return secilen
 
 
-def crossref_to_dict(r) -> dict:
+def crossref_to_dict(r, ignored: bool = False) -> dict:
     """Atfi JSON ciktisi icin sozluge cevir."""
     return {
         "no": r.index,
         "id": r.ref_id,
+        "ref_id": r.ref_id,
+        "ignored": bool(ignored),
         "tafsir_id": r.tafsir_id,
         "tafsir_name": r.tafsir_name,
         "surah": r.surah,
@@ -826,8 +828,28 @@ def crossref_to_dict(r) -> dict:
 
 def cmd_crossref(args):
     """Çapraz referans tarama ve uygulama."""
-    sources, tefsirs, surahs = get_configs()
     project = open_project(args.project)
+
+    # Yok sayma / geri alma: tarama gerektirmez
+    if args.ignore or args.unignore:
+        for ref_id in args.ignore or []:
+            project.set_crossref_ignored(ref_id, True)
+        for ref_id in args.unignore or []:
+            project.set_crossref_ignored(ref_id, False)
+        project.save()
+        sonuc = (
+            [{"ref_id": r, "ignored": True} for r in args.ignore or []]
+            + [{"ref_id": r, "ignored": False} for r in args.unignore or []]
+        )
+        if args.json:
+            print_json(sonuc)
+        else:
+            for d in sonuc:
+                print(("Yok sayıldı: " if d["ignored"]
+                       else "Yok sayma geri alındı: ") + d["ref_id"])
+        return
+
+    sources, tefsirs, surahs = get_configs()
     cache = get_cache()
 
     app_keywords = load_settings().get("crossref_keywords")
@@ -846,11 +868,25 @@ def cmd_crossref(args):
         ignored_checker=project.is_ignored
     )
 
+    # Arayuzle ayni kural: yok sayilan atiflar varsayilan olarak gizlenir
+    gizlenen = 0
+    if not args.include_ignored:
+        gorunen = [r for r in refs
+                   if not project.is_crossref_ignored(r.ref_id)]
+        gizlenen = len(refs) - len(gorunen)
+        refs = gorunen
+
     missing = [r for r in refs if not r.in_project]
 
     if args.json:
-        print_json([crossref_to_dict(r) for r in refs])
+        print_json([
+            crossref_to_dict(r, project.is_crossref_ignored(r.ref_id))
+            for r in refs
+        ])
     else:
+        if gizlenen:
+            print(f"{gizlenen} yok sayılmış referans gizlendi; görmek için "
+                  "--include-ignored kullanın.")
         if not refs:
             print("Çapraz referans bulunamadı.")
             return
@@ -862,6 +898,8 @@ def cmd_crossref(args):
             durum = "projede" if r.in_project else "EKSİK"
             if r.suspicious:
                 durum += ", " + tr.CROSSREF_SUSPECT_MARK
+            if project.is_crossref_ignored(r.ref_id):
+                durum += ", yok sayılmış"
             print(f"  [{r.index}] {r.tafsir_name}: Sure {r.surah} "
                   f"Ayet {r.ayah} → Ayet {r.ref_ayah} [{durum}]")
             print(f"      kimlik: {r.ref_id}")
@@ -1001,6 +1039,13 @@ def cmd_export(args):
             print("Uyarı: --no-embed-font yalnız HTML çıktısında geçerlidir.",
                   file=sys.stderr)
         options["embed_font"] = False
+    pdf_theme = getattr(args, "pdf_theme", None)
+    if pdf_theme:
+        if args.format != "pdf":
+            print("Uyarı: --pdf-tema yalnız PDF çıktısında geçerlidir.",
+                  file=sys.stderr)
+        options["pdf_theme"] = {"acik": "light", "koyu": "dark",
+                                "ikisi": "both"}[pdf_theme]
 
     try:
         success = exporter.export(
@@ -1013,7 +1058,17 @@ def cmd_export(args):
         fail(str(e))
 
     if success:
-        print(f"Dışa aktarıldı: {output_path}")
+        if args.format == "pdf":
+            from src.exporters.pdf_exporter import (
+                default_pdf_theme, pdf_theme_outputs
+            )
+            yollar = [p for p, _ in pdf_theme_outputs(
+                output_path, options.get("pdf_theme") or default_pdf_theme()
+            )]
+        else:
+            yollar = [output_path]
+        for yol in yollar:
+            print(f"Dışa aktarıldı: {yol}")
     else:
         fail("Dışa aktarma başarısız.")
 
@@ -1317,6 +1372,18 @@ def create_parser() -> argparse.ArgumentParser:
     )
     crossref_parser.add_argument("--no-download", action="store_true")
     crossref_parser.add_argument("--json", action="store_true")
+    crossref_parser.add_argument(
+        "--include-ignored", action="store_true",
+        help="Yok sayılmış referansları da listele"
+    )
+    crossref_parser.add_argument(
+        "--ignore", metavar="REF_ID", action="append",
+        help="Referansı yok say (kimliği taramadaki ref_id); tekrarlanabilir"
+    )
+    crossref_parser.add_argument(
+        "--unignore", metavar="REF_ID", action="append",
+        help="Referansın yok sayılmasını geri al; tekrarlanabilir"
+    )
 
     # cover
     cover_parser = subparsers.add_parser(
@@ -1353,6 +1420,12 @@ def create_parser() -> argparse.ArgumentParser:
         "--no-embed-font", action="store_true",
         help=("HTML'ye Amiri yazı tipini gömme (dosya yaklaşık 1,2 MB "
               "küçülür; Arapça okuyucunun yazı tipiyle gösterilir)")
+    )
+    export_parser.add_argument(
+        "--pdf-tema", dest="pdf_theme", choices=["acik", "koyu", "ikisi"],
+        default=None,
+        help=("PDF teması: acik, koyu ya da ikisi (iki ayrı dosya, koyu "
+              "olanın adı -koyu ekli). Verilmezse uygulama ayarı geçerli")
     )
     export_parser.add_argument(
         "--birlestirme", action="store_true",

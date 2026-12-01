@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.17.0" date="2026-12-01">
+      <description>
+        <p>Reading panels can be switched with F6 and Shift+F6, and focusing a panel makes it active; the command-line crossref scan respects ignored references; PDF export offers a dark theme.</p>
+        <p xml:lang="tr">Okuma panelleri F6 ve Shift+F6 ile değiştirilebiliyor, odağa giren panel etkin oluyor; komut satırı yönlendirme taraması yok sayılanları dikkate alıyor; PDF dışa aktarmada koyu tema seçeneği geldi.</p>
+      </description>
+    </release>
     <release version="0.16.0" date="2026-12-01">
       <description>
         <p>Cross-references are scanned automatically in the background when a project opens; a status bar counter shows unresolved references, and individual references can be ignored. The scan button was removed from the project wizard.</p>

@@ -9,7 +9,7 @@ from PIL import Image
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QSplitter, QPushButton, QHBoxLayout
+    QApplication, QWidget, QVBoxLayout, QSplitter, QPushButton, QHBoxLayout
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 
@@ -391,12 +391,32 @@ class ReaderPanel(QWidget):
     def tab_count(self) -> int:
         return self._tab_widget.count()
 
+    def current_title(self) -> str:
+        """Etkin sekmenin basligi (yoksa bos)."""
+        idx = self._tab_widget.currentIndex()
+        if idx < 0:
+            return ""
+        return self._tab_widget.tabText(idx).replace("&&", "&")
+
+    def focus_content(self):
+        """Klavye odagini etkin sekmenin icerigine tasi."""
+        widget = self._tab_widget.currentWidget()
+        view = getattr(widget, "_web_view", None)
+        if view is not None:
+            view.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        elif widget is not None:
+            widget.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        else:
+            self._tab_widget.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
 
 class SplittableReaderArea(QWidget):
     """Bolunebilir okuma alani. Birden fazla ReaderPanel icerebilir."""
 
     panel_state_changed = pyqtSignal()
     tree_item_dropped = pyqtSignal(object, int, int, str)  # panel, surah, ayah, tafsir_id
+    # Klavyeyle (F6 / Shift+F6) panel degisti; arg: duyurulacak metin
+    panel_switched = pyqtSignal(str)
 
     def __init__(self, theme: str = "dark", parent=None,
                  panel_count: int = 1,
@@ -424,6 +444,11 @@ class SplittableReaderArea(QWidget):
 
         # Ilk panel
         self._add_panel()
+
+        # Klavye odagi bir panele girince (Tab ile de) o panel etkin olsun
+        app = QApplication.instance()
+        if app is not None:
+            app.focusChanged.connect(self._on_focus_changed)
 
     def _add_panel(self) -> ReaderPanel:
         """Yeni panel ekle."""
@@ -587,15 +612,59 @@ class SplittableReaderArea(QWidget):
         self._update_active_highlight()
         self.tree_item_dropped.emit(panel, surah, ayah, tafsir_id)
 
+    def _on_focus_changed(self, _old, new):
+        """Odak bir panelin icine girdiyse o paneli etkin yap."""
+        if new is None:
+            return
+        try:
+            for panel in self._panels:
+                if panel is new or panel.isAncestorOf(new):
+                    if panel is not self._active_panel:
+                        self._on_panel_activated(panel)
+                    return
+        except RuntimeError:
+            # Silinmis C++ nesnesi (kapanis sirasinda)
+            return
+
+    def describe_panel(self, panel) -> str:
+        """Ekran okuyucu icin panel tanimi: 'Panel 2: <sekme>'."""
+        if panel not in self._panels:
+            return ""
+        no = self._panels.index(panel) + 1
+        title = panel.current_title()
+        return (tr.READER_PANEL_ANNOUNCE.format(no, title) if title
+                else tr.READER_PANEL_ANNOUNCE_EMPTY.format(no))
+
+    def cycle_active_panel(self, step: int = 1) -> str:
+        """Etkin paneli step kadar kaydir, odagi icerige ver.
+
+        Duyuru metnini dondurur ve panel_switched ile yayar.
+        """
+        if not self._panels:
+            return ""
+        current = self.get_active_panel()
+        idx = self._panels.index(current)
+        panel = self._panels[(idx + step) % len(self._panels)]
+        self._on_panel_activated(panel)
+        panel.focus_content()
+        text = self.describe_panel(panel)
+        self.panel_switched.emit(text)
+        return text
+
     def _on_panel_activated(self, panel):
         """Panel aktif oldugunda."""
         self._active_panel = panel
         self._update_active_highlight()
 
     def _update_active_highlight(self):
-        """Aktif panel vurgusunu guncelle."""
+        """Aktif panel vurgusunu ve erisilebilir adlari guncelle."""
         for panel in self._panels:
-            panel.set_active(panel is self._active_panel)
+            active = panel is self._active_panel
+            panel.set_active(active)
+            name = self.describe_panel(panel)
+            if active:
+                name = f"{name} ({tr.READER_PANEL_ACTIVE})"
+            panel.setAccessibleName(name)
 
     def set_theme(self, theme: str):
         """Tum panellerin temasini degistir."""

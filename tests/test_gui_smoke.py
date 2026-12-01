@@ -18,6 +18,9 @@ qtwebengine = pytest.importorskip(
 )
 
 
+_UYGULAMA = []
+
+
 @pytest.fixture(scope="module")
 def qt_app():
     from PyQt6.QtWidgets import QApplication
@@ -25,6 +28,9 @@ def qt_app():
     # argv bos birakilirsa Chromium'un base::CommandLine baslatmasi
     # "Argument list is empty" ile SIGABRT uretir; program adi zorunlu
     app = QApplication.instance() or QApplication(["tefsir-defteri-test"])
+    # Modul bitince QApplication cop toplanirsa WebEngine yeniden
+    # baslatilamaz ve sonraki modulde okuma paneli cokertir; canli tut
+    _UYGULAMA.append(app)
     yield app
 
 

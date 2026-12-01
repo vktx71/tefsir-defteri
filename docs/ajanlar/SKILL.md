@@ -60,6 +60,9 @@ ayet atfından otomatik olarak güvenle ayrılamaz: `--json` çıktısında
 `context` alanını oku, `suspicious` işaretli kayıtları kullanıcıya sor ya da
 ekleme. Seçtiklerini `--apply --only` ile ekle; betikte sıra numarası yerine
 kararlı `id` alanını kullan.
+Yanlış eşleşmeyi `--ignore <ref_id>` ile yok say (arayüzle ortak, projeye
+kaydedilir); `--unignore <ref_id>` geri alır. Yok sayılanlar varsayılan
+olarak listelenmez; `--include-ignored` ile `ignored: true` alanıyla görünür.
 
 ## Dışa aktarma seçenekleri
 

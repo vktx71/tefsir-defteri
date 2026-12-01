@@ -18,11 +18,12 @@ Oturum başında bunu ve ozet.md dosyasını oku; ayrıntı için yoldaki dosyay
 - tahavi.com Ömer Nasuhi Bilmen tefsiri indirilemiyor (?): istekler/yapildi/tahavi-bilmen-indirilemiyor.md
 - Yerelden kaynak ekleme özelliği (?): istekler/yerel-kaynak-ekleme.md
 
-Kapalı istek sayısı: 28 (istekler/kapali/ altında).
+Kapalı istek sayısı: 29 (istekler/kapali/ altında).
 UYARI: eski targets.txt duruyor; yz-alan usulündeki geçiş adımlarına göre ayır.
 
 ## Son istemler
 
 - 2026-11-28 Windows için Microsoft Store ve klasik kurulum çıktısı (v0.14.3): istemler/2026-11-28-windows-msix-cift-cikti.md
+- 2026-12-01 Klavyeyle panel geçişi, CLI yok sayma, PDF koyu tema (v0.16.0): istemler/2026-12-01-klavye-panel-yoksay-cli-pdf-koyu.md
 
-Toplam 1 istem; tam liste istemler/INDEKS.md.
+Toplam 2 istem; tam liste istemler/INDEKS.md.

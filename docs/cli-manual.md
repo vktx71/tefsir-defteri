@@ -257,6 +257,9 @@ tefsir-defteri crossref --project Proje.tdp
 tefsir-defteri crossref --project Proje.tdp --json
 tefsir-defteri crossref --project Proje.tdp --apply
 tefsir-defteri crossref --project Proje.tdp --apply --only 3,7,12
+tefsir-defteri crossref --project Proje.tdp --include-ignored
+tefsir-defteri crossref --project Proje.tdp --ignore "001-001/4:28->2#1"
+tefsir-defteri crossref --project Proje.tdp --unignore "001-001/4:28->2#1"
 ```
 
 Tefsir metinlerindeki "bkz. ayet N" tarzı yönlendirmeleri tarar.
@@ -271,6 +274,9 @@ otomatik listeleme dışı bırakılır) ve içerikleri indirilir
 | `--apply` | Eksik referans ayetlerini projeye ekler |
 | `--only LISTE` | Yalnızca seçilen atıfları ekler |
 | `--no-download` | Eklenen ayetlerin içeriğini indirmez |
+| `--include-ignored` | Yok sayılmış atıfları da listeler |
+| `--ignore REF_ID` | Atfı yok sayar ve projeye kaydeder; tekrarlanabilir |
+| `--unignore REF_ID` | Yok saymayı geri alır; tekrarlanabilir |
 
 #### Elle seçerek ekleme
 
@@ -288,7 +294,7 @@ tefsir-defteri crossref --project Proje.tdp --json
 Her kayıtta şu alanlar bulunur:
 
 - `no`: listedeki sıra numarası, `--only` bu numarayı kabul eder
-- `id`: kararlı kimlik, örnek `001-001/4:28->2#1`; listeye başka atıflar
+- `id` (ve aynı değerle `ref_id`): kararlı kimlik, örnek `001-001/4:28->2#1`; listeye başka atıflar
   girse de değişmez, betiklerde bunu kullanmak daha güvenlidir
 - `context`: atfın iki yanından birkaç yüz karakterlik bağlam, karar
   bunun okunmasıyla verilir
@@ -296,6 +302,8 @@ Her kayıtta şu alanlar bulunur:
 - `suspicious` ve `suspicion_reason`: sezgisel eleme atfı kitap künyesine
   benzetmişse doğru olur; atıf listeden düşürülmez, yalnızca işaretlenir
 - `in_project`: hedef ayet projede var mı
+- `ignored`: atıf yok sayılmış mı (yalnız `--include-ignored` ile doğru
+  olabilir)
 
 Örnek çıktı (tek kayıt, bağlam kısaltıldı):
 
@@ -304,6 +312,8 @@ Her kayıtta şu alanlar bulunur:
   {
     "no": 1,
     "id": "001-001/2:10->15#1",
+    "ref_id": "001-001/2:10->15#1",
+    "ignored": false,
     "tafsir_id": "001-001",
     "tafsir_name": "Beydavi Tefsiri",
     "surah": 2,
@@ -324,10 +334,20 @@ sureye bağlanır. "Bkz. Buhârî, hadis 15" gibi ayet olmayan sayılar da
 eşleşebilir ve her zaman şüpheli işaretlenmez; `context` okunarak
 elenmelidir.
 
-Komut satırında yönlendirmeyi kalıcı olarak yok sayan bir komut yoktur.
-Arayüzdeki "Yok Say" kararları projeye kaydedilir ama `crossref` komutu
-bunları süzmez; JSON çıktısında da görünürler. Komut satırında yanlış
-eşleşmeleri `--only` ile dışarıda bırakın.
+Yok sayma kararları arayüzle ortaktır: arayüzde "Yok Say" denen atıf
+komut satırında da varsayılan olarak listelenmez, `--apply` ile de
+eklenmez; gizlenenlerin sayısı listenin başında yazar (`--json` hariç).
+Görmek için `--include-ignored` verin. Komut satırından yok saymak ya da
+geri almak için atfın kimliğini verin; bu işlem tarama yapmaz, yalnız
+projeyi kaydeder (`--json` ile `[{"ref_id": ..., "ignored": true}]`
+basar):
+
+```bash
+tefsir-defteri crossref --project Proje.tdp --ignore "001-001/4:28->2#1"
+tefsir-defteri crossref --project Proje.tdp --unignore "001-001/4:28->2#1"
+```
+
+Tarama, arayüzdeki gibi projede kayıtlı arama kelimelerini de kullanır.
 
 Sonra yalnız seçilenler eklenir. Numara, aralık ve kimlik karışık verilebilir:
 
@@ -369,6 +389,7 @@ tefsir-defteri export --project Proje.tdp --format html \
 | `--no-toc` | İçindekiler bölümü ekleme. EPUB'da gezinme belgesi biçim gereği korunur, yalnızca okuma sırasına konmaz |
 | `--no-cover` | Kapak ekleme |
 | `--no-embed-font` | Yalnız HTML: Amiri yazı tipini dosyaya gömme. Dosya yaklaşık 1,2 MB küçülür; Arapça metin okuyucunun bilgisayarındaki yazı tipiyle gösterilir. Verilmezse projenin ayarı geçerlidir (varsayılan: göm) |
+| `--pdf-tema acik\|koyu\|ikisi` | Yalnız PDF: tema. `koyu` koyu gri zeminli dosyayı adına `-koyu` ekleyerek yazar; `ikisi` açık ve koyu iki ayrı dosya üretir. Verilmezse uygulama ayarlarındaki varsayılan geçerlidir (ilk kurulumda açık) |
 | `--birlestirme` | Ardışık ayetlerde birebir aynı tefsir metnini birleştirme; her ayet ayrı bölüm olsun |
 
 Klasik tefsirler ayetleri gruplayarak yorumlar ve kaynak aynı metni

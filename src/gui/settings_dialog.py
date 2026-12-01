@@ -52,6 +52,20 @@ class SettingsDialog(QDialog):
         theme_layout.addWidget(self.theme_combo)
         layout.addLayout(theme_layout)
 
+        # Varsayilan PDF temasi
+        from src.exporters.pdf_exporter import normalize_pdf_theme
+        pdf_layout = QHBoxLayout()
+        self.pdf_theme_combo = QComboBox()
+        pdf_layout.addWidget(
+            buddy_label(tr.SETTINGS_PDF_THEME, self.pdf_theme_combo))
+        self.pdf_theme_combo.addItem(tr.PDF_THEME_LIGHT, "light")
+        self.pdf_theme_combo.addItem(tr.PDF_THEME_DARK, "dark")
+        self.pdf_theme_combo.addItem(tr.PDF_THEME_BOTH, "both")
+        self.pdf_theme_combo.setCurrentIndex(max(0, self.pdf_theme_combo.findData(
+            normalize_pdf_theme(self._settings.get("pdf_theme")))))
+        pdf_layout.addWidget(self.pdf_theme_combo)
+        layout.addLayout(pdf_layout)
+
         # Guncelleme denetimi
         self.update_check = QCheckBox(tr.SETTINGS_CHECK_UPDATES)
         from src.utils.windows_package import is_msix_package
@@ -410,6 +424,7 @@ class SettingsDialog(QDialog):
 
         self._settings["theme"] = self.theme_combo.currentData()
         self._settings["check_updates"] = self.update_check.isChecked()
+        self._settings["pdf_theme"] = self.pdf_theme_combo.currentData()
         self._settings["cache_dir"] = new_cache_dir
         self._settings["default_project_dir"] = (
             self.project_dir_edit.text()
@@ -432,7 +447,7 @@ class SettingsDialog(QDialog):
         # Diskteki guncel ayarlara yalniz bu pencerenin anahtarlari
         # yazilir; pencere acikken kaydedilen sabit tefsirler korunur
         fresh = load_settings()
-        for key in ("theme", "check_updates", "cache_dir",
+        for key in ("theme", "check_updates", "pdf_theme", "cache_dir",
                     "default_project_dir", "crossref_keywords"):
             fresh[key] = self._settings[key]
         self._settings = fresh

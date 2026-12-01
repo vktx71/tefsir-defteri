@@ -296,6 +296,9 @@ class MainWindow(QMainWindow):
         self._reader_area.tree_item_dropped.connect(
             self._on_tree_item_dropped
         )
+        self._reader_area.panel_switched.connect(
+            self._announce_panel
+        )
         splitter.addWidget(self._reader_area)
 
         # Splitter oranları
@@ -482,6 +485,22 @@ class MainWindow(QMainWindow):
         self._fullscreen_action.setCheckable(True)
         self._fullscreen_action.triggered.connect(
             self._toggle_reader_fullscreen
+        )
+
+        # Paneller arasi klavyeyle gecis (F6 / Shift+F6)
+        self._next_panel_action = self._view_menu.addAction(
+            tr.MENU_NEXT_PANEL
+        )
+        self._next_panel_action.setShortcut(QKeySequence("F6"))
+        self._next_panel_action.triggered.connect(
+            lambda: self._cycle_reader_panel(1)
+        )
+        self._prev_panel_action = self._view_menu.addAction(
+            tr.MENU_PREV_PANEL
+        )
+        self._prev_panel_action.setShortcut(QKeySequence("Shift+F6"))
+        self._prev_panel_action.triggered.connect(
+            lambda: self._cycle_reader_panel(-1)
         )
 
         # Araçlar menüsü (proje gerektiren)
@@ -750,6 +769,27 @@ class MainWindow(QMainWindow):
             )
 
     # --- Proje islemleri ---
+
+    def _cycle_reader_panel(self, step: int):
+        """F6 / Shift+F6: etkin okuma panelini degistir."""
+        self._reader_area.cycle_active_panel(step)
+
+    def _announce_panel(self, text: str):
+        """Panel gecisini durum cubugunda ve ekran okuyucuda duyur."""
+        if not text:
+            return
+        self.statusBar().showMessage(text, 5000)
+        try:
+            from PyQt6.QtGui import (
+                QAccessible, QAccessibleAnnouncementEvent
+            )
+            panel = self._reader_area.get_active_panel()
+            QAccessible.updateAccessibility(
+                QAccessibleAnnouncementEvent(panel, text)
+            )
+        except (ImportError, AttributeError, TypeError, RuntimeError):
+            # Eski Qt: durum cubugu iletisi ve erisilebilir ad yeterli
+            pass
 
     def _close_active_project(self) -> bool:
         """Acik projeyi UI durumuyla birlikte guvenle kapat.

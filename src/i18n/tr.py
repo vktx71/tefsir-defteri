@@ -567,3 +567,17 @@ CROSSREF_STATUS_TOOLTIP = "Çözülmemiş yönlendirme: {}"
 CROSSREF_STATUS_TOOLTIP_SCANNING = "Çözülmemiş yönlendirme: {} (taranıyor)"
 CROSSREF_STATUS_TOOLTIP_WAITING = "Çözülmemiş yönlendirme: {} (indirme bitince taranacak)"
 CROSSREF_STATUS_DESC = "Yönlendirme taraması penceresini açmak için Enter ya da Boşluk tuşuna basın"
+
+# Okuma paneli klavye gecisi (0.17.0)
+READER_PANEL_ANNOUNCE = "Panel {}: {}"
+READER_PANEL_ANNOUNCE_EMPTY = "Panel {}"
+READER_PANEL_ACTIVE = "etkin"
+MENU_NEXT_PANEL = "&Sonraki Panel"
+MENU_PREV_PANEL = "Ö&nceki Panel"
+
+# PDF temasi (0.17.0)
+PDF_THEME_LABEL = "PDF teması:"
+PDF_THEME_LIGHT = "Açık"
+PDF_THEME_DARK = "Koyu"
+PDF_THEME_BOTH = "İkisi birden (iki ayrı dosya)"
+SETTINGS_PDF_THEME = "Varsayılan PDF teması:"
