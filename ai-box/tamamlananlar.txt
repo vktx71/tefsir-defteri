@@ -7,3 +7,11 @@
 > Açık çıktı dosyasına dışa aktarma: yeniden deneme ve Türkçe ileti, arayüzde uyarı penceresi
 > Dışa aktarma başında bir saatten eski geçici kalıntıların silinmesi
 > Latin dışı adlı projede çıktı adı proje klasörünün adı
+
+## 0.15.0 (2026-11-28)
+> Üçlü inceleme (Antigravity Gemini 4 Neon, Codex GPT-6.2-Sol, Claude Fable 5.2) bulgularına göre 24 dosyada veri kaybı, güvenlik ve Windows paketleme düzeltmeleri + 44 regresyon testi
+> Windows test ortam değişkeni izolasyonu (tests/test_windows_ctypes_0_13_1.py)
+> Microsoft Store (MSIX) çift çıktı desteği: MSIX içinde uygulama içi güncelleyici kapalı, klasik EXE'de açık
+> İki dilli gizlilik politikası sayfası (docs/gizlilik.html) GitHub Pages'te yayında (https://vktx71.github.io/tefsir-defteri/gizlilik.html)
+> Microsoft Store bireysel geliştirici hesabı (Veysel Karani Tekgöz), Store ID 9NKDH95TWM4K, ilk MSIX paketi (v1.15.0.0) taslak gönderime hatasız yüklendi ve kaydedildi (yayınlanmadı; ad ayırtması ~28 Şubat 2027'ye kadar geçerli)
+> Kalan inceleme bulguları geliştirme isteği olarak kaydedildi (ai-box/istekler/2026-11-28-kalan-inceleme-bulgulari.md)

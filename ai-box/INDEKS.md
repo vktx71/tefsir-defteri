@@ -8,6 +8,7 @@ Oturum başında bunu ve ozet.md dosyasını oku; ayrıntı için yoldaki dosyay
 
 ### Etiketsiz (eski düzen, önceliği belirlenmemiş)
 
+- Geliştirme İsteği: Üçlü İnceleme Sonrası Kalan Bulgular (?): istekler/2026-11-28-kalan-inceleme-bulgulari.md
 - altafsir.com kaynağından yeni Arapça tefsirler (?): istekler/altafsir-yeni-arapca-tefsirler.md
 - Arapça, Türkçe ve İngilizce dışındaki diller (?): istekler/diger-diller.md
 - Hata: 005-016 kaydı yanlış etiketli (?): istekler/ibn-teymiyye-yanlis-etiket.md
@@ -17,9 +18,11 @@ Oturum başında bunu ve ozet.md dosyasını oku; ayrıntı için yoldaki dosyay
 - tahavi.com Ömer Nasuhi Bilmen tefsiri indirilemiyor (?): istekler/yapildi/tahavi-bilmen-indirilemiyor.md
 - Yerelden kaynak ekleme özelliği (?): istekler/yerel-kaynak-ekleme.md
 
-Kapalı istek sayısı: 21 (istekler/kapali/ altında).
+Kapalı istek sayısı: 22 (istekler/kapali/ altında).
 UYARI: eski targets.txt duruyor; yz-alan usulündeki geçiş adımlarına göre ayır.
 
 ## Son istemler
 
-Kayıtlı istem yok.
+- 2026-11-28 Windows için Microsoft Store ve klasik kurulum çıktısı (v0.14.3): istemler/2026-11-28-windows-msix-cift-cikti.md
+
+Toplam 1 istem; tam liste istemler/INDEKS.md.
