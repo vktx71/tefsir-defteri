@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-kitap alma — Tefsir Defteri</title>
+  <link rel="stylesheet" href="../stil.css">
+</head>
+<body>
+  <a class="atla" href="#icerik">İçeriğe atla</a>
+  <header>
+    <p class="marka"><a href="../index.html">Tefsir Defteri</a></p>
+    <nav aria-label="Ana menü">
+    <ul>
+      <li><a href="../index.html">Ana sayfa</a></li>
+      <li><a href="../nasil/index.html">Nasıl yapılır</a></li>
+      <li><a href="../sss.html">Sık sorulan sorular</a></li>
+      <li><a href="../android.html">Android</a></li>
+      <li><a href="../ajanlar/index.html">Ajanlar için</a></li>
+      <li><a href="../gizlilik.html">Gizlilik</a></li>
+    </ul>
+    </nav>
+  </header>
+  <main id="icerik" tabindex="-1">
+<h1>E-kitap alma (PDF, EPUB, HTML)</h1>
+    <p>Araçlar menüsünde üç komut vardır: "E-Kitap Oluştur (EPUB)...", "PDF Oluştur..." ve "HTML Olarak Dışa Aktar...". Aynı işler araç çubuğundaki "E-Kitap Oluştur", "PDF Oluştur" ve "HTML Dışa Aktar" düğmelerindedir.</p>
+    <ol>
+      <li>Açılan "Dışa Aktar" penceresinde "Format:" kutusunu denetleyin.</li>
+      <li>"Ardışık ayetlerde aynı tefsir metnini tek bölümde birleştir" kutusu açıkken, kaynağın ayet grubundaki her ayete verdiği aynı metin bir kez basılır ve başlıkta ayet aralığı görünür (örnek: Ayet 38-40).</li>
+      <li>"Dışa Aktar" düğmesine basın. Dosya proje klasöründeki <code>exports</code> klasörüne, proje adıyla yazılır. Aynı adlı dosya varsa üzerine yazılıp yazılmayacağı sorulur.</li>
+    </ol>
+    <figure class="yer-tutucu"><img src="../img/disa-aktar.png" alt="Dışa Aktar penceresi: biçim seçimi ve birleştirme kutusu" width="800" height="500"><figcaption>Ekran görüntüsü: Dışa Aktar penceresi: biçim seçimi ve birleştirme kutusu</figcaption></figure>
+    <p>İndirme sürerken dışa aktarmak isterseniz uygulama "İndirme Bitince Oluştur" seçeneğini sunar. İndirme eksik biterse belgeyi yine de oluşturup oluşturmayacağınız sorulur.</p>
+    <p>Kapak, içindekiler, yazı boyutu ve HTML'ye Arapça yazı tipinin gömülmesi gibi ayarlar Dosya menüsündeki "Proje Ayarları..." penceresinde, PDF, EPUB ve HTML sekmelerindedir.</p>
+    <p>Karşılama ekranındaki proje kartının menüsünden de "EPUB Çıktı Al", "PDF Çıktı Al" ve "HTML Çıktı Al" seçilebilir.</p>
+    <p class="not">Windows kurulum paketinde PDF için gereken kütüphaneler hazır gelir. Linux'ta Flatpak sürümünde de hazırdır; kaynaktan kurulumda pango, cairo ve gdk-pixbuf2 paketleri gerekir. Bunlar yoksa yalnız PDF çalışmaz; EPUB ve HTML çalışır.</p>
+  </main>
+  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+</body>
+</html>

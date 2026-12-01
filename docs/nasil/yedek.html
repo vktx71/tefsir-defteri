@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yedek ve proje dosyası — Tefsir Defteri</title>
+  <link rel="stylesheet" href="../stil.css">
+</head>
+<body>
+  <a class="atla" href="#icerik">İçeriğe atla</a>
+  <header>
+    <p class="marka"><a href="../index.html">Tefsir Defteri</a></p>
+    <nav aria-label="Ana menü">
+    <ul>
+      <li><a href="../index.html">Ana sayfa</a></li>
+      <li><a href="../nasil/index.html">Nasıl yapılır</a></li>
+      <li><a href="../sss.html">Sık sorulan sorular</a></li>
+      <li><a href="../android.html">Android</a></li>
+      <li><a href="../ajanlar/index.html">Ajanlar için</a></li>
+      <li><a href="../gizlilik.html">Gizlilik</a></li>
+    </ul>
+    </nav>
+  </header>
+  <main id="icerik" tabindex="-1">
+<h1>Yedek ve proje dosyası</h1>
+    <p>Her proje kendi klasöründe tek bir <code>.tdp</code> dosyasıdır. Bu dosya ayet ve tefsir seçiminizi, sıralamayı, gizlediğiniz ayetleri ve ayarlarınızı tutar; tefsir metinlerinin kendisini tutmaz. Metinler önbellek klasöründedir.</p>
+    <ul>
+      <li>Kaydetmek için Dosya menüsünden "Kaydet" (<kbd>Ctrl</kbd>+<kbd>S</kbd>). Projeyi kapatırken ya da uygulamadan çıkarken değişiklikler kendiliğinden kaydedilir.</li>
+      <li>Her kayıtta, diskteki son sağlam sürüm yanına <code>.tdp.bak</code> adıyla yedeklenir. Ana dosya bozulursa uygulama projeyi bu yedekten açar.</li>
+      <li>Proje dosyası açıkken başka bir program ya da pencere onu değiştirdiyse uygulama üzerine yazmadan önce sorar.</li>
+      <li>Daha yeni bir sürümle kaydedilmiş proje salt okunur açılır; uygulamayı güncelleyin.</li>
+    </ul>
+    <section aria-labelledby="yer">
+      <h2 id="yer">Dosyalar nerede</h2>
+      <ul>
+        <li>Projeler: varsayılan olarak Belgeler klasörünüzdeki <code>Tefsir Defteri Projeleri</code>.</li>
+        <li>İndirilen tefsirler: Belgeler klasörünüzdeki <code>Tefsir Defteri Kaynaklar</code>.</li>
+      </ul>
+      <p class="not">Windows'ta Belgeler klasörü OneDrive'a yönlendirilmişse orası kullanılır. Linux'ta Belgeler klasörünün yeri xdg-user-dirs ayarından okunur.</p>
+      <p>Yedek almak için proje klasörünü ve isterseniz <code>Tefsir Defteri Kaynaklar</code> klasörünü kopyalamanız yeter. Kaynaklar klasörünü kopyalamazsanız metinler sonra yeniden indirilir.</p>
+    </section>
+    <section aria-labelledby="paylas">
+      <h2 id="paylas">Projeyi paylaşmak</h2>
+      <p><code>.tdp</code> dosyasını başkasına gönderebilirsiniz. Açan kişinin uygulaması eksik metinleri kendisi indirir. Başkasından gelen dosya güvenilmez veri olarak denetlenir; yine de tanımadığınız kaynaklardan gelen dosyaları açarken dikkatli olun.</p>
+    </section>
+  </main>
+  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+</body>
+</html>

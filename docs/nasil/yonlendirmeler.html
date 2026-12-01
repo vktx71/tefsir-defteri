@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yönlendirmeleri bulma, ekleme, yok sayma — Tefsir Defteri</title>
+  <link rel="stylesheet" href="../stil.css">
+</head>
+<body>
+  <a class="atla" href="#icerik">İçeriğe atla</a>
+  <header>
+    <p class="marka"><a href="../index.html">Tefsir Defteri</a></p>
+    <nav aria-label="Ana menü">
+    <ul>
+      <li><a href="../index.html">Ana sayfa</a></li>
+      <li><a href="../nasil/index.html">Nasıl yapılır</a></li>
+      <li><a href="../sss.html">Sık sorulan sorular</a></li>
+      <li><a href="../android.html">Android</a></li>
+      <li><a href="../ajanlar/index.html">Ajanlar için</a></li>
+      <li><a href="../gizlilik.html">Gizlilik</a></li>
+    </ul>
+    </nav>
+  </header>
+  <main id="icerik" tabindex="-1">
+<h1>Yönlendirmeleri bulma, ekleme, yok sayma</h1>
+    <p>Tefsirler sık sık başka bir ayete yönlendirir ("bkz. ..." gibi). Yönlendirilen ayet projede yoksa e-kitapta eksik kalır. Uygulama bu yönlendirmeleri sizin için arar.</p>
+    <section aria-labelledby="simge">
+      <h2 id="simge">Durum çubuğu simgesi</h2>
+      <p>Proje açıkken uygulama yönlendirmeleri arka planda tarar. İndirme sürüyorsa tarama indirme bitince yapılır. Bulunan ve çözülmemiş yönlendirmelerin sayısı durum çubuğundaki simgede görünür; simgenin ipucu "Çözülmemiş yönlendirme: …" biçimindedir. Simgeye tıklayın ya da odaklanıp Enter veya Boşluk tuşuna basın; "Yönlendirme Taraması" penceresi açılır. Aynı pencere Araçlar menüsündeki "Yönlendirme Taraması..." ile de açılır.</p>
+      <figure class="yer-tutucu"><img src="../img/yonlendirme-simgesi.png" alt="Durum çubuğunda çözülmemiş yönlendirme sayısını gösteren simge" width="800" height="500"><figcaption>Ekran görüntüsü: Durum çubuğunda çözülmemiş yönlendirme sayısını gösteren simge</figcaption></figure>
+    </section>
+    <section aria-labelledby="pencere">
+      <h2 id="pencere">Yönlendirme Taraması penceresi</h2>
+      <ol>
+        <li>Her kaynak için bir "Arama kelimesi" kutusu vardır. Birden fazla kelimeyi virgülle ayırın. Kutu boş bırakılırsa o kaynak taranmaz. Buradaki değişiklik bu projeye kaydedilir.</li>
+        <li>"Genişletilmiş yönlendirme taraması" işaretlenirse tüm ayetlerde arama yapılır. İşaretsizse yalnız kısa içerikli ayetler, yani başka ayete yönlendiren ayetler taranır.</li>
+        <li>"Tara" düğmesine basın. Sonuçlarda Konum, Yönlendirme ve Durum sütunları vardır. Durum "Projede mevcut", "Projede yok" ya da "Yok sayıldı" olur.</li>
+        <li>Bir sonucu seçince "Eşleşen metin" ve "Bağlam" görünür. Kitap künyesi ya da dipnot gibi görünen sonuçlar "şüpheli" diye işaretlenir; kararı siz verirsiniz.</li>
+        <li>Projede olmayan ayet için "Ayeti Ekle", eklediğinizi geri almak için "Ayeti Kaldır" düğmesini kullanın.</li>
+        <li>Yanlış eşleşmeler için "Yok Say" düğmesine basın. Yok sayılan sonuç sayıya katılmaz. "Yok sayılanları göster" işaretlenince yeniden görünür; "Yok Saymayı Geri Al" ile geri alınır.</li>
+      </ol>
+      <figure class="yer-tutucu"><img src="../img/yonlendirme-penceresi.png" alt="Yönlendirme Taraması penceresi: arama kelimeleri, sonuç tablosu ve bağlam" width="800" height="500"><figcaption>Ekran görüntüsü: Yönlendirme Taraması penceresi: arama kelimeleri, sonuç tablosu ve bağlam</figcaption></figure>
+    </section>
+    <section aria-labelledby="kelime">
+      <h2 id="kelime">Varsayılan arama kelimeleri</h2>
+      <p>Her kaynağın varsayılan arama kelimesi Araçlar menüsündeki "Uygulama Ayarları..." penceresinde, "Yönlendirme arama kelimeleri" bölümünde değiştirilir. Projede ayrıca kelime kaydedilmişse o projede onun geçerli olduğunu unutmayın.</p>
+    </section>
+  </main>
+  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+</body>
+</html>

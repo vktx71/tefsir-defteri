@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ayarlar — Tefsir Defteri</title>
+  <link rel="stylesheet" href="../stil.css">
+</head>
+<body>
+  <a class="atla" href="#icerik">İçeriğe atla</a>
+  <header>
+    <p class="marka"><a href="../index.html">Tefsir Defteri</a></p>
+    <nav aria-label="Ana menü">
+    <ul>
+      <li><a href="../index.html">Ana sayfa</a></li>
+      <li><a href="../nasil/index.html">Nasıl yapılır</a></li>
+      <li><a href="../sss.html">Sık sorulan sorular</a></li>
+      <li><a href="../android.html">Android</a></li>
+      <li><a href="../ajanlar/index.html">Ajanlar için</a></li>
+      <li><a href="../gizlilik.html">Gizlilik</a></li>
+    </ul>
+    </nav>
+  </header>
+  <main id="icerik" tabindex="-1">
+<h1>Ayarlar</h1>
+    <p>İki tür ayar vardır: bütün uygulamayı etkileyen Uygulama Ayarları ve yalnız açık projeyi etkileyen Proje Ayarları.</p>
+    <section aria-labelledby="uyg">
+      <h2 id="uyg">Uygulama Ayarları</h2>
+      <p>Araçlar menüsünden "Uygulama Ayarları..." seçin.</p>
+      <figure class="yer-tutucu"><img src="../img/uygulama-ayarlari.png" alt="Uygulama Ayarları penceresi" width="800" height="500"><figcaption>Ekran görüntüsü: Uygulama Ayarları penceresi</figcaption></figure>
+      <ul>
+        <li><strong>Uygulama Teması:</strong> Açık ya da Koyu.</li>
+        <li><strong>Açılışta yeni sürüm olup olmadığını denetle:</strong> Windows sürümünde güncelleme denetimini açar ya da kapatır.</li>
+        <li><strong>Önbellek:</strong> "Önbellek Dizini:" indirilen tefsirlerin yeridir. Dizini değiştirirseniz eski dosyaları taşımak, silmek ya da bırakmak arasında seçim yaparsınız. "İndirilmiş tefsirleri sil" yalnız uygulamanın indirdiği dosyaları siler. "Tüm tefsirleri indir" seçtiğiniz tefsirleri önceden indirir.</li>
+        <li><strong>Yerel Kaynaklar:</strong> "Yerel kaynak ekle..." ile kendi diskinizdeki bir tefsir deposunu ekleyin; kökünde <code>tefsir-kunye.json</code> bulunan klasörü seçin. Metin diskinizde kalır, uygulama yalnız okur. "Kayıttan çıkar" depodaki dosyalara dokunmaz.</li>
+        <li><strong>Yönlendirme arama kelimeleri:</strong> bkz. <a href="yonlendirmeler.html">Yönlendirmeler</a>.</li>
+        <li><strong>Varsayılan Proje Dizini:</strong> yeni projelerin oluşturulacağı yer.</li>
+      </ul>
+      <p class="not">Ayarlar Windows'ta <code>%APPDATA%\tefsir-defteri</code>, Linux'ta <code>~/.config/tefsir-defteri</code> klasöründe durur. Linux Flatpak sürümünde bu yer <code>~/.var/app/io.github.vktx71.TefsirDefteri/config/</code> olur.</p>
+    </section>
+    <section aria-labelledby="proje">
+      <h2 id="proje">Proje Ayarları</h2>
+      <p>Dosya menüsünden "Proje Ayarları..." seçin. Genel sekmesinde ad, açıklama, gruplama modu ve kapak; PDF, EPUB ve HTML sekmelerinde "Kapak ekle", "İçindekiler ekle", "Yazı boyutu:" ve HTML için "HTML'ye Arapça yazı tipini göm" ayarları bulunur.</p>
+    </section>
+  </main>
+  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+</body>
+</html>

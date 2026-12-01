@@ -6,6 +6,12 @@ masaüstü uygulaması.
 
 Sürüm: 0.16.0 — Lisans: GPL-3.0-only
 
+## Belgeler
+
+Kurulum, kullanım adımları, sık sorulan sorular ve yapay zeka ajanları
+için kılavuz: <https://vktx71.github.io/tefsir-defteri/> (kaynağı `docs/`
+klasöründedir).
+
 ## Ne işe yarar
 
 Bir çalışma seçersiniz: hangi sureler ve ayetler, hangi tefsirler.

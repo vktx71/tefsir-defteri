@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kurulum ve güncelleme — Tefsir Defteri</title>
+  <link rel="stylesheet" href="../stil.css">
+</head>
+<body>
+  <a class="atla" href="#icerik">İçeriğe atla</a>
+  <header>
+    <p class="marka"><a href="../index.html">Tefsir Defteri</a></p>
+    <nav aria-label="Ana menü">
+    <ul>
+      <li><a href="../index.html">Ana sayfa</a></li>
+      <li><a href="../nasil/index.html">Nasıl yapılır</a></li>
+      <li><a href="../sss.html">Sık sorulan sorular</a></li>
+      <li><a href="../android.html">Android</a></li>
+      <li><a href="../ajanlar/index.html">Ajanlar için</a></li>
+      <li><a href="../gizlilik.html">Gizlilik</a></li>
+    </ul>
+    </nav>
+  </header>
+  <main id="icerik" tabindex="-1">
+<h1>Kurulum ve güncelleme</h1>
+    <section aria-labelledby="win">
+      <h2 id="win">Windows</h2>
+      <ol>
+        <li><a href="https://github.com/vktx71/tefsir-defteri/releases/latest">Sürüm sayfasından</a> <code>TefsirDefteri-&lt;sürüm&gt;-Kurulum.exe</code> dosyasını indirin.</li>
+        <li>Dosyayı çalıştırın. Kurulum yalnız sizin kullanıcı hesabınıza yapılır, yönetici izni istemez. Eski sürüm varsa üstüne yazar.</li>
+        <li>Windows SmartScreen uyarı gösterirse "Ek bilgi", ardından "Yine de çalıştır" seçin. Kurulum dosyası imzalı olmadığı için bu uyarı çıkabilir.</li>
+      </ol>
+      <figure class="yer-tutucu"><img src="../img/kurulum-windows.png" alt="Windows kurulum sihirbazının ilk ekranı" width="800" height="500"><figcaption>Ekran görüntüsü: Windows kurulum sihirbazının ilk ekranı</figcaption></figure>
+    </section>
+    <section aria-labelledby="linux">
+      <h2 id="linux">Linux</h2>
+      <p>Uygulama Flatpak olarak dağıtılır. Depoyu bir kez ekleyip kurun:</p>
+      <pre><code>flatpak remote-add --if-not-exists tefsir-defteri \
+    https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo
+flatpak install tefsir-defteri io.github.vktx71.TefsirDefteri</code></pre>
+      <p>Uygulama KDE çalışma zamanını kullanır; bu çalışma zamanı Flathub'dan gelir. Sisteminizde Flathub ekli değilse önce ekleyin:</p>
+      <pre><code>flatpak remote-add --if-not-exists flathub \
+    https://dl.flathub.org/repo/flathub.flatpakrepo</code></pre>
+    </section>
+    <section aria-labelledby="guncelle">
+      <h2 id="guncelle">Güncelleme</h2>
+      <p class="not">Windows'ta uygulama açılışta yeni sürüm olup olmadığını denetler. Yeni sürüm varsa sorar; onaylarsanız indirir, kurar ve kendini yeniden başlatır. Elle denetlemek için Yardım menüsünde "Güncellemeleri Denetle..." seçin. Açılıştaki denetimi Araçlar menüsünden "Uygulama Ayarları..." penceresinde kapatabilirsiniz.</p>
+      <p class="not">Linux'ta (Flatpak) güncelleme <code>flatpak update</code> komutuyla gelir. Uygulama yeni sürüm bulursa kendini güncelleyemeyeceğini söyler ve sürüm sayfasını açmayı önerir.</p>
+    </section>
+  </main>
+  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+</body>
+</html>

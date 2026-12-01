@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ana sayfa — Tefsir Defteri</title>
+  <link rel="stylesheet" href="stil.css">
+</head>
+<body>
+  <a class="atla" href="#icerik">İçeriğe atla</a>
+  <header>
+    <p class="marka"><a href="index.html">Tefsir Defteri</a></p>
+    <nav aria-label="Ana menü">
+    <ul>
+      <li><a href="index.html" aria-current="page">Ana sayfa</a></li>
+      <li><a href="nasil/index.html">Nasıl yapılır</a></li>
+      <li><a href="sss.html">Sık sorulan sorular</a></li>
+      <li><a href="android.html">Android</a></li>
+      <li><a href="ajanlar/index.html">Ajanlar için</a></li>
+      <li><a href="gizlilik.html">Gizlilik</a></li>
+    </ul>
+    </nav>
+  </header>
+  <main id="icerik" tabindex="-1">
+<h1>Tefsir Defteri</h1>
+    <p>Tefsir Defteri, Kur'an-ı Kerim tefsirlerini bir arada okumanızı ve kendi tefsir kitabınızı hazırlamanızı sağlar.</p>
+    <p>Çalışmak istediğiniz sureyi ve ayetleri, ardından tefsirleri seçersiniz. Uygulama bu tefsirleri kaynak sitelerden indirir, bilgisayarınızda saklar ve yan yana okumanız için gösterir. Çalışmanız bir proje olarak kaydedilir; hazır olduğunda bunu PDF ya da EPUB biçiminde e-kitap olarak alırsınız. EPUB, metni ekrana göre boyutlandıran ve telefon gibi cihazlarda okumayı kolaylaştıran bir e-kitap biçimidir.</p>
+    <p>On kaynakta yüz on sekiz tefsir tanımlıdır. Türkçe, Arapça ve İngilizcenin yanında Urduca, Bengalce, Rusça ve Kürtçe tefsirler de vardır. Bir tefsir başka bir ayete yönlendiriyorsa uygulama bunu bulur ve o ayeti çalışmanıza eklemenizi önerir.</p>
+    <p>Uygulama ekran okuyucu ve klavyeyle kullanılabilecek biçimde hazırlanmıştır. Hesap açmanız gerekmez, kişisel veri toplanmaz. Ücretsiz ve açık kaynaklıdır. Ayrıntı için <a href="gizlilik.html">gizlilik politikası</a>.</p>
+
+    <section aria-labelledby="indir">
+      <h2 id="indir">İndirme</h2>
+      <h3>Windows</h3>
+      <p><a href="https://github.com/vktx71/tefsir-defteri/releases/latest">GitHub sürüm sayfasından</a> <code>TefsirDefteri-&lt;sürüm&gt;-Kurulum.exe</code> dosyasını indirip çalıştırın. Ayrıntı: <a href="nasil/kurulum.html">Kurulum</a>.</p>
+      <h3>Linux</h3>
+      <p>Flatpak olarak, projenin kendi deposundan kurulur:</p>
+      <pre><code>flatpak remote-add --if-not-exists tefsir-defteri \
+    https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo
+flatpak install tefsir-defteri io.github.vktx71.TefsirDefteri
+flatpak run io.github.vktx71.TefsirDefteri</code></pre>
+      <h3>Android</h3>
+      <p>Android sürümü <a href="android.html">hazırlanıyor</a>.</p>
+    </section>
+
+    <section aria-labelledby="nasil">
+      <h2 id="nasil">Nasıl yapılır</h2>
+      <ul>
+        <li><a href="nasil/kurulum.html">Kurulum ve güncelleme</a></li>
+        <li><a href="nasil/ilk-proje.html">İlk projeyi oluşturma</a></li>
+        <li><a href="nasil/ayet-tefsir.html">Ayet ve tefsir seçme</a></li>
+        <li><a href="nasil/okuma-paneli.html">Okuma paneli</a></li>
+        <li><a href="nasil/yonlendirmeler.html">Yönlendirmeleri bulma, ekleme, yok sayma</a></li>
+        <li><a href="nasil/e-kitap.html">E-kitap alma (PDF, EPUB, HTML)</a></li>
+        <li><a href="nasil/kapak.html">Kapak</a></li>
+        <li><a href="nasil/ayarlar.html">Ayarlar</a></li>
+        <li><a href="nasil/yedek.html">Yedek ve proje dosyası</a></li>
+      </ul>
+      <p><a href="sss.html">Sık sorulan sorular</a> · <a href="ajanlar/index.html">Yapay zeka ajanları için kılavuz</a></p>
+    </section>
+  </main>
+  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+</body>
+</html>
