@@ -97,6 +97,7 @@
     "language": "ar",
     "source_type": "json_api",
     "json_content_path": "tafsir.text",
+    "json_verses_path": "tafsir.verses",
     "file_extensions": [
       ".html"
     ],
@@ -125,11 +126,19 @@
   },
   "008": {
     "id": "008",
-    "name": "Tefsir Kütüphanesi (tefsirkutuphanesi.net)",
-    "url_pattern": "https://tefsirkutuphanesi.net/Kitaplar/Tefsir/{tefsir_no:02d}/{sure_no:03d}/{ayet_no:03d}.htm",
+    "name": "Tefsir Kütüphanesi (tefsir.tevessum.com)",
+    "url_pattern": "https://tefsir.tevessum.com/data/{tefsir_no}/{sure_no:03d}.json",
+    "source_type": "section_json",
+    "page_url_pattern": "https://tefsir.tevessum.com/tefsir/{tefsir_no}/",
+    "book_slugs": {
+      "14": "besairul-kuran",
+      "15": "ibn-kesir-tefsiri",
+      "16": "fi-zilalil-kuran-seyyid-kutub",
+      "17": "tefhimul-kuran-mevdudi",
+      "18": "kessaf-tefsiri"
+    },
     "language": "tr",
     "encoding": "utf-8",
-    "requires_iframe_extraction": false,
     "file_extensions": [
       ".htm",
       ".html"
@@ -141,7 +150,7 @@
     "enabled": true,
     "cross_ref_keyword": "bkz:",
     "meal_only_is_empty": true,
-    "note": "tefsirsitesi.com ile ayni aile; 1-13 arasi kitaplar kaynak 001'de zaten var. Eserler ayet obeklerini birlikte aciklar, metin obegin son ayetine yazilir; yalniz meal iceren sayfalar 'tefsir yok' sayilir (meal_only_is_empty)."
+    "note": "Site 2026 sonunda tefsirkutuphanesi.net adresinden tefsir.tevessum.com adresine tasindi; eski adres ana sayfaya yonlendirir. Yeni sitede kitap basina sure dosyalari (JSON, ayet aralikli bolumler) var; source_tefsir_id eski numaradir, book_slugs yeni kitap adina cevirir (onbellek yolu degismesin diye). Metin obegin son ayetine yazilir; yalniz meal iceren bolum 'tefsir yok' sayilir."
   },
   "009": {
     "id": "009",

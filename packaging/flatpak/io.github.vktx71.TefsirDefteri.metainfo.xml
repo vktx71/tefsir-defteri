@@ -118,6 +118,12 @@
   -->
 
   <releases>
+    <release version="0.17.1" date="2026-12-02">
+      <description>
+        <p>Tefsir Kütüphanesi downloads work again from the site's new address; quran.com commentaries whose verse groups are shifted by one verse no longer show another verse's text, and a cache command re-checks previously downloaded entries; sample books can be downloaded from the website.</p>
+        <p xml:lang="tr">Tefsir Kütüphanesi indirmeleri sitenin yeni adresinden yeniden çalışıyor; ayet grupları bir ayet kayık olan quran.com tefsirleri artık başka ayetin metnini göstermiyor, önceden indirilen kayıtları yeniden denetleyen bir önbellek komutu geldi; örnek kitaplar web sitesinden indirilebiliyor.</p>
+      </description>
+    </release>
     <release version="0.17.0" date="2026-12-01">
       <description>
         <p>Reading panels can be switched with F6 and Shift+F6, and focusing a panel makes it active; the command-line crossref scan respects ignored references; PDF export offers a dark theme.</p>

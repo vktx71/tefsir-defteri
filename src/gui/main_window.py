@@ -1787,6 +1787,15 @@ class MainWindow(QMainWindow):
         if source_type == "diyanet":
             return f"https://kuran.diyanet.gov.tr/tefsir/sure/{surah}"
 
+        # Bolumlu JSON kaynak (Tefsir Kutuphanesi): indirme adresi JSON
+        # dosyasidir; okura kitabin sayfasi acilir
+        if source_type == "section_json":
+            page = source_config.get("page_url_pattern", "")
+            slug = (source_config.get("book_slugs") or {}).get(
+                str(source_tefsir_id), str(source_tefsir_id)
+            )
+            return page.format(tefsir_no=slug) if page else ""
+
         # Standart URL pattern
         pattern = source_config.get("url_pattern", "")
         if not pattern:

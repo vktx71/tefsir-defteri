@@ -53,7 +53,7 @@ class TestYapilandirmaButunlugu:
 
     def test_yeni_kaynaklar_tanimli(self, sources):
         assert sources["008"]["meal_only_is_empty"] is True
-        assert "{tefsir_no:02d}" in sources["008"]["url_pattern"]
+        assert sources["008"]["source_type"] == "section_json"
         assert sources["009"]["content_selector"] == "div#preloaded-text"
         assert sources["009"]["not_found_markers"]
         assert sources["010"]["content_cleaner"] == "altafsir"

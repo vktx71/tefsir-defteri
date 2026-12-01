@@ -343,6 +343,15 @@ https://www.altafsir.com/Tafasir.asp?tSoraNo={sure}&tAyahNo={ayet}&tTafsirNo={id
 
 ## tefsirkutuphanesi.net (Kaynak 008, Türkçe) — 15 Eylül 2026 eklendi
 
+> **2 Aralık 2026 (v0.17.1):** Site `tefsir.tevessum.com` adresine taşındı;
+> eski adresler ana sayfaya yönlendiriyor (uygulama bunu "Adres güvenlik
+> denetiminden geçmedi" diye gösteriyordu). Yeni sitede kitap başına sure
+> dosyaları var: `https://tefsir.tevessum.com/data/<kitap>/<sure:03d>.json`
+> (ayet aralıklı bölümler; büyük surelerde metin `<sure>.p<N>.json`
+> dosyasında). Kaynak türü `section_json`; tefsir numaraları (14–18)
+> korunur, `book_slugs` yeni kitap adına çevirir. Aşağıdaki eski adres
+> kalıbı artık geçerli değildir.
+
 `https://tefsirkutuphanesi.net/Kitaplar/Tefsir/{tefsir_no:02d}/{sure_no:03d}/{ayet_no:03d}.htm`
 
 tefsirsitesi.com ile aynı aile; 1 ile 13 arası kitaplar kaynak 001'de zaten

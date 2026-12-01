@@ -108,6 +108,11 @@ class DownloadManager:
         self._diyanet_map_lock = threading.Lock()
         # Sayfa tabanlı kaynaklar için sure slug haritası
         self._surah_slug_map: dict = {}
+        self._ayah_counts: dict = {}
+        # Bolumlu JSON kaynaklari (Tefsir Kutuphanesi): sure dosyasi bir
+        # kez indirilir, surenin diger ayetleri bellekten cozulur
+        self._section_json_cache: dict = {}
+        self._section_json_lock = threading.Lock()
         self._slug_map_loaded = False
         if sureler_config:
             self._fill_slug_map(sureler_config)
@@ -117,6 +122,20 @@ class DownloadManager:
         """Sure listesinden slug haritasını doldur."""
         for s in sureler_config:
             self._surah_slug_map[s['no']] = self._make_slug(s['name'])
+            if s.get('ayah_count'):
+                self._ayah_counts[s['no']] = int(s['ayah_count'])
+
+    def _next_verse(self, surah: int, ayah: int) -> Optional[tuple]:
+        """(sure, ayet) ciftinden sonra gelen ayet; Mushaf sonundaysa None."""
+        self._get_surah_slug(surah)  # sure listesi yuklu degilse yukle
+        count = self._ayah_counts.get(surah)
+        if not count:
+            return None
+        if ayah < count:
+            return surah, ayah + 1
+        if surah < 114:
+            return surah + 1, 1
+        return None
 
     def _get_surah_slug(self, surah: int) -> str:
         """Sure numarası için URL slug'ı döndür.
@@ -302,6 +321,97 @@ class DownloadManager:
         # degil, "kaynakta yok" durumudur.
         content = str(obj) if obj else ""
         return content if content.strip() else NOT_FOUND_MARKER
+
+    @staticmethod
+    def _json_verse_keys(raw_bytes: bytes, path: str) -> list:
+        """JSON yanitindaki ayet anahtarlarini [(sure, ayet), ...] dondur.
+
+        path ornegi: "tafsir.verses" (quran.com: {"112:1": {...}, ...}).
+        Anahtar yoksa ya da cozulemiyorsa bos liste doner.
+        """
+        try:
+            obj = json.loads(raw_bytes.decode("utf-8"))
+            for part in path.split("."):
+                obj = obj[part]
+        except (ValueError, UnicodeDecodeError, KeyError, TypeError):
+            return []
+        keys = obj.keys() if isinstance(obj, dict) else obj
+        verses = []
+        for key in keys or ():
+            try:
+                surah, ayah = str(key).split(":", 1)
+                verses.append((int(surah), int(ayah)))
+            except ValueError:
+                continue
+        return sorted(verses)
+
+    def _is_shifted_group(self, verses: list) -> bool:
+        """Grup bir ayet kaymis mi.
+
+        Kayik verinin imzasi: ilk anahtar bir surenin son ayeti, kalan
+        anahtarlarin hepsi sonraki surede (['111:5', '112:1', ...]).
+        Sure siniri asan ama bir surenin basindan baslayan grup (Felak ile
+        Nas'i birlikte aciklayan eserler gibi) gercek birlesik serhtir.
+        """
+        first_surah, first_ayah = verses[0]
+        rest = verses[1:]
+        if not rest or any(s != first_surah + 1 for s, _ in rest):
+            return False
+        self._get_surah_slug(first_surah)  # ayet sayilarini yukle
+        return self._ayah_counts.get(first_surah) == first_ayah
+
+    def _align_json_content(self, source_config: dict, tefsir_id: str,
+                            surah: int, ayah: int, raw: bytes,
+                            content: Optional[str], verify_ssl: bool,
+                            cancel_check: Optional[Callable] = None) -> tuple:
+        """quran.com gibi ayet gruplu JSON yanitinin hizasini denetle.
+
+        Bazi quran.com tefsirlerinde gruplar bir ayet kayiktir: 112:1
+        istendiginde anahtarlari ['111:5', '112:1', '112:2', '112:3'] olan
+        ve Tebbet suresinin tefsirini tasiyan grup doner. Bu veride metin,
+        ilk anahtarla BITEN gercek gruba aittir; istenen ayetin metni ise
+        son anahtardan sonraki ayetle baslayan yanittadir. O yanit da ayni
+        kayik imzayi tasimiyorsa metin dogrulanamaz, hizasiz sayilir.
+
+        Kayiklik yalniz grubun sure sinirindaki imzasindan anlasilir
+        (_is_shifted_group). Sure ici kayiklik anahtarlardan anlasilamaz.
+        Istenen ayet anahtarlarda hic yoksa metin dogrulanamaz, hizasiz
+        sayilir.
+
+        Returns: ("ok", icerik) | ("misaligned", None) | ("retry", None)
+        """
+        path = source_config.get("json_verses_path")
+        if not path:
+            return "ok", content
+        verses = self._json_verse_keys(raw, path)
+        if not verses:
+            return "ok", content
+        wanted = (surah, ayah)
+        if wanted not in verses:
+            return "misaligned", None
+        if verses[0] == wanted or not self._is_shifted_group(verses):
+            return "ok", content
+
+        # Kayik grup: istenen ayetin metni, son anahtardan sonraki ayetle
+        # baslayan grupta olmali
+        nxt = self._next_verse(*verses[-1])
+        if nxt is None:
+            return "misaligned", None
+        url = self._build_url(source_config, tefsir_id, nxt[0], nxt[1])
+        raw2, not_found = self._download_raw(
+            url, verify_ssl=verify_ssl, cancel_check=cancel_check
+        )
+        if not_found:
+            return "misaligned", None
+        if raw2 is None:
+            return "retry", None
+        verses2 = self._json_verse_keys(raw2, path)
+        # Kayma sonraki grupta da surmeli; surmuyorsa (eser yalniz ilk
+        # anahtarin ayetini aciklamis olabilir) metin dogrulanamaz
+        if (not verses2 or verses2[0] != nxt
+                or not self._is_shifted_group(verses2)):
+            return "misaligned", None
+        return "ok", self._extract_json_content(raw2, source_config)
 
     def _extract_iframe_content(self, html: str,
                                 source_config: dict) -> str:
@@ -712,6 +822,112 @@ class DownloadManager:
 
         return "\n".join(parts)
 
+    def _fetch_section_json(self, url: str, verify_ssl: bool,
+                            max_retries: int,
+                            cancel_check: Optional[Callable] = None):
+        """Bolumlu JSON dosyasini indir; ayni kosuda bellekten ver.
+
+        Returns: cozulmus JSON, NOT_FOUND_MARKER (404) ya da None (hata).
+        """
+        with self._section_json_lock:
+            if url in self._section_json_cache:
+                return self._section_json_cache[url]
+        raw, not_found = self._download_raw(
+            url, verify_ssl=verify_ssl, max_retries=max_retries,
+            cancel_check=cancel_check
+        )
+        if not_found:
+            return NOT_FOUND_MARKER
+        if raw is None:
+            return None
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            self._set_error(tr.DL_REASON_NO_CONTENT)
+            return None
+        with self._section_json_lock:
+            # Bellek sinirsiz buyumesin: toplu indirmede sure sure ilerlenir
+            if len(self._section_json_cache) >= 32:
+                self._section_json_cache.clear()
+            self._section_json_cache[url] = data
+        return data
+
+    @staticmethod
+    def _is_plain_meal(content: str) -> bool:
+        """Bolum yalniz ayet meali mi (etiketsiz, kisa tek satir)."""
+        text = (content or "").strip()
+        if not text:
+            return True
+        if "<" in text:
+            return False
+        return len(text) < 400 and "\n" not in text
+
+    def _download_section_json(self, source_config: dict, tefsir_id: str,
+                               surah: int, ayah: int,
+                               cancel_check: Optional[Callable] = None,
+                               max_retries: int = 3) -> Optional[str]:
+        """Tefsir Kutuphanesi (tefsir.tevessum.com) gibi bolumlu JSON kaynak.
+
+        Her kitap icin sure basina bir dosya vardir:
+        /data/<kitap>/<sure:03d>.json -> {"sections": [{"ayah_start",
+        "ayah_end", "content" | "part"}, ...]}. Buyuk surelerde metin
+        <sure>.p<part>.json dosyasinda "<bas>" ya da "<bas>-<son>"
+        anahtariyla durur.
+
+        Eser ayet obeklerini birlikte aciklar; metin obegin son ayetine
+        yazilir, obegin diger ayetleri ve yalniz meal iceren bolumler
+        "kaynakta yok" sayilir (eski sitedeki meal_only_is_empty kurali).
+        """
+        slug = (source_config.get("book_slugs") or {}).get(
+            str(tefsir_id), str(tefsir_id)
+        )
+        url = source_config["url_pattern"].format(
+            tefsir_no=slug, sure_no=surah, ayet_no=ayah
+        )
+        verify_ssl = source_config.get("verify_ssl", True)
+        data = self._fetch_section_json(
+            url, verify_ssl, max_retries, cancel_check
+        )
+        if data is None or data == NOT_FOUND_MARKER:
+            return data
+
+        sections = data.get("sections") if isinstance(data, dict) else None
+        if not isinstance(sections, list):
+            self._set_error(tr.DL_REASON_NO_CONTENT)
+            return None
+        section = None
+        for sec in sections:
+            try:
+                start = int(sec["ayah_start"])
+                end = int(sec.get("ayah_end") or start)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if start <= ayah <= end:
+                section = (start, end, sec)
+                break
+        if section is None:
+            return NOT_FOUND_MARKER
+        start, end, sec = section
+        if ayah != end:
+            return NOT_FOUND_MARKER
+
+        content = sec.get("content")
+        if content is None and sec.get("part") is not None:
+            part_url = re.sub(r"\.json$", f".p{int(sec['part'])}.json", url)
+            part = self._fetch_section_json(
+                part_url, verify_ssl, max_retries, cancel_check
+            )
+            if part is None:
+                return None
+            key = str(start) if start == end else f"{start}-{end}"
+            content = part.get(key) if isinstance(part, dict) else None
+            if content is None:
+                self._set_error(tr.DL_REASON_NO_CONTENT)
+                return None
+        if self._is_plain_meal(content):
+            return NOT_FOUND_MARKER
+        return content
+
     def _download_sure_based(self, source_config: dict,
                              surah: int) -> Optional[str]:
         """Sure bazlı kaynaktan tüm sure sayfasını indir (englishtafsir.com vb.).
@@ -818,6 +1034,24 @@ class DownloadManager:
                 source_id, surah, tefsir_id, ayah, content
             )
 
+        # Bolumlu JSON kaynak (Tefsir Kutuphanesi): sure dosyasindan coz
+        if source_type == "section_json":
+            content = self._download_section_json(
+                source_config, tefsir_id, surah, ayah,
+                cancel_check, max_retries=max_retries
+            )
+            if content is None:
+                return None
+            if content == NOT_FOUND_MARKER:
+                self.cache.save_not_found(source_id, surah, tefsir_id, ayah)
+                return NOT_FOUND_MARKER
+            self.cache.save_to_cache(
+                source_id, surah, tefsir_id, ayah, content
+            )
+            return self._verify_cached(
+                source_id, surah, tefsir_id, ayah, content
+            )
+
         # Sayfa tabanlı kaynak (tahavi.com vb.): slug ile indir
         if source_type == "page_based":
             content = self._download_page_based(
@@ -876,6 +1110,20 @@ class DownloadManager:
             # İçerik tipine göre işle
             if source_type == "json_api":
                 content = self._extract_json_content(raw, source_config)
+                if content is not None:
+                    status, content = self._align_json_content(
+                        source_config, tefsir_id, surah, ayah, raw,
+                        content, verify_ssl, cancel_check
+                    )
+                    if status == "misaligned":
+                        # Yanlis metin kaydedilmez; kaynak duzelince
+                        # sonraki indirme dogru metni alir
+                        self._set_error(tr.DL_REASON_MISALIGNED)
+                        return None
+                    if status == "retry":
+                        if attempt < max_retries - 1:
+                            time.sleep(1)
+                        continue
                 if content == NOT_FOUND_MARKER:
                     self.cache.save_not_found(
                         source_id, surah, tefsir_id, ayah
@@ -986,6 +1234,98 @@ class DownloadManager:
             RESULT_ERROR, None,
             self.take_last_error() or tr.DL_REASON_UNKNOWN
         )
+
+    def cached_entries(self, source_id: str, tefsir_ids=None) -> list:
+        """Onbellekte metni olan (isaretci olmayan) kayitlar.
+
+        tefsir_ids verilirse yalniz o kaynak tefsir numaralari.
+        Returns: [(tefsir_id, sure, ayet), ...]
+        """
+        root = self.cache.cache_dir / "sources" / source_id / "tefsirs"
+        wanted = {str(t) for t in tefsir_ids} if tefsir_ids else None
+        entries = []
+        if not root.is_dir():
+            return entries
+        for surah_dir in sorted(root.iterdir()):
+            if not (surah_dir.is_dir() and surah_dir.name.isdigit()):
+                continue
+            for tafsir_dir in sorted(surah_dir.iterdir()):
+                if not tafsir_dir.is_dir():
+                    continue
+                if wanted is not None and tafsir_dir.name not in wanted:
+                    continue
+                ayahs = {
+                    int(f.stem) for f in tafsir_dir.iterdir()
+                    if f.suffix in (".html", ".htm") and f.stem.isdigit()
+                }
+                for ayah in sorted(ayahs):
+                    surah = int(surah_dir.name)
+                    content = self.cache.get_cached_content(
+                        source_id, surah, tafsir_dir.name, ayah
+                    )
+                    if (content is None
+                            or CacheManager.is_not_found_content(content)):
+                        continue
+                    entries.append((tafsir_dir.name, surah, ayah))
+        return entries
+
+    def audit_alignment(self, source_id: str = "006", tefsir_ids=None,
+                        progress_callback: Callable = None,
+                        cancel_check: Callable = None,
+                        delay: bool = True) -> dict:
+        """Onbellekteki ayet gruplu JSON kayitlarinin hizasini denetle.
+
+        Hiza denetimi eklenmeden once indirilen quran.com kayitlari kayik
+        grubun yanlis metnini tasiyabilir. Her kayit yeniden sorgulanir:
+        - yeni metin farkliysa yeni metin yazilir (duzeltildi),
+        - kaynak hizasizsa eski metin silinir (kaldirildi),
+        - ag hatasinda eski metin geri konur (hata).
+        progress_callback(sira, toplam, (tefsir, sure, ayet)) cagrilir.
+        """
+        entries = self.cached_entries(source_id, tefsir_ids)
+        stats = {"checked": 0, "unchanged": 0, "fixed": 0,
+                 "removed": 0, "errors": 0, "removed_items": [],
+                 "fixed_items": []}
+        min_d, max_d = self.get_source_delay(source_id)
+        for index, (tafsir_no, surah, ayah) in enumerate(entries, 1):
+            if cancel_check and cancel_check():
+                break
+            if progress_callback:
+                progress_callback(index, len(entries),
+                                  (tafsir_no, surah, ayah))
+            old = self.cache.get_cached_content(
+                source_id, surah, tafsir_no, ayah
+            )
+            pairs = self.cache.stash_cached(
+                source_id, surah, tafsir_no, ayah
+            )
+            result, content, reason = self.download_ayah_detailed(
+                source_id, tafsir_no, surah, ayah,
+                cancel_check=cancel_check
+            )
+            stats["checked"] += 1
+            ref = (tafsir_no, surah, ayah)
+            if result == RESULT_ERROR and reason == tr.DL_REASON_MISALIGNED:
+                for _orig, stash in pairs:
+                    Path(stash).unlink(missing_ok=True)
+                stats["removed"] += 1
+                stats["removed_items"].append(ref)
+            elif result in (RESULT_DOWNLOADED, RESULT_NOT_FOUND):
+                CacheManager.restore_stashed(pairs)
+                if content == old:
+                    stats["unchanged"] += 1
+                else:
+                    stats["fixed"] += 1
+                    stats["fixed_items"].append(ref)
+            else:
+                CacheManager.restore_stashed(pairs)
+                stats["errors"] += 1
+            if delay and index < len(entries):
+                if not self._interruptible_sleep(
+                    random.uniform(min_d, max_d), cancel_check
+                ):
+                    break
+        return stats
 
     def download_with_progress(self, items: list,
                                progress_callback: Callable = None,

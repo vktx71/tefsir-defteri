@@ -1091,6 +1091,35 @@ def cmd_cache(args):
         print("Önbellek temizlendi.")
         return
 
+    if args.hiza_denetle:
+        dm = DownloadManager(cache, sources, surahs)
+        tefsir_nos = None
+        if args.tafsirs:
+            ids = resolve_tafsir_ids(args.tafsirs, tefsirs)
+            tefsir_nos = [
+                tefsirs[t]["source_tefsir_id"] for t in ids
+                if tefsirs[t]["source_id"] == "006"
+            ]
+            if not tefsir_nos:
+                fail("--hiza-denetle yalnız quran.com (006) tefsirleri içindir.")
+
+        def ilerleme(sira, toplam, ref):
+            print(f"  [{sira}/{toplam}] {ref[0]} {ref[1]}:{ref[2]}",
+                  flush=True)
+
+        stats = dm.audit_alignment("006", tefsir_nos, ilerleme)
+        print(
+            f"Denetlenen: {stats['checked']}, değişmeyen: "
+            f"{stats['unchanged']}, düzeltilen: {stats['fixed']}, "
+            f"hizasız diye silinen: {stats['removed']}, "
+            f"hata: {stats['errors']}"
+        )
+        for no, sure, ayet in stats["removed_items"]:
+            print(f"  hizasız: {no} {sure}:{ayet}")
+        if stats["errors"]:
+            sys.exit(EXIT_DOWNLOAD_ERRORS)
+        return
+
     if args.temizle_hatali:
         fixed = cache.purge_invalid("005")
         print(f"Hatalı kayıt düzeltildi: {fixed}")
@@ -1442,6 +1471,12 @@ def create_parser() -> argparse.ArgumentParser:
     cache_parser.add_argument("--all", action="store_true")
     cache_parser.add_argument("--info", action="store_true")
     cache_parser.add_argument("--clear", action="store_true")
+    cache_parser.add_argument(
+        "--hiza-denetle", action="store_true",
+        help=("Önbellekteki quran.com (006) kayıtlarını yeniden sorgula; "
+              "kayık gruptan kalmış yanlış metni düzelt ya da sil "
+              "(--tafsirs ile daraltılabilir)")
+    )
     cache_parser.add_argument(
         "--temizle-hatali", action="store_true",
         help=("Altafsir'den tefsiri olmayan ayet için sitenin tüm sayfası "

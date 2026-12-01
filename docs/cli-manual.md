@@ -439,6 +439,7 @@ tefsir-defteri cache --clear
 tefsir-defteri cache --tafsirs "001-001" --surahs "1-10"
 tefsir-defteri cache --all
 tefsir-defteri cache --temizle-hatali
+tefsir-defteri cache --hiza-denetle --tafsirs "006-018"
 ```
 
 İndirilen içerikler önbellekte tutulur; aynı ayet ikinci kez
@@ -449,6 +450,15 @@ sayfası olarak kaydedilmiş eski kayıtları "kaynakta yok" işaretçisine
 çevirir. Sitenin "tefsir yok" cümlesini taşıyan kayıtlar okunurken de
 kendiliğinden düzeltilir; yalnız boyutu şüpheli olan kayıtlar okunurken
 silinmez, onları bu komut düzeltir.
+
+`--hiza-denetle`, önbellekteki quran.com (006) kayıtlarını yeniden
+sorgular. Bazı quran.com tefsirlerinde ayet grupları bir ayet kayıktır
+(örneğin Rusça Sa'di'de 112:1 için Tebbet suresinin tefsiri döner).
+Uygulama yeni indirmelerde bunu denetler; bu komut denetimden önce
+inmiş kayıtları düzeltir. Doğru metin bulunursa yazılır, bulunamazsa
+yanlış metin silinir ve ayet "kaynakta hizasız" hatasıyla gösterilir.
+`--tafsirs` verilmezse bütün quran.com kayıtları denetlenir; her kayıt
+bir istek olduğundan uzun sürebilir.
 
 `--clear` yalnız uygulamanın indirdiği tefsir dosyalarını siler; önbellek
 dizinine elle konmuş başka dosyalara dokunmaz.

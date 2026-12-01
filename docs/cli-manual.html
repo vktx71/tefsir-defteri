@@ -220,9 +220,11 @@ tefsir-defteri export --project Proje.tdp --format html \
 tefsir-defteri cache --clear
 tefsir-defteri cache --tafsirs &quot;001-001&quot; --surahs &quot;1-10&quot;
 tefsir-defteri cache --all
-tefsir-defteri cache --temizle-hatali</code></pre>
+tefsir-defteri cache --temizle-hatali
+tefsir-defteri cache --hiza-denetle --tafsirs &quot;006-018&quot;</code></pre>
 <p>İndirilen içerikler önbellekte tutulur; aynı ayet ikinci kez indirilmez. <code>--all</code> tüm tefsirlerin tüm ayetlerini indirir (uzun sürer).</p>
 <p><code>--temizle-hatali</code>, Altafsir'den tefsiri olmayan ayet için sitenin tüm sayfası olarak kaydedilmiş eski kayıtları "kaynakta yok" işaretçisine çevirir. Sitenin "tefsir yok" cümlesini taşıyan kayıtlar okunurken de kendiliğinden düzeltilir; yalnız boyutu şüpheli olan kayıtlar okunurken silinmez, onları bu komut düzeltir.</p>
+<p><code>--hiza-denetle</code>, önbellekteki quran.com (006) kayıtlarını yeniden sorgular. Bazı quran.com tefsirlerinde ayet grupları bir ayet kayıktır (örneğin Rusça Sa'di'de 112:1 için Tebbet suresinin tefsiri döner). Uygulama yeni indirmelerde bunu denetler; bu komut denetimden önce inmiş kayıtları düzeltir. Doğru metin bulunursa yazılır, bulunamazsa yanlış metin silinir ve ayet "kaynakta hizasız" hatasıyla gösterilir. <code>--tafsirs</code> verilmezse bütün quran.com kayıtları denetlenir; her kayıt bir istek olduğundan uzun sürebilir.</p>
 <p><code>--clear</code> yalnız uygulamanın indirdiği tefsir dosyalarını siler; önbellek dizinine elle konmuş başka dosyalara dokunmaz.</p>
 <h4 id="indirme-ciktisi">İndirme çıktısı</h4>
 <p>İndirme yapan her komut (cache, new, download, add-ayahs, add-tafsirs) her ayet tefsirinin sonucunu ayrı bir satırda terminale basar:</p>
