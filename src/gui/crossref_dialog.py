@@ -6,7 +6,8 @@ from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QProgressBar, QTreeWidget, QTreeWidgetItem,
-    QGroupBox, QFormLayout, QTextEdit, QCheckBox
+    QGroupBox, QFormLayout, QTextEdit, QCheckBox, QHeaderView,
+    QScrollArea, QSizePolicy, QStyle, QWidget
 )
 
 from src.i18n import tr
@@ -56,6 +57,13 @@ class CrossRefDialog(QDialog):
     # Sonuclar ya da yok sayma/ekleme degisti; ana pencere sayaci yeniler
     results_changed = pyqtSignal(list)
 
+    # Acilista istenen boyut (ekrana sigacak sekilde kisilir)
+    INITIAL_SIZE = (900, 720)
+    # Liste en az bu kadar satir gostersin
+    MIN_VISIBLE_RESULT_ROWS = 5
+    # Kelime grubunda kaydirmadan gorunen en cok satir
+    KEYWORD_VISIBLE_ROWS = 3
+
     def __init__(self, project, detector, surahs_config, parent=None,
                  initial_results=None):
         super().__init__(parent)
@@ -76,6 +84,8 @@ class CrossRefDialog(QDialog):
         self.needs_rescan = False
 
         self._setup_ui()
+        self._fit_keyword_scroll()
+        self._fit_initial_size()
 
         # Arka plan taramasinin sonuclari varsa hemen goster
         if initial_results:
@@ -103,7 +113,28 @@ class CrossRefDialog(QDialog):
             keyword_layout.addRow(label, line_edit)
             self._keyword_inputs[source_id] = line_edit
 
-        layout.addWidget(keyword_group)
+        # Cok kaynak varsa kelime grubu listeyi ezmesin: en cok birkac
+        # satir gorunur, gerisi kaydirilir.
+        keyword_scroll = QScrollArea()
+        keyword_scroll.setObjectName("crossrefKeywordScroll")
+        keyword_scroll.setWidgetResizable(True)
+        keyword_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        keyword_group.setObjectName("crossrefKeywordGroup")
+        # Kaydirma alani ve ic widget'i kendi (acik) zeminini boyamasin;
+        # pencerenin tema zemini gorunsun, etiketler tema rengini alsin.
+        keyword_scroll.setStyleSheet(
+            "QScrollArea#crossrefKeywordScroll,"
+            " QScrollArea#crossrefKeywordScroll > QWidget"
+            " { background: transparent; }")
+        keyword_scroll.viewport().setAutoFillBackground(False)
+        keyword_scroll.setWidget(keyword_group)
+        keyword_group.setAutoFillBackground(False)
+        keyword_scroll.setSizePolicy(QSizePolicy.Policy.Preferred,
+                                     QSizePolicy.Policy.Maximum)
+        self._keyword_layout = keyword_layout
+        self._keyword_group = keyword_group
+        self._keyword_scroll = keyword_scroll
+        layout.addWidget(keyword_scroll)
 
         # Genisletilmis tarama secenegi
         self._extended_scan_cb = QCheckBox(tr.CROSSREF_EXTENDED_SCAN)
@@ -135,11 +166,21 @@ class CrossRefDialog(QDialog):
             "",  # Ekle/kaldir kolonu
             "",  # Yok say kolonu
         ])
-        self._result_tree.setColumnWidth(0, 280)
-        self._result_tree.setColumnWidth(1, 120)
-        self._result_tree.setColumnWidth(2, 120)
+        # Konum sutunu kalan yeri alir; digerleri icerige gore, boylece
+        # dugme sutunlari kesilmez.
+        header = self._result_tree.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for col in range(1, 5):
+            header.setSectionResizeMode(
+                col, QHeaderView.ResizeMode.ResizeToContents)
+        self._result_tree.setRootIsDecorated(False)
+        self._result_tree.setMinimumHeight(self._min_tree_height())
+        self._result_tree.setSizePolicy(QSizePolicy.Policy.Expanding,
+                                        QSizePolicy.Policy.Expanding)
         self._result_tree.currentItemChanged.connect(self._on_item_selected)
-        layout.addWidget(self._result_tree)
+        # Liste pencerenin buyuyen alani
+        layout.addWidget(self._result_tree, 1)
 
         # Yok sayilanlari goster (geri almak icin)
         self._show_ignored_cb = QCheckBox(tr.CROSSREF_SHOW_IGNORED)
@@ -161,6 +202,71 @@ class CrossRefDialog(QDialog):
         close_btn.clicked.connect(self.accept)
         btn_layout.addWidget(close_btn)
         layout.addLayout(btn_layout)
+
+    def _fit_keyword_scroll(self):
+        """Kelime alani en cok KEYWORD_VISIBLE_ROWS tam satir gostersin."""
+        group = self._keyword_group
+        layout = self._keyword_layout
+        group.ensurePolished()
+        for w in group.findChildren(QWidget):
+            w.ensurePolished()
+        layout.invalidate()
+        n = layout.rowCount()
+        hint = group.sizeHint().height()
+        if n <= self.KEYWORD_VISIBLE_ROWS:
+            height = hint
+        else:
+            spacing = layout.verticalSpacing()
+            if spacing < 0:
+                spacing = group.style().pixelMetric(
+                    QStyle.PixelMetric.PM_LayoutVerticalSpacing, None, group)
+            heights = []
+            for r in range(n):
+                h = 0
+                for role in (QFormLayout.ItemRole.LabelRole,
+                             QFormLayout.ItemRole.FieldRole):
+                    item = layout.itemAt(r, role)
+                    if item is not None:
+                        h = max(h, item.sizeHint().height())
+                heights.append(h)
+            overhead = hint - sum(heights) - spacing * (n - 1)
+            k = self.KEYWORD_VISIBLE_ROWS
+            height = overhead + sum(heights[:k]) + spacing * (k - 1)
+        scroll = self._keyword_scroll
+        margins = scroll.contentsMargins()
+        scroll.setMaximumHeight(height + margins.top() + margins.bottom())
+
+    def showEvent(self, event):
+        # Tema stili gosterimde uygulanir; olculer o zaman kesinlesir
+        self._fit_keyword_scroll()
+        super().showEvent(event)
+
+    def _row_height(self) -> int:
+        """Dugme iceren bir satirin yaklasik yuksekligi."""
+        return max(QPushButton("X").sizeHint().height(),
+                   self._result_tree.fontMetrics().height() + 8)
+
+    def _min_tree_height(self) -> int:
+        header_h = self._result_tree.header().sizeHint().height()
+        frame = 2 * self._result_tree.frameWidth()
+        return (header_h + self.MIN_VISIBLE_RESULT_ROWS * self._row_height()
+                + frame)
+
+    def _fit_initial_size(self):
+        """Acilis boyutu icerigi sigdirsin ama ekrandan tasmasin."""
+        width, height = self.INITIAL_SIZE
+        screen = (self.parentWidget().screen() if self.parentWidget()
+                  else self.screen())
+        if screen is not None:
+            avail = screen.availableGeometry()
+            width = min(width, int(avail.width() * 0.9))
+            height = min(height, int(avail.height() * 0.9))
+        width = max(width, self.minimumWidth())
+        height = max(height, self.minimumHeight(),
+                     self.sizeHint().height())
+        if screen is not None:
+            height = min(height, avail.height())
+        self.resize(width, height)
 
     def _get_surah_name(self, surah_no: int) -> str:
         for s in self._surahs_config:
@@ -331,10 +437,16 @@ class CrossRefDialog(QDialog):
     def _update_summary(self):
         if not self._results:
             return
-        self._status_label.setText(tr.CROSSREF_FOUND.format(
-            len(self._results),
-            self._project.unresolved_crossref_count(self._results),
-        ))
+        total = len(self._results)
+        ignored = sum(1 for r in self._results
+                      if self._project.is_crossref_ignored(r.ref_id))
+        unresolved = self._project.unresolved_crossref_count(self._results)
+        if ignored:
+            text = tr.CROSSREF_FOUND_WITH_IGNORED.format(
+                total, total - ignored, ignored, unresolved)
+        else:
+            text = tr.CROSSREF_FOUND.format(total, unresolved)
+        self._status_label.setText(text)
 
     def _apply_ignored_filter(self, *_):
         show = self._show_ignored_cb.isChecked()

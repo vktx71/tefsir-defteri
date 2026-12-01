@@ -18,7 +18,7 @@ Oturum başında bunu ve ozet.md dosyasını oku; ayrıntı için yoldaki dosyay
 - tahavi.com Ömer Nasuhi Bilmen tefsiri indirilemiyor (?): istekler/yapildi/tahavi-bilmen-indirilemiyor.md
 - Yerelden kaynak ekleme özelliği (?): istekler/yerel-kaynak-ekleme.md
 
-Kapalı istek sayısı: 24 (istekler/kapali/ altında).
+Kapalı istek sayısı: 26 (istekler/kapali/ altında).
 UYARI: eski targets.txt duruyor; yz-alan usulündeki geçiş adımlarına göre ayır.
 
 ## Son istemler

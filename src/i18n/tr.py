@@ -446,6 +446,10 @@ SETTINGS_CROSSREF_HINT = "Kaynak başına varsayılan arama kelimesi. Birden faz
 CROSSREF_SCAN = "Tara"
 CROSSREF_SCANNING = "Taranıyor... ({}/{})"
 CROSSREF_FOUND = "{} yönlendirme bulundu ({} tanesi projede yok)"
+CROSSREF_FOUND_WITH_IGNORED = (
+    "{} yönlendirme bulundu: {} tanesi listede, {} tanesi yok sayıldı "
+    "({} tanesi projede yok)"
+)
 CROSSREF_NO_RESULT = "Yönlendirme bulunamadı."
 CROSSREF_ADD_SELECTED = "Seçilenleri Projeye Ekle"
 CROSSREF_COL_LOCATION = "Konum"
