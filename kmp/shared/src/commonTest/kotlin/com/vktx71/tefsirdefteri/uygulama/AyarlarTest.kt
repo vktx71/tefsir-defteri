@@ -56,4 +56,15 @@ class AyarlarTest {
         repeat(30) { a = a.olcekDegistir(-1) }
         assertEquals(UygulamaAyarlari.EN_KUCUK_OLCEK, a.okumaOlcegi)
     }
+
+    @Test fun sabitTefsirlerKaliciVeSirali() {
+        val depo = AyarDeposu(fs, yol)
+        var a = UygulamaAyarlari().sabitlemeDegistir("t2").sabitlemeDegistir("t1")
+        assertEquals(listOf("t2", "t1"), a.sabitTefsirler)
+        depo.yaz(a)
+        assertEquals(listOf("t2", "t1"), depo.oku().sabitTefsirler)
+        a = a.sabitlemeDegistir("t2")
+        assertEquals(listOf("t1"), a.sabitTefsirler)
+        assertEquals(listOf("x"), UygulamaAyarlari(sabitTefsirler = listOf("x", "", "x")).duzelt().sabitTefsirler)
+    }
 }

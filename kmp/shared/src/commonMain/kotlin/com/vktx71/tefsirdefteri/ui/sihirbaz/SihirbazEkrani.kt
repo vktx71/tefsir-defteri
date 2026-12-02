@@ -78,6 +78,11 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Üç adımlı defter oluşturma sihirbazının durumu. */
 class SihirbazModeli(private val k: UygulamaKapsayici) {
+    /** Ayarlardaki sabit tefsirler (seçicide en üstte). */
+    val sabitTefsirler: List<String> get() = k.ayarlar.sabitTefsirler
+
+    fun tefsirSabitlemeDegistir(kimlik: String) = k.tefsirSabitlemeDegistir(kimlik)
+
     companion object {
         const val ADIM_SAYISI = 3
     }
@@ -184,6 +189,7 @@ fun SihirbazEkrani(
                     // büyük yazıda sabit bir alan listeyi ezemez
                     TefsirSecici(
                         katalog, model.tefsirler, { model.tefsirler = it }, Modifier.fillMaxSize(),
+                        sabitler = model.sabitTefsirler, sabitlemeDegistir = model::tefsirSabitlemeDegistir,
                         ekIcerik = {
                             Column {
                                 model.olusturmaHatasi?.let {

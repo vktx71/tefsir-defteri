@@ -19,4 +19,5 @@
     <string name="hizli_belge_varsayilan_ad">Hızlı belge</string>
     <string name="hizli_uret">İndir ve üret</string>
     <string name="yeni_hizli_belge">Yeni hızlı belge</string>
+    <string name="hizli_belge_ad_onerisi">Boş bırakılırsa ad: %1$s</string>
 </resources>

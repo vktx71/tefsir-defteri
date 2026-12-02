@@ -45,4 +45,7 @@
     <string name="yerel_kaynak_etiketi">مصدر محلي</string>
     <string name="mezhep_ehli_sunnet_disi">العقيدة: %1$s (خارج أهل السنة)</string>
     <string name="mezhep_amelde">الفقه: %1$s</string>
+    <string name="sabit_tefsir_etiketi">مثبّت</string>
+    <string name="tefsiri_sabitle">تثبيت</string>
+    <string name="tefsir_sabitlemeyi_kaldir">إلغاء التثبيت</string>
 </resources>

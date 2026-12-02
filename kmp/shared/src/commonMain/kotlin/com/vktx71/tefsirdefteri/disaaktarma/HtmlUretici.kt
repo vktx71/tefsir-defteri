@@ -190,7 +190,8 @@ class PdfHtmlUretici(
     ): String {
         require(tema != PdfTema.IKISI) { "Tek PDF tek temayla üretilir; PdfTema.ciktilar kullanın" }
         val boyut = secenekler.yaziBoyutu.takeIf { it in 6..72 } ?: 12
-        val parcalar = mutableListOf(baslik(ad, boyut, tema, yaziTipleri))
+        val koyu = tema == PdfTema.KOYU
+        val parcalar = mutableListOf(baslik(ad, boyut, tema, yaziTipleri) + if (koyu) KOYU_SAYFA_ACILIS else "")
         if (secenekler.kapakDahil && kapak != null) {
             parcalar += "\n<div class=\"cover-page\">\n    <img src=\"${kapak.veriAdresi()}\" class=\"cover-image\" alt=\"${kacis(metinler.kapak)}\"/>\n" +
                 "    <h1>${kacis(ad)}</h1>\n    <p>${kacis(aciklama)}</p>\n</div>"
@@ -217,14 +218,31 @@ class PdfHtmlUretici(
             // 0: başlık, 1: kapak ya da başlık sayfası; içindekiler ondan sonra
             parcalar.add(2, "\n<div class=\"toc\">\n    <h2>${kacis(metinler.icindekiler)}</h2>\n    <ul>\n$li    </ul>\n</div>")
         }
-        parcalar += "</body></html>"
+        parcalar += (if (koyu) KOYU_SAYFA_KAPANIS else "") + "</body></html>"
         return parcalar.joinToString("\n")
     }
 
+    private companion object {
+        const val KOYU_SAYFA_ACILIS = "<table class=\"koyu-sayfa\" role=\"presentation\">" +
+            "<thead><tr><td class=\"koyu-bosluk\"></td></tr></thead>" +
+            "<tfoot><tr><td class=\"koyu-bosluk\"></td></tr></tfoot>" +
+            "<tbody><tr><td class=\"koyu-icerik\">"
+        const val KOYU_SAYFA_KAPANIS = "</td></tr></tbody></table>"
+    }
+
+    /*
+     * Chromium (Android WebView) @page zeminini boyamaz; 2 cm sayfa
+     * boşluğu beyaz kalırdı. Koyu temada sayfa boşluğu sıfırlanır, kök
+     * zemin bütün sayfayı kaplar; boşluklar her sayfada tekrar eden tablo
+     * başlığı ve altlığıyla (thead/tfoot) ve hücre dolgusuyla verilir.
+     */
     private fun koyuCss(): String = """
-@page { background: ${KoyuPdfRenkleri.ZEMIN}; }
+@page { margin: 0; background: ${KoyuPdfRenkleri.ZEMIN}; }
 html, body { background: ${KoyuPdfRenkleri.ZEMIN}; color: ${KoyuPdfRenkleri.YAZI}; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+table.koyu-sayfa { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td.koyu-bosluk { height: 2cm; padding: 0; }
+td.koyu-icerik { padding: 0 2cm; vertical-align: top; }
 h2 { border-bottom-color: ${KoyuPdfRenkleri.BASLIK_CIZGISI}; }
 a { color: ${KoyuPdfRenkleri.BAGLANTI}; }
 sup { color: ${KoyuPdfRenkleri.VURGU}; }

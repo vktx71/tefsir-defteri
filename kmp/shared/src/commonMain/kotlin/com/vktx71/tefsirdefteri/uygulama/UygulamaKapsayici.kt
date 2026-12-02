@@ -98,6 +98,11 @@ class UygulamaKapsayici(
         if (yeni.dil != eskiDil) platform.diliUygula(yeni.dil)
     }
 
+    /** Tefsiri sabitler ya da sabitlemeyi kaldırır; ayar dosyasına kalıcı yazılır. */
+    fun tefsirSabitlemeDegistir(kimlik: String) {
+        ayarlariDegistir(ayarlar.sabitlemeDegistir(kimlik))
+    }
+
     // --- Depolama ---
 
     /** Seçili yer; seçilmediyse hafıza kartı varsa o. Seçilen yer artık yoksa telefon hafızası. */
@@ -153,6 +158,8 @@ class UygulamaKapsayici(
         /** Bildirimin başlığı ve metni; yalnız arka planda bitince çağrılır. */
         bildirim: suspend (List<Path>) -> Pair<String, String>,
         hataMetni: (Throwable) -> String,
+        /** true: uygulama ön plandayken de bitiş bildirimi gösterilir (Hızlı Belge). */
+        herZamanBildir: Boolean = false,
         is_: suspend ((Float) -> Unit) -> List<Path>,
     ) {
         if (uretimler[anahtar] is UretimDurumu.Suruyor) return
@@ -169,7 +176,7 @@ class UygulamaKapsayici(
                 UretimDurumu.Hata(hataMetni(e))
             }
             uretimler[anahtar] = sonuc
-            if (sonuc is UretimDurumu.Bitti && !platform.onPlanda) {
+            if (sonuc is UretimDurumu.Bitti && (herZamanBildir || !platform.onPlanda)) {
                 runCatching {
                     val (baslik, metin) = bildirim(sonuc.dosyalar)
                     platform.uretimBildirimi(baslik, metin, sonuc.dosyalar)

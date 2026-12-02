@@ -19,4 +19,5 @@
     <string name="hizli_belge_varsayilan_ad">مستند سريع</string>
     <string name="hizli_uret">تنزيل وإنشاء</string>
     <string name="yeni_hizli_belge">مستند سريع جديد</string>
+    <string name="hizli_belge_ad_onerisi">إذا تُرك فارغًا فالاسم: %1$s</string>
 </resources>

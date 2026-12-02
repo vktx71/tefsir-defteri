@@ -37,6 +37,8 @@ data class UygulamaAyarlari(
     val varsayilanGruplama: Gruplama = Gruplama.TEFSIRE_GORE,
     val pdfTema: PdfTema = PdfTema.ACIK,
     val dil: UygulamaDili = UygulamaDili.TURKCE,
+    /** Kullanıcının sabitlediği tefsir kimlikleri; seçicide listenin en üstünde, sabitleme sırasıyla. */
+    val sabitTefsirler: List<String> = emptyList(),
 ) {
     companion object {
         const val EN_KUCUK_OLCEK = 0.8f
@@ -54,7 +56,12 @@ data class UygulamaAyarlari(
     fun duzelt(): UygulamaAyarlari = copy(
         okumaOlcegi = okumaOlcegi.takeIf { !it.isNaN() }?.coerceIn(EN_KUCUK_OLCEK, EN_BUYUK_OLCEK) ?: 1.15f,
         varsayilanBicimler = varsayilanBicimler.ifEmpty { setOf(DisaAktarmaBicimi.EPUB) },
+        sabitTefsirler = sabitTefsirler.filter { it.isNotBlank() }.distinct(),
     )
+
+    /** Tefsir sabitlenmişse kaldırır, değilse sona ekler. */
+    fun sabitlemeDegistir(kimlik: String): UygulamaAyarlari =
+        copy(sabitTefsirler = if (kimlik in sabitTefsirler) sabitTefsirler - kimlik else sabitTefsirler + kimlik)
 }
 
 /** Ayarları tek JSON dosyasında tutar; yazma atomiktir. */

@@ -45,4 +45,7 @@
     <string name="yerel_kaynak_etiketi">Local source</string>
     <string name="mezhep_ehli_sunnet_disi">creed: %1$s (outside Ahl al-Sunnah)</string>
     <string name="mezhep_amelde">fiqh: %1$s</string>
+    <string name="sabit_tefsir_etiketi">Pinned</string>
+    <string name="tefsiri_sabitle">Pin</string>
+    <string name="tefsir_sabitlemeyi_kaldir">Unpin</string>
 </resources>

@@ -19,4 +19,5 @@
     <string name="hizli_belge_varsayilan_ad">Quick document</string>
     <string name="hizli_uret">Download and generate</string>
     <string name="yeni_hizli_belge">New quick document</string>
+    <string name="hizli_belge_ad_onerisi">If left empty, name: %1$s</string>
 </resources>

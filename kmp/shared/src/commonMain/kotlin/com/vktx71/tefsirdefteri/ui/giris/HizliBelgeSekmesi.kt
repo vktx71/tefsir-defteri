@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
+import com.vktx71.tefsirdefteri.cekirdek.BelgeAdiOnerisi
 import com.vktx71.tefsirdefteri.cekirdek.Defter
 import com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi
 import com.vktx71.tefsirdefteri.cekirdek.DosyaAdi
@@ -50,6 +51,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.geri
 import com.vktx71.tefsirdefteri.kaynaklar.hizli_adim_bicim
 import com.vktx71.tefsirdefteri.kaynaklar.hizli_belge_aciklama
 import com.vktx71.tefsirdefteri.kaynaklar.hizli_belge_adi
+import com.vktx71.tefsirdefteri.kaynaklar.hizli_belge_ad_onerisi
 import com.vktx71.tefsirdefteri.kaynaklar.hizli_belge_varsayilan_ad
 import com.vktx71.tefsirdefteri.kaynaklar.hizli_uret
 import com.vktx71.tefsirdefteri.kaynaklar.ileri
@@ -98,6 +100,8 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
     val m = remember(k) { HizliBelgeModeli(k) }
     val uretim = k.uretimler[HIZLI_BELGE_ANAHTARI]
     val varsayilanAd = stringResource(Res.string.hizli_belge_varsayilan_ad)
+    // Ad boş bırakılırsa seçilen ayetlerden öneri ("Kevser", "Bakara 255")
+    val onerilenAd = remember(m.ayetler, varsayilanAd) { BelgeAdiOnerisi.oner(m.ayetler).ifBlank { varsayilanAd } }
     val adlar = listOf(Res.string.adim_ayetler, Res.string.adim_tefsirler, Res.string.hizli_adim_bicim)
     val adimDurumu = stringResource(Res.string.adim_durumu, m.adim + 1, adlar.size, stringResource(adlar[m.adim]))
 
@@ -128,7 +132,7 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
                         0 -> Button(onClick = { m.adim++ }, enabled = m.ayetler.isNotEmpty()) { Text(stringResource(Res.string.ileri)) }
                         1 -> Button(onClick = { m.adim++ }, enabled = m.tefsirler.isNotEmpty()) { Text(stringResource(Res.string.ileri)) }
                         else -> Button(
-                            onClick = { hizliBelgeUret(k, m, m.ad.ifBlank { varsayilanAd }) },
+                            onClick = { hizliBelgeUret(k, m, m.ad.trim().ifBlank { onerilenAd }) },
                             enabled = uretim !is UretimDurumu.Suruyor && m.bicimler.isNotEmpty(),
                         ) { Text(stringResource(Res.string.hizli_uret)) }
                     }
@@ -139,16 +143,10 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
         Box(Modifier.padding(ic).fillMaxSize().imePadding()) {
             when (m.adim) {
                 0 -> IcerikSutunu { AyetSecici(m.ayetler, { m.ayetler = it }) }
-                1 -> IcerikSutunu { TefsirSecici(k.kaynaklar.katalog, m.tefsirler, { m.tefsirler = it }) }
+                1 -> IcerikSutunu { TefsirSecici(k.kaynaklar.katalog, m.tefsirler, { m.tefsirler = it }, sabitler = k.ayarlar.sabitTefsirler, sabitlemeDegistir = k::tefsirSabitlemeDegistir) }
                 else -> IcerikSutunu {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = MaterialTheme.bosluk.s), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
-                        Text(stringResource(Res.string.hizli_belge_aciklama), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
-                        OutlinedTextField(
-                            m.ad, { m.ad = it }, label = { Text(stringResource(Res.string.hizli_belge_adi)) },
-                            placeholder = { Text(varsayilanAd) }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
-                        )
-                        DisaAktarmaSecenekleri(m.bicimler, { m.bicimler = it }, m.gruplama, { m.gruplama = it }, m.pdfTema, { m.pdfTema = it })
+                        // Üretim kartı en üstte: düğmeye basınca ilerleme, Aç ve Paylaş hemen görünür
                         if (uretim != null) {
                             UretimDurumKarti(
                                 uretim,
@@ -164,6 +162,14 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
                                 }
                             }
                         }
+                        Text(stringResource(Res.string.hizli_belge_aciklama), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
+                        OutlinedTextField(
+                            m.ad, { m.ad = it }, label = { Text(stringResource(Res.string.hizli_belge_adi)) },
+                            placeholder = { Text(onerilenAd) }, singleLine = true,
+                            supportingText = if (m.ad.isBlank()) { { Text(stringResource(Res.string.hizli_belge_ad_onerisi, onerilenAd)) } } else null,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+                        )
+                        DisaAktarmaSecenekleri(m.bicimler, { m.bicimler = it }, m.gruplama, { m.gruplama = it }, m.pdfTema, { m.pdfTema = it })
                     }
                 }
             }
@@ -180,6 +186,7 @@ private fun hizliBelgeUret(k: UygulamaKapsayici, m: HizliBelgeModeli, ad: String
         anahtar = HIZLI_BELGE_ANAHTARI,
         bildirim = { d -> getString(Res.string.bildirim_basligi, ad) to getString(Res.string.bildirim_metni, d.size) },
         hataMetni = ::hataMetni,
+        herZamanBildir = true,
     ) { ilerleme ->
         val liste = k.kaynaklar.indirmeListesi(defter.ayetler, defter.tefsirler)
         withContext(Dispatchers.IO) {

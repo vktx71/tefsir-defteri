@@ -98,7 +98,7 @@ class AndroidPlatformHizmetleri(private val uygulama: Application) : PlatformHiz
     }
 
     override val pdfBasici: PdfBasici = PdfBasici { hedef, ad, aciklama, ogeler, tema, kapak, yaziTipleri, secenekler, ilerleme ->
-        AndroidPdfUretici(uygulama).uret(File(hedef.toString()), ad, aciklama, ogeler, tema, kapak, yaziTipleri, secenekler, ilerleme)
+        AndroidPdfUretici(uygulama, etkinlik = { kopru?.etkinlik }).uret(File(hedef.toString()), ad, aciklama, ogeler, tema, kapak, yaziTipleri, secenekler, ilerleme)
             .map { it.toOkioPath() }
     }
 

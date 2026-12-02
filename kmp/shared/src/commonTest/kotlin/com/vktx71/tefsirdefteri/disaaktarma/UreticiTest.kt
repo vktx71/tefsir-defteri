@@ -148,6 +148,11 @@ class PdfHtmlUreticiTest {
         assertTrue(KoyuPdfRenkleri.ZEMIN in html && "print-color-adjust: exact" in html)
         assertTrue("HAMD" in html)
         assertTrue("font-size: 12pt" in html) // geçersiz boyut 12'ye düşer
+        // Sayfa boşlukları da koyu olsun: @page boşluğu sıfır, boşluk her sayfada tekrar eden tabloyla
+        assertTrue("@page { margin: 0;" in html && "<table class=\"koyu-sayfa\"" in html)
+        assertTrue(html.trimEnd().endsWith("</td></tr></tbody></table></body></html>"))
+        val acik = u.uret("Defter", "", Ornek.ogeler(), PdfTema.ACIK)
+        assertTrue("koyu-sayfa" !in acik)
     }
 
     @Test fun arapcaSarilirVeKapakGomulur() {

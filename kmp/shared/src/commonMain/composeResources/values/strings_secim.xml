@@ -45,4 +45,7 @@
     <string name="yerel_kaynak_etiketi">Yerel kaynak</string>
     <string name="mezhep_ehli_sunnet_disi">itikadda %1$s - Ehl-i Sünnet dışı</string>
     <string name="mezhep_amelde">amelde %1$s</string>
+    <string name="sabit_tefsir_etiketi">Sabitlendi</string>
+    <string name="tefsiri_sabitle">Sabitle</string>
+    <string name="tefsir_sabitlemeyi_kaldir">Sabitlemeyi kaldır</string>
 </resources>

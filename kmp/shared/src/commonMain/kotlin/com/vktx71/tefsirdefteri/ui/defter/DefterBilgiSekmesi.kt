@@ -262,7 +262,10 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
             onKapat = { tefsirDiyalogu = false },
             baslangic = emptyList<String>(),
             onOnayla = { yeni -> ekranKapsami.launch { model.tefsirEkle(yeni); model.yonlendirmeTaramasiIste() } },
-        ) { secim, degisti -> TefsirSecici(katalog, secim, degisti, Modifier.fillMaxSize(), haric = defter.tefsirler.toSet()) }
+        ) { secim, degisti -> TefsirSecici(
+                katalog, secim, degisti, Modifier.fillMaxSize(), haric = defter.tefsirler.toSet(),
+                sabitler = k.ayarlar.sabitTefsirler, sabitlemeDegistir = k::tefsirSabitlemeDegistir,
+            ) }
     }
 }
 
