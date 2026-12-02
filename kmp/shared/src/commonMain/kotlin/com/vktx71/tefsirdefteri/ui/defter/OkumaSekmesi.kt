@@ -97,6 +97,7 @@ import com.vktx71.tefsirdefteri.okuma.OkumaBlogu
 import com.vktx71.tefsirdefteri.ui.bilesen.BosGorunum
 import com.vktx71.tefsirdefteri.ui.bilesen.HataGorunumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
+import com.vktx71.tefsirdefteri.ui.bilesen.BolumIndirmeDurumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IpucluDugme
 import com.vktx71.tefsirdefteri.ui.bilesen.YukleniyorGorunumu
 import com.vktx71.tefsirdefteri.ui.bilesen.sebepMetni
@@ -215,7 +216,9 @@ private fun OkumaPaneli(
     val koyu = ayarlar.tema.koyuMu()
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
 
-    val icerik by produceState<IcerikDurumu>(IcerikDurumu.Yukleniyor, s, indirmeBitti) {
+    // Bölüm arka planda inerken açıldıysa inmesi bittiği anda metin kendiliğinden yenilenir
+    val bolumDurumu = model.bolumDurumu(s)
+    val icerik by produceState<IcerikDurumu>(IcerikDurumu.Yukleniyor, s, indirmeBitti, bolumDurumu) {
         value = IcerikDurumu.Yukleniyor
         value = model.icerikOku(s)
     }
@@ -258,9 +261,10 @@ private fun OkumaPaneli(
                 IcerikDurumu.Yukleniyor -> YukleniyorGorunumu()
                 IcerikDurumu.Indirilmemis -> {
                     val indiriyor = model.indirme.durum is IndirmeDurumu.Suruyor
+                    val sirada = bolumDurumu == BolumIndirmeDurumu.INDIRILIYOR || bolumDurumu == BolumIndirmeDurumu.SIRADA
                     BosGorunum(
                         ikon = Icons.Outlined.Download,
-                        baslik = stringResource(Res.string.icerik_indirilmemis),
+                        baslik = if (sirada) bolumDurumuMetni(bolumDurumu) else stringResource(Res.string.icerik_indirilmemis),
                         aciklama = (model.indirme.durum as? IndirmeDurumu.Bitti)?.ozet?.let { o ->
                             (o.hataAlanlar + o.bulunamayanlar).firstOrNull { it.oge.ayet == s.ayet }?.let { sebepMetni(it.sebep) }
                         } ?: "",

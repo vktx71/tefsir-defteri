@@ -26,6 +26,8 @@ import com.vktx71.tefsirdefteri.cekirdek.BasarisizOge
 import com.vktx71.tefsirdefteri.cekirdek.IndirmeOgesi
 import com.vktx71.tefsirdefteri.cekirdek.IndirmeOzeti
 import com.vktx71.tefsirdefteri.cekirdek.IndirmeSebebi
+import com.vktx71.tefsirdefteri.cekirdek.OgeSonucu
+import com.vktx71.tefsirdefteri.cekirdek.OnbellekAnahtari
 import com.vktx71.tefsirdefteri.kaynaklar.Res
 import com.vktx71.tefsirdefteri.kaynaklar.hatalilari_yeniden_dene
 import com.vktx71.tefsirdefteri.kaynaklar.indirilen_basligi
@@ -71,17 +73,49 @@ sealed interface IndirmeDurumu {
     data class Hata(val mesaj: String) : IndirmeDurumu
 }
 
+/** Tek bölümün (ayet × tefsir) arka plandaki indirme durumu; ağaç ve okuma paneli kullanır. */
+enum class BolumIndirmeDurumu { HAZIR, INDIRILIYOR, SIRADA, HATA, INDIRILMEDI }
+
 /** İndirme yöneticisini arayüz durumuna bağlar; sihirbaz, hızlı belge ve defter sekmesi kullanır. */
 class IndirmeIsi(private val k: UygulamaKapsayici) {
     var durum by mutableStateOf<IndirmeDurumu>(IndirmeDurumu.Bekliyor)
         private set
 
+    /** Bu çalıştırmada henüz bitmemiş öğeler, kuyruk sırasıyla. */
+    var bekleyenler by mutableStateOf<List<IndirmeOgesi>>(emptyList())
+        private set
+
+    /** Son çalıştırmada hata alan öğeler; yeni çalıştırmada sıfırlanır. */
+    var hatalilar by mutableStateOf<Set<OnbellekAnahtari>>(emptySet())
+        private set
+
+    /** Bu çalıştırmada hatasız biten öğeler (inen ya da kaynakta bulunamayan). */
+    var bitenler by mutableStateOf<Set<OnbellekAnahtari>>(emptySet())
+        private set
+
     val suruyor: Boolean get() = durum is IndirmeDurumu.Suruyor
+
+    /**
+     * Öğenin bu çalıştırmadaki durumu; çalıştırmanın bilmediği öğe için
+     * null. Her kaynak kuyruğunu sırayla indirdiğinden kaynağın ilk
+     * bekleyen öğesi indiriliyor, ötekiler sırada sayılır.
+     */
+    fun ogeDurumu(anahtar: OnbellekAnahtari): BolumIndirmeDurumu? {
+        if (anahtar in hatalilar) return BolumIndirmeDurumu.HATA
+        if (anahtar in bitenler) return BolumIndirmeDurumu.HAZIR
+        val bekleyen = bekleyenler
+        if (bekleyen.none { it.anahtar == anahtar }) return null
+        val ilk = bekleyen.firstOrNull { it.kaynak == anahtar.kaynak }
+        return if (suruyor && ilk?.anahtar == anahtar) BolumIndirmeDurumu.INDIRILIYOR else BolumIndirmeDurumu.SIRADA
+    }
 
     suspend fun indir(ogeler: List<IndirmeOgesi>): IndirmeOzeti? {
         val tekil = ogeler.distinctBy { it.anahtar }
         durum = IndirmeDurumu.Suruyor(0, tekil.size, null)
-        return calistir(tekil) { ilerle -> k.kaynaklar.indirmeYoneticisi.indir(tekil, ilerle) }
+        hatalilar = emptySet()
+        bitenler = emptySet()
+        bekleyenler = withContext(Dispatchers.IO) { tekil.filter { !k.kaynaklar.onbellek.varMi(it.anahtar) } }
+        return calistir(tekil) { ilerle, bitti -> k.kaynaklar.indirmeYoneticisi.indir(tekil, ilerle, bitti) }
     }
 
     suspend fun yenidenDene(): IndirmeOzeti? {
@@ -89,15 +123,23 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
         val tekrar = onceki.ozet.yenidenDenenecekler()
         if (tekrar.isEmpty()) return onceki.ozet
         durum = IndirmeDurumu.Suruyor(0, tekrar.size, null)
-        return calistir(onceki.ogeler) { ilerle -> k.kaynaklar.indirmeYoneticisi.yenidenDene(onceki.ozet, ilerle) }
+        hatalilar = emptySet()
+        bitenler = emptySet()
+        bekleyenler = tekrar
+        return calistir(onceki.ogeler) { ilerle, bitti -> k.kaynaklar.indirmeYoneticisi.yenidenDene(onceki.ozet, ilerle, bitti) }
+    }
+
+    private fun ogeBitti(oge: IndirmeOgesi, sonuc: OgeSonucu) {
+        bekleyenler = bekleyenler.filter { it.anahtar != oge.anahtar }
+        if (sonuc is OgeSonucu.Hata) hatalilar = hatalilar + oge.anahtar else bitenler = bitenler + oge.anahtar
     }
 
     private suspend fun calistir(
         hepsi: List<IndirmeOgesi>,
-        is_: suspend ((com.vktx71.tefsirdefteri.cekirdek.IndirmeIlerlemesi) -> Unit) -> IndirmeOzeti,
+        is_: suspend ((com.vktx71.tefsirdefteri.cekirdek.IndirmeIlerlemesi) -> Unit, (IndirmeOgesi, OgeSonucu) -> Unit) -> IndirmeOzeti,
     ): IndirmeOzeti? = try {
         val ozet = withContext(Dispatchers.IO) {
-            is_ { i -> durum = IndirmeDurumu.Suruyor(i.toplam - i.kalan, i.toplam, i.sonOge) }
+            is_({ i -> durum = IndirmeDurumu.Suruyor(i.toplam - i.kalan, i.toplam, i.sonOge) }, ::ogeBitti)
         }
         durum = IndirmeDurumu.Bitti(ozet, hepsi)
         ozet
@@ -107,10 +149,15 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
     } catch (e: Exception) {
         durum = IndirmeDurumu.Hata(hataMetni(e))
         null
+    } finally {
+        bekleyenler = emptyList()
     }
 
     fun sifirla() {
         durum = IndirmeDurumu.Bekliyor
+        bekleyenler = emptyList()
+        hatalilar = emptySet()
+        bitenler = emptySet()
     }
 }
 

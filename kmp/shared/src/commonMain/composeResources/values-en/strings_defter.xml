@@ -91,4 +91,9 @@
     <string name="sekmeyi_kapat_adli">Close %1$s tab</string>
     <string name="dali_ac">Expand</string>
     <string name="dali_kapat">Collapse</string>
+    <string name="bolum_hazir">Ready</string>
+    <string name="bolum_indiriliyor">Downloading</string>
+    <string name="bolum_sirada">Queued</string>
+    <string name="bolum_hata">Download error</string>
+    <string name="bolum_indirilmedi">Not downloaded</string>
 </resources>

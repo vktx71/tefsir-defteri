@@ -48,7 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 sealed interface Rota {
     data object Giris : Rota
     data object Sihirbaz : Rota
-    data class DefterAc(val yol: Path) : Rota
+    data class DefterAc(val yol: Path, val eksikleriIndir: Boolean = false) : Rota
 }
 
 enum class GirisSekmesi(val ad: StringResource, val ikon: ImageVector) {
@@ -99,9 +99,9 @@ private fun Gezinme(k: UygulamaKapsayici) {
             k,
             onKapat = ::geri,
             // Sihirbaz yığından çıkar; geri tuşu deftere değil listeye döner
-            onDefterAc = { yol -> yigin = yigin.dropLast(1) + Rota.DefterAc(yol) },
+            onDefterAc = { yol, indir -> yigin = yigin.dropLast(1) + Rota.DefterAc(yol, indir) },
         )
-        is Rota.DefterAc -> DefterRotasi(k, r.yol, onGeri = ::geri)
+        is Rota.DefterAc -> DefterRotasi(k, r.yol, onGeri = ::geri, eksikleriIndir = r.eksikleriIndir)
     }
 }
 

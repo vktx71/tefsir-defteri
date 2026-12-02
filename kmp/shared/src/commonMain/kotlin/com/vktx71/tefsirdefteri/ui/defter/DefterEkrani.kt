@@ -1,6 +1,17 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
 import com.vktx71.tefsirdefteri.kaynaklar.dali_kapat
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.CloudOff
+import com.vktx71.tefsirdefteri.ui.bilesen.BolumIndirmeDurumu
+import com.vktx71.tefsirdefteri.kaynaklar.bolum_hazir
+import com.vktx71.tefsirdefteri.kaynaklar.bolum_indiriliyor
+import com.vktx71.tefsirdefteri.kaynaklar.bolum_sirada
+import com.vktx71.tefsirdefteri.kaynaklar.bolum_hata
+import com.vktx71.tefsirdefteri.kaynaklar.bolum_indirilmedi
 import com.vktx71.tefsirdefteri.kaynaklar.dali_ac
 import androidx.compose.foundation.selection.selectableGroup
 import com.vktx71.tefsirdefteri.ui.bilesen.SecimSatiri
@@ -123,10 +134,15 @@ enum class DefterSekmesi(val ad: StringResource) {
 }
 
 @Composable
-fun DefterRotasi(k: UygulamaKapsayici, yol: Path, onGeri: () -> Unit) {
+fun DefterRotasi(k: UygulamaKapsayici, yol: Path, onGeri: () -> Unit, eksikleriIndir: Boolean = false) {
     val model = remember(yol) { DefterModeli(k, yol) }
     val kapsam = rememberCoroutineScope()
-    LaunchedEffect(yol) { model.yukle() }
+    LaunchedEffect(yol) {
+        model.yukle()
+        // Sihirbazdan yeni gelen defter beklemeden açılır; eksikler arka planda iner.
+        // Ekran kapsamında koşar ki sekme ya da çekmece değişince yarıda kalmasın.
+        if (eksikleriIndir && model.defter != null) kapsam.launch { model.eksikleriIndir() }
+    }
     when (val d = model.durum) {
         EkranDurumu.Yukleniyor -> YukleniyorGorunumu()
         is EkranDurumu.Hata -> Column(Modifier.fillMaxSize()) {
@@ -334,6 +350,7 @@ fun AgacPaneli(k: UygulamaKapsayici, model: DefterModeli, onYaprak: (OkumaSekmes
                 AgacSatirGorunumu(
                     s = s,
                     etkin = s.sekme != null && etkin?.ayet == s.sekme.ayet && etkin.tefsir == s.sekme.tefsir,
+                    indirmeDurumu = s.sekme?.let(model::bolumDurumu),
                     bolunmus = bolunmus,
                     onDugum = { model.acikDugumler = if (s.acik) model.acikDugumler - s.kimlik else model.acikDugumler + s.kimlik },
                     onYaprak = onYaprak,
@@ -348,6 +365,7 @@ fun AgacPaneli(k: UygulamaKapsayici, model: DefterModeli, onYaprak: (OkumaSekmes
 private fun AgacSatirGorunumu(
     s: AgacSatiri,
     etkin: Boolean,
+    indirmeDurumu: BolumIndirmeDurumu?,
     bolunmus: Boolean,
     onDugum: () -> Unit,
     onYaprak: (OkumaSekmesi, Boolean) -> Unit,
@@ -374,14 +392,26 @@ private fun AgacSatirGorunumu(
         val okuEtiketi = stringResource(Res.string.oku_etiketi)
         val yokSayEtiketi = stringResource(if (s.yokSayildi) Res.string.yok_saymayi_geri_al else Res.string.yok_say)
         val sagEtiketi = stringResource(Res.string.sag_panelde_ac)
+        val indirmeMetni = indirmeDurumu?.let { bolumDurumuMetni(it) }
+        // Hazır olmayan bölümün durumu görünür alt satırda da yazılır
+        val indirmeUyarisi = indirmeMetni?.takeIf { indirmeDurumu != BolumIndirmeDurumu.HAZIR }
         val durum = buildList {
             if (etkin) add(stringResource(Res.string.okunuyor))
+            indirmeMetni?.let(::add)
             if (s.yokSayildi) add(stringResource(Res.string.yok_sayildi))
         }.joinToString(", ")
+        val altSatir = listOfNotNull(indirmeUyarisi, if (s.yokSayildi) stringResource(Res.string.yok_sayildi) else null).joinToString(" · ")
         ListItem(
             headlineContent = { Text(s.baslik, color = if (s.yokSayildi) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface) },
-            supportingContent = if (s.yokSayildi) { { Text(stringResource(Res.string.yok_sayildi)) } } else null,
-            trailingContent = if (s.yokSayildi) { { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) } } else null,
+            supportingContent = if (altSatir.isNotEmpty()) { { Text(altSatir) } } else null,
+            trailingContent = if (s.yokSayildi || indirmeUyarisi != null) {
+                {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        indirmeDurumu?.let { BolumDurumuSimgesi(it) }
+                        if (s.yokSayildi) Icon(Icons.Outlined.VisibilityOff, contentDescription = null)
+                    }
+                }
+            } else null,
             colors = renkler,
             modifier = Modifier
                 .clickable(onClickLabel = okuEtiketi) { onYaprak(sekme, false) }
@@ -395,6 +425,30 @@ private fun AgacSatirGorunumu(
                 }
                 .padding(start = girinti),
         )
+    }
+}
+
+@Composable
+fun bolumDurumuMetni(d: BolumIndirmeDurumu): String = stringResource(
+    when (d) {
+        BolumIndirmeDurumu.HAZIR -> Res.string.bolum_hazir
+        BolumIndirmeDurumu.INDIRILIYOR -> Res.string.bolum_indiriliyor
+        BolumIndirmeDurumu.SIRADA -> Res.string.bolum_sirada
+        BolumIndirmeDurumu.HATA -> Res.string.bolum_hata
+        BolumIndirmeDurumu.INDIRILMEDI -> Res.string.bolum_indirilmedi
+    },
+)
+
+/** Ağaç yaprağındaki küçük indirme simgesi; anlamı stateDescription'da, simge sessizdir. */
+@Composable
+private fun BolumDurumuSimgesi(d: BolumIndirmeDurumu) {
+    val boy = Modifier.size(MaterialTheme.bosluk.l)
+    when (d) {
+        BolumIndirmeDurumu.INDIRILIYOR -> CircularProgressIndicator(boy, strokeWidth = MaterialTheme.bosluk.xs / 2)
+        BolumIndirmeDurumu.SIRADA -> Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        BolumIndirmeDurumu.HATA -> Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+        BolumIndirmeDurumu.INDIRILMEDI -> Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        BolumIndirmeDurumu.HAZIR -> Unit
     }
 }
 

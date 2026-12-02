@@ -48,14 +48,12 @@ import com.vktx71.tefsirdefteri.kaynaklar.Res
 import com.vktx71.tefsirdefteri.kaynaklar.adim_ayetler
 import com.vktx71.tefsirdefteri.kaynaklar.adim_bilgi
 import com.vktx71.tefsirdefteri.kaynaklar.adim_durumu
-import com.vktx71.tefsirdefteri.kaynaklar.adim_indirme
 import com.vktx71.tefsirdefteri.kaynaklar.adim_tefsirler
 import com.vktx71.tefsirdefteri.kaynaklar.defter_aciklama_etiketi
 import com.vktx71.tefsirdefteri.kaynaklar.defter_ad_aciklama
 import com.vktx71.tefsirdefteri.kaynaklar.defter_ad_bos
 import com.vktx71.tefsirdefteri.kaynaklar.defter_ad_etiketi
 import com.vktx71.tefsirdefteri.kaynaklar.defter_olusturulamadi
-import com.vktx71.tefsirdefteri.kaynaklar.defteri_ac
 import com.vktx71.tefsirdefteri.kaynaklar.geri
 import com.vktx71.tefsirdefteri.kaynaklar.ileri
 import com.vktx71.tefsirdefteri.kaynaklar.istege_bagli
@@ -64,9 +62,6 @@ import com.vktx71.tefsirdefteri.kaynaklar.sihirbazi_kapat
 import com.vktx71.tefsirdefteri.kaynaklar.yeni_defter
 import com.vktx71.tefsirdefteri.ui.GeriTusu
 import com.vktx71.tefsirdefteri.ui.bilesen.IcerikSutunu
-import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
-import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumuGorunumu
-import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeIsi
 import com.vktx71.tefsirdefteri.ui.bilesen.IpucluDugme
 import com.vktx71.tefsirdefteri.ui.hataMetni
 import com.vktx71.tefsirdefteri.ui.secim.AyetSecici
@@ -81,10 +76,10 @@ import okio.Path
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Dört adımlı defter oluşturma sihirbazının durumu. */
+/** Üç adımlı defter oluşturma sihirbazının durumu. */
 class SihirbazModeli(private val k: UygulamaKapsayici) {
     companion object {
-        const val ADIM_SAYISI = 4
+        const val ADIM_SAYISI = 3
     }
 
     var adim by mutableIntStateOf(0)
@@ -94,46 +89,44 @@ class SihirbazModeli(private val k: UygulamaKapsayici) {
     var tefsirler by mutableStateOf<List<String>>(emptyList())
     var olusturmaHatasi by mutableStateOf<String?>(null)
         private set
-    var olusan by mutableStateOf<Path?>(null)
+    /** Oluşturma sürüyor; düğme iki kez basılamasın. */
+    var olusturuluyor by mutableStateOf(false)
         private set
-    val indirme = IndirmeIsi(k)
 
     fun ileriGecebilir(): Boolean = when (adim) {
         0 -> ad.isNotBlank()
         1 -> ayetler.isNotEmpty()
-        2 -> tefsirler.isNotEmpty()
+        2 -> tefsirler.isNotEmpty() && !olusturuluyor
         else -> false
     }
 
     /**
-     * Defteri oluşturur ve tefsirleri indirir. Yönlendirme taraması
-     * sihirbazda yapılmaz (masaüstüyle aynı): defter açılınca arka planda,
-     * indirme sürüyorsa indirme bitince kendiliğinden başlar.
+     * Defteri oluşturup yolunu döndürür; hata olursa null. İndirme burada
+     * yapılmaz: defter hemen açılır, eksik bölümler orada arka planda iner.
      */
-    suspend fun olusturVeIndir() {
+    suspend fun olustur(): Path? {
         olusturmaHatasi = null
-        adim = 3
-        val dosya = try {
-            withContext(Dispatchers.IO) {
+        olusturuluyor = true
+        return try {
+            val dosya = withContext(Dispatchers.IO) {
                 k.depo.olustur(ad.trim(), aciklama.trim(), ayetler, tefsirler, k.ayarlar.varsayilanGruplama)
             }
+            k.defterlerDegisti()
+            dosya.yol
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             olusturmaHatasi = hataMetni(e)
-            adim = 2
-            return
+            null
+        } finally {
+            olusturuluyor = false
         }
-        olusan = dosya.yol
-        k.defterlerDegisti()
-        indirme.indir(k.kaynaklar.indirmeListesi(dosya.defter.ayetler, dosya.defter.tefsirler))
-    }
-
-    suspend fun yenidenDene() {
-        indirme.yenidenDene()
     }
 }
 
+/** [onDefterAc] ikinci değişkeni: defter açılınca eksikler arka planda indirilsin. */
 @Composable
-fun SihirbazRotasi(k: UygulamaKapsayici, onKapat: () -> Unit, onDefterAc: (Path) -> Unit) {
+fun SihirbazRotasi(k: UygulamaKapsayici, onKapat: () -> Unit, onDefterAc: (Path, Boolean) -> Unit) {
     val model = remember(k) { SihirbazModeli(k) }
     val kapsam = rememberCoroutineScope()
     GeriTusu {
@@ -143,13 +136,11 @@ fun SihirbazRotasi(k: UygulamaKapsayici, onKapat: () -> Unit, onDefterAc: (Path)
         model = model,
         katalog = k.kaynaklar.katalog,
         onKapat = onKapat,
-        onOlustur = { kapsam.launch { model.olusturVeIndir() } },
-        onYenidenDene = { kapsam.launch { model.yenidenDene() } },
-        onDefterAc = { model.olusan?.let(onDefterAc) },
+        onOlustur = { kapsam.launch { model.olustur()?.let { onDefterAc(it, true) } } },
     )
 }
 
-private val ADIM_ADLARI: List<StringResource> = listOf(Res.string.adim_bilgi, Res.string.adim_ayetler, Res.string.adim_tefsirler, Res.string.adim_indirme)
+private val ADIM_ADLARI: List<StringResource> = listOf(Res.string.adim_bilgi, Res.string.adim_ayetler, Res.string.adim_tefsirler)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -158,8 +149,6 @@ fun SihirbazEkrani(
     katalog: KaynakKatalogu,
     onKapat: () -> Unit,
     onOlustur: () -> Unit,
-    onYenidenDene: () -> Unit,
-    onDefterAc: () -> Unit,
 ) {
     val adimAdi = stringResource(ADIM_ADLARI[model.adim])
     val adimDurumu = stringResource(Res.string.adim_durumu, model.adim + 1, SihirbazModeli.ADIM_SAYISI, adimAdi)
@@ -184,13 +173,13 @@ fun SihirbazEkrani(
                 )
             }
         },
-        bottomBar = { AltDugmeler(model, onOlustur, onDefterAc) },
+        bottomBar = { AltDugmeler(model, onOlustur) },
     ) { ic ->
         Box(Modifier.padding(ic).fillMaxSize().imePadding()) {
             when (model.adim) {
                 0 -> BilgiAdimi(model)
                 1 -> IcerikSutunu { AyetSecici(model.ayetler, { model.ayetler = it }) }
-                2 -> IcerikSutunu {
+                else -> IcerikSutunu {
                     // Hata, süzgeçler ve liste tek kaydırılabilir listede:
                     // büyük yazıda sabit bir alan listeyi ezemez
                     TefsirSecici(
@@ -208,14 +197,6 @@ fun SihirbazEkrani(
                             }
                         },
                     )
-                }
-                else -> IcerikSutunu {
-                    Column(
-                        Modifier.verticalScroll(rememberScrollState()).padding(vertical = MaterialTheme.bosluk.l),
-                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m),
-                    ) {
-                        IndirmeDurumuGorunumu(model.indirme.durum, onYenidenDene)
-                    }
                 }
             }
         }
@@ -256,7 +237,7 @@ private fun BilgiAdimi(model: SihirbazModeli) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AltDugmeler(model: SihirbazModeli, onOlustur: () -> Unit, onDefterAc: () -> Unit) {
+private fun AltDugmeler(model: SihirbazModeli, onOlustur: () -> Unit) {
     Surface(tonalElevation = MaterialTheme.bosluk.xs) {
         // Tek satır, kompakt: düğmeler alanı paylaşır, uzun etiket kendi düğmesinde ortalı sarar
         val dar = androidx.compose.foundation.layout.PaddingValues(horizontal = MaterialTheme.bosluk.m, vertical = MaterialTheme.bosluk.s)
@@ -270,14 +251,10 @@ private fun AltDugmeler(model: SihirbazModeli, onOlustur: () -> Unit, onDefterAc
             if (model.adim in 1..2) {
                 OutlinedButton(onClick = { model.adim-- }, modifier = m, contentPadding = dar) { etiket(stringResource(Res.string.geri)) }
             }
-            when (model.adim) {
-                0, 1 -> Button(onClick = { model.adim++ }, enabled = model.ileriGecebilir(), modifier = m, contentPadding = dar) { etiket(stringResource(Res.string.ileri)) }
-                2 -> Button(onClick = onOlustur, enabled = model.ileriGecebilir(), modifier = m, contentPadding = dar) { etiket(stringResource(Res.string.olustur_ve_indir)) }
-                else -> Button(
-                    onClick = onDefterAc,
-                    enabled = model.olusan != null && !model.indirme.suruyor,
-                    modifier = m, contentPadding = dar,
-                ) { etiket(stringResource(Res.string.defteri_ac)) }
+            if (model.adim < SihirbazModeli.ADIM_SAYISI - 1) {
+                Button(onClick = { model.adim++ }, enabled = model.ileriGecebilir(), modifier = m, contentPadding = dar) { etiket(stringResource(Res.string.ileri)) }
+            } else {
+                Button(onClick = onOlustur, enabled = model.ileriGecebilir(), modifier = m, contentPadding = dar) { etiket(stringResource(Res.string.olustur_ve_indir)) }
             }
         }
     }

@@ -2,7 +2,6 @@
     <string name="adim_bilgi">معلومات الدفتر</string>
     <string name="adim_ayetler">اختيار الآيات</string>
     <string name="adim_tefsirler">اختيار التفاسير</string>
-    <string name="adim_indirme">التنزيل والملخص</string>
     <string name="adim_durumu">الخطوة %1$d من %2$d: %3$s</string>
     <string name="sihirbazi_kapat">إغلاق المعالج</string>
     <string name="defter_ad_etiketi">اسم الدفتر</string>
@@ -11,6 +10,5 @@
     <string name="defter_aciklama_etiketi">الوصف</string>
     <string name="istege_bagli">اختياري؛ يظهر على الغلاف تحت الاسم</string>
     <string name="olustur_ve_indir">إنشاء وتنزيل</string>
-    <string name="defteri_ac">فتح الدفتر</string>
     <string name="defter_olusturulamadi">تعذّر إنشاء الدفتر: %1$s</string>
 </resources>

@@ -91,4 +91,9 @@
     <string name="sekmeyi_kapat_adli">إغلاق تبويب %1$s</string>
     <string name="dali_ac">توسيع الفرع</string>
     <string name="dali_kapat">طي الفرع</string>
+    <string name="bolum_hazir">جاهز</string>
+    <string name="bolum_indiriliyor">جارٍ التنزيل</string>
+    <string name="bolum_sirada">في الانتظار</string>
+    <string name="bolum_hata">خطأ في التنزيل</string>
+    <string name="bolum_indirilmedi">لم يُنزَّل</string>
 </resources>

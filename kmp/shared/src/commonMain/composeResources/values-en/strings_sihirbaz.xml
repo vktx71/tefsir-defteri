@@ -2,7 +2,6 @@
     <string name="adim_bilgi">Notebook info</string>
     <string name="adim_ayetler">Verse selection</string>
     <string name="adim_tefsirler">Tafsir selection</string>
-    <string name="adim_indirme">Download and summary</string>
     <string name="adim_durumu">Step %1$d of %2$d: %3$s</string>
     <string name="sihirbazi_kapat">Close wizard</string>
     <string name="defter_ad_etiketi">Notebook name</string>
@@ -11,6 +10,5 @@
     <string name="defter_aciklama_etiketi">Description</string>
     <string name="istege_bagli">Optional; shown under the name on the cover</string>
     <string name="olustur_ve_indir">Create and download</string>
-    <string name="defteri_ac">Open notebook</string>
     <string name="defter_olusturulamadi">Couldn\'t create notebook: %1$s</string>
 </resources>

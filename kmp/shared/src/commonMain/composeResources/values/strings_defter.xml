@@ -91,4 +91,9 @@
     <string name="yonlendirme_sayaci_bekliyor">Çözülmemiş yönlendirme: %1$d (indirme bitince taranacak)</string>
     <string name="dali_ac">Dalı aç</string>
     <string name="dali_kapat">Dalı kapat</string>
+    <string name="bolum_hazir">Hazır</string>
+    <string name="bolum_indiriliyor">İndiriliyor</string>
+    <string name="bolum_sirada">Sırada</string>
+    <string name="bolum_hata">İndirme hatası</string>
+    <string name="bolum_indirilmedi">İndirilmedi</string>
 </resources>

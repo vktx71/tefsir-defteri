@@ -10,6 +10,8 @@ import com.vktx71.tefsirdefteri.cekirdek.DefterHatasi
 import com.vktx71.tefsirdefteri.cekirdek.Gruplama
 import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekYoneticisi
+import com.vktx71.tefsirdefteri.cekirdek.OnbellekAnahtari
+import com.vktx71.tefsirdefteri.ui.bilesen.BolumIndirmeDurumu
 import com.vktx71.tefsirdefteri.okuma.DefterAgaci
 import com.vktx71.tefsirdefteri.ui.bilesen.EkranDurumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
@@ -229,7 +231,28 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     suspend fun indirmeSayilari(): Pair<Int, Int> = withContext(Dispatchers.IO) {
         val d = defter ?: return@withContext 0 to 0
         val liste = k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler)
-        liste.count { k.kaynaklar.onbellek.varMi(it.anahtar) } to liste.size
+        val eksik = liste.filter { !k.kaynaklar.onbellek.varMi(it.anahtar) }.map { it.anahtar }.toSet()
+        eksikAnahtarlar = eksik
+        (liste.size - eksik.size) to liste.size
+    }
+
+    /** Son denetimde önbellekte olmayan bölümler; ağaçtaki "indirilmedi" durumu için. */
+    var eksikAnahtarlar by mutableStateOf<Set<OnbellekAnahtari>>(emptySet())
+        private set
+
+    /** Bölümün önbellek anahtarı; tefsir katalogda yoksa null. */
+    fun anahtar(s: OkumaSekmesi): OnbellekAnahtari? =
+        k.kaynaklar.indirmeListesi(listOf(s.ayet), listOf(s.tefsir)).firstOrNull()?.anahtar
+
+    /**
+     * Ağaçta ve okuma panelinde gösterilen canlı durum: arka plandaki
+     * indirmede sırada, iniyor ya da hata aldıysa o; değilse son
+     * denetime göre hazır ya da indirilmemiş.
+     */
+    fun bolumDurumu(s: OkumaSekmesi): BolumIndirmeDurumu {
+        val a = anahtar(s) ?: return BolumIndirmeDurumu.HAZIR
+        indirme.ogeDurumu(a)?.let { return it }
+        return if (a in eksikAnahtarlar) BolumIndirmeDurumu.INDIRILMEDI else BolumIndirmeDurumu.HAZIR
     }
 
     /**

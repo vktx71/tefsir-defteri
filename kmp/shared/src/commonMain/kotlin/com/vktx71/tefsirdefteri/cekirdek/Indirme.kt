@@ -147,8 +147,9 @@ class IndirmeYoneticisi(
                             }
                             kalan--
                             ilerleme(IndirmeIlerlemesi(ozet, kalan, toplam, oge))
+                            // Kilit içinde: dinleyiciler kaynaklar arası yarışa girmesin
+                            ogeBitti(oge, sonuc)
                         }
-                        ogeBitti(oge, sonuc)
                         if (i < kuyruk.lastIndex && !zatenVardi) {
                             val b = bekleme(kaynak)
                             delay(if (sonuc is OgeSonucu.Hata) b * 2 else b)
@@ -161,8 +162,12 @@ class IndirmeYoneticisi(
     }
 
     /** Hata alanları yeniden dener; önceki özetin önbellek ve indirilen sayıları korunur. */
-    suspend fun yenidenDene(onceki: IndirmeOzeti, ilerleme: (IndirmeIlerlemesi) -> Unit = {}): IndirmeOzeti {
-        val yeni = indir(onceki.yenidenDenenecekler(), ilerleme)
+    suspend fun yenidenDene(
+        onceki: IndirmeOzeti,
+        ilerleme: (IndirmeIlerlemesi) -> Unit = {},
+        ogeBitti: (IndirmeOgesi, OgeSonucu) -> Unit = { _, _ -> },
+    ): IndirmeOzeti {
+        val yeni = indir(onceki.yenidenDenenecekler(), ilerleme, ogeBitti)
         return yeni.copy(
             onbellekte = onceki.onbellekte + yeni.onbellekte,
             indirilen = onceki.indirilen + yeni.indirilen,
