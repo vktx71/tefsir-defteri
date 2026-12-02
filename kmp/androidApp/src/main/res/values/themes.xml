@@ -1,0 +1,8 @@
+<resources>
+    <!-- Compose kendi temasını çizer; bu tema yalnız açılıştaki beyaz parlamayı önler -->
+    <style name="Theme.TefsirDefteri" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/acilis_zemini</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

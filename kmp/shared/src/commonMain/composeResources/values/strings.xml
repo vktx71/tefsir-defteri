@@ -1,0 +1,17 @@
+<resources>
+    <string name="uygulama_adi">Tefsir Defteri</string>
+    <string name="baslik_surumlu">Tefsir Defteri %1$s</string>
+    <string name="gorunum_basligi">Görünüm</string>
+    <string name="tema_basligi">Tema</string>
+    <string name="tema_koyu">Koyu</string>
+    <string name="tema_acik">Açık</string>
+    <string name="tema_sistem">Sisteme göre</string>
+    <string name="dinamik_renk">Duvar kâğıdı renkleri</string>
+    <string name="dinamik_renk_aciklama">Renkleri cihazın duvar kâğıdından al</string>
+    <string name="yuksek_kontrast">Yüksek kontrast</string>
+    <string name="yuksek_kontrast_aciklama">Marka renklerinin daha belirgin çeşidini kullan</string>
+    <string name="durum_acik">Açık</string>
+    <string name="durum_kapali">Kapalı</string>
+    <string name="secili">Seçili</string>
+    <string name="iskelet_bilgisi">Ortak çekirdek hazır: %1$d sure, %2$d ayet. Defter ekranları sonraki aşamada gelecek.</string>
+</resources>

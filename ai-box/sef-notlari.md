@@ -48,3 +48,4 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
   Örnek kitaplar docs/ornekler (İhlas, 13 tefsir). Store taslağı: paket 0.16.0, özellikler
   tamam; fiyat, yaş anketi, ekran görüntüleri, İngilizce sayfa, runFullTrust gerekçesi kaldı.
   Bekleyen: Android (yeni bağlam), ağaç kısayolu (düşünülecek), Urduca 006-011/006-013 hizasız.
+- 2 Aralık: GitHub'daki kullanıcı belgeleri (docs/) şu an Türkçe, ancak kolaylıkla çok dilli hale getirilebilir yapıda olmalı; Android belgeleri yazılıp belgeler düzenlenirken bu çok dillilik konusuna da bakılacak.

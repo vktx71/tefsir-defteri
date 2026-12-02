@@ -102,3 +102,13 @@ verses alanına göre doğru grubu seç ya da kullanıcıya uyarı. İncelenecek
 
 # Tefsir Kütüphanesi (008-001) İhlas indirmesi "Adres güvenlik denetiminden
 geçmedi" hatası verdi (1 Aralık 2026, örnek kitap hazırlarken). İncelenecek.
+
+# Masaüstü arayüzünde ve belgelerde "Proje" yerine "Defter" terimi (2 Aralık 2026)
+Android/KMP uygulamasında "Proje" yerine "Defter" terimi kullanılacak.
+Aynı tutarlılık için masaüstü uygulamasının arayüzünde de "Proje" yerine
+"Defter" terimine geçilecek ve kullanıcı belgeleri (docs/ altındaki sayfalar)
+buna göre güncellenecek.
+
+# Android dağıtım imza anahtarını kasaya yedekleme ✓ (2 Aralık 2026)
+`tefsir-defteri-release.jks` ve `tefsir-defteri-signing.properties` kasadaki
+bot koleksiyonuna güvenli not olarak kaydedildi (kimlik: 1ed1961b-4f23-4e84-96a7-f45133d5973c).

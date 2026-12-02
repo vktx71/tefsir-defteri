@@ -1,0 +1,6 @@
+<resources>
+    <!-- Açılış zemini: koyu tema varsayılan olduğundan marka kömür zemini (KaranlikSema.background) -->
+    <color name="acilis_zemini">#FF15130E</color>
+    <color name="ikon_zemini">#FF006C4F</color>
+    <color name="ikon_on">#FFFFF8F1</color>
+</resources>

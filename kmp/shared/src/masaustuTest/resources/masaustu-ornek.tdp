@@ -1,0 +1,95 @@
+{
+  "version": "1.0",
+  "name": "Âyetü'l-Kürsî Çalışması",
+  "description": "Birinci satır\nİkinci satır",
+  "created_at": "2026-12-02T04:12:15.405840+00:00",
+  "updated_at": "2026-12-02T04:12:15.407963+00:00",
+  "grouping_mode": "ayah_based",
+  "cover_settings": {
+    "type": "auto",
+    "custom_path": null
+  },
+  "ayahs": [
+    {
+      "surah": 1,
+      "ayah": 1
+    },
+    {
+      "surah": 2,
+      "ayah": 255
+    },
+    {
+      "surah": 112,
+      "ayah": 1
+    },
+    {
+      "surah": 112,
+      "ayah": 2
+    },
+    {
+      "surah": 112,
+      "ayah": 3
+    },
+    {
+      "surah": 112,
+      "ayah": 4
+    }
+  ],
+  "tafsirs": [
+    "001_taberi",
+    "005_razi"
+  ],
+  "tafsir_order": [
+    "001_taberi",
+    "005_razi"
+  ],
+  "ignores": {
+    "001_taberi": {
+      "112": [
+        2,
+        3
+      ]
+    },
+    "005_razi": {
+      "1": "*"
+    }
+  },
+  "crossref_ignored": [
+    "2:255>3:2"
+  ],
+  "crossref_keywords": {
+    "001": "bkz"
+  },
+  "ui_state": {
+    "panels": [
+      {
+        "id": "panel-1",
+        "orientation": "vertical",
+        "tabs": [
+          {
+            "surah": 2,
+            "ayah": 255,
+            "tafsir_id": "001_taberi",
+            "active": true
+          }
+        ]
+      }
+    ],
+    "expanded_nodes": []
+  },
+  "export_settings": {
+    "pdf": {
+      "include_cover": false,
+      "include_toc": true,
+      "font_size": 14
+    },
+    "epub": {
+      "include_cover": true
+    },
+    "html": {
+      "include_toc": true,
+      "embed_font": true
+    },
+    "last_format": "epub"
+  }
+}

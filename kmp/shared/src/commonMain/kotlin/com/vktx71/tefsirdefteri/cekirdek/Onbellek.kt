@@ -1,0 +1,144 @@
+package com.vktx71.tefsirdefteri.cekirdek
+
+import okio.FileSystem
+import okio.IOException
+import okio.Path
+
+/** Bir kaynaktaki tek tefsirin tek ayeti. */
+data class OnbellekAnahtari(val kaynak: String, val tefsir: String, val ayet: AyetRef) {
+    init {
+        require(DosyaAdi.kimlikGuvenliMi(kaynak)) { "Geçersiz kaynak kimliği: $kaynak" }
+        require(DosyaAdi.kimlikGuvenliMi(tefsir)) { "Geçersiz tefsir kimliği: $tefsir" }
+        require(ayet.gecerli) { "Geçersiz ayet: $ayet" }
+    }
+}
+
+/** Önbellekteki kaydın durumu. */
+sealed interface OnbellekIcerigi {
+    /** Hiç indirilmemiş. */
+    data object Yok : OnbellekIcerigi
+    /** Kaynakta bu ayetin tefsiri yok (işaretçi dosyası). */
+    data object Bulunamadi : OnbellekIcerigi
+    data class Metin(val html: String) : OnbellekIcerigi
+}
+
+/**
+ * Tefsir önbelleği; masaüstündeki CacheManager (src/core/cache.py) ile
+ * aynı klasör düzenini ve "tefsir yok" işaretçisini kullanır, böylece
+ * masaüstünden kopyalanan önbellek olduğu gibi okunur:
+ *
+ *   <kök>/sources/<kaynak>/tefsirs/<sure 3 hane>/<tefsir>/<ayet 3 hane>.html
+ *
+ * [gecersizIcerik] kaynağa özgü "sitenin boş ayet sayfası" denetimidir;
+ * kaynak tanımları Aşama 2'de bağlanır.
+ */
+class OnbellekYoneticisi(
+    private val fs: FileSystem,
+    val kok: Path,
+    private val gecersizIcerik: (kaynak: String, icerik: String) -> Boolean = { _, _ -> false },
+) {
+    companion object {
+        const val BULUNAMADI_ISARETI = "<!-- TEFSIR_NOT_FOUND -->"
+        /** İşaretçi bu boyutu aşamaz; büyük dosyalar okunmadan elenir. */
+        private const val ISARET_YOKLAMA_SINIRI = 256L
+        private val UZANTILAR = listOf("html", "htm")
+        private const val GECICI_EK = ".yaziliyor"
+    }
+
+    val kaynaklarKlasoru: Path get() = kok / "sources"
+
+    fun yol(a: OnbellekAnahtari): Path =
+        kaynaklarKlasoru / a.kaynak / "tefsirs" / uc(a.ayet.sure) / a.tefsir / "${uc(a.ayet.ayet)}.html"
+
+    private fun uc(n: Int): String = n.toString().padStart(3, '0')
+
+    /** İçeriği olan dosya (.html, sonra .htm). Boş dosya yarım yazma sayılır. */
+    private fun bul(a: OnbellekAnahtari): Path? {
+        val ana = yol(a)
+        return UZANTILAR.map { if (it == "html") ana else ana.parent!! / ana.name.replace(".html", ".$it") }
+            .firstOrNull { (fs.metadataOrNull(it)?.size ?: 0L) > 0L }
+    }
+
+    fun varMi(a: OnbellekAnahtari): Boolean = bul(a) != null
+
+    fun oku(a: OnbellekAnahtari): OnbellekIcerigi {
+        val dosya = bul(a) ?: return OnbellekIcerigi.Yok
+        val metin = try {
+            fs.read(dosya) { readUtf8() }
+        } catch (_: IOException) {
+            return OnbellekIcerigi.Yok
+        }
+        if (metin.trim() == BULUNAMADI_ISARETI) return OnbellekIcerigi.Bulunamadi
+        // Eski önbellekte sitenin "tefsir yok" sayfası içerik olarak kalmış olabilir
+        if (gecersizIcerik(a.kaynak, metin)) return OnbellekIcerigi.Bulunamadi
+        return OnbellekIcerigi.Metin(metin)
+    }
+
+    /** Dosyayı yalnız işaretçi boyutundaysa okur; büyük taramalar için ucuz denetim. */
+    fun bulunamadiIsaretliMi(a: OnbellekAnahtari): Boolean {
+        val dosya = bul(a) ?: return false
+        val boyut = fs.metadataOrNull(dosya)?.size ?: return false
+        if (boyut > ISARET_YOKLAMA_SINIRI) return false
+        return runCatching { fs.read(dosya) { readUtf8() }.trim() == BULUNAMADI_ISARETI }.getOrDefault(false)
+    }
+
+    /** Atomik yazma: kesinti yarım dosya bırakmaz. */
+    fun kaydet(a: OnbellekAnahtari, html: String) {
+        val hedef = yol(a)
+        fs.createDirectories(hedef.parent!!)
+        val gecici = hedef.parent!! / (hedef.name + GECICI_EK)
+        fs.write(gecici) { writeUtf8(html) }
+        fs.atomicMove(gecici, hedef)
+    }
+
+    fun bulunamadiOlarakIsaretle(a: OnbellekAnahtari) = kaydet(a, BULUNAMADI_ISARETI)
+
+    fun sil(a: OnbellekAnahtari): Boolean {
+        var silindi = false
+        val ana = yol(a)
+        for (u in UZANTILAR) {
+            val p = if (u == "html") ana else ana.parent!! / ana.name.replace(".html", ".$u")
+            if (fs.exists(p)) {
+                fs.delete(p)
+                silindi = true
+            }
+        }
+        return silindi
+    }
+
+    /** Önbellekteki toplam bayt. */
+    fun boyut(): Long = onbellekDosyalari(kaynaklarKlasoru).sumOf { fs.metadataOrNull(it)?.size ?: 0L }
+
+    fun dosyaSayisi(): Int = onbellekDosyalari(kaynaklarKlasoru).count()
+
+    /** Tüm önbelleği temizler; yalnız uygulamanın yazdığı .html/.htm dosyaları silinir. */
+    fun temizle() = dosyalariSil(kaynaklarKlasoru, kokuKoru = true)
+
+    fun kaynagiTemizle(kaynak: String) {
+        require(DosyaAdi.kimlikGuvenliMi(kaynak))
+        dosyalariSil(kaynaklarKlasoru / kaynak, kokuKoru = false)
+    }
+
+    private fun onbellekDosyalari(klasor: Path): Sequence<Path> {
+        if (!fs.exists(klasor)) return emptySequence()
+        return fs.listRecursively(klasor).filter { p ->
+            p.name.substringAfterLast('.', "") in UZANTILAR && fs.metadataOrNull(p)?.isRegularFile == true
+        }
+    }
+
+    private fun dosyalariSil(klasor: Path, kokuKoru: Boolean) {
+        onbellekDosyalari(klasor).toList().forEach { fs.delete(it) }
+        bosKlasorleriSil(klasor)
+        if (!kokuKoru && fs.exists(klasor) && fs.list(klasor).isEmpty()) fs.delete(klasor)
+    }
+
+    private fun bosKlasorleriSil(klasor: Path) {
+        if (!fs.exists(klasor)) return
+        // Derinden yükseğe: önce en içtekiler
+        val klasorler = fs.listRecursively(klasor)
+            .filter { fs.metadataOrNull(it)?.isDirectory == true }
+            .toList()
+            .sortedByDescending { it.segments.size }
+        for (k in klasorler) if (fs.list(k).isEmpty()) fs.delete(k)
+    }
+}

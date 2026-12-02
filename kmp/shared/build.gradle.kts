@@ -1,0 +1,54 @@
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.android.kmp.library)
+}
+
+kotlin {
+    jvmToolchain(21)
+
+    android {
+        namespace = "com.vktx71.tefsirdefteri.shared"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        androidResources { enable = true }
+        withHostTest { }
+    }
+
+    // Masaüstü hedefi: ortak çekirdeğin hızlı JVM testleri ve ileride
+    // Windows/Linux sürümü için temel
+    jvm("masaustu")
+
+    sourceSets {
+        all {
+            languageSettings.optIn("kotlin.uuid.ExperimentalUuidApi")
+            languageSettings.optIn("kotlin.time.ExperimentalTime")
+        }
+        commonMain.dependencies {
+            api(libs.compose.runtime)
+            api(libs.compose.foundation)
+            api(libs.compose.ui)
+            api(libs.compose.material3)
+            implementation(libs.compose.components.resources)
+            api(libs.kotlinx.serialization.json)
+            api(libs.okio)
+            api(libs.kotlinx.coroutines.core)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.okio.fakefilesystem)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+    }
+}
+
+compose.resources {
+    publicResClass = false
+    packageOfResClass = "com.vktx71.tefsirdefteri.kaynaklar"
+}

@@ -40,3 +40,11 @@ ai-box/raporlar/.dongu.conf
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# Android / KMP imzalama ve yerel derleme dosyaları
+kmp/signing/
+*.jks
+*.keystore
+kmp/local.properties
+kmp/.gradle/
+kmp/**/build/
