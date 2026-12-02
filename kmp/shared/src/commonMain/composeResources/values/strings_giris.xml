@@ -1,0 +1,22 @@
+<resources>
+    <string name="sekme_defterler">Defterler</string>
+    <string name="sekme_hizli_belge">Hızlı Belge</string>
+    <string name="sekme_ayarlar">Ayarlar</string>
+    <string name="yeni_defter">Yeni defter</string>
+    <string name="defterler_bos_baslik">Henüz defter yok</string>
+    <string name="defterler_bos_aciklama">Ayetleri ve tefsirleri seçerek ilk defterinizi oluşturun. Defter, okuyacağınız ve kitap olarak dışa aktaracağınız seçimi saklar.</string>
+    <string name="defter_sil_baslik">Defter silinsin mi?</string>
+    <string name="defter_sil_aciklama">"%1$s" defteri ve dışa aktarılmış dosyaları silinecek. İndirilen tefsirler önbellekte kalır.</string>
+    <string name="defter_ac_etiketi">Defteri aç</string>
+    <string name="hizli_disa_aktar">Hızlı dışa aktar</string>
+    <string name="defter_okunamadi">Bu defter okunamadı</string>
+    <string name="defter_ozeti">%1$d ayet, %2$d tefsir</string>
+    <string name="guncellenme">Son değişiklik %1$s</string>
+    <string name="defter_secenekleri">%1$s seçenekleri</string>
+    <string name="hizli_adim_bicim">Biçim ve üretim</string>
+    <string name="hizli_belge_aciklama">Defter oluşturmadan kitap üretilir. Eksik tefsirler önce indirilir; dosyalar Hızlı Belgeler klasörüne yazılır.</string>
+    <string name="hizli_belge_adi">Belge adı</string>
+    <string name="hizli_belge_varsayilan_ad">Hızlı belge</string>
+    <string name="hizli_uret">İndir ve üret</string>
+    <string name="yeni_hizli_belge">Yeni hızlı belge</string>
+</resources>

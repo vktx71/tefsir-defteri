@@ -1,0 +1,101 @@
+package com.vktx71.tefsirdefteri.ui.bilesen
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.dosyayi_ac
+import com.vktx71.tefsirdefteri.kaynaklar.iptal
+import com.vktx71.tefsirdefteri.kaynaklar.kapat
+import com.vktx71.tefsirdefteri.kaynaklar.paylas
+import com.vktx71.tefsirdefteri.kaynaklar.uretim_bitti
+import com.vktx71.tefsirdefteri.kaynaklar.uretim_hata
+import com.vktx71.tefsirdefteri.kaynaklar.uretim_suruyor
+import com.vktx71.tefsirdefteri.kaynaklar.yuzde
+import com.vktx71.tefsirdefteri.ui.tema.bosluk
+import com.vktx71.tefsirdefteri.uygulama.UretimDurumu
+import okio.Path
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+
+/**
+ * Dışa aktarma üretiminin durumu: sürerken ilerleme, bitince her dosya
+ * için Aç ve hepsi için Paylaş, hata olunca kalıcı hata metni.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UretimDurumKarti(
+    durum: UretimDurumu,
+    onAc: (Path) -> Unit,
+    onPaylas: (List<Path>) -> Unit,
+    onKapat: () -> Unit,
+    onIptal: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val renkler = when (durum) {
+        is UretimDurumu.Hata -> CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+        else -> CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    }
+    Card(modifier.fillMaxWidth(), colors = renkler) {
+        Column(
+            Modifier.padding(MaterialTheme.bosluk.l).semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
+        ) {
+            when (durum) {
+                is UretimDurumu.Suruyor -> {
+                    val yuzdeMetni = stringResource(Res.string.yuzde, (durum.oran * 100).roundToInt())
+                    Text(stringResource(Res.string.uretim_suruyor), style = MaterialTheme.typography.titleSmall)
+                    LinearProgressIndicator(
+                        progress = { durum.oran },
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = yuzdeMetni },
+                    )
+                    Text(yuzdeMetni, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onIptal) { Text(stringResource(Res.string.iptal)) }
+                }
+                is UretimDurumu.Bitti -> {
+                    Text(stringResource(Res.string.uretim_bitti), style = MaterialTheme.typography.titleSmall)
+                    for (d in durum.dosyalar) {
+                        val acEtiketi = stringResource(Res.string.dosyayi_ac, d.name)
+                        OutlinedButton(onClick = { onAc(d) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = acEtiketi }) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                            Text(d.name, modifier = Modifier.padding(start = MaterialTheme.bosluk.s))
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                        Button(onClick = { onPaylas(durum.dosyalar) }) {
+                            Icon(Icons.Outlined.Share, contentDescription = null)
+                            Text(stringResource(Res.string.paylas), modifier = Modifier.padding(start = MaterialTheme.bosluk.s))
+                        }
+                        TextButton(onClick = onKapat) { Text(stringResource(Res.string.kapat)) }
+                    }
+                }
+                is UretimDurumu.Hata -> {
+                    Text(stringResource(Res.string.uretim_hata), style = MaterialTheme.typography.titleSmall)
+                    Text(durum.mesaj, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onKapat) { Text(stringResource(Res.string.kapat)) }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,257 @@
+package com.vktx71.tefsirdefteri.ui.defter
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.vktx71.tefsirdefteri.cekirdek.AyetRef
+import com.vktx71.tefsirdefteri.cekirdek.Defter
+import com.vktx71.tefsirdefteri.cekirdek.DefterDosyasi
+import com.vktx71.tefsirdefteri.cekirdek.DefterHatasi
+import com.vktx71.tefsirdefteri.cekirdek.Gruplama
+import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
+import com.vktx71.tefsirdefteri.cekirdek.OnbellekYoneticisi
+import com.vktx71.tefsirdefteri.okuma.DefterAgaci
+import com.vktx71.tefsirdefteri.ui.bilesen.EkranDurumu
+import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeIsi
+import com.vktx71.tefsirdefteri.ui.hataMetni
+import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
+import com.vktx71.tefsirdefteri.yonlendirme.BulunanYonlendirme
+import com.vktx71.tefsirdefteri.yonlendirme.YonlendirmeTaramasi
+import com.vktx71.tefsirdefteri.yonlendirme.yokSayilmayanYonlendirmeler
+import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeleriUygula
+import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeGorunurMu
+import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeYokSaymayiDegistir
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import okio.Path
+
+/** Okuma panelinde gösterilen tek tefsir içeriği. */
+sealed interface IcerikDurumu {
+    data object Yukleniyor : IcerikDurumu
+    /** Önbellekte yok; indirilmesi gerekir. */
+    data object Indirilmemis : IcerikDurumu
+    /** Kaynak bu ayet için tefsir vermiyor. */
+    data object KaynaktaYok : IcerikDurumu
+    data class Metin(val html: String, val dil: String) : IcerikDurumu
+    data class Hata(val mesaj: String) : IcerikDurumu
+}
+
+/** Yönlendirme taramasının defter sekmesindeki durumu. */
+sealed interface YonlendirmeDurumu {
+    data object Taranmadi : YonlendirmeDurumu
+    data class Suruyor(val taranan: Int, val toplam: Int) : YonlendirmeDurumu
+    data class Bitti(val hepsi: List<BulunanYonlendirme>) : YonlendirmeDurumu
+    data class Hata(val mesaj: String) : YonlendirmeDurumu
+}
+
+/**
+ * Defter çalışma ekranının durumu: açık defter, okuma sekmeleri,
+ * ağaç ve yönlendirme taraması. Her değişiklik diske hemen yazılır.
+ */
+class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
+    var durum by mutableStateOf<EkranDurumu<DefterDosyasi>>(EkranDurumu.Yukleniyor)
+        private set
+
+    /** Kayıt sırasında çıkan son hata; ekranda Snackbar ile gösterilir. */
+    var kayitHatasi by mutableStateOf<String?>(null)
+
+    // --- Okuma sekmeleri ---
+    var sekmeler by mutableStateOf<List<OkumaSekmesi>>(emptyList())
+        private set
+    var etkinSekme by mutableStateOf(0)
+        private set
+    /** Geniş ekranda yan yana karşılaştırmada sağ panelin sekmesi; null ise bölünmemiş. */
+    var ikinciSekme by mutableStateOf<Int?>(null)
+        private set
+
+    // --- Ağaç ---
+    var agacGruplamasi by mutableStateOf(Gruplama.AYETE_GORE)
+    var agacArama by mutableStateOf("")
+    var acikDugumler by mutableStateOf<Set<String>>(emptySet())
+
+    val indirme = IndirmeIsi(k)
+    var yonlendirme by mutableStateOf<YonlendirmeDurumu>(YonlendirmeDurumu.Taranmadi)
+        private set
+
+    val defter: Defter? get() = (durum as? EkranDurumu.Dolu)?.veri?.defter
+    val klasor: Path? get() = yol.parent
+
+    suspend fun yukle() {
+        durum = EkranDurumu.Yukleniyor
+        durum = try {
+            val d = withContext(Dispatchers.IO) { k.depo.ac(yol) }
+            agacGruplamasi = d.defter.gruplama
+            // İlk açılışta ilk ayet ilk sure açık gelsin
+            d.defter.ayetler.firstOrNull()?.let { a -> acikDugumler = setOf("s/${a.sure}", "a/${a.sure}:${a.ayet}") }
+            EkranDurumu.Dolu(d)
+        } catch (e: Exception) {
+            EkranDurumu.Hata(hataMetni(e))
+        }
+    }
+
+    /** Defteri değiştirip kaydeder; başka yerde değişmişse yeniden okur. */
+    suspend fun degistir(donustur: (Defter) -> Defter) {
+        val dosya = (durum as? EkranDurumu.Dolu)?.veri ?: return
+        val yeni = donustur(dosya.defter)
+        if (yeni == dosya.defter) return
+        durum = EkranDurumu.Dolu(dosya.copy(defter = yeni))
+        try {
+            val kayitli = withContext(Dispatchers.IO) { k.depo.kaydet(dosya, yeni) }
+            durum = EkranDurumu.Dolu(kayitli)
+            k.defterlerDegisti()
+        } catch (e: DefterHatasi.Cakisma) {
+            kayitHatasi = hataMetni(e)
+            yukle()
+        } catch (e: Exception) {
+            kayitHatasi = hataMetni(e)
+            durum = EkranDurumu.Dolu(dosya)
+        }
+    }
+
+    // --- Okuma ---
+
+    fun sekmeAc(s: OkumaSekmesi, sagPanele: Boolean = false) {
+        val i = sekmeler.indexOfFirst { it.ayet == s.ayet && it.tefsir == s.tefsir }
+        val hedef = if (i >= 0) i else { sekmeler = sekmeler + s; sekmeler.lastIndex }
+        if (sagPanele && ikinciSekme != null) ikinciSekme = hedef else etkinSekme = hedef
+    }
+
+    fun sekmeSec(i: Int, sagPanel: Boolean = false) {
+        if (i !in sekmeler.indices) return
+        if (sagPanel) ikinciSekme = i else etkinSekme = i
+    }
+
+    fun sekmeKapat(i: Int) {
+        if (i !in sekmeler.indices) return
+        sekmeler = sekmeler.filterIndexed { j, _ -> j != i }
+        fun kaydir(x: Int) = when {
+            x > i -> x - 1
+            x == i -> (i - 1).coerceAtLeast(0)
+            else -> x
+        }
+        etkinSekme = kaydir(etkinSekme).coerceIn(0, (sekmeler.size - 1).coerceAtLeast(0))
+        ikinciSekme = ikinciSekme?.let { kaydir(it) }?.takeIf { sekmeler.size > 1 }?.coerceIn(0, sekmeler.lastIndex)
+    }
+
+    /** Yan yana karşılaştırmayı açar ya da kapatır; açınca sağ panele bir sonraki sekme gelir. */
+    fun bolmeyiDegistir() {
+        ikinciSekme = if (ikinciSekme != null) null
+        else if (sekmeler.size >= 2) (etkinSekme + 1) % sekmeler.size
+        else null
+    }
+
+    /** Okuma sırasında önceki ya da sonraki tefsir bölümüne geçer; o bölüm yeni sekmede değil, aynı sekmede açılır. */
+    fun komsuyaGec(yon: Int, sagPanel: Boolean = false) {
+        val d = defter ?: return
+        val idx = if (sagPanel) ikinciSekme ?: return else etkinSekme
+        val su = sekmeler.getOrNull(idx) ?: return
+        val sira = DefterAgaci.okumaSirasi(d)
+        val j = sira.indexOfFirst { it.ayet == su.ayet && it.tefsir == su.tefsir }
+        val yeni = sira.getOrNull(j + yon) ?: return
+        val mevcut = sekmeler.indexOfFirst { it.ayet == yeni.ayet && it.tefsir == yeni.tefsir }
+        if (mevcut >= 0) {
+            sekmeSec(mevcut, sagPanel)
+        } else {
+            sekmeler = sekmeler.mapIndexed { i, s -> if (i == idx) yeni else s }
+        }
+    }
+
+    fun komsuVarMi(yon: Int, sagPanel: Boolean = false): Boolean {
+        val d = defter ?: return false
+        val idx = if (sagPanel) ikinciSekme ?: return false else etkinSekme
+        val su = sekmeler.getOrNull(idx) ?: return false
+        val sira = DefterAgaci.okumaSirasi(d)
+        val j = sira.indexOfFirst { it.ayet == su.ayet && it.tefsir == su.tefsir }
+        return j >= 0 && (j + yon) in sira.indices
+    }
+
+    suspend fun icerikOku(s: OkumaSekmesi): IcerikDurumu = withContext(Dispatchers.IO) {
+        try {
+            val t = k.kaynaklar.katalog.tefsir(s.tefsir) ?: return@withContext IcerikDurumu.Hata(s.tefsir)
+            when (val html = k.kaynaklar.icerikOkuyucu().oku(t.kaynak, t.kaynakTefsirKimligi, s.ayet)) {
+                null -> IcerikDurumu.Indirilmemis
+                OnbellekYoneticisi.BULUNAMADI_ISARETI -> IcerikDurumu.KaynaktaYok
+                else -> if (html.isBlank()) IcerikDurumu.KaynaktaYok else IcerikDurumu.Metin(html, t.dil)
+            }
+        } catch (e: Exception) {
+            IcerikDurumu.Hata(hataMetni(e))
+        }
+    }
+
+    /** Tek bölümü indirir (okuma ekranındaki "İndir" düğmesi). */
+    suspend fun bolumuIndir(s: OkumaSekmesi) {
+        indirme.indir(k.kaynaklar.indirmeListesi(listOf(s.ayet), listOf(s.tefsir)))
+    }
+
+    suspend fun yokSaymayiDegistir(s: OkumaSekmesi) = degistir { d ->
+        if (d.yokSayildiMi(s.tefsir, s.ayet.sure, s.ayet.ayet)) d.yokSaymayiKaldir(s.tefsir, s.ayet.sure, listOf(s.ayet.ayet))
+        else d.yokSay(s.tefsir, s.ayet.sure, listOf(s.ayet.ayet))
+    }
+
+    // --- Defter sekmesi ---
+
+    suspend fun bilgiyiKaydet(ad: String, aciklama: String) = degistir { it.copy(ad = ad.trim(), aciklama = aciklama.trim()) }
+
+    suspend fun ayetEkle(yeni: List<AyetRef>) = degistir { it.ayetEkle(yeni) }
+    suspend fun ayetCikar(a: AyetRef) {
+        degistir { it.ayetCikar(listOf(a)) }
+        sekmeler.withIndex().filter { it.value.ayet == a }.map { it.index }.sortedDescending().forEach(::sekmeKapat)
+    }
+
+    suspend fun tefsirEkle(yeni: List<String>) = degistir { it.tefsirEkle(yeni) }
+    suspend fun tefsirCikar(t: String) {
+        degistir { it.tefsirCikar(listOf(t)) }
+        sekmeler.withIndex().filter { it.value.tefsir == t }.map { it.index }.sortedDescending().forEach(::sekmeKapat)
+    }
+
+    suspend fun gruplamaDegistir(g: Gruplama) = degistir { it.copy(gruplama = g) }
+
+    /** Defterdeki bütün ayet ve tefsirlerin önbellekte olup olmadığını sayar. */
+    suspend fun indirmeSayilari(): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val d = defter ?: return@withContext 0 to 0
+        val liste = k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler)
+        liste.count { k.kaynaklar.onbellek.varMi(it.anahtar) } to liste.size
+    }
+
+    suspend fun eksikleriIndir() {
+        val d = defter ?: return
+        indirme.indir(k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler))
+    }
+
+    suspend fun yenidenDene() {
+        indirme.yenidenDene()
+    }
+
+    // --- Yönlendirme ---
+
+    suspend fun yonlendirmeTara() {
+        val d = defter ?: return
+        yonlendirme = YonlendirmeDurumu.Suruyor(0, 0)
+        yonlendirme = withContext(Dispatchers.Default) {
+            try {
+                val tarayici = YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog)
+                YonlendirmeDurumu.Bitti(tarayici.tara(d, ilerleme = { t, n -> yonlendirme = YonlendirmeDurumu.Suruyor(t, n) }))
+            } catch (e: Exception) {
+                YonlendirmeDurumu.Hata(hataMetni(e))
+            }
+        }
+    }
+
+    /** Görünmesi gereken atıflar: yok sayılmamış ve hedefi bu tefsirde henüz görünmeyen. */
+    fun bekleyenYonlendirmeler(): List<BulunanYonlendirme> {
+        val d = defter ?: return emptyList()
+        val hepsi = (yonlendirme as? YonlendirmeDurumu.Bitti)?.hepsi ?: return emptyList()
+        return d.yokSayilmayanYonlendirmeler(hepsi).filter { !d.yonlendirmeGorunurMu(it) }
+    }
+
+    /** Atfın ayetini ekler; ayet defterde var ama bu tefsirde yok sayılmışsa görünür kılar. */
+    suspend fun yonlendirmeyiEkle(r: BulunanYonlendirme) = degistir { it.yonlendirmeleriUygula(listOf(r), listOf(r)).defter }
+
+    suspend fun yonlendirmeyiYokSay(r: BulunanYonlendirme) = degistir { it.yonlendirmeYokSaymayiDegistir(r) }
+
+    suspend fun tumYonlendirmeleriEkle() {
+        val bekleyen = bekleyenYonlendirmeler()
+        degistir { d -> d.yonlendirmeleriUygula(bekleyen, bekleyen).defter }
+    }
+}

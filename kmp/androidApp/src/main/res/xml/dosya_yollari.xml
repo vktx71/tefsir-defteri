@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider ile paylaşılabilen klasörler: yalnız uygulamaya özel depolama -->
+<paths>
+    <external-files-path name="dis" path="." />
+    <files-path name="ic" path="." />
+    <root-path name="kart" path="." />
+</paths>

@@ -36,6 +36,7 @@ kotlin {
             api(libs.compose.ui)
             api(libs.compose.material3)
             implementation(libs.compose.components.resources)
+            api(libs.compose.material.icons.extended)
             api(libs.kotlinx.serialization.json)
             api(libs.okio)
             api(libs.kotlinx.coroutines.core)
@@ -44,6 +45,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.activity.compose)
         }
         val masaustuMain by getting {
             dependencies {

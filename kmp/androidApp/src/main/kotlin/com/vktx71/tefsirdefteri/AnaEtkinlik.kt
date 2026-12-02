@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri
 
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,42 +9,38 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import com.vktx71.tefsirdefteri.ui.GorunumTercihleri
 import com.vktx71.tefsirdefteri.ui.UygulamaKoku
-import com.vktx71.tefsirdefteri.ui.tema.TemaSecimi
-import com.vktx71.tefsirdefteri.ui.tema.UygulamaTemasi
 import com.vktx71.tefsirdefteri.ui.tema.koyuMu
+import com.vktx71.tefsirdefteri.uygulama.AyarDeposu
+import okio.FileSystem
 
 class AnaEtkinlik : ComponentActivity() {
+    private lateinit var kopru: EtkinlikKoprusu
+
+    private val uygulama get() = application as TefsirDefteriUygulamasi
+
+    override fun attachBaseContext(taban: Context) {
+        // API 33 öncesinde uygulama içi dil, etkinlik bağlamına buradan uygulanır
+        val app = taban.applicationContext as? TefsirDefteriUygulamasi
+        val dil = app?.let { runCatching { AyarDeposu(FileSystem.SYSTEM, it.platform.ayarKlasoru / "ayarlar.json").oku().dil }.getOrNull() }
+        super.attachBaseContext(if (app != null && dil != null) app.platform.dilliBaglam(taban, dil) else taban)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        kopru = EtkinlikKoprusu(this)
+        uygulama.platform.kopru = kopru
+        val k = uygulama.kapsayici
         setContent {
-            var temaAdi by rememberSaveable { mutableStateOf(TemaSecimi.KOYU.name) }
-            var dinamik by rememberSaveable { mutableStateOf(true) }
-            var yuksekKontrast by rememberSaveable { mutableStateOf(false) }
-            val tercihler = GorunumTercihleri(TemaSecimi.valueOf(temaAdi), dinamik, yuksekKontrast)
-
-            SistemCubuklari(tercihler.tema.koyuMu())
-            UygulamaTemasi(
-                secim = tercihler.tema,
-                dinamikRenk = tercihler.dinamikRenk,
-                yuksekKontrast = tercihler.yuksekKontrast,
-            ) {
-                UygulamaKoku(
-                    surum = BuildConfig.VERSION_NAME,
-                    tercihler = tercihler,
-                    onTercihlerDegisti = {
-                        temaAdi = it.tema.name
-                        dinamik = it.dinamikRenk
-                        yuksekKontrast = it.yuksekKontrast
-                    },
-                )
-            }
+            SistemCubuklari(k.ayarlar.tema.koyuMu())
+            UygulamaKoku(k)
         }
+    }
+
+    override fun onDestroy() {
+        if (uygulama.platform.kopru === kopru) uygulama.platform.kopru = null
+        kopru.kapat()
+        super.onDestroy()
     }
 
     /**

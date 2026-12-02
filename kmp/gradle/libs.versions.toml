@@ -9,6 +9,7 @@ kotlinx-coroutines = "1.11.0"
 androidx-activity = "1.13.0"
 ktor = "3.6.2"
 ksoup = "0.2.6"
+compose-material-icons = "1.7.3"
 android-compileSdk = "37"
 android-compileSdkMinor = "1"
 android-targetSdk = "37"
@@ -30,6 +31,7 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-material-icons" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
 
 [plugins]

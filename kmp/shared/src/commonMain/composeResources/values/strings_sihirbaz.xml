@@ -1,0 +1,20 @@
+<resources>
+    <string name="adim_bilgi">Defter bilgisi</string>
+    <string name="adim_ayetler">Ayet seçimi</string>
+    <string name="adim_tefsirler">Tefsir seçimi</string>
+    <string name="adim_indirme">İndirme ve özet</string>
+    <string name="adim_durumu">Adım %1$d / %2$d: %3$s</string>
+    <string name="sihirbazi_kapat">Sihirbazı kapat</string>
+    <string name="defter_ad_etiketi">Defter adı</string>
+    <string name="defter_ad_aciklama">Örnek: Âyetü'l-Kürsî üzerine</string>
+    <string name="defter_ad_bos">Defter adı boş olamaz</string>
+    <string name="defter_aciklama_etiketi">Açıklama</string>
+    <string name="istege_bagli">İsteğe bağlı; kapakta adın altında görünür</string>
+    <string name="otomatik_yonlendirme">Yönlendirme taramasını otomatik yap</string>
+    <string name="otomatik_yonlendirme_aciklama">İndirme bitince tefsirlerin başka ayetlere yaptığı atıflar aranır</string>
+    <string name="olustur_ve_indir">Oluştur ve indir</string>
+    <string name="defteri_ac">Defteri aç</string>
+    <string name="defter_olusturulamadi">Defter oluşturulamadı: %1$s</string>
+    <string name="yonlendirme_taraniyor">Yönlendirme taraması yapılıyor</string>
+    <string name="yonlendirme_sonucu">%1$d yönlendirme bulundu, %2$d tanesi henüz defterde değil. Defter sekmesinden ekleyebilir ya da yok sayabilirsiniz.</string>
+</resources>

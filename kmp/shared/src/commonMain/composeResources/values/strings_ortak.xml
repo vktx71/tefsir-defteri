@@ -1,0 +1,30 @@
+<resources>
+    <string name="yukleniyor">Yükleniyor</string>
+    <string name="hata_basligi">Bir sorun çıktı</string>
+    <string name="yeniden_dene">Yeniden dene</string>
+    <string name="durum_secili_degil">Seçili değil</string>
+    <string name="dosyayi_ac">%1$s dosyasını aç</string>
+    <string name="iptal">İptal</string>
+    <string name="kapat">Kapat</string>
+    <string name="paylas">Paylaş</string>
+    <string name="ac">Aç</string>
+    <string name="geri">Geri</string>
+    <string name="ileri">İleri</string>
+    <string name="sil">Sil</string>
+    <string name="kaydet">Kaydet</string>
+    <string name="ekle">Ekle</string>
+    <string name="tamam">Tamam</string>
+    <string name="vazgec">Vazgeç</string>
+    <string name="ara">Ara</string>
+    <string name="aramayi_temizle">Aramayı temizle</string>
+    <string name="uretim_suruyor">Dosyalar üretiliyor</string>
+    <string name="uretim_bitti">Dosyalar hazır</string>
+    <string name="uretim_hata">Dosyalar üretilemedi</string>
+    <string name="yuzde">Yüzde %1$d</string>
+    <string name="bildirim_basligi">%1$s hazır</string>
+    <string name="bildirim_metni">%1$d dosya üretildi</string>
+    <string name="kaynaklar_hazirlaniyor">Tefsir kaynakları hazırlanıyor</string>
+    <string name="dosya_acilamadi">Bu dosyayı açabilecek uygulama bulunamadı</string>
+    <string name="paylasilamadi">Paylaşım başlatılamadı</string>
+    <string name="bilinmeyen_hata">Bilinmeyen hata</string>
+</resources>

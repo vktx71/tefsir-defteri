@@ -17,7 +17,7 @@ import okio.Path.Companion.toOkioPath
 
 class KapakTest {
     private val kaynakKlasoru = File("src/commonMain/composeResources/files")
-    private val amiri get() = File(kaynakKlasoru, "yazitipleri/Amiri-Regular.ttf").readBytes()
+    private val amiri get() = File(kaynakKlasoru, "../font/amiri_regular.ttf").readBytes()
 
     /** Her karakter boyut/2 genişlikte, satır boyut yüksekliğinde. */
     private val sahteOlcer = object : YaziOlcer {

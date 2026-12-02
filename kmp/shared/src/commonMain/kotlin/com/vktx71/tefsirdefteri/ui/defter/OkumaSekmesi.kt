@@ -1,0 +1,330 @@
+package com.vktx71.tefsirdefteri.ui.defter
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.NavigateBefore
+import androidx.compose.material.icons.automirrored.outlined.NavigateNext
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.TextDecrease
+import androidx.compose.material.icons.outlined.TextIncrease
+import androidx.compose.material.icons.outlined.ViewColumn
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
+import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.bolumu_indir
+import com.vktx71.tefsirdefteri.kaynaklar.ilk_bolumden_basla
+import com.vktx71.tefsirdefteri.kaynaklar.icerik_indirilmemis
+import com.vktx71.tefsirdefteri.kaynaklar.icerik_kaynakta_yok
+import com.vktx71.tefsirdefteri.kaynaklar.karsilastirmayi_ac
+import com.vktx71.tefsirdefteri.kaynaklar.karsilastirmayi_kapat
+import com.vktx71.tefsirdefteri.kaynaklar.okuma_bos_aciklama
+import com.vktx71.tefsirdefteri.kaynaklar.okuma_bos_baslik
+import com.vktx71.tefsirdefteri.kaynaklar.onceki_bolum
+import com.vktx71.tefsirdefteri.kaynaklar.sag_panel
+import com.vktx71.tefsirdefteri.kaynaklar.sekmeyi_kapat
+import com.vktx71.tefsirdefteri.kaynaklar.sol_panel
+import com.vktx71.tefsirdefteri.kaynaklar.sonraki_bolum
+import com.vktx71.tefsirdefteri.kaynaklar.yazi_buyut
+import com.vktx71.tefsirdefteri.kaynaklar.yazi_kucult
+import com.vktx71.tefsirdefteri.kaynaklar.yok_say
+import com.vktx71.tefsirdefteri.kaynaklar.yok_sayildi
+import com.vktx71.tefsirdefteri.kaynaklar.yok_sayildi_aciklama
+import com.vktx71.tefsirdefteri.kaynaklar.yok_saymayi_geri_al
+import com.vktx71.tefsirdefteri.kaynaklar.agaci_ac
+import com.vktx71.tefsirdefteri.okuma.BlokTuru
+import com.vktx71.tefsirdefteri.okuma.DefterAgaci
+import com.vktx71.tefsirdefteri.okuma.OkumaBicimleyici
+import com.vktx71.tefsirdefteri.okuma.OkumaBlogu
+import com.vktx71.tefsirdefteri.ui.bilesen.BosGorunum
+import com.vktx71.tefsirdefteri.ui.bilesen.HataGorunumu
+import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
+import com.vktx71.tefsirdefteri.ui.bilesen.IpucluDugme
+import com.vktx71.tefsirdefteri.ui.bilesen.YukleniyorGorunumu
+import com.vktx71.tefsirdefteri.ui.bilesen.sebepMetni
+import com.vktx71.tefsirdefteri.ui.tema.LocalPencere
+import com.vktx71.tefsirdefteri.ui.tema.PencereSinifi
+import com.vktx71.tefsirdefteri.ui.tema.amiriAilesi
+import com.vktx71.tefsirdefteri.ui.tema.bosluk
+import com.vktx71.tefsirdefteri.ui.tema.koyuMu
+import com.vktx71.tefsirdefteri.ui.tema.okumaBaslikStili
+import com.vktx71.tefsirdefteri.ui.tema.okumaStili
+import com.vktx71.tefsirdefteri.uygulama.OkumaYaziTipi
+import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun OkumaSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, onAgaciAc: () -> Unit) {
+    val defter = model.defter ?: return
+    val genis = LocalPencere.current != PencereSinifi.DAR
+    val tefsirAdi: (String) -> String = { k.kaynaklar.katalog.tefsir(it)?.ad ?: it }
+
+    if (model.sekmeler.isEmpty()) {
+        val ilk = remember(defter) { DefterAgaci.okumaSirasi(defter).firstOrNull() }
+        BosGorunum(
+            ikon = Icons.AutoMirrored.Outlined.MenuBook,
+            baslik = stringResource(Res.string.okuma_bos_baslik),
+            aciklama = stringResource(Res.string.okuma_bos_aciklama),
+            eylemEtiketi = stringResource(if (ilk != null) Res.string.ilk_bolumden_basla else Res.string.agaci_ac),
+            eylem = { if (ilk != null) model.sekmeAc(ilk) else onAgaciAc() },
+        )
+        return
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SekmeCubugu(model, tefsirAdi, Modifier.weight(1f))
+            if (genis && model.sekmeler.size >= 2) {
+                val bolunmus = model.ikinciSekme != null
+                IpucluDugme(
+                    Icons.Outlined.ViewColumn,
+                    stringResource(if (bolunmus) Res.string.karsilastirmayi_kapat else Res.string.karsilastirmayi_ac),
+                    model::bolmeyiDegistir,
+                )
+            }
+        }
+        HorizontalDivider()
+        val ikinci = model.ikinciSekme
+        if (genis && ikinci != null) {
+            Row(Modifier.fillMaxSize()) {
+                OkumaPaneli(k, model, sagPanel = false, tefsirAdi, Modifier.weight(1f), stringResource(Res.string.sol_panel))
+                VerticalDivider()
+                Column(Modifier.weight(1f)) {
+                    IkinciPanelSecici(model, tefsirAdi)
+                    OkumaPaneli(k, model, sagPanel = true, tefsirAdi, Modifier.weight(1f), stringResource(Res.string.sag_panel))
+                }
+            }
+        } else {
+            OkumaPaneli(k, model, sagPanel = false, tefsirAdi, Modifier.fillMaxSize(), null)
+        }
+    }
+}
+
+/** Üstte kaydırılabilir sekme çubuğu; her sekmede kapatma düğmesi. */
+@Composable
+private fun SekmeCubugu(model: DefterModeli, tefsirAdi: (String) -> String, modifier: Modifier) {
+    val kapatEtiketi = stringResource(Res.string.sekmeyi_kapat)
+    PrimaryScrollableTabRow(selectedTabIndex = model.etkinSekme.coerceIn(0, model.sekmeler.lastIndex), modifier = modifier, edgePadding = MaterialTheme.bosluk.s) {
+        model.sekmeler.forEachIndexed { i, s ->
+            val etiket = sekmeEtiketi(s, tefsirAdi(s.tefsir))
+            Tab(
+                selected = i == model.etkinSekme,
+                onClick = { model.sekmeSec(i) },
+                modifier = Modifier.semantics { customActions = listOf(CustomAccessibilityAction(kapatEtiketi) { model.sekmeKapat(i); true }) },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = MaterialTheme.bosluk.m)) {
+                    Text(etiket, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                    IconButton(onClick = { model.sekmeKapat(i) }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "$kapatEtiketi: $etiket")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Sağ panelde hangi sekmenin okunacağı; açık sekmeler arasında tek dokunuşla seçilir. */
+@Composable
+private fun IkinciPanelSecici(model: DefterModeli, tefsirAdi: (String) -> String) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.bosluk.s), horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+        model.sekmeler.forEachIndexed { i, s ->
+            androidx.compose.material3.FilterChip(
+                selected = i == model.ikinciSekme,
+                onClick = { model.sekmeSec(i, sagPanel = true) },
+                label = { Text(sekmeEtiketi(s, tefsirAdi(s.tefsir)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
+        }
+    }
+}
+
+/** Tek tefsir bölümünün okuma paneli: araç çubuğu ve içerik. */
+@Composable
+private fun OkumaPaneli(
+    k: UygulamaKapsayici,
+    model: DefterModeli,
+    sagPanel: Boolean,
+    tefsirAdi: (String) -> String,
+    modifier: Modifier,
+    panelAdi: String?,
+) {
+    val defter = model.defter ?: return
+    val kapsam = rememberCoroutineScope()
+    val idx = if (sagPanel) model.ikinciSekme ?: return else model.etkinSekme
+    val s = model.sekmeler.getOrNull(idx) ?: return
+    val ayarlar = k.ayarlar
+    val yokSayildi = defter.yokSayildiMi(s.tefsir, s.ayet.sure, s.ayet.ayet)
+    val koyu = ayarlar.tema.koyuMu()
+    val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
+
+    val icerik by produceState<IcerikDurumu>(IcerikDurumu.Yukleniyor, s, indirmeBitti) {
+        value = IcerikDurumu.Yukleniyor
+        value = model.icerikOku(s)
+    }
+
+    Column(modifier) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.l, vertical = MaterialTheme.bosluk.s)) {
+                Text(
+                    listOfNotNull(panelAdi, "${DefterAgaci.sureAdi(s.ayet.sure)} ${s.ayet.ayet}").joinToString(": "),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(tefsirAdi(s.tefsir), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    IpucluDugme(Icons.AutoMirrored.Outlined.NavigateBefore, stringResource(Res.string.onceki_bolum), { model.komsuyaGec(-1, sagPanel) }, etkin = model.komsuVarMi(-1, sagPanel))
+                    IpucluDugme(Icons.AutoMirrored.Outlined.NavigateNext, stringResource(Res.string.sonraki_bolum), { model.komsuyaGec(1, sagPanel) }, etkin = model.komsuVarMi(1, sagPanel))
+                    IpucluDugme(Icons.Outlined.TextDecrease, stringResource(Res.string.yazi_kucult), { k.ayarlariDegistir(ayarlar.olcekDegistir(-1)) })
+                    IpucluDugme(Icons.Outlined.TextIncrease, stringResource(Res.string.yazi_buyut), { k.ayarlariDegistir(ayarlar.olcekDegistir(1)) })
+                    val yokSayEtiketi = stringResource(if (yokSayildi) Res.string.yok_saymayi_geri_al else Res.string.yok_say)
+                    val durum = if (yokSayildi) stringResource(Res.string.yok_sayildi) else ""
+                    IpucluDugme(
+                        if (yokSayildi) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                        yokSayEtiketi,
+                        { kapsam.launch { model.yokSaymayiDegistir(s) } },
+                        modifier = Modifier.semantics { if (durum.isNotEmpty()) stateDescription = durum },
+                    )
+                }
+                if (yokSayildi) {
+                    Text(
+                        stringResource(Res.string.yok_sayildi_aciklama),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (val i = icerik) {
+                IcerikDurumu.Yukleniyor -> YukleniyorGorunumu()
+                IcerikDurumu.Indirilmemis -> {
+                    val indiriyor = model.indirme.durum is IndirmeDurumu.Suruyor
+                    BosGorunum(
+                        ikon = Icons.Outlined.Download,
+                        baslik = stringResource(Res.string.icerik_indirilmemis),
+                        aciklama = (model.indirme.durum as? IndirmeDurumu.Bitti)?.ozet?.let { o ->
+                            (o.hataAlanlar + o.bulunamayanlar).firstOrNull { it.oge.ayet == s.ayet }?.let { sebepMetni(it.sebep) }
+                        } ?: "",
+                        eylemEtiketi = if (indiriyor) null else stringResource(Res.string.bolumu_indir),
+                        eylem = if (indiriyor) null else { { kapsam.launch { model.bolumuIndir(s) } } },
+                    )
+                }
+                IcerikDurumu.KaynaktaYok -> BosGorunum(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.icerik_kaynakta_yok), "")
+                is IcerikDurumu.Hata -> HataGorunumu(i.mesaj, { kapsam.launch { model.yukle() } })
+                is IcerikDurumu.Metin -> OkumaMetni(i, koyu, ayarlar.okumaOlcegi, ayarlar.okumaYaziTipi)
+            }
+        }
+    }
+}
+
+/** Tefsir metni: yerli Compose metni; Arapça Amiri ile sağdan sola, diğerleri soldan sağa. */
+@Composable
+private fun OkumaMetni(i: IcerikDurumu.Metin, koyu: Boolean, olcek: Float, tip: OkumaYaziTipi) {
+    var bloklar by remember(i, koyu) { mutableStateOf<List<OkumaBlogu>?>(null) }
+    LaunchedEffect(i, koyu) {
+        bloklar = withContext(Dispatchers.Default) { OkumaBicimleyici.donustur(i.html, i.dil, koyu) }
+    }
+    val liste = bloklar ?: return YukleniyorGorunumu()
+    val amiri = if (tip == OkumaYaziTipi.SISTEM) null else amiriAilesi()
+    val govde = okumaStili(olcek, tip)
+    val baslik = okumaBaslikStili(olcek, tip)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        SelectionContainer {
+            LazyColumn(
+                Modifier.fillMaxSize().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m),
+            ) {
+                item { Spacer(Modifier.height(MaterialTheme.bosluk.s)) }
+                itemsIndexed(liste) { _, b ->
+                    val stil = (if (b.tur == BlokTuru.BASLIK) baslik else govde).copy(
+                        textDirection = if (b.sagdanSola) TextDirection.Rtl else TextDirection.Ltr,
+                        textAlign = TextAlign.Start,
+                        fontFamily = if (b.sagdanSola && amiri != null) amiri else (if (b.tur == BlokTuru.BASLIK) baslik else govde).fontFamily,
+                    )
+                    val metin = remember(b, amiri) { annotated(b, amiri) }
+                    Text(
+                        metin,
+                        style = stil,
+                        color = if (b.tur == BlokTuru.ALINTI) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (b.tur == BlokTuru.BASLIK) Modifier.semantics { heading() } else Modifier,
+                        ).padding(start = if (b.tur == BlokTuru.ALINTI || b.tur == BlokTuru.LISTE) MaterialTheme.bosluk.l else MaterialTheme.bosluk.sifir),
+                    )
+                }
+                item { Spacer(Modifier.height(MaterialTheme.bosluk.xxl)) }
+            }
+        }
+    }
+}
+
+private fun annotated(b: OkumaBlogu, amiri: FontFamily?): AnnotatedString = buildAnnotatedString {
+    if (b.tur == BlokTuru.LISTE) append("• ")
+    for (p in b.parcalar) {
+        val stil = SpanStyle(
+            fontWeight = if (p.kalin) FontWeight.Bold else null,
+            fontStyle = if (p.egik) FontStyle.Italic else null,
+            textDecoration = if (p.altiCizili) TextDecoration.Underline else null,
+            color = p.renk?.let { Color(red = (it shr 16) and 0xFF, green = (it shr 8) and 0xFF, blue = it and 0xFF) } ?: Color.Unspecified,
+            fontFamily = if (p.arapca) amiri else null,
+        )
+        withStyle(stil) { append(p.metin) }
+    }
+}

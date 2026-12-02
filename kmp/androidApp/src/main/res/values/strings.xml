@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">Tefsir Defteri</string>
+    <string name="bildirim_kanali">Dışa aktarma</string>
+    <string name="bildirim_ac">Aç</string>
+    <string name="bildirim_paylas">Paylaş</string>
+    <string name="birlikte_ac">Birlikte aç</string>
+    <string name="paylas_secici">Paylaş</string>
 </resources>

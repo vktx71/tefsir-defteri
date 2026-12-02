@@ -1,0 +1,19 @@
+<resources>
+    <string name="indirme_bekliyor">İndirme henüz başlamadı</string>
+    <string name="indirme_suruyor">Tefsirler indiriliyor</string>
+    <string name="indirme_ilerleme">%1$d / %2$d tamamlandı</string>
+    <string name="indirme_son_oge">Son: %1$s</string>
+    <string name="indirme_tamamlandi">İndirme tamamlandı</string>
+    <string name="indirme_iptal_edildi">İndirme yarıda kesildi</string>
+    <string name="indirilen_basligi">Hazır olanlar (%1$d)</string>
+    <string name="indirilen_satiri">%1$s: %2$d ayet</string>
+    <string name="bulunamayan_basligi">Kaynakta bulunamayanlar (%1$d)</string>
+    <string name="hata_alan_basligi">Hata alanlar (%1$d)</string>
+    <string name="hatalilari_yeniden_dene">Hata alan %1$d ayeti yeniden dene</string>
+    <string name="sebep_kaynakta_yok">Bu tefsirde bu ayet yok</string>
+    <string name="sebep_baglanti">İnternet bağlantısı yok</string>
+    <string name="sebep_zaman">Sunucu zamanında yanıt vermedi</string>
+    <string name="sebep_sunucu">Sunucu hatası (%1$d)</string>
+    <string name="sebep_icerik">Sayfadan tefsir metni çıkarılamadı</string>
+    <string name="sebep_diger">Hata: %1$s</string>
+</resources>

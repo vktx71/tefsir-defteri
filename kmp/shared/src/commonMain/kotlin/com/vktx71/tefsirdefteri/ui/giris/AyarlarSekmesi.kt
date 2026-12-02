@@ -1,0 +1,425 @@
+package com.vktx71.tefsirdefteri.ui.giris
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.TextDecrease
+import androidx.compose.material.icons.outlined.TextIncrease
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.vktx71.tefsirdefteri.kaynak.KaynakTanimi
+import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.*
+import com.vktx71.tefsirdefteri.ui.bilesen.AnahtarSatiri
+import com.vktx71.tefsirdefteri.ui.bilesen.BolumBasligi
+import com.vktx71.tefsirdefteri.ui.bilesen.DisaAktarmaSecenekleri
+import com.vktx71.tefsirdefteri.ui.bilesen.IcerikSutunu
+import com.vktx71.tefsirdefteri.ui.bilesen.IpucluDugme
+import com.vktx71.tefsirdefteri.ui.bilesen.SecimSatiri
+import com.vktx71.tefsirdefteri.ui.hataMetni
+import com.vktx71.tefsirdefteri.ui.secim.dilAdi
+import com.vktx71.tefsirdefteri.ui.tema.TemaSecimi
+import com.vktx71.tefsirdefteri.ui.tema.bosluk
+import com.vktx71.tefsirdefteri.ui.tema.dinamikRenkDestekleniyor
+import com.vktx71.tefsirdefteri.ui.tema.okumaStili
+import com.vktx71.tefsirdefteri.uygulama.DepolamaYeri
+import com.vktx71.tefsirdefteri.uygulama.KaynakSecimTuru
+import com.vktx71.tefsirdefteri.uygulama.OkumaYaziTipi
+import com.vktx71.tefsirdefteri.uygulama.TasimaIlerlemesi
+import com.vktx71.tefsirdefteri.uygulama.UygulamaDili
+import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+import kotlin.time.Clock
+
+/** Bayt sayısının okunur biçimi (Türkçe ondalık virgülüyle). */
+fun boyutMetni(bayt: Long): String {
+    val birimler = listOf("B", "KB", "MB", "GB")
+    var d = bayt.toDouble()
+    var i = 0
+    while (d >= 1024 && i < birimler.lastIndex) { d /= 1024; i++ }
+    val yuvarli = (d * 10).roundToInt() / 10.0
+    val metin = if (i == 0) bayt.toString() else yuvarli.toString().replace('.', ',')
+    return "$metin ${birimler[i]}"
+}
+
+sealed interface TasimaDurumu {
+    data class Suruyor(val ilerleme: TasimaIlerlemesi) : TasimaDurumu
+    data object Bitti : TasimaDurumu
+    data class Hata(val mesaj: String) : TasimaDurumu
+}
+
+sealed interface KaynakEklemeDurumu {
+    data object Suruyor : KaynakEklemeDurumu
+    data object Bitti : KaynakEklemeDurumu
+    data class Hata(val mesaj: String) : KaynakEklemeDurumu
+}
+
+/** Ayarlar sekmesinin uzun işleri: depolama taşıma, önbellek ve yerel kaynaklar. */
+class AyarlarModeli(private val k: UygulamaKapsayici) {
+    var tasima by mutableStateOf<TasimaDurumu?>(null)
+        private set
+    var kaynakEkleme by mutableStateOf<KaynakEklemeDurumu?>(null)
+        private set
+    /** Önbellek ya da kaynak değişince artar; boyut bilgisi yeniden okunur. */
+    var yenileme by mutableIntStateOf(0)
+        private set
+
+    suspend fun tasi(yeni: DepolamaYeri) {
+        tasima = TasimaDurumu.Suruyor(TasimaIlerlemesi(TasimaIlerlemesi.Asama.KOPYALANIYOR, 0, 0))
+        tasima = try {
+            k.depolamayiTasi(yeni) { tasima = TasimaDurumu.Suruyor(it) }
+            TasimaDurumu.Bitti
+        } catch (e: Exception) {
+            TasimaDurumu.Hata(hataMetni(e))
+        }
+        yenileme++
+    }
+
+    suspend fun onbellekBilgisi(): Pair<Long, Int> = withContext(Dispatchers.IO) {
+        runCatching { k.kaynaklar.onbellek.boyut() to k.kaynaklar.onbellek.dosyaSayisi() }.getOrDefault(0L to 0)
+    }
+
+    suspend fun onbellegiTemizle() {
+        withContext(Dispatchers.IO) { runCatching { k.kaynaklar.onbellek.temizle() } }
+        yenileme++
+    }
+
+    suspend fun kaynakEkle(tur: KaynakSecimTuru) {
+        val hedef = k.platform.yerelKaynakKlasoru / "depo-${Clock.System.now().toEpochMilliseconds()}"
+        kaynakEkleme = KaynakEklemeDurumu.Suruyor
+        kaynakEkleme = try {
+            val kok = k.platform.kaynakDeposuSec(tur, hedef)
+            if (kok == null) {
+                null
+            } else {
+                withContext(Dispatchers.IO) {
+                    try {
+                        k.kaynaklar.yerelKaynakEkle(kok)
+                    } catch (e: Exception) {
+                        runCatching { k.fs.deleteRecursively(hedef) }
+                        throw e
+                    }
+                }
+                k.katalogDegisti()
+                KaynakEklemeDurumu.Bitti
+            }
+        } catch (e: Exception) {
+            KaynakEklemeDurumu.Hata(hataMetni(e))
+        }
+        yenileme++
+    }
+
+    suspend fun kaynakSil(kimlik: String) {
+        withContext(Dispatchers.IO) {
+            val yol = k.kaynaklar.yerelKaynaklar.kayitlar()[kimlik]
+            k.kaynaklar.yerelKaynakSil(kimlik)
+            // Yalnız uygulamanın kendi kopyası silinir; kullanıcının başka yerdeki deposuna dokunulmaz
+            if (yol != null && yol.toString().startsWith(k.platform.yerelKaynakKlasoru.toString())) {
+                runCatching { k.fs.deleteRecursively(yol) }
+            }
+        }
+        k.katalogDegisti()
+        yenileme++
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AyarlarSekmesi(k: UygulamaKapsayici) {
+    val model = remember(k) { AyarlarModeli(k) }
+    val kapsam = rememberCoroutineScope()
+    val a = k.ayarlar
+    fun degistir(yeni: com.vktx71.tefsirdefteri.uygulama.UygulamaAyarlari) = k.ayarlariDegistir(yeni)
+    var tasinacak by remember { mutableStateOf<DepolamaYeri?>(null) }
+    var onbellekOnayi by remember { mutableStateOf(false) }
+    var silinecekKaynak by remember { mutableStateOf<KaynakTanimi?>(null) }
+    var kaynaklarAcik by rememberSaveable { mutableStateOf(false) }
+    val onbellek by produceState<Pair<Long, Int>?>(null, model.yenileme) { value = model.onbellekBilgisi() }
+    val kokler = k.platform.depolamaKokleri()
+
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(Res.string.sekme_ayarlar), modifier = Modifier.semantics { heading() }) }) }) { ic ->
+        IcerikSutunu(Modifier.padding(ic)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = MaterialTheme.bosluk.xxl)) {
+                // --- Görünüm ---
+                BolumBasligi(stringResource(Res.string.gorunum_basligi))
+                Text(stringResource(Res.string.tema_basligi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { heading() })
+                val temalar: List<Pair<TemaSecimi, StringResource>> = listOf(
+                    TemaSecimi.KOYU to Res.string.tema_koyu, TemaSecimi.ACIK to Res.string.tema_acik, TemaSecimi.SISTEM to Res.string.tema_sistem,
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s)) {
+                    temalar.forEachIndexed { i, (t, ad) ->
+                        SegmentedButton(
+                            selected = a.tema == t, onClick = { degistir(a.copy(tema = t)) },
+                            shape = SegmentedButtonDefaults.itemShape(i, temalar.size), label = { Text(stringResource(ad)) },
+                        )
+                    }
+                }
+                if (dinamikRenkDestekleniyor) {
+                    AnahtarSatiri(
+                        stringResource(Res.string.dinamik_renk), stringResource(Res.string.dinamik_renk_aciklama),
+                        a.dinamikRenk && !a.yuksekKontrast, { degistir(a.copy(dinamikRenk = it)) }, etkin = !a.yuksekKontrast,
+                    )
+                }
+                AnahtarSatiri(stringResource(Res.string.yuksek_kontrast), stringResource(Res.string.yuksek_kontrast_aciklama), a.yuksekKontrast, { degistir(a.copy(yuksekKontrast = it)) })
+                val olcekMetni = stringResource(Res.string.okuma_olcek_degeri, (a.okumaOlcegi * 100).roundToInt())
+                ListItem(
+                    headlineContent = { Text(stringResource(Res.string.okuma_yazi_boyutu)) },
+                    supportingContent = { Text(olcekMetni) },
+                    trailingContent = {
+                        FlowRow {
+                            IpucluDugme(Icons.Outlined.TextDecrease, stringResource(Res.string.yazi_kucult), { degistir(a.olcekDegistir(-1)) }, etkin = a.okumaOlcegi > com.vktx71.tefsirdefteri.uygulama.UygulamaAyarlari.EN_KUCUK_OLCEK)
+                            IpucluDugme(Icons.Outlined.TextIncrease, stringResource(Res.string.yazi_buyut), { degistir(a.olcekDegistir(1)) }, etkin = a.okumaOlcegi < com.vktx71.tefsirdefteri.uygulama.UygulamaAyarlari.EN_BUYUK_OLCEK)
+                        }
+                    },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.semantics { stateDescription = olcekMetni },
+                )
+                Text(
+                    stringResource(Res.string.okuma_ornek),
+                    style = okumaStili(a.okumaOlcegi, a.okumaYaziTipi),
+                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+                )
+                Text(stringResource(Res.string.okuma_yazi_tipi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = MaterialTheme.bosluk.ekranKenari, top = MaterialTheme.bosluk.l).semantics { heading() })
+                SecimSatiri(stringResource(Res.string.yazi_tipi_varsayilan), a.okumaYaziTipi == OkumaYaziTipi.VARSAYILAN, { degistir(a.copy(okumaYaziTipi = OkumaYaziTipi.VARSAYILAN)) })
+                SecimSatiri(stringResource(Res.string.yazi_tipi_tirnakli), a.okumaYaziTipi == OkumaYaziTipi.TIRNAKLI, { degistir(a.copy(okumaYaziTipi = OkumaYaziTipi.TIRNAKLI)) })
+                SecimSatiri(stringResource(Res.string.yazi_tipi_sistem), a.okumaYaziTipi == OkumaYaziTipi.SISTEM, { degistir(a.copy(okumaYaziTipi = OkumaYaziTipi.SISTEM)) })
+
+                // --- Depolama ---
+                HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
+                BolumBasligi(stringResource(Res.string.depolama_basligi))
+                val etkin = k.etkinDepolama
+                val tasimaSuruyor = model.tasima is TasimaDurumu.Suruyor
+                SecimSatiri(
+                    stringResource(Res.string.depolama_kart), etkin == DepolamaYeri.HAFIZA_KARTI,
+                    { if (etkin != DepolamaYeri.HAFIZA_KARTI && DepolamaYeri.HAFIZA_KARTI in kokler && !tasimaSuruyor) tasinacak = DepolamaYeri.HAFIZA_KARTI },
+                    aciklama = if (DepolamaYeri.HAFIZA_KARTI in kokler) null else stringResource(Res.string.depolama_kart_yok),
+                )
+                SecimSatiri(
+                    stringResource(Res.string.depolama_telefon), etkin == DepolamaYeri.TELEFON,
+                    { if (etkin != DepolamaYeri.TELEFON && !tasimaSuruyor) tasinacak = DepolamaYeri.TELEFON },
+                )
+                if (k.secilenDepolamaYok) {
+                    Text(stringResource(Res.string.depolama_secili_yok), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
+                }
+                TasimaGorunumu(model.tasima)
+                Text(
+                    stringResource(Res.string.defter_klasoru, k.defterKoku().toString()),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
+                )
+                onbellek?.let { (boyut, sayi) ->
+                    Text(
+                        stringResource(Res.string.onbellek_boyutu, boyutMetni(boyut), sayi),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onbellekOnayi = true },
+                    enabled = (onbellek?.second ?: 0) > 0,
+                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
+                ) { Text(stringResource(Res.string.onbellegi_temizle)) }
+
+                // --- Kaynaklar ---
+                HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
+                BolumBasligi(stringResource(Res.string.kaynaklar_basligi))
+                KaynaklarBolumu(k, model, kaynaklarAcik, { kaynaklarAcik = !kaynaklarAcik }, onSil = { silinecekKaynak = it })
+
+                // --- Dışa aktarma varsayılanları ---
+                HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
+                BolumBasligi(stringResource(Res.string.disa_aktarma_varsayilanlari))
+                DisaAktarmaSecenekleri(
+                    a.varsayilanBicimler, { degistir(a.copy(varsayilanBicimler = it)) },
+                    a.varsayilanGruplama, { degistir(a.copy(varsayilanGruplama = it)) },
+                    a.pdfTema, { degistir(a.copy(pdfTema = it)) },
+                )
+
+                // --- Dil ve hakkında ---
+                HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
+                BolumBasligi(stringResource(Res.string.dil_ve_hakkinda))
+                Text(stringResource(Res.string.uygulama_dili), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { heading() })
+                SecimSatiri(stringResource(Res.string.dil_secenek_tr), a.dil == UygulamaDili.TURKCE, { degistir(a.copy(dil = UygulamaDili.TURKCE)) })
+                SecimSatiri(stringResource(Res.string.dil_secenek_en), a.dil == UygulamaDili.INGILIZCE, { degistir(a.copy(dil = UygulamaDili.INGILIZCE)) })
+                SecimSatiri(stringResource(Res.string.dil_secenek_ar), a.dil == UygulamaDili.ARAPCA, { degistir(a.copy(dil = UygulamaDili.ARAPCA)) })
+                Text(stringResource(Res.string.dil_notu), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
+                Column(Modifier.padding(MaterialTheme.bosluk.ekranKenari).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs)) {
+                    Text(stringResource(Res.string.uygulama_adi), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.surum, k.platform.surum), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(Res.string.uygulama_aciklamasi), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+
+    tasinacak?.let { yer ->
+        val yerAdi = stringResource(if (yer == DepolamaYeri.HAFIZA_KARTI) Res.string.depolama_kart else Res.string.depolama_telefon)
+        AlertDialog(
+            onDismissRequest = { tasinacak = null },
+            title = { Text(stringResource(Res.string.depolama_tasima_onay_baslik)) },
+            text = { Text(stringResource(Res.string.depolama_tasima_onay, yerAdi)) },
+            confirmButton = { TextButton(onClick = { tasinacak = null; kapsam.launch { model.tasi(yer) } }) { Text(stringResource(Res.string.tasi)) } },
+            dismissButton = { TextButton(onClick = { tasinacak = null }) { Text(stringResource(Res.string.vazgec)) } },
+        )
+    }
+    if (onbellekOnayi) {
+        AlertDialog(
+            onDismissRequest = { onbellekOnayi = false },
+            title = { Text(stringResource(Res.string.onbellek_temizle_baslik)) },
+            text = { Text(stringResource(Res.string.onbellek_temizle_onay)) },
+            confirmButton = { TextButton(onClick = { onbellekOnayi = false; kapsam.launch { model.onbellegiTemizle() } }) { Text(stringResource(Res.string.temizle)) } },
+            dismissButton = { TextButton(onClick = { onbellekOnayi = false }) { Text(stringResource(Res.string.vazgec)) } },
+        )
+    }
+    silinecekKaynak?.let { kt ->
+        AlertDialog(
+            onDismissRequest = { silinecekKaynak = null },
+            title = { Text(stringResource(Res.string.yerel_kaynak_sil_baslik)) },
+            text = { Text(stringResource(Res.string.yerel_kaynak_sil_onay, kt.ad)) },
+            confirmButton = { TextButton(onClick = { silinecekKaynak = null; kapsam.launch { model.kaynakSil(kt.kimlik) } }) { Text(stringResource(Res.string.sil)) } },
+            dismissButton = { TextButton(onClick = { silinecekKaynak = null }) { Text(stringResource(Res.string.vazgec)) } },
+        )
+    }
+}
+
+@Composable
+private fun TasimaGorunumu(d: TasimaDurumu?) {
+    if (d == null) return
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
+    ) {
+        when (d) {
+            is TasimaDurumu.Suruyor -> {
+                val asama = stringResource(
+                    when (d.ilerleme.asama) {
+                        TasimaIlerlemesi.Asama.KOPYALANIYOR -> Res.string.tasima_kopyalaniyor
+                        TasimaIlerlemesi.Asama.DOGRULANIYOR -> Res.string.tasima_dogrulaniyor
+                        else -> Res.string.tasima_siliniyor
+                    },
+                )
+                val yuzdeMetni = stringResource(Res.string.yuzde, (d.ilerleme.oran * 100).roundToInt())
+                Text(asama, style = MaterialTheme.typography.titleSmall)
+                LinearProgressIndicator(progress = { d.ilerleme.oran }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$asama, $yuzdeMetni" })
+                Text("$yuzdeMetni · ${boyutMetni(d.ilerleme.islenenBayt)} / ${boyutMetni(d.ilerleme.toplamBayt)}", style = MaterialTheme.typography.bodyMedium)
+            }
+            TasimaDurumu.Bitti -> Text(stringResource(Res.string.tasima_tamam), color = MaterialTheme.colorScheme.primary)
+            is TasimaDurumu.Hata -> Text(stringResource(Res.string.tasima_hata, d.mesaj), color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KaynaklarBolumu(k: UygulamaKapsayici, model: AyarlarModeli, acik: Boolean, onAcKapa: () -> Unit, onSil: (KaynakTanimi) -> Unit) {
+    val surum = k.katalogSurumu
+    val katalog = remember(surum) { k.kaynaklar.katalog }
+    val kapsam = rememberCoroutineScope()
+    val tefsirSayisi = remember(katalog) { katalog.tefsirler.values.groupingBy { it.kaynak }.eachCount() }
+    val yereller = remember(katalog) { katalog.kaynaklar.values.filter { it.yerelMi }.sortedBy { it.kimlik } }
+    val uyarilar = remember(surum) { k.kaynaklar.uyarilar }
+
+    Text(
+        stringResource(Res.string.kaynak_sayisi, katalog.kaynaklar.size, katalog.tefsirler.size),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+    )
+    for (u in uyarilar) Text(stringResource(Res.string.kaynak_uyarisi, u), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
+
+    Text(stringResource(Res.string.yerel_kaynaklar_basligi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = MaterialTheme.bosluk.ekranKenari, top = MaterialTheme.bosluk.m).semantics { heading() })
+    if (yereller.isEmpty()) {
+        Text(stringResource(Res.string.yerel_kaynak_yok), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
+    }
+    for (y in yereller) {
+        val silEtiketi = stringResource(Res.string.yerel_kaynak_sil, y.ad)
+        ListItem(
+            headlineContent = { Text(y.ad) },
+            supportingContent = { Text(stringResource(Res.string.kaynak_tefsir_sayisi, tefsirSayisi[y.kimlik] ?: 0, dilAdi(y.dil))) },
+            trailingContent = { IpucluDugme(Icons.Outlined.Delete, silEtiketi, { onSil(y) }) },
+            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.semantics(mergeDescendants = true) { customActions = listOf(CustomAccessibilityAction(silEtiketi) { onSil(y); true }) },
+        )
+    }
+    Text(stringResource(Res.string.yerel_kaynak_aciklama), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s))
+    val ekleniyor = model.kaynakEkleme == KaynakEklemeDurumu.Suruyor
+    FlowRow(Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari), horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s), itemVerticalAlignment = Alignment.CenterVertically) {
+        FilledTonalButton(onClick = { kapsam.launch { model.kaynakEkle(KaynakSecimTuru.KLASOR) } }, enabled = !ekleniyor) {
+            Icon(Icons.Outlined.FolderOpen, contentDescription = null)
+            Text(stringResource(Res.string.yerel_kaynak_ekle_klasor), Modifier.padding(start = MaterialTheme.bosluk.s))
+        }
+        FilledTonalButton(onClick = { kapsam.launch { model.kaynakEkle(KaynakSecimTuru.ZIP) } }, enabled = !ekleniyor) {
+            Icon(Icons.Outlined.FolderZip, contentDescription = null)
+            Text(stringResource(Res.string.yerel_kaynak_ekle_zip), Modifier.padding(start = MaterialTheme.bosluk.s))
+        }
+    }
+    when (val d = model.kaynakEkleme) {
+        KaynakEklemeDurumu.Suruyor -> Text(stringResource(Res.string.yerel_kaynak_ekleniyor), modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Polite })
+        KaynakEklemeDurumu.Bitti -> Text(stringResource(Res.string.yerel_kaynak_eklendi), color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Polite })
+        is KaynakEklemeDurumu.Hata -> Text(stringResource(Res.string.yerel_kaynak_eklenemedi, d.mesaj), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Assertive })
+        null -> Unit
+    }
+
+    TextButton(onClick = onAcKapa, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.s)) {
+        Text(stringResource(if (acik) Res.string.kaynaklari_gizle else Res.string.kaynaklari_goster))
+    }
+    if (acik) {
+        Text(stringResource(Res.string.tum_kaynaklar_basligi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { heading() })
+        for (kt in katalog.kaynaklar.values.sortedBy { it.ad }) {
+            ListItem(
+                headlineContent = { Text(kt.ad) },
+                supportingContent = { Text(stringResource(Res.string.kaynak_tefsir_sayisi, tefsirSayisi[kt.kimlik] ?: 0, dilAdi(kt.dil))) },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+            )
+        }
+    }
+}
