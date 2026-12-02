@@ -192,6 +192,8 @@ fun DefterlerSekmesi(
                         aciklama = stringResource(Res.string.defterler_bos_aciklama),
                         eylemEtiketi = stringResource(Res.string.yeni_defter),
                         eylem = onYeni,
+                        // Büyük yazıda uzayan açıklama sağ alttaki yüzen düğmenin altında kalmasın
+                        altBosluk = androidx.compose.ui.unit.Dp(96f),
                     )
                 } else {
                     LazyVerticalGrid(

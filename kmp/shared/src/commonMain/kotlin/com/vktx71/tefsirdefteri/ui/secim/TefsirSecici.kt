@@ -83,6 +83,8 @@ fun TefsirSecici(
     modifier: Modifier = Modifier,
     /** Listede gösterilmeyecekler (defterde zaten olanlar gibi). */
     haric: Set<String> = emptySet(),
+    /** Süzgeçlerin altında, listeyle birlikte kayan ek içerik (sihirbazın ayar satırı gibi). */
+    ekIcerik: (@Composable () -> Unit)? = null,
 ) {
     var dil by rememberSaveable { mutableStateOf<String?>(null) }
     var arama by rememberSaveable { mutableStateOf("") }
@@ -128,6 +130,7 @@ fun TefsirSecici(
                 }
             }
         }
+        if (ekIcerik != null) item(key = "ek") { ekIcerik() }
         if (gorunen.isEmpty()) {
             item(key = "bos") {
                 Text(

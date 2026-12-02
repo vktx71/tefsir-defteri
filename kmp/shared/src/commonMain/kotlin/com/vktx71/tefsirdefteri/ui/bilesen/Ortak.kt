@@ -93,9 +93,11 @@ fun BosGorunum(
     modifier: Modifier = Modifier,
     eylemEtiketi: String? = null,
     eylem: (() -> Unit)? = null,
+    /** Kaydırılan içeriğin altına eklenecek boşluk (yüzen düğme açıklamayı örtmesin). */
+    altBosluk: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
 ) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MaterialTheme.bosluk.xl),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MaterialTheme.bosluk.xl).padding(bottom = altBosluk),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

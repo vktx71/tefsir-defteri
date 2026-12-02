@@ -178,7 +178,7 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
                             contentDescription = null,
                         )
                     },
-                    label = { Text(stringResource(s.ad)) },
+                    label = { Text(stringResource(s.ad), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     alwaysShowLabel = true,
                 )
             }

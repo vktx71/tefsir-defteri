@@ -121,7 +121,7 @@ fun GirisEkrani(k: UygulamaKapsayici, onDefterAc: (Path) -> Unit, onYeniDefter: 
                         selected = sekme == s,
                         onClick = { sekme = s },
                         icon = { Icon(s.ikon, contentDescription = null) },
-                        label = { Text(stringResource(s.ad)) },
+                        label = { Text(stringResource(s.ad), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                         alwaysShowLabel = true,
                     )
                 }

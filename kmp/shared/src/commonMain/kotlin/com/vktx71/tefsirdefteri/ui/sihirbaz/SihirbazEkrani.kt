@@ -218,23 +218,29 @@ fun SihirbazEkrani(
                 0 -> BilgiAdimi(model)
                 1 -> IcerikSutunu { AyetSecici(model.ayetler, { model.ayetler = it }) }
                 2 -> IcerikSutunu {
-                    Column {
-                        model.olusturmaHatasi?.let {
-                            Text(
-                                stringResource(Res.string.defter_olusturulamadi, it),
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Assertive },
-                            )
-                        }
-                        TefsirSecici(katalog, model.tefsirler, { model.tefsirler = it }, Modifier.weight(1f))
-                        HorizontalDivider()
-                        AnahtarSatiri(
-                            stringResource(Res.string.otomatik_yonlendirme),
-                            stringResource(Res.string.otomatik_yonlendirme_aciklama),
-                            model.otomatikYonlendirme,
-                            { model.otomatikYonlendirme = it },
-                        )
-                    }
+                    // Hata, süzgeçler, yönlendirme anahtarı ve liste tek kaydırılabilir listede:
+                    // büyük yazıda sabit bir alan listeyi ezemez
+                    TefsirSecici(
+                        katalog, model.tefsirler, { model.tefsirler = it }, Modifier.fillMaxSize(),
+                        ekIcerik = {
+                            Column {
+                                model.olusturmaHatasi?.let {
+                                    Text(
+                                        stringResource(Res.string.defter_olusturulamadi, it),
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.padding(MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Assertive },
+                                    )
+                                }
+                                AnahtarSatiri(
+                                    stringResource(Res.string.otomatik_yonlendirme),
+                                    stringResource(Res.string.otomatik_yonlendirme_aciklama),
+                                    model.otomatikYonlendirme,
+                                    { model.otomatikYonlendirme = it },
+                                )
+                                HorizontalDivider()
+                            }
+                        },
+                    )
                 }
                 else -> IcerikSutunu {
                     Column(
@@ -297,22 +303,26 @@ private fun BilgiAdimi(model: SihirbazModeli) {
 @Composable
 private fun AltDugmeler(model: SihirbazModeli, onOlustur: () -> Unit, onDefterAc: () -> Unit) {
     Surface(tonalElevation = MaterialTheme.bosluk.xs) {
-        // Büyük yazıda düğmeler yan yana sığmazsa alt satıra iner
-        FlowRow(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.m),
+        // Tek satır, kompakt: düğmeler alanı paylaşır, uzun etiket kendi düğmesinde ortalı sarar
+        val dar = androidx.compose.foundation.layout.PaddingValues(horizontal = MaterialTheme.bosluk.m, vertical = MaterialTheme.bosluk.s)
+        val etiket: @Composable (String) -> Unit = { Text(it, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m, androidx.compose.ui.Alignment.End),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
+            val m = Modifier.weight(1f, fill = false)
             if (model.adim in 1..2) {
-                OutlinedButton(onClick = { model.adim-- }) { Text(stringResource(Res.string.geri)) }
+                OutlinedButton(onClick = { model.adim-- }, modifier = m, contentPadding = dar) { etiket(stringResource(Res.string.geri)) }
             }
             when (model.adim) {
-                0, 1 -> Button(onClick = { model.adim++ }, enabled = model.ileriGecebilir()) { Text(stringResource(Res.string.ileri)) }
-                2 -> Button(onClick = onOlustur, enabled = model.ileriGecebilir()) { Text(stringResource(Res.string.olustur_ve_indir)) }
+                0, 1 -> Button(onClick = { model.adim++ }, enabled = model.ileriGecebilir(), modifier = m, contentPadding = dar) { etiket(stringResource(Res.string.ileri)) }
+                2 -> Button(onClick = onOlustur, enabled = model.ileriGecebilir(), modifier = m, contentPadding = dar) { etiket(stringResource(Res.string.olustur_ve_indir)) }
                 else -> Button(
                     onClick = onDefterAc,
                     enabled = model.olusan != null && !model.indirme.suruyor && model.tarama != TaramaDurumu.Suruyor,
-                ) { Text(stringResource(Res.string.defteri_ac)) }
+                    modifier = m, contentPadding = dar,
+                ) { etiket(stringResource(Res.string.defteri_ac)) }
             }
         }
     }
