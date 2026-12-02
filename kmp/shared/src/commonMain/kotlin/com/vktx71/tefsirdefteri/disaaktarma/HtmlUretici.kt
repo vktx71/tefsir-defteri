@@ -1,0 +1,311 @@
+package com.vktx71.tefsirdefteri.disaaktarma
+
+import com.vktx71.tefsirdefteri.renk.KontrastKoruma
+import com.vktx71.tefsirdefteri.html.Html.kacis
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
+
+/** HTML seçenekleri; masaüstü proje "html" ayarları. */
+data class HtmlSecenekleri(
+    val icindekilerDahil: Boolean = true,
+    /** Amiri data: URI olarak gömülür; tek dosya taşınabilir kalır. */
+    val yaziTipiGom: Boolean = true,
+)
+
+/** Tek HTML dosyası üretici; masaüstü src/exporters/html_exporter.py birebir. */
+class HtmlUretici(private val metinler: DisaAktarmaMetinleri = DisaAktarmaMetinleri()) {
+    fun uret(
+        ad: String,
+        aciklama: String,
+        ogeler: List<DisaAktarmaOgesi>,
+        yaziTipleri: List<YaziTipi> = emptyList(),
+        secenekler: HtmlSecenekleri = HtmlSecenekleri(),
+    ): String {
+        val parcalar = mutableListOf(baslik(ad, aciklama, if (secenekler.yaziTipiGom) yaziTipleri else emptyList()))
+        val icindekiler = mutableListOf<Pair<String, String>>()
+        for ((i, o) in ogeler.withIndex()) {
+            val baslik = metinler.baslik(o)
+            val capa = "section_$i"
+            var icerik = if (o.icerikVar) o.icerik else metinler.icerikYokHtml()
+            icindekiler += baslik to capa
+            icerik = HtmlIsleyici.dileGoreKodlamaDuzelt(icerik, o.dil)
+            icerik = HtmlIsleyici.ayetIsaretleriniTemizle(icerik)
+            icerik = HtmlIsleyici.goruntulemeIcinTemizle(icerik)
+            icerik = ArapcaCeviriYazi.cevir(icerik)
+            val oz = DilBilgisi.bolumOznitelikleri(o.dil)
+            parcalar += "<div class=\"section\" id=\"$capa\"$oz><h2>${kacis(baslik)}</h2>$icerik</div>\n"
+        }
+        if (secenekler.icindekilerDahil && icindekiler.isNotEmpty()) parcalar.add(1, icindekilerHtml(icindekiler))
+        parcalar += "</body>\n</html>"
+        return parcalar.joinToString("\n")
+    }
+
+    fun dosyayaYaz(
+        fs: FileSystem,
+        hedef: Path,
+        ad: String,
+        aciklama: String,
+        ogeler: List<DisaAktarmaOgesi>,
+        yaziTipleri: List<YaziTipi> = emptyList(),
+        secenekler: HtmlSecenekleri = HtmlSecenekleri(),
+    ) = fs.atomikYaz(hedef, uret(ad, aciklama, ogeler, yaziTipleri, secenekler).encodeToByteArray())
+
+    private fun icindekilerHtml(girdiler: List<Pair<String, String>>): String {
+        val ogeler = girdiler.joinToString("") { (b, c) -> "<li><a href=\"#$c\">${kacis(b)}</a></li>\n" }
+        return "<div class=\"toc\">\n<h2>${kacis(metinler.icindekiler)}</h2>\n<ul>\n$ogeler\n</ul>\n</div>"
+    }
+
+    private fun baslik(ad: String, aciklama: String, yaziTipleri: List<YaziTipi>): String {
+        val guvenliAd = kacis(ad)
+        val guvenliAciklama = kacis(aciklama)
+        val aciklamaMeta = if (guvenliAciklama.isNotEmpty()) "\n<meta name=\"description\" content=\"$guvenliAciklama\">" else ""
+        val aciklamaHtml = if (guvenliAciklama.isNotEmpty()) "\n<p class=\"description\">$guvenliAciklama</p>" else ""
+        val fontlar = YaziTipi.fontFaceCss(yaziTipleri, YaziTipi::veriAdresi)
+        return """<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">$aciklamaMeta
+<title>$guvenliAd</title>
+<style>
+$fontlar
+body {
+    font-family: Georgia, serif;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2em;
+    line-height: 1.8;
+    color: #333;
+    background: #fafafa;
+}
+h1 {
+    text-align: center;
+    border-bottom: 2px solid #666;
+    padding-bottom: 0.5em;
+}
+h2 {
+    font-size: 1.2em;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 0.3em;
+    margin-top: 2em;
+}
+.section {
+    margin-bottom: 2em;
+}
+.toc {
+    background: #f0f0f0;
+    padding: 1em 2em;
+    border-radius: 5px;
+    margin-bottom: 2em;
+}
+.toc ul {
+    list-style: none;
+    padding: 0;
+}
+.toc li {
+    margin: 0.3em 0;
+}
+.toc a {
+    color: #2563eb;
+    text-decoration: none;
+}
+.toc a:hover {
+    text-decoration: underline;
+}
+[lang="ar"], [dir="rtl"] {
+    direction: rtl;
+    text-align: right;
+    font-family: "Amiri", "Scheherazade New", "Noto Naskh Arabic", "Traditional Arabic", serif;
+    font-size: 1.2em;
+    line-height: 2;
+}
+.description {
+    text-align: center;
+    color: #666;
+    font-size: 1.1em;
+    margin-bottom: 1.5em;
+}
+</style>
+</head>
+<body>
+<h1>$guvenliAd</h1>$aciklamaHtml"""
+    }
+}
+
+/** PDF teması; masaüstü PDF_THEMES ("light", "dark", "both"). */
+enum class PdfTema(val ayarDegeri: String) {
+    ACIK("light"), KOYU("dark"), IKISI("both");
+
+    companion object {
+        /** Geçersiz değer açık temaya düşer. */
+        fun ayardan(deger: String?): PdfTema = entries.firstOrNull { it.ayarDegeri == deger } ?: ACIK
+
+        const val KOYU_EKI = "-koyu"
+
+        /** Koyu PDF'in yolu: ad sonuna "-koyu" eklenir. */
+        fun koyuYol(yol: Path): Path {
+            val ad = yol.name
+            val nokta = ad.lastIndexOf('.')
+            val yeni = if (nokta > 0) ad.substring(0, nokta) + KOYU_EKI + ad.substring(nokta) else ad + KOYU_EKI
+            return yol.parent?.div(yeni) ?: yeni.toPath()
+        }
+
+        /** Temaya göre üretilecek (yol, tek tema) çiftleri; "ikisi birden" iki ayrı PDF demektir. */
+        fun ciktilar(yol: Path, tema: PdfTema): List<Pair<Path, PdfTema>> = when (tema) {
+            ACIK -> listOf(yol to ACIK)
+            KOYU -> listOf(koyuYol(yol) to KOYU)
+            IKISI -> listOf(yol to ACIK, koyuYol(yol) to KOYU)
+        }
+    }
+}
+
+/** PDF seçenekleri; masaüstü proje "pdf" ayarları. */
+data class PdfSecenekleri(
+    val kapakDahil: Boolean = true,
+    val icindekilerDahil: Boolean = true,
+    val yaziBoyutu: Int = 12,
+)
+
+/**
+ * PDF'e basılacak HTML'i üretir (masaüstü pdf_exporter.py). Basım
+ * platformda yapılır (Android'de WebView). Koyu temada kaynaktaki koyu
+ * yazı renkleri koyu zeminde kaybolmasın diye içerik [koyuRenkDuzelt]
+ * ile geçirilir; masaüstünde adjust_html_colors(min_lightness=0.70,
+ * max_bg_lightness=0.22) çağrısıdır.
+ */
+class PdfHtmlUretici(
+    private val metinler: DisaAktarmaMetinleri = DisaAktarmaMetinleri(),
+    private val koyuRenkDuzelt: (String) -> String = KontrastKoruma::koyuPdfIcin,
+) {
+    fun uret(
+        ad: String,
+        aciklama: String,
+        ogeler: List<DisaAktarmaOgesi>,
+        tema: PdfTema,
+        kapak: KapakGorseli? = null,
+        yaziTipleri: List<YaziTipi> = emptyList(),
+        secenekler: PdfSecenekleri = PdfSecenekleri(),
+    ): String {
+        require(tema != PdfTema.IKISI) { "Tek PDF tek temayla üretilir; PdfTema.ciktilar kullanın" }
+        val boyut = secenekler.yaziBoyutu.takeIf { it in 6..72 } ?: 12
+        val parcalar = mutableListOf(baslik(ad, boyut, tema, yaziTipleri))
+        if (secenekler.kapakDahil && kapak != null) {
+            parcalar += "\n<div class=\"cover-page\">\n    <img src=\"${kapak.veriAdresi()}\" class=\"cover-image\" alt=\"${kacis(metinler.kapak)}\"/>\n" +
+                "    <h1>${kacis(ad)}</h1>\n    <p>${kacis(aciklama)}</p>\n</div>"
+        } else {
+            val acik = if (aciklama.isNotEmpty()) "<p>${kacis(aciklama)}</p>" else ""
+            parcalar += "<div class=\"cover-page\"><h1>${kacis(ad)}</h1>$acik</div>"
+        }
+        val icindekiler = mutableListOf<Pair<String, String>>()
+        for ((i, o) in ogeler.withIndex()) {
+            val baslik = metinler.baslik(o)
+            val capa = "section_$i"
+            var icerik = if (o.icerikVar) o.icerik else metinler.icerikYokHtml()
+            icindekiler += baslik to capa
+            icerik = HtmlIsleyici.dileGoreKodlamaDuzelt(icerik, o.dil)
+            icerik = HtmlIsleyici.ayetIsaretleriniTemizle(icerik)
+            icerik = HtmlIsleyici.goruntulemeIcinTemizle(icerik)
+            icerik = HtmlIsleyici.arapcayiSar(icerik)
+            if (tema == PdfTema.KOYU) icerik = koyuRenkDuzelt(icerik)
+            val oz = DilBilgisi.bolumOznitelikleri(o.dil)
+            parcalar += "<div class=\"section\" id=\"$capa\"$oz><h2>${kacis(baslik)}</h2>$icerik</div>"
+        }
+        if (secenekler.icindekilerDahil && icindekiler.isNotEmpty()) {
+            val li = icindekiler.joinToString("") { (b, c) -> "<li><a href=\"#$c\">${kacis(b)}</a></li>\n" }
+            // 0: başlık, 1: kapak ya da başlık sayfası; içindekiler ondan sonra
+            parcalar.add(2, "\n<div class=\"toc\">\n    <h2>${kacis(metinler.icindekiler)}</h2>\n    <ul>\n$li    </ul>\n</div>")
+        }
+        parcalar += "</body></html>"
+        return parcalar.joinToString("\n")
+    }
+
+    private fun koyuCss(): String = """
+@page { background: ${KoyuPdfRenkleri.ZEMIN}; }
+html, body { background: ${KoyuPdfRenkleri.ZEMIN}; color: ${KoyuPdfRenkleri.YAZI}; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+h2 { border-bottom-color: ${KoyuPdfRenkleri.BASLIK_CIZGISI}; }
+a { color: ${KoyuPdfRenkleri.BAGLANTI}; }
+sup { color: ${KoyuPdfRenkleri.VURGU}; }
+"""
+
+    private fun baslik(ad: String, boyut: Int, tema: PdfTema, yaziTipleri: List<YaziTipi>): String {
+        val fontlar = YaziTipi.fontFaceCss(yaziTipleri, YaziTipi::veriAdresi)
+        return """<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
+<title>${kacis(ad)}</title>
+<style>
+$fontlar
+@page {
+    size: A4;
+    margin: 2cm;
+}
+body {
+    font-family: serif;
+    font-size: ${boyut}pt;
+    line-height: 1.6;
+    margin: 0;
+}
+h2 {
+    font-size: 1.3em;
+    page-break-after: avoid;
+    border-bottom: 1px solid #999;
+    padding-bottom: 0.3em;
+}
+.section {
+    page-break-before: auto;
+    margin-bottom: 2em;
+}
+.cover-page {
+    page-break-after: always;
+    text-align: center;
+    padding-top: 2cm;
+}
+.cover-page .cover-image {
+    max-width: 80%;
+    max-height: 60vh;
+    margin-bottom: 2em;
+}
+.cover-page h1 {
+    font-size: 2em;
+    margin-top: 1em;
+}
+.toc {
+    page-break-after: always;
+}
+.toc h2 {
+    border: none;
+}
+.toc ul {
+    list-style: none;
+    padding: 0;
+}
+.toc li {
+    margin: 0.3em 0;
+}
+[lang="ar"], [dir="rtl"] {
+    direction: rtl;
+    text-align: right;
+    font-family: "Amiri", "Amiri Quran", "Scheherazade New", "Noto Naskh Arabic", "Traditional Arabic", "Noto Sans Arabic", serif;
+    font-size: 1.2em;
+    line-height: 2;
+}
+${if (tema == PdfTema.KOYU) koyuCss() else ""}
+</style>
+</head>
+<body>"""
+    }
+}
+
+/** Koyu PDF renkleri: zemine karşı WCAG AA (4.5:1) üstünde karşıtlık. */
+object KoyuPdfRenkleri {
+    const val ZEMIN = "#1e1e24"
+    const val YAZI = "#e6e6ec"
+    const val BASLIK_CIZGISI = "#8a8a9a"
+    const val BAGLANTI = "#8cb4ff"
+    const val VURGU = "#f2c46d"
+}

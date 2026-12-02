@@ -23,6 +23,19 @@ sealed interface OnbellekIcerigi {
 }
 
 /**
+ * Kullanıcının kendi diskindeki tefsir deposu (yerel kaynak). Önbellek
+ * yöneticisi bu kaynaklarda dosyayı depodan okur, oraya hiçbir şey
+ * yazmaz; masaüstündeki CacheManager.register_local_sources karşılığı.
+ */
+interface YerelDepo {
+    fun yerelMi(kaynak: String): Boolean
+    /** Ayet dosyasının depodaki yolu; çözülemezse ya da depo dışına çıkıyorsa null. */
+    fun dosya(a: OnbellekAnahtari): Path?
+    /** Deponun kodlamasıyla çözme (bozuk bayt yerine U+FFFD). */
+    fun coz(kaynak: String, bayt: ByteArray): String
+}
+
+/**
  * Tefsir önbelleği; masaüstündeki CacheManager (src/core/cache.py) ile
  * aynı klasör düzenini ve "tefsir yok" işaretçisini kullanır, böylece
  * masaüstünden kopyalanan önbellek olduğu gibi okunur:
@@ -35,8 +48,11 @@ sealed interface OnbellekIcerigi {
 class OnbellekYoneticisi(
     private val fs: FileSystem,
     val kok: Path,
+    private val yerelDepo: YerelDepo? = null,
     private val gecersizIcerik: (kaynak: String, icerik: String) -> Boolean = { _, _ -> false },
 ) {
+    private fun yerelMi(kaynak: String) = yerelDepo?.yerelMi(kaynak) == true
+
     companion object {
         const val BULUNAMADI_ISARETI = "<!-- TEFSIR_NOT_FOUND -->"
         /** İşaretçi bu boyutu aşamaz; büyük dosyalar okunmadan elenir. */
@@ -54,6 +70,7 @@ class OnbellekYoneticisi(
 
     /** İçeriği olan dosya (.html, sonra .htm). Boş dosya yarım yazma sayılır. */
     private fun bul(a: OnbellekAnahtari): Path? {
+        if (yerelMi(a.kaynak)) return yerelDepo!!.dosya(a)?.takeIf { (fs.metadataOrNull(it)?.size ?: 0L) > 0L }
         val ana = yol(a)
         return UZANTILAR.map { if (it == "html") ana else ana.parent!! / ana.name.replace(".html", ".$it") }
             .firstOrNull { (fs.metadataOrNull(it)?.size ?: 0L) > 0L }
@@ -64,7 +81,8 @@ class OnbellekYoneticisi(
     fun oku(a: OnbellekAnahtari): OnbellekIcerigi {
         val dosya = bul(a) ?: return OnbellekIcerigi.Yok
         val metin = try {
-            fs.read(dosya) { readUtf8() }
+            if (yerelMi(a.kaynak)) yerelDepo!!.coz(a.kaynak, fs.read(dosya) { readByteArray() })
+            else fs.read(dosya) { readUtf8() }
         } catch (_: IOException) {
             return OnbellekIcerigi.Yok
         }
@@ -76,14 +94,16 @@ class OnbellekYoneticisi(
 
     /** Dosyayı yalnız işaretçi boyutundaysa okur; büyük taramalar için ucuz denetim. */
     fun bulunamadiIsaretliMi(a: OnbellekAnahtari): Boolean {
+        if (yerelMi(a.kaynak)) return false
         val dosya = bul(a) ?: return false
         val boyut = fs.metadataOrNull(dosya)?.size ?: return false
         if (boyut > ISARET_YOKLAMA_SINIRI) return false
         return runCatching { fs.read(dosya) { readUtf8() }.trim() == BULUNAMADI_ISARETI }.getOrDefault(false)
     }
 
-    /** Atomik yazma: kesinti yarım dosya bırakmaz. */
+    /** Atomik yazma: kesinti yarım dosya bırakmaz. Yerel kaynağa yazılmaz. */
     fun kaydet(a: OnbellekAnahtari, html: String) {
+        if (yerelMi(a.kaynak)) return
         val hedef = yol(a)
         fs.createDirectories(hedef.parent!!)
         val gecici = hedef.parent!! / (hedef.name + GECICI_EK)
@@ -94,6 +114,7 @@ class OnbellekYoneticisi(
     fun bulunamadiOlarakIsaretle(a: OnbellekAnahtari) = kaydet(a, BULUNAMADI_ISARETI)
 
     fun sil(a: OnbellekAnahtari): Boolean {
+        if (yerelMi(a.kaynak)) return false
         var silindi = false
         val ana = yol(a)
         for (u in UZANTILAR) {

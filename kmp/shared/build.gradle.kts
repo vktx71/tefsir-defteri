@@ -39,11 +39,22 @@ kotlin {
             api(libs.kotlinx.serialization.json)
             api(libs.okio)
             api(libs.kotlinx.coroutines.core)
+            implementation(libs.ktor.client.core)
+            implementation(libs.ksoup)
+        }
+        androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+        }
+        val masaustuMain by getting {
+            dependencies {
+                implementation(libs.ktor.client.okhttp)
+            }
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.okio.fakefilesystem)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
     }
 }
