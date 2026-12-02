@@ -43,4 +43,6 @@
     <string name="gorunenleri_sec">Görünenlerin hepsini seç</string>
     <string name="tefsir_bulunamadi">Bu süzgece uyan tefsir yok</string>
     <string name="yerel_kaynak_etiketi">Yerel kaynak</string>
+    <string name="mezhep_ehli_sunnet_disi">itikadda %1$s - Ehl-i Sünnet dışı</string>
+    <string name="mezhep_amelde">amelde %1$s</string>
 </resources>

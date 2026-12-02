@@ -29,3 +29,6 @@ enum class PencereSinifi {
 }
 
 val LocalPencere = staticCompositionLocalOf { PencereSinifi.DAR }
+
+/** Pencere yan (yatay) mı: genişlik yükseklikten büyükse true. Ağaç panelinin varsayılanı buna bakar. */
+val LocalYatayPencere = staticCompositionLocalOf { false }

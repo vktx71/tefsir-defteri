@@ -8,6 +8,7 @@ import com.vktx71.tefsirdefteri.cekirdek.Defter
 import com.vktx71.tefsirdefteri.cekirdek.DefterDosyasi
 import com.vktx71.tefsirdefteri.cekirdek.DefterHatasi
 import com.vktx71.tefsirdefteri.cekirdek.Gruplama
+import com.vktx71.tefsirdefteri.cekirdek.OkumaDurumu
 import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekYoneticisi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekAnahtari
@@ -102,8 +103,15 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         durum = try {
             val d = withContext(Dispatchers.IO) { k.depo.ac(yol) }
             agacGruplamasi = d.defter.gruplama
-            // İlk açılışta ilk ayet ilk sure açık gelsin
-            d.defter.ayetler.firstOrNull()?.let { a -> acikDugumler = setOf("s/${a.sure}", "a/${a.sure}:${a.ayet}") }
+            // Son okuma durumu (sekmeler, etkin sekme, bölme, açık düğümler) geri gelir
+            val o = OkumaDurumu.coz(d.defter.arayuzDurumu, d.defter)
+            sekmeler = o.sekmeler
+            etkinSekme = o.etkin
+            ikinciSekme = o.ikinci
+            val dugumler = d.defter.arayuzDurumu.acikDugumler
+            if (dugumler.isNotEmpty()) acikDugumler = dugumler.toSet()
+            // Saklı durum yoksa ilk ayet ilk sure açık gelsin
+            else d.defter.ayetler.firstOrNull()?.let { a -> acikDugumler = setOf("s/${a.sure}", "a/${a.sure}:${a.ayet}") }
             EkranDurumu.Dolu(d)
         } catch (e: Exception) {
             EkranDurumu.Hata(hataMetni(e))
@@ -225,6 +233,17 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         sekmeler.withIndex().filter { it.value.tefsir == t }.map { it.index }.sortedDescending().forEach(::sekmeKapat)
     }
 
+    /**
+     * Okuma durumunu defterin `ui_state` alanına yazar (masaüstü uyumlu).
+     * Değişmediyse diske dokunmaz; ekran bunu gecikmeli çağırır.
+     */
+    suspend fun okumaDurumunuKaydet() {
+        val d = defter ?: return
+        val yeni = OkumaDurumu(sekmeler, etkinSekme, ikinciSekme).arayuzDurumuna(d.arayuzDurumu, acikDugumler.toList())
+        if (yeni == d.arayuzDurumu) return
+        degistir { it.copy(arayuzDurumu = yeni) }
+    }
+
     suspend fun gruplamaDegistir(g: Gruplama) = degistir { it.copy(gruplama = g) }
 
     /** Defterdeki bütün ayet ve tefsirlerin önbellekte olup olmadığını sayar. */
@@ -270,7 +289,16 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     /** Kullanıcı üstteki eksik uyarısını bu oturum için kapattı. */
     var eksikUyarisiKapatildi by mutableStateOf(false)
 
-    val eksikBolumSayisi: Int get() = eksikSayilari?.let { (hazir, toplam) -> (toplam - hazir).coerceAtLeast(0) } ?: 0
+    /**
+     * Canlı eksik sayısı: son denetimdeki eksiklerden arka plandaki
+     * indirmede hatasız bitenler düşülür; indirme sürerken de güncel kalır.
+     */
+    val eksikBolumSayisi: Int get() {
+        val toplam = eksikSayilari?.second ?: return 0
+        val bitenler = indirme.bitenler
+        val kalan = if (bitenler.isEmpty()) eksikAnahtarlar.size else eksikAnahtarlar.count { it !in bitenler }
+        return kalan.coerceIn(0, toplam)
+    }
 
     suspend fun eksikleriDenetle() {
         eksikSayilari = try {

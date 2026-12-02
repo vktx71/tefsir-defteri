@@ -119,9 +119,11 @@ import com.vktx71.tefsirdefteri.ui.bilesen.HataGorunumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IpucluDugme
 import com.vktx71.tefsirdefteri.ui.bilesen.YukleniyorGorunumu
 import com.vktx71.tefsirdefteri.ui.tema.LocalPencere
+import com.vktx71.tefsirdefteri.ui.tema.LocalYatayPencere
 import com.vktx71.tefsirdefteri.ui.tema.PencereSinifi
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okio.Path
 import org.jetbrains.compose.resources.StringResource
@@ -165,7 +167,10 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
     val kapsam = rememberCoroutineScope()
     var sekme by rememberSaveable { mutableStateOf(DefterSekmesi.OKUMA) }
     val dar = LocalPencere.current == PencereSinifi.DAR
-    var panelAcik by rememberSaveable { mutableStateOf(true) }
+    // Tablet ya da geniş ekran yan tutulunca ağaç açık, dik tutulunca kapalı
+    // başlar; döndürünce bu varsayılana döner, düğmeyle her an açılıp kapanır.
+    val yatay = LocalYatayPencere.current
+    var panelAcik by rememberSaveable(yatay) { mutableStateOf(yatay) }
     val cekmece = rememberDrawerState(DrawerValue.Closed)
     val bildirim = remember { SnackbarHostState() }
 
@@ -177,6 +182,13 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
     // kapsamında koşar ki sekme değişince yarıda kalmasın.
     val indirmeSuruyor = model.indirme.suruyor
     LaunchedEffect(indirmeSuruyor) { kapsam.launch { model.yonlendirmeTaramasiIste() } }
+
+    // Okuma durumu (sekmeler, etkin sekme, bölme, açık düğümler) defterle
+    // saklanır; sık değişiklikte diske bir kez yazılsın diye gecikmeli.
+    LaunchedEffect(model.sekmeler, model.etkinSekme, model.ikinciSekme, model.acikDugumler) {
+        delay(800)
+        model.okumaDurumunuKaydet()
+    }
 
     LaunchedEffect(model.kayitHatasi) {
         model.kayitHatasi?.let { bildirim.showSnackbar(it); model.kayitHatasi = null }

@@ -47,6 +47,8 @@ import com.vktx71.tefsirdefteri.kaynaklar.dil_id
 import com.vktx71.tefsirdefteri.kaynaklar.dil_fr
 import com.vktx71.tefsirdefteri.kaynaklar.dil_de
 import com.vktx71.tefsirdefteri.kaynaklar.dil_tumu
+import com.vktx71.tefsirdefteri.kaynaklar.mezhep_amelde
+import com.vktx71.tefsirdefteri.kaynaklar.mezhep_ehli_sunnet_disi
 import com.vktx71.tefsirdefteri.kaynaklar.gorunenleri_sec
 import com.vktx71.tefsirdefteri.kaynaklar.secili_tefsir_sayisi
 import com.vktx71.tefsirdefteri.kaynaklar.secimi_temizle
@@ -75,11 +77,28 @@ fun dilAdi(kod: String): String = when (kod.lowercase()) {
     else -> kod.uppercase()
 }
 
-/** Seçici satırında yazar, dil ve yerel kaynak bilgisi. */
+/**
+ * Müellifin mezhep etiketi (masaüstü mezhep_label): "Maturidi, Hanefi";
+ * itikadı Ehl-i Sünnet dışındaysa açıkça belirtilir. Bilgi yoksa boş.
+ */
+@Composable
+fun mezhepEtiketi(t: TefsirTanimi): String {
+    val itikad = t.itikad.trim()
+    val amel = t.amel.trim()
+    if (t.ehliSunnetDisi) {
+        val ilk = stringResource(Res.string.mezhep_ehli_sunnet_disi, itikad)
+        return if (amel.isEmpty()) ilk else ilk + ", " + stringResource(Res.string.mezhep_amelde, amel)
+    }
+    return listOf(itikad, amel).filter { it.isNotEmpty() }.joinToString(", ")
+}
+
+/** Seçici satırında yazar, mezhep, dil ve yerel kaynak bilgisi. */
 @Composable
 fun tefsirAciklamasi(t: TefsirTanimi, katalog: KaynakKatalogu): String {
+    val mezhep = mezhepEtiketi(t)
     val parcalar = buildList {
         if (t.yazar.isNotBlank()) add(t.yazar)
+        if (mezhep.isNotEmpty()) add(mezhep)
         if (t.dil.isNotBlank()) add(dilAdi(t.dil))
         katalog.kaynak(t.kaynak)?.let { k -> if (k.yerelMi) add(stringResource(Res.string.yerel_kaynak_etiketi)) else add(k.ad) }
     }

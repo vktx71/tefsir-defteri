@@ -80,7 +80,18 @@ data class TefsirTanimi(
     val amel: String = "",
     val dil: String = "",
     val tam: Boolean = true,
-)
+) {
+    /** Mezhep bilgisi var mı; bilinmeyen ya da tartışmalı olanlarda iki alan da boştur. */
+    val mezhepVar: Boolean get() = itikad.isNotBlank() || amel.isNotBlank()
+
+    /** İtikadı Ehl-i Sünnet çizgisinde değilse etikette açıkça belirtilir (masaüstü mezhep_label). */
+    val ehliSunnetDisi: Boolean get() = itikad.isNotBlank() && itikad.trim() !in EHLI_SUNNET_ITIKAD
+
+    companion object {
+        /** Masaüstü text_utils.EHLI_SUNNET_ITIKAD ile aynı. */
+        val EHLI_SUNNET_ITIKAD = setOf("Maturidi", "Eş'ari", "Eseri", "Ehl-i Sünnet")
+    }
+}
 
 /**
  * Kaynak ve tefsir kataloğu. Paketle gelen tanımlar masaüstüyle aynı

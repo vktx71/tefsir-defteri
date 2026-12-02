@@ -36,6 +36,7 @@ import com.vktx71.tefsirdefteri.ui.giris.DefterlerSekmesiRotasi
 import com.vktx71.tefsirdefteri.ui.giris.HizliBelgeSekmesi
 import com.vktx71.tefsirdefteri.ui.sihirbaz.SihirbazRotasi
 import com.vktx71.tefsirdefteri.ui.tema.LocalPencere
+import com.vktx71.tefsirdefteri.ui.tema.LocalYatayPencere
 import com.vktx71.tefsirdefteri.ui.tema.PencereSinifi
 import com.vktx71.tefsirdefteri.ui.tema.UygulamaTemasi
 import com.vktx71.tefsirdefteri.uygulama.HazirlikDurumu
@@ -66,6 +67,7 @@ fun UygulamaKoku(k: UygulamaKapsayici) {
     val a = k.ayarlar
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pencere = PencereSinifi.genisliktenBul(maxWidth)
+        val yatay = maxWidth > maxHeight
         UygulamaTemasi(
             secim = a.tema,
             dinamikRenk = a.dinamikRenk,
@@ -73,7 +75,7 @@ fun UygulamaKoku(k: UygulamaKapsayici) {
             genisEkran = pencere != PencereSinifi.DAR,
         ) {
             DilSaglayici(a.dil) {
-                CompositionLocalProvider(LocalPencere provides pencere) {
+                CompositionLocalProvider(LocalPencere provides pencere, LocalYatayPencere provides yatay) {
                     Surface(Modifier.fillMaxSize()) {
                         when (val h = k.hazirlik) {
                             HazirlikDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(Res.string.kaynaklar_hazirlaniyor))

@@ -65,6 +65,7 @@ import com.vktx71.tefsirdefteri.ui.bilesen.IpucluDugme
 import com.vktx71.tefsirdefteri.ui.bilesen.SecimSatiri
 import com.vktx71.tefsirdefteri.ui.hataMetni
 import com.vktx71.tefsirdefteri.ui.secim.dilAdi
+import com.vktx71.tefsirdefteri.ui.secim.mezhepEtiketi
 import com.vktx71.tefsirdefteri.ui.tema.TemaSecimi
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.ui.tema.dinamikRenkDestekleniyor
@@ -432,9 +433,20 @@ private fun KaynaklarBolumu(k: UygulamaKapsayici, model: AyarlarModeli, acik: Bo
     if (acik) {
         Text(stringResource(Res.string.tum_kaynaklar_basligi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { heading() })
         for (kt in katalog.kaynaklar.values.sortedBy { it.ad }) {
+            val eserler = katalog.tefsirler.values.filter { it.kaynak == kt.kimlik }.sortedBy { it.ad }
             ListItem(
                 headlineContent = { Text(kt.ad) },
-                supportingContent = { Text(stringResource(Res.string.kaynak_tefsir_sayisi, tefsirSayisi[kt.kimlik] ?: 0, dilAdi(kt.dil))) },
+                supportingContent = {
+                    Column {
+                        Text(stringResource(Res.string.kaynak_tefsir_sayisi, tefsirSayisi[kt.kimlik] ?: 0, dilAdi(kt.dil)))
+                        // Her eserin alt satırı: müellif · mezhep (mezhep yalnız biliniyorsa)
+                        for (t in eserler) {
+                            val m = mezhepEtiketi(t)
+                            val ek = listOf(t.yazar, m).filter { it.isNotBlank() }.joinToString(" · ")
+                            Text(if (ek.isEmpty()) t.ad else "${t.ad} — $ek", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier.semantics(mergeDescendants = true) {},
             )

@@ -43,4 +43,6 @@
     <string name="gorunenleri_sec">Select all shown</string>
     <string name="tefsir_bulunamadi">No tafsirs match this filter</string>
     <string name="yerel_kaynak_etiketi">Local source</string>
+    <string name="mezhep_ehli_sunnet_disi">creed: %1$s (outside Ahl al-Sunnah)</string>
+    <string name="mezhep_amelde">fiqh: %1$s</string>
 </resources>

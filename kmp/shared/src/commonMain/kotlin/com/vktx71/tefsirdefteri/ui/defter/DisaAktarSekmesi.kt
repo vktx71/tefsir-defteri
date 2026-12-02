@@ -102,14 +102,16 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
             Modifier.verticalScroll(rememberScrollState()).padding(vertical = MaterialTheme.bosluk.s),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
         ) {
-            val (hazir, toplam) = sayilar ?: (0 to 0)
-            if (sayilar != null && hazir < toplam) {
+            // Kalan sayı canlıdır; indirme sürerken kart yerine aşağıdaki canlı ilerleme görünür
+            val toplam = sayilar?.second ?: 0
+            val eksik = model.eksikBolumSayisi
+            if (sayilar != null && eksik > 0 && !model.indirme.suruyor) {
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
                 ) {
                     Column(Modifier.padding(MaterialTheme.bosluk.l), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
-                        Text(stringResource(Res.string.eksik_bolum_uyarisi, toplam - hazir, toplam), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(Res.string.eksik_bolum_uyarisi, eksik, toplam), style = MaterialTheme.typography.bodyLarge)
                         FilledTonalButton(onClick = { ekranKapsami.launch { model.eksikleriIndir() } }, enabled = !model.indirme.suruyor) {
                             Text(stringResource(Res.string.eksikleri_indir))
                         }
@@ -212,9 +214,9 @@ private fun EksikOnayiGoster(
     onKapat: () -> Unit,
 ) {
     istek ?: return
-    val (hazir, toplam) = model.eksikSayilari ?: return
+    val toplam = model.eksikSayilari?.second ?: return
     EksikDisaAktarmaDiyalogu(
-        eksik = toplam - hazir,
+        eksik = model.eksikBolumSayisi,
         toplam = toplam,
         onOnceIndir = { onKapat(); ekranKapsami.launch { model.disaAktar(istek, onceIndir = true) } },
         onAtla = { onKapat(); ekranKapsami.launch { model.disaAktar(istek, onceIndir = false) } },
