@@ -39,6 +39,12 @@
     <string name="disa_aktar">تصدير</string>
     <string name="eksik_bolum_uyarisi">أقسام لم تُنزَّل بعد: %1$d من %2$d. تظهر الأقسام غير المنزّلة فارغة في الكتاب.</string>
     <string name="eksikleri_indir">تنزيل الناقص</string>
+    <string name="eksikler_indiriliyor">جارٍ تنزيل الأقسام الناقصة: %1$d / %2$d</string>
+    <string name="disa_aktar_eksik_baslik">توجد أقسام غير منزّلة</string>
+    <string name="disa_aktar_eksik_aciklama">لم يُنزَّل بعدُ %1$d من أصل %2$d قسمًا. إن صُدِّر الكتاب دونها ظهرت فارغة فيه.</string>
+    <string name="disa_aktar_eksik_once_indir">نزّل الناقص أولًا ثم صدِّر</string>
+    <string name="disa_aktar_eksik_atla">تخطَّ الناقص وتابِع</string>
+    <string name="disa_aktar_indirmeden_sonra">سيبدأ التصدير تلقائيًا بعد تنزيل الأقسام الناقصة.</string>
     <string name="kapak_basligi">الغلاف</string>
     <string name="kapak_otomatik">غلاف تلقائي</string>
     <string name="kapak_otomatik_aciklama">يُعدّ من اسم الدفتر ووصفه</string>

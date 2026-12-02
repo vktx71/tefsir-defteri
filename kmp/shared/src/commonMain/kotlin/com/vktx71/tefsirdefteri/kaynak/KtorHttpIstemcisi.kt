@@ -42,8 +42,10 @@ class KtorHttpIstemcisi(private val istemci: HttpClient = platformHttpIstemcisi(
             throw AgZamanAsimi("Bağlantı zaman aşımı", e)
         } catch (e: SocketTimeoutException) {
             throw AgZamanAsimi("Okuma zaman aşımı", e)
+        } catch (e: AgHatasi) {
+            throw e
         } catch (e: IOException) {
-            throw AgHatasi(e::class.simpleName ?: "IOException", e)
+            throw agHatasinaCevir(e)
         }
     }
 

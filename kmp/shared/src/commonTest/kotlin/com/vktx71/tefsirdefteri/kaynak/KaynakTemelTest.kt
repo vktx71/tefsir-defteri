@@ -110,8 +110,36 @@ class AgKorumasiTest {
     @Test fun yerelAdreseCozulenAdReddedilir() = runTest {
         val h = Sahte(emptyMap())
         assertFailsWith<AgEngeli> { GuvenliIstemci(h, { listOf(byteArrayOf(10, 0, 0, 1)) }).getir("https://a.com/x", emptyList()) }
-        assertFailsWith<AgEngeli> { GuvenliIstemci(h, { null }).getir("https://a.com/x", emptyList()) }
         assertTrue(h.istekler.isEmpty())
+    }
+
+    @Test fun cozulemeyenAdAgHatasidirGuvenlikEngeliDegil() = runTest {
+        val h = Sahte(emptyMap())
+        val e = assertFailsWith<AgHatasi> { GuvenliIstemci(h, { null }).getir("https://a.com/x", emptyList()) }
+        assertTrue(e.message!!.contains("a.com"))
+        assertTrue(h.istekler.isEmpty())
+    }
+
+    @Test fun nat64OnekiGomuluIpv4IleDenetlenir() {
+        fun nat64(a: Int, b: Int, c: Int, d: Int) = ByteArray(16).also {
+            it[1] = 0x64; it[2] = 0xFF.toByte(); it[3] = 0x9B.toByte()
+            it[12] = a.toByte(); it[13] = b.toByte(); it[14] = c.toByte(); it[15] = d.toByte()
+        }
+        assertTrue(IpAdresi.genelMi(nat64(93, 184, 216, 34)))
+        assertFalse(IpAdresi.genelMi(nat64(10, 0, 0, 1)))
+        assertFalse(IpAdresi.genelMi(nat64(127, 0, 0, 1)))
+    }
+
+    @Test fun agHatasiCevirisiGercekSebebiKorur() {
+        val yok = AgHataCevirici.cevir(Exception("x"), HamAgIstisnasi.SSL, internetVar = false)
+        assertEquals(AgHatasiTuru.BAGLANTI_YOK, yok.tur)
+        val ssl = AgHataCevirici.cevir(Exception("Handshake failed"), HamAgIstisnasi.SSL, internetVar = true)
+        assertEquals(AgHatasiTuru.GUVENLI_BAGLANTI, ssl.tur)
+        assertEquals("Handshake failed", ssl.message)
+        val ad = AgHataCevirici.cevir(Exception("Unable to resolve host"), HamAgIstisnasi.AD_COZULEMEDI, internetVar = true)
+        assertEquals(AgHatasiTuru.SUNUCUYA_ULASILAMADI, ad.tur)
+        val acik = AgHataCevirici.cevir(Exception("CLEARTEXT"), HamAgIstisnasi.SIFRESIZ_ENGELLI, internetVar = true)
+        assertTrue(acik.message!!.contains("CLEARTEXT"))
     }
 
     @Test fun cokYonlendirmeVeBuyukYanitReddedilir() = runTest {

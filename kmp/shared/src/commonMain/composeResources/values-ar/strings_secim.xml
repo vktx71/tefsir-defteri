@@ -28,6 +28,14 @@
     <string name="dil_tr">التركية</string>
     <string name="dil_ar">العربية</string>
     <string name="dil_en">الإنجليزية</string>
+    <string name="dil_ur">الأردية</string>
+    <string name="dil_bn">البنغالية</string>
+    <string name="dil_ru">الروسية</string>
+    <string name="dil_ku">الكردية</string>
+    <string name="dil_fa">الفارسية</string>
+    <string name="dil_id">الإندونيسية</string>
+    <string name="dil_fr">الفرنسية</string>
+    <string name="dil_de">الألمانية</string>
     <string name="dil_tumu">الكل</string>
     <string name="dil_filtresi">اللغة</string>
     <string name="tefsir_ara">ابحث عن تفسير أو مؤلف</string>

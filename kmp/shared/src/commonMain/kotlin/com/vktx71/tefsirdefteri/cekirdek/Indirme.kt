@@ -23,6 +23,12 @@ sealed interface IndirmeSebebi {
     /** Kaynakta bu ayetin tefsiri yok. */
     data object KaynaktaYok : IndirmeSebebi
     data object BaglantiYok : IndirmeSebebi
+    /** Ağ var ama sunucuya ulaşılamadı (ad çözülemedi, bağlantı kurulamadı). */
+    data class SunucuyaUlasilamadi(val ayrinti: String) : IndirmeSebebi
+    /** SSL/TLS ya da sertifika hatası. */
+    data class GuvenliBaglantiHatasi(val ayrinti: String) : IndirmeSebebi
+    /** Diğer bağlantı hataları; gerçek ileti [ayrinti]'dadır. */
+    data class BaglantiHatasi(val ayrinti: String) : IndirmeSebebi
     data object ZamanAsimi : IndirmeSebebi
     data class SunucuHatasi(val durumKodu: Int) : IndirmeSebebi
     /** Sayfa indi ama tefsir metni ayıklanamadı. */

@@ -12,7 +12,10 @@ import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekYoneticisi
 import com.vktx71.tefsirdefteri.okuma.DefterAgaci
 import com.vktx71.tefsirdefteri.ui.bilesen.EkranDurumu
+import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeIsi
+import com.vktx71.tefsirdefteri.ui.defteriDisaAktar
+import com.vktx71.tefsirdefteri.uygulama.DisaAktarmaIstegi
 import com.vktx71.tefsirdefteri.ui.hataMetni
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import com.vktx71.tefsirdefteri.yonlendirme.BulunanYonlendirme
@@ -214,9 +217,56 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         liste.count { k.kaynaklar.onbellek.varMi(it.anahtar) } to liste.size
     }
 
+    /**
+     * Son denetimde (hazır, toplam) bölüm sayısı; null ise henüz
+     * denetlenmedi. Defter açılınca, ayet ya da tefsir değişince ve
+     * indirme bitince yenilenir.
+     */
+    var eksikSayilari by mutableStateOf<Pair<Int, Int>?>(null)
+        private set
+
+    /** Eksikler indirildikten sonra dışa aktarma kendiliğinden başlayacak. */
+    var disaAktarmaBekliyor by mutableStateOf(false)
+        private set
+
+    /** Kullanıcı üstteki eksik uyarısını bu oturum için kapattı. */
+    var eksikUyarisiKapatildi by mutableStateOf(false)
+
+    val eksikBolumSayisi: Int get() = eksikSayilari?.let { (hazir, toplam) -> (toplam - hazir).coerceAtLeast(0) } ?: 0
+
+    suspend fun eksikleriDenetle() {
+        eksikSayilari = try {
+            indirmeSayilari()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     suspend fun eksikleriIndir() {
         val d = defter ?: return
         indirme.indir(k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler))
+        eksikleriDenetle()
+    }
+
+    /**
+     * Dışa aktarma; [onceIndir] açıksa eksik bölümler önce indirilir,
+     * ardından (indirme iptal edilmediyse) dışa aktarma başlar. İndirme
+     * sırasında defter değişmiş olabileceğinden güncel hali kullanılır.
+     */
+    suspend fun disaAktar(istek: DisaAktarmaIstegi, onceIndir: Boolean) {
+        if (onceIndir) {
+            disaAktarmaBekliyor = true
+            try {
+                eksikleriIndir()
+            } finally {
+                disaAktarmaBekliyor = false
+            }
+            if (indirme.durum !is IndirmeDurumu.Bitti) return
+        }
+        val d = defter ?: return
+        k.defteriDisaAktar(yol, d, istek.copy(gruplama = d.gruplama, kapak = d.kapak))
     }
 
     suspend fun yenidenDene() {

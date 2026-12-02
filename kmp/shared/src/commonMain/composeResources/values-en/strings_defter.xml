@@ -39,6 +39,12 @@
     <string name="disa_aktar">Export</string>
     <string name="eksik_bolum_uyarisi">%1$d of %2$d sections haven\'t been downloaded yet. Sections not downloaded appear empty in the book.</string>
     <string name="eksikleri_indir">Download missing</string>
+    <string name="eksikler_indiriliyor">Downloading missing sections: %1$d / %2$d</string>
+    <string name="disa_aktar_eksik_baslik">Some sections aren\'t downloaded</string>
+    <string name="disa_aktar_eksik_aciklama">%1$d of %2$d sections haven\'t been downloaded yet. If you export without them, they appear empty in the book.</string>
+    <string name="disa_aktar_eksik_once_indir">Download missing first, then export</string>
+    <string name="disa_aktar_eksik_atla">Skip missing and continue</string>
+    <string name="disa_aktar_indirmeden_sonra">Export will start automatically once the missing sections are downloaded.</string>
     <string name="kapak_basligi">Cover</string>
     <string name="kapak_otomatik">Automatic cover</string>
     <string name="kapak_otomatik_aciklama">Made from the notebook name and description</string>

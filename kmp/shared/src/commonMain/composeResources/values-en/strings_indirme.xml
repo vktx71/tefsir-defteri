@@ -12,6 +12,9 @@
     <string name="hatalilari_yeniden_dene">Retry %1$d failed verses</string>
     <string name="sebep_kaynakta_yok">This verse isn\'t in this tafsir</string>
     <string name="sebep_baglanti">No internet connection</string>
+    <string name="sebep_sunucuya_ulasilamadi">Couldn\'t reach the server: %1$s</string>
+    <string name="sebep_ssl">Secure connection (SSL) error: %1$s</string>
+    <string name="sebep_baglanti_hatasi">Connection error: %1$s</string>
     <string name="sebep_zaman">Server didn\'t respond in time</string>
     <string name="sebep_sunucu">Server error (%1$d)</string>
     <string name="sebep_icerik">Couldn\'t extract tafsir text from the page</string>

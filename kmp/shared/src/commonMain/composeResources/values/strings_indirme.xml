@@ -12,6 +12,9 @@
     <string name="hatalilari_yeniden_dene">Hata alan %1$d ayeti yeniden dene</string>
     <string name="sebep_kaynakta_yok">Bu tefsirde bu ayet yok</string>
     <string name="sebep_baglanti">İnternet bağlantısı yok</string>
+    <string name="sebep_sunucuya_ulasilamadi">Sunucuya ulaşılamadı: %1$s</string>
+    <string name="sebep_ssl">Güvenli bağlantı (SSL) hatası: %1$s</string>
+    <string name="sebep_baglanti_hatasi">Bağlantı hatası: %1$s</string>
     <string name="sebep_zaman">Sunucu zamanında yanıt vermedi</string>
     <string name="sebep_sunucu">Sunucu hatası (%1$d)</string>
     <string name="sebep_icerik">Sayfadan tefsir metni çıkarılamadı</string>

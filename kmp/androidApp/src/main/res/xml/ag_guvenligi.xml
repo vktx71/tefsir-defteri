@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Katalogdaki bazı tefsir kaynakları (tefsirsitesi.com, islamilimleri.com)
+  yalnız düz http sunar ve kullanıcı da http adresli özel kaynak
+  ekleyebilir. Android 9+ şifresiz trafiği varsayılan olarak engellediği
+  için bu kaynaklar "CLEARTEXT communication not permitted" hatası alıyordu.
+  Hedef denetimi (yerel ağ, loopback, port, alan adı) uygulama içinde
+  AgKorumasi ile yapılır.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

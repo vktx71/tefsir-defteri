@@ -27,3 +27,25 @@ actual fun platformHttpIstemcisi(): HttpClient = HttpClient(OkHttp) {
         }
     }
 }.ortakAyarlar()
+
+actual fun agHatasinaCevir(e: Throwable): AgHatasi = AgHataCevirici.cevir(e, jvmAgIstisnasi(e), null)
+
+/** JVM/Android istisna hiyerarşisinden kaba sınıf; neden zinciri de taranır. */
+internal fun jvmAgIstisnasi(e: Throwable): HamAgIstisnasi {
+    var x: Throwable? = e
+    var derinlik = 0
+    while (x != null && derinlik++ < 8) {
+        when (x) {
+            is AdCozulemedi, is java.net.UnknownHostException -> return HamAgIstisnasi.AD_COZULEMEDI
+            is javax.net.ssl.SSLException, is java.security.cert.CertificateException -> return HamAgIstisnasi.SSL
+            is java.net.UnknownServiceException -> return HamAgIstisnasi.SIFRESIZ_ENGELLI
+            is java.net.ConnectException ->
+                return if (x.message.orEmpty().contains("refused", ignoreCase = true)) HamAgIstisnasi.BAGLANTI_REDDEDILDI
+                else HamAgIstisnasi.BAGLANTI_KURULAMADI
+            is java.net.NoRouteToHostException, is java.net.PortUnreachableException -> return HamAgIstisnasi.BAGLANTI_KURULAMADI
+        }
+        x = x.cause
+    }
+    return HamAgIstisnasi.DIGER
+}
+

@@ -40,6 +40,12 @@
     <string name="disa_aktar">Dışa aktar</string>
     <string name="eksik_bolum_uyarisi">%2$d bölümden %1$d tanesi henüz indirilmedi. İndirilmeyen bölümler kitapta boş görünür.</string>
     <string name="eksikleri_indir">Eksikleri indir</string>
+    <string name="eksikler_indiriliyor">Eksik bölümler indiriliyor: %1$d / %2$d</string>
+    <string name="disa_aktar_eksik_baslik">İndirilmemiş bölümler var</string>
+    <string name="disa_aktar_eksik_aciklama">%2$d bölümden %1$d tanesi henüz indirilmedi. Bunlar indirilmeden dışa aktarılırsa kitapta boş görünür.</string>
+    <string name="disa_aktar_eksik_once_indir">Önce eksikleri indir, sonra dışa aktar</string>
+    <string name="disa_aktar_eksik_atla">Eksikleri atlayarak devam et</string>
+    <string name="disa_aktar_indirmeden_sonra">Eksikler indirilince dışa aktarma kendiliğinden başlayacak.</string>
     <string name="kapak_basligi">Kapak</string>
     <string name="kapak_otomatik">Otomatik kapak</string>
     <string name="kapak_otomatik_aciklama">Defter adı ve açıklamasıyla hazırlanır</string>

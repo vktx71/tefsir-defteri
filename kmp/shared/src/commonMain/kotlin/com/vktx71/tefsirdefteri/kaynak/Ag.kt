@@ -30,8 +30,30 @@ interface HttpIstemcisi {
 /** Güvenlik denetiminden geçmeyen istek; yeniden denenmez. */
 open class AgEngeli(mesaj: String) : Exception(mesaj)
 
-/** Bağlantı kurulamadı ya da koptu. */
-class AgHatasi(mesaj: String, neden: Throwable? = null) : Exception(mesaj, neden)
+/** Ağ hatasının gerçek sebebi; arayüz buna göre ileti seçer. */
+enum class AgHatasiTuru {
+    /** Cihazda etkin internet bağlantısı yok. */
+    BAGLANTI_YOK,
+    /** Ağ var ama sunucu adı çözülemedi ya da sunucuya ulaşılamadı. */
+    SUNUCUYA_ULASILAMADI,
+    /** SSL/TLS el sıkışması ya da sertifika hatası. */
+    GUVENLI_BAGLANTI,
+    /** Diğer giriş/çıkış hataları (bağlantı koptu, şifresiz trafik engeli vb.). */
+    DIGER,
+}
+
+/** Bağlantı kurulamadı ya da koptu; [mesaj] gerçek sebebi taşır. */
+class AgHatasi(
+    mesaj: String,
+    neden: Throwable? = null,
+    val tur: AgHatasiTuru = AgHatasiTuru.DIGER,
+) : Exception(mesaj, neden)
+
+/**
+ * Platform istisnasını sınıflandırır ve okunur bir ileti çıkarır. R8
+ * sınıf adlarını karıştırdığından ileti sınıf adına dayanmaz.
+ */
+expect fun agHatasinaCevir(e: Throwable): AgHatasi
 
 /** İstek zaman aşımına uğradı. */
 class AgZamanAsimi(mesaj: String, neden: Throwable? = null) : Exception(mesaj, neden)
@@ -196,6 +218,13 @@ object IpAdresi {
         if ((0 until 10).all { b[it].toInt() == 0 } && u(b[10]) == 0xFF && u(b[11]) == 0xFF) {
             return genel4(b.copyOfRange(12, 16))
         }
+        // NAT64 iyi bilinen önek (64:ff9b::/96, RFC 6052): IPv6-only mobil ve
+        // Wi-Fi ağlarında DNS64 IPv4 hedefleri bu önekle döndürür
+        if (u(b[0]) == 0x00 && u(b[1]) == 0x64 && u(b[2]) == 0xFF && u(b[3]) == 0x9B &&
+            (4 until 12).all { b[it].toInt() == 0 }
+        ) {
+            return genel4(b.copyOfRange(12, 16))
+        }
         val ilk = u(b[0])
         // Yalnız küresel tek noktaya yayın aralığı (2000::/3)
         if (ilk and 0xE0 != 0x20) return false
@@ -252,12 +281,19 @@ class GuvenliIstemci(
     private suspend fun dnsDenetle(d: AgKorumasi.DenetlenmisAdres): String {
         if (d.ipMi) return d.adres
         val ipler = dnsCozucu(d.ad)
-        if (ipler.isNullOrEmpty() || ipler.any { !IpAdresi.genelMi(it) }) {
+        if (ipler.isNullOrEmpty()) {
+            // Çözülemeyen ad güvenlik sorunu değil, ağ sorunudur
+            throw agHatasinaCevir(AdCozulemedi(d.ad))
+        }
+        if (ipler.any { !IpAdresi.genelMi(it) }) {
             throw AgEngeli("Ana bilgisayar yerel bir adrese çözülüyor: ${d.ad}")
         }
         return d.adres
     }
 }
+
+/** DNS çözümü boş döndü; platform sınıflandırıcısı bağlantı durumuna göre yorumlar. */
+class AdCozulemedi(val ad: String) : Exception("Sunucu adı çözülemedi: $ad")
 
 /** İstek iptal edildi; yeniden denenmez. */
 class IstekIptalEdildi : AgEngeli("İstek iptal edildi")

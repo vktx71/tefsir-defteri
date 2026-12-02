@@ -38,6 +38,14 @@ import com.vktx71.tefsirdefteri.kaynaklar.dil_ar
 import com.vktx71.tefsirdefteri.kaynaklar.dil_en
 import com.vktx71.tefsirdefteri.kaynaklar.dil_filtresi
 import com.vktx71.tefsirdefteri.kaynaklar.dil_tr
+import com.vktx71.tefsirdefteri.kaynaklar.dil_ur
+import com.vktx71.tefsirdefteri.kaynaklar.dil_bn
+import com.vktx71.tefsirdefteri.kaynaklar.dil_ru
+import com.vktx71.tefsirdefteri.kaynaklar.dil_ku
+import com.vktx71.tefsirdefteri.kaynaklar.dil_fa
+import com.vktx71.tefsirdefteri.kaynaklar.dil_id
+import com.vktx71.tefsirdefteri.kaynaklar.dil_fr
+import com.vktx71.tefsirdefteri.kaynaklar.dil_de
 import com.vktx71.tefsirdefteri.kaynaklar.dil_tumu
 import com.vktx71.tefsirdefteri.kaynaklar.gorunenleri_sec
 import com.vktx71.tefsirdefteri.kaynaklar.secili_tefsir_sayisi
@@ -56,6 +64,14 @@ fun dilAdi(kod: String): String = when (kod.lowercase()) {
     "tr" -> stringResource(Res.string.dil_tr)
     "ar" -> stringResource(Res.string.dil_ar)
     "en" -> stringResource(Res.string.dil_en)
+    "ur" -> stringResource(Res.string.dil_ur)
+    "bn" -> stringResource(Res.string.dil_bn)
+    "ru" -> stringResource(Res.string.dil_ru)
+    "ku" -> stringResource(Res.string.dil_ku)
+    "fa" -> stringResource(Res.string.dil_fa)
+    "id" -> stringResource(Res.string.dil_id)
+    "fr" -> stringResource(Res.string.dil_fr)
+    "de" -> stringResource(Res.string.dil_de)
     else -> kod.uppercase()
 }
 

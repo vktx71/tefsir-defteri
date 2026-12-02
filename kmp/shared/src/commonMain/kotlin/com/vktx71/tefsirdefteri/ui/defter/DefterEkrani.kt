@@ -53,6 +53,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -147,6 +148,10 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
     val cekmece = rememberDrawerState(DrawerValue.Closed)
     val bildirim = remember { SnackbarHostState() }
 
+    // Açılışta ve defter ya da indirme durumu değişince eksik bölümleri denetle
+    val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
+    LaunchedEffect(defter.ayetler, defter.tefsirler, indirmeBitti) { model.eksikleriDenetle() }
+
     LaunchedEffect(model.kayitHatasi) {
         model.kayitHatasi?.let { bildirim.showSnackbar(it); model.kayitHatasi = null }
     }
@@ -210,11 +215,19 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
             snackbarHost = { SnackbarHost(bildirim) },
             contentWindowInsets = WindowInsets(0),
         ) { ic ->
-            Box(Modifier.padding(ic).fillMaxSize().semantics { paneTitle = defter.ad }) {
-                when (sekme) {
-                    DefterSekmesi.OKUMA -> OkumaSekmesiRotasi(k, model, onAgaciAc = { if (dar) kapsam.launch { cekmece.open() } else panelAcik = true })
-                    DefterSekmesi.DISA_AKTAR -> DisaAktarSekmesiRotasi(k, model)
-                    DefterSekmesi.DEFTER -> DefterBilgiSekmesiRotasi(k, model)
+            Column(Modifier.padding(ic).fillMaxSize().semantics { paneTitle = defter.ad }) {
+                // Dışa Aktar sekmesinin kendi eksik kartı var; orada tekrarlanmaz
+                val uyariGorunur = sekme != DefterSekmesi.DISA_AKTAR &&
+                    (model.indirme.suruyor || (model.eksikBolumSayisi > 0 && !model.eksikUyarisiKapatildi))
+                if (uyariGorunur) {
+                    EksikIndirmeUyarisi(model, onIndir = { kapsam.launch { model.eksikleriIndir() } })
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (sekme) {
+                        DefterSekmesi.OKUMA -> OkumaSekmesiRotasi(k, model, onAgaciAc = { if (dar) kapsam.launch { cekmece.open() } else panelAcik = true })
+                        DefterSekmesi.DISA_AKTAR -> DisaAktarSekmesiRotasi(k, model, ekranKapsami = kapsam)
+                        DefterSekmesi.DEFTER -> DefterBilgiSekmesiRotasi(k, model)
+                    }
                 }
             }
         }

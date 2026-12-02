@@ -28,6 +28,14 @@
     <string name="dil_tr">Türkçe</string>
     <string name="dil_ar">Arapça</string>
     <string name="dil_en">İngilizce</string>
+    <string name="dil_ur">Urduca</string>
+    <string name="dil_bn">Bengalce</string>
+    <string name="dil_ru">Rusça</string>
+    <string name="dil_ku">Kürtçe</string>
+    <string name="dil_fa">Farsça</string>
+    <string name="dil_id">Endonezce</string>
+    <string name="dil_fr">Fransızca</string>
+    <string name="dil_de">Almanca</string>
     <string name="dil_tumu">Tümü</string>
     <string name="dil_filtresi">Dil</string>
     <string name="tefsir_ara">Tefsir ya da müellif ara</string>

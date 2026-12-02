@@ -12,6 +12,9 @@
     <string name="hatalilari_yeniden_dene">إعادة محاولة الآيات المتعثرة (%1$d)</string>
     <string name="sebep_kaynakta_yok">هذه الآية غير موجودة في هذا التفسير</string>
     <string name="sebep_baglanti">لا يوجد اتصال بالإنترنت</string>
+    <string name="sebep_sunucuya_ulasilamadi">تعذّر الوصول إلى الخادم: %1$s</string>
+    <string name="sebep_ssl">خطأ في الاتصال الآمن (SSL): %1$s</string>
+    <string name="sebep_baglanti_hatasi">خطأ في الاتصال: %1$s</string>
     <string name="sebep_zaman">لم يستجب الخادم في الوقت المحدد</string>
     <string name="sebep_sunucu">خطأ في الخادم (%1$d)</string>
     <string name="sebep_icerik">تعذّر استخراج نص التفسير من الصفحة</string>

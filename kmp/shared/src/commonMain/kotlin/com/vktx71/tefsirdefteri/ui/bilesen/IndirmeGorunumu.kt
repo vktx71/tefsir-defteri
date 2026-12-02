@@ -39,6 +39,9 @@ import com.vktx71.tefsirdefteri.kaynaklar.indirme_tamamlandi
 import com.vktx71.tefsirdefteri.kaynaklar.hata_alan_basligi
 import com.vktx71.tefsirdefteri.kaynaklar.bulunamayan_basligi
 import com.vktx71.tefsirdefteri.kaynaklar.sebep_baglanti
+import com.vktx71.tefsirdefteri.kaynaklar.sebep_baglanti_hatasi
+import com.vktx71.tefsirdefteri.kaynaklar.sebep_ssl
+import com.vktx71.tefsirdefteri.kaynaklar.sebep_sunucuya_ulasilamadi
 import com.vktx71.tefsirdefteri.kaynaklar.sebep_diger
 import com.vktx71.tefsirdefteri.kaynaklar.sebep_icerik
 import com.vktx71.tefsirdefteri.kaynaklar.sebep_kaynakta_yok
@@ -115,6 +118,9 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
 fun sebepMetni(s: IndirmeSebebi): String = when (s) {
     IndirmeSebebi.KaynaktaYok -> stringResource(Res.string.sebep_kaynakta_yok)
     IndirmeSebebi.BaglantiYok -> stringResource(Res.string.sebep_baglanti)
+    is IndirmeSebebi.SunucuyaUlasilamadi -> stringResource(Res.string.sebep_sunucuya_ulasilamadi, s.ayrinti)
+    is IndirmeSebebi.GuvenliBaglantiHatasi -> stringResource(Res.string.sebep_ssl, s.ayrinti)
+    is IndirmeSebebi.BaglantiHatasi -> stringResource(Res.string.sebep_baglanti_hatasi, s.ayrinti)
     IndirmeSebebi.ZamanAsimi -> stringResource(Res.string.sebep_zaman)
     is IndirmeSebebi.SunucuHatasi -> stringResource(Res.string.sebep_sunucu, s.durumKodu)
     IndirmeSebebi.IcerikAyiklanamadi -> stringResource(Res.string.sebep_icerik)

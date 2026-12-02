@@ -28,6 +28,14 @@
     <string name="dil_tr">Turkish</string>
     <string name="dil_ar">Arabic</string>
     <string name="dil_en">English</string>
+    <string name="dil_ur">Urdu</string>
+    <string name="dil_bn">Bengali</string>
+    <string name="dil_ru">Russian</string>
+    <string name="dil_ku">Kurdish</string>
+    <string name="dil_fa">Persian</string>
+    <string name="dil_id">Indonesian</string>
+    <string name="dil_fr">French</string>
+    <string name="dil_de">German</string>
     <string name="dil_tumu">All</string>
     <string name="dil_filtresi">Language</string>
     <string name="tefsir_ara">Search tafsirs or authors</string>

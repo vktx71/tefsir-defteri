@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import com.vktx71.tefsirdefteri.cekirdek.KapakAyari
 import com.vktx71.tefsirdefteri.cekirdek.KapakTuru
 import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.disa_aktar_indirmeden_sonra
 import com.vktx71.tefsirdefteri.kaynaklar.disa_aktar
 import com.vktx71.tefsirdefteri.kaynaklar.eksikleri_indir
 import com.vktx71.tefsirdefteri.kaynaklar.eksik_bolum_uyarisi
@@ -54,13 +55,13 @@ import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumuGorunumu
 import com.vktx71.tefsirdefteri.ui.bilesen.SecimSatiri
 import com.vktx71.tefsirdefteri.ui.bilesen.UretimDurumKarti
-import com.vktx71.tefsirdefteri.ui.defteriDisaAktar
 import com.vktx71.tefsirdefteri.ui.defterUretimAnahtari
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.DisaAktarmaIstegi
 import com.vktx71.tefsirdefteri.uygulama.UretimDurumu
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import com.vktx71.tefsirdefteri.cekirdek.DefterDeposu
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
@@ -77,7 +78,7 @@ private fun kapakAdi(bayt: ByteArray): String {
 
 @OptIn(ExperimentalResourceApi::class)
 @Composable
-fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
+fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsami: CoroutineScope) {
     val defter = model.defter ?: return
     val klasor = model.klasor ?: return
     val kapsam = rememberCoroutineScope()
@@ -86,8 +87,8 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
     var gorselHatasi by remember { mutableStateOf(false) }
     val anahtar = defterUretimAnahtari(model.yol)
     val uretim = k.uretimler[anahtar]
-    val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
-    val sayilar by produceState<Pair<Int, Int>?>(null, defter.ayetler, defter.tefsirler, indirmeBitti) { value = model.indirmeSayilari() }
+    val sayilar = model.eksikSayilari
+    var eksikOnayi by remember { mutableStateOf<DisaAktarmaIstegi?>(null) }
     val kapakResmi by produceState<ImageBitmap?>(null, defter.kapak, defter.guncellenme) {
         value = withContext(Dispatchers.IO) {
             defter.kapak.ozelDosya?.takeIf { defter.kapak.tur == KapakTuru.OZEL }?.let { ad ->
@@ -109,13 +110,20 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
                 ) {
                     Column(Modifier.padding(MaterialTheme.bosluk.l), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
                         Text(stringResource(Res.string.eksik_bolum_uyarisi, toplam - hazir, toplam), style = MaterialTheme.typography.bodyLarge)
-                        FilledTonalButton(onClick = { kapsam.launch { model.eksikleriIndir() } }, enabled = !model.indirme.suruyor) {
+                        FilledTonalButton(onClick = { ekranKapsami.launch { model.eksikleriIndir() } }, enabled = !model.indirme.suruyor) {
                             Text(stringResource(Res.string.eksikleri_indir))
                         }
                     }
                 }
             }
             if (model.indirme.durum is IndirmeDurumu.Suruyor) {
+                if (model.disaAktarmaBekliyor) {
+                    Text(
+                        stringResource(Res.string.disa_aktar_indirmeden_sonra),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
                 IndirmeDurumuGorunumu(model.indirme.durum, { kapsam.launch { model.yenidenDene() } })
             }
             DisaAktarmaSecenekleri(
@@ -171,9 +179,11 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
             )
             Button(
                 onClick = {
-                    k.defteriDisaAktar(model.yol, defter, DisaAktarmaIstegi(bicimler, defter.gruplama, pdfTema, defter.kapak))
+                    val istek = DisaAktarmaIstegi(bicimler, defter.gruplama, pdfTema, defter.kapak)
+                    if (model.eksikBolumSayisi > 0) eksikOnayi = istek
+                    else ekranKapsami.launch { model.disaAktar(istek, onceIndir = false) }
                 },
-                enabled = uretim !is UretimDurumu.Suruyor,
+                enabled = uretim !is UretimDurumu.Suruyor && !model.indirme.suruyor,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
             ) {
                 Icon(Icons.Outlined.FileUpload, contentDescription = null)
@@ -191,6 +201,25 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
             }
         }
     }
+    EksikOnayiGoster(model, eksikOnayi, ekranKapsami) { eksikOnayi = null }
+}
+
+@Composable
+private fun EksikOnayiGoster(
+    model: DefterModeli,
+    istek: DisaAktarmaIstegi?,
+    ekranKapsami: CoroutineScope,
+    onKapat: () -> Unit,
+) {
+    istek ?: return
+    val (hazir, toplam) = model.eksikSayilari ?: return
+    EksikDisaAktarmaDiyalogu(
+        eksik = toplam - hazir,
+        toplam = toplam,
+        onOnceIndir = { onKapat(); ekranKapsami.launch { model.disaAktar(istek, onceIndir = true) } },
+        onAtla = { onKapat(); ekranKapsami.launch { model.disaAktar(istek, onceIndir = false) } },
+        onVazgec = onKapat,
+    )
 }
 
 private suspend fun gorselSecVeKaydet(k: UygulamaKapsayici, model: DefterModeli, klasor: okio.Path, sonuc: (Boolean) -> Unit) {

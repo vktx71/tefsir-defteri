@@ -176,8 +176,8 @@ class TefsirIndirici(
                 return Ham.Hata(IndirmeSebebi.Diger("Güvenlik denetimi: ${e.message}"))
             } catch (_: AgZamanAsimi) {
                 sebep = IndirmeSebebi.ZamanAsimi
-            } catch (_: AgHatasi) {
-                sebep = IndirmeSebebi.BaglantiYok
+            } catch (e: AgHatasi) {
+                sebep = e.sebep()
             } catch (e: Exception) {
                 sebep = IndirmeSebebi.Diger(e.message ?: e::class.simpleName.orEmpty())
             }
@@ -635,4 +635,15 @@ object KaynakIsaretleri {
     fun isaretler(kaynak: KaynakTanimi): List<String> =
         if (kaynak.bulunamadiIsaretleri.isNotEmpty()) kaynak.bulunamadiIsaretleri
         else if (kaynak.kimlik == "005") listOf(ALTAFSIR_EKSIK_CUMLESI) else emptyList()
+}
+
+/** Ağ hatasını arayüzün göstereceği sebebe çevirir; gerçek ileti korunur. */
+internal fun AgHatasi.sebep(): IndirmeSebebi {
+    val ayrinti = message.orEmpty()
+    return when (tur) {
+        AgHatasiTuru.BAGLANTI_YOK -> IndirmeSebebi.BaglantiYok
+        AgHatasiTuru.SUNUCUYA_ULASILAMADI -> IndirmeSebebi.SunucuyaUlasilamadi(ayrinti)
+        AgHatasiTuru.GUVENLI_BAGLANTI -> IndirmeSebebi.GuvenliBaglantiHatasi(ayrinti)
+        AgHatasiTuru.DIGER -> IndirmeSebebi.BaglantiHatasi(ayrinti)
+    }
 }
