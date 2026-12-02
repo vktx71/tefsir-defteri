@@ -28,4 +28,13 @@
     <string name="paylasilamadi">تعذّر بدء المشاركة</string>
     <string name="bilinmeyen_hata">خطأ غير معروف</string>
     <string name="bicim_en_az_bir">يجب أن تبقى صيغة واحدة على الأقل محددة</string>
+    <string name="uretilen_belgeler">المستندات المُنشأة</string>
+    <string name="uretilen_hizli_belgeler">المستندات السريعة المُنشأة</string>
+    <string name="uretilen_belge_yok">لم يُنشأ أي مستند بعد.</string>
+    <string name="belge_bilgisi">%1$s · %2$s · %3$s</string>
+    <string name="belge_paylas">مشاركة الملف %1$s</string>
+    <string name="belge_sil">حذف الملف %1$s</string>
+    <string name="belge_sil_baslik">حذف المستند؟</string>
+    <string name="belge_sil_aciklama">سيُحذف %1$s نهائيًا.</string>
+    <string name="belge_silinemedi">تعذّر حذف المستند.</string>
 </resources>

@@ -57,6 +57,8 @@ import com.vktx71.tefsirdefteri.kaynaklar.hizli_uret
 import com.vktx71.tefsirdefteri.kaynaklar.ileri
 import com.vktx71.tefsirdefteri.kaynaklar.sekme_hizli_belge
 import com.vktx71.tefsirdefteri.kaynaklar.yeni_hizli_belge
+import com.vktx71.tefsirdefteri.kaynaklar.uretilen_hizli_belgeler
+import com.vktx71.tefsirdefteri.ui.bilesen.UretilenBelgelerBolumu
 import com.vktx71.tefsirdefteri.ui.HIZLI_BELGE_ANAHTARI
 import com.vktx71.tefsirdefteri.ui.bilesen.DisaAktarmaSecenekleri
 import com.vktx71.tefsirdefteri.ui.bilesen.IcerikSutunu
@@ -170,6 +172,11 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
                             modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
                         )
                         DisaAktarmaSecenekleri(m.bicimler, { m.bicimler = it }, m.gruplama, { m.gruplama = it }, m.pdfTema, { m.pdfTema = it })
+                        UretilenBelgelerBolumu(
+                            k, k.hizliBelgeKlasoru, Res.string.uretilen_hizli_belgeler,
+                            yenile = uretim as? UretimDurumu.Bitti,
+                            modifier = Modifier.padding(top = MaterialTheme.bosluk.m),
+                        )
                     }
                 }
             }

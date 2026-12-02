@@ -28,4 +28,13 @@
     <string name="paylasilamadi">Couldn\'t start sharing</string>
     <string name="bilinmeyen_hata">Unknown error</string>
     <string name="bicim_en_az_bir">At least one format must stay selected</string>
+    <string name="uretilen_belgeler">Generated documents</string>
+    <string name="uretilen_hizli_belgeler">Generated quick documents</string>
+    <string name="uretilen_belge_yok">No documents generated yet.</string>
+    <string name="belge_bilgisi">%1$s · %2$s · %3$s</string>
+    <string name="belge_paylas">Share file %1$s</string>
+    <string name="belge_sil">Delete file %1$s</string>
+    <string name="belge_sil_baslik">Delete document?</string>
+    <string name="belge_sil_aciklama">%1$s will be permanently deleted.</string>
+    <string name="belge_silinemedi">The document could not be deleted.</string>
 </resources>

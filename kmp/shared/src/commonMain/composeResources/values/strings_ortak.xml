@@ -28,4 +28,13 @@
     <string name="paylasilamadi">Paylaşım başlatılamadı</string>
     <string name="bilinmeyen_hata">Bilinmeyen hata</string>
     <string name="bicim_en_az_bir">En az bir biçim seçili kalmalı</string>
+    <string name="uretilen_belgeler">Üretilen belgeler</string>
+    <string name="uretilen_hizli_belgeler">Üretilen hızlı belgeler</string>
+    <string name="uretilen_belge_yok">Henüz üretilmiş belge yok.</string>
+    <string name="belge_bilgisi">%1$s · %2$s · %3$s</string>
+    <string name="belge_paylas">%1$s dosyasını paylaş</string>
+    <string name="belge_sil">%1$s dosyasını sil</string>
+    <string name="belge_sil_baslik">Belge silinsin mi?</string>
+    <string name="belge_sil_aciklama">%1$s kalıcı olarak silinecek.</string>
+    <string name="belge_silinemedi">Belge silinemedi.</string>
 </resources>

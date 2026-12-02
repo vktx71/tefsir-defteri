@@ -48,6 +48,8 @@ import com.vktx71.tefsirdefteri.kaynaklar.kapak_otomatik
 import com.vktx71.tefsirdefteri.kaynaklar.kapak_otomatik_aciklama
 import com.vktx71.tefsirdefteri.kaynaklar.kapak_yok
 import com.vktx71.tefsirdefteri.kaynaklar.cikti_klasoru
+import com.vktx71.tefsirdefteri.kaynaklar.uretilen_belgeler
+import com.vktx71.tefsirdefteri.ui.bilesen.UretilenBelgelerBolumu
 import com.vktx71.tefsirdefteri.ui.bilesen.BolumBasligi
 import com.vktx71.tefsirdefteri.ui.bilesen.DisaAktarmaSecenekleri
 import com.vktx71.tefsirdefteri.ui.bilesen.IcerikSutunu
@@ -201,6 +203,12 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
                     modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
                 )
             }
+            // Kart kapatılsa da önceki çıktılara buradan ulaşılır
+            UretilenBelgelerBolumu(
+                k, klasor / DefterDeposu.DISA_AKTARMA_KLASORU, Res.string.uretilen_belgeler,
+                yenile = uretim as? UretimDurumu.Bitti,
+                modifier = Modifier.padding(top = MaterialTheme.bosluk.m),
+            )
         }
     }
     EksikOnayiGoster(model, eksikOnayi, ekranKapsami) { eksikOnayi = null }
