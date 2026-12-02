@@ -27,4 +27,5 @@
     <string name="dosya_acilamadi">Bu dosyayı açabilecek uygulama bulunamadı</string>
     <string name="paylasilamadi">Paylaşım başlatılamadı</string>
     <string name="bilinmeyen_hata">Bilinmeyen hata</string>
+    <string name="bicim_en_az_bir">En az bir biçim seçili kalmalı</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.ui.giris
 
+import com.vktx71.tefsirdefteri.ui.bilesen.buyukYaziMi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -43,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -173,6 +176,8 @@ class AyarlarModeli(private val k: UygulamaKapsayici) {
     }
 }
 
+/** Bu yazı ölçeğinden sonra yan yana seçenekler alt alta dizilir. */
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AyarlarSekmesi(k: UygulamaKapsayici) {
@@ -196,12 +201,19 @@ fun AyarlarSekmesi(k: UygulamaKapsayici) {
                 val temalar: List<Pair<TemaSecimi, StringResource>> = listOf(
                     TemaSecimi.KOYU to Res.string.tema_koyu, TemaSecimi.ACIK to Res.string.tema_acik, TemaSecimi.SISTEM to Res.string.tema_sistem,
                 )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s)) {
-                    temalar.forEachIndexed { i, (t, ad) ->
-                        SegmentedButton(
-                            selected = a.tema == t, onClick = { degistir(a.copy(tema = t)) },
-                            shape = SegmentedButtonDefaults.itemShape(i, temalar.size), label = { Text(stringResource(ad)) },
-                        )
+                if (buyukYaziMi()) {
+                    // Büyük yazıda üç parçalı düğme dar telefona sığmaz; seçenekler alt alta dizilir
+                    Column(Modifier.selectableGroup()) {
+                        for ((t, ad) in temalar) SecimSatiri(stringResource(ad), a.tema == t, { degistir(a.copy(tema = t)) })
+                    }
+                } else {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s)) {
+                        temalar.forEachIndexed { i, (t, ad) ->
+                            SegmentedButton(
+                                selected = a.tema == t, onClick = { degistir(a.copy(tema = t)) },
+                                shape = SegmentedButtonDefaults.itemShape(i, temalar.size), label = { Text(stringResource(ad)) },
+                            )
+                        }
                     }
                 }
                 if (dinamikRenkDestekleniyor) {
@@ -230,24 +242,28 @@ fun AyarlarSekmesi(k: UygulamaKapsayici) {
                     modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
                 )
                 Text(stringResource(Res.string.okuma_yazi_tipi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = MaterialTheme.bosluk.ekranKenari, top = MaterialTheme.bosluk.l).semantics { heading() })
-                SecimSatiri(stringResource(Res.string.yazi_tipi_varsayilan), a.okumaYaziTipi == OkumaYaziTipi.VARSAYILAN, { degistir(a.copy(okumaYaziTipi = OkumaYaziTipi.VARSAYILAN)) })
-                SecimSatiri(stringResource(Res.string.yazi_tipi_tirnakli), a.okumaYaziTipi == OkumaYaziTipi.TIRNAKLI, { degistir(a.copy(okumaYaziTipi = OkumaYaziTipi.TIRNAKLI)) })
-                SecimSatiri(stringResource(Res.string.yazi_tipi_sistem), a.okumaYaziTipi == OkumaYaziTipi.SISTEM, { degistir(a.copy(okumaYaziTipi = OkumaYaziTipi.SISTEM)) })
+                Column(Modifier.selectableGroup()) {
+                    SecimSatiri(stringResource(Res.string.yazi_tipi_varsayilan), a.okumaYaziTipi == OkumaYaziTipi.VARSAYILAN, { degistir(a.copy(okumaYaziTipi = OkumaYaziTipi.VARSAYILAN)) })
+                    SecimSatiri(stringResource(Res.string.yazi_tipi_tirnakli), a.okumaYaziTipi == OkumaYaziTipi.TIRNAKLI, { degistir(a.copy(okumaYaziTipi = OkumaYaziTipi.TIRNAKLI)) })
+                    SecimSatiri(stringResource(Res.string.yazi_tipi_sistem), a.okumaYaziTipi == OkumaYaziTipi.SISTEM, { degistir(a.copy(okumaYaziTipi = OkumaYaziTipi.SISTEM)) })
+                }
 
                 // --- Depolama ---
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
                 BolumBasligi(stringResource(Res.string.depolama_basligi))
                 val etkin = k.etkinDepolama
                 val tasimaSuruyor = model.tasima is TasimaDurumu.Suruyor
-                SecimSatiri(
-                    stringResource(Res.string.depolama_kart), etkin == DepolamaYeri.HAFIZA_KARTI,
-                    { if (etkin != DepolamaYeri.HAFIZA_KARTI && DepolamaYeri.HAFIZA_KARTI in kokler && !tasimaSuruyor) tasinacak = DepolamaYeri.HAFIZA_KARTI },
-                    aciklama = if (DepolamaYeri.HAFIZA_KARTI in kokler) null else stringResource(Res.string.depolama_kart_yok),
-                )
-                SecimSatiri(
-                    stringResource(Res.string.depolama_telefon), etkin == DepolamaYeri.TELEFON,
-                    { if (etkin != DepolamaYeri.TELEFON && !tasimaSuruyor) tasinacak = DepolamaYeri.TELEFON },
-                )
+                Column(Modifier.selectableGroup()) {
+                    SecimSatiri(
+                        stringResource(Res.string.depolama_kart), etkin == DepolamaYeri.HAFIZA_KARTI,
+                        { if (etkin != DepolamaYeri.HAFIZA_KARTI && DepolamaYeri.HAFIZA_KARTI in kokler && !tasimaSuruyor) tasinacak = DepolamaYeri.HAFIZA_KARTI },
+                        aciklama = if (DepolamaYeri.HAFIZA_KARTI in kokler) null else stringResource(Res.string.depolama_kart_yok),
+                    )
+                    SecimSatiri(
+                        stringResource(Res.string.depolama_telefon), etkin == DepolamaYeri.TELEFON,
+                        { if (etkin != DepolamaYeri.TELEFON && !tasimaSuruyor) tasinacak = DepolamaYeri.TELEFON },
+                    )
+                }
                 if (k.secilenDepolamaYok) {
                     Text(stringResource(Res.string.depolama_secili_yok), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
                 }
@@ -288,9 +304,11 @@ fun AyarlarSekmesi(k: UygulamaKapsayici) {
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
                 BolumBasligi(stringResource(Res.string.dil_ve_hakkinda))
                 Text(stringResource(Res.string.uygulama_dili), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { heading() })
-                SecimSatiri(stringResource(Res.string.dil_secenek_tr), a.dil == UygulamaDili.TURKCE, { degistir(a.copy(dil = UygulamaDili.TURKCE)) })
-                SecimSatiri(stringResource(Res.string.dil_secenek_en), a.dil == UygulamaDili.INGILIZCE, { degistir(a.copy(dil = UygulamaDili.INGILIZCE)) })
-                SecimSatiri(stringResource(Res.string.dil_secenek_ar), a.dil == UygulamaDili.ARAPCA, { degistir(a.copy(dil = UygulamaDili.ARAPCA)) })
+                Column(Modifier.selectableGroup()) {
+                    SecimSatiri(stringResource(Res.string.dil_secenek_tr), a.dil == UygulamaDili.TURKCE, { degistir(a.copy(dil = UygulamaDili.TURKCE)) })
+                    SecimSatiri(stringResource(Res.string.dil_secenek_en), a.dil == UygulamaDili.INGILIZCE, { degistir(a.copy(dil = UygulamaDili.INGILIZCE)) })
+                    SecimSatiri(stringResource(Res.string.dil_secenek_ar), a.dil == UygulamaDili.ARAPCA, { degistir(a.copy(dil = UygulamaDili.ARAPCA)) })
+                }
                 Text(stringResource(Res.string.dil_notu), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
                 Column(Modifier.padding(MaterialTheme.bosluk.ekranKenari).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs)) {
                     Text(stringResource(Res.string.uygulama_adi), style = MaterialTheme.typography.titleMedium)
@@ -306,7 +324,7 @@ fun AyarlarSekmesi(k: UygulamaKapsayici) {
         AlertDialog(
             onDismissRequest = { tasinacak = null },
             title = { Text(stringResource(Res.string.depolama_tasima_onay_baslik)) },
-            text = { Text(stringResource(Res.string.depolama_tasima_onay, yerAdi)) },
+            text = { Text(stringResource(Res.string.depolama_tasima_onay, yerAdi), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = { tasinacak = null; kapsam.launch { model.tasi(yer) } }) { Text(stringResource(Res.string.tasi)) } },
             dismissButton = { TextButton(onClick = { tasinacak = null }) { Text(stringResource(Res.string.vazgec)) } },
         )
@@ -315,7 +333,7 @@ fun AyarlarSekmesi(k: UygulamaKapsayici) {
         AlertDialog(
             onDismissRequest = { onbellekOnayi = false },
             title = { Text(stringResource(Res.string.onbellek_temizle_baslik)) },
-            text = { Text(stringResource(Res.string.onbellek_temizle_onay)) },
+            text = { Text(stringResource(Res.string.onbellek_temizle_onay), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = { onbellekOnayi = false; kapsam.launch { model.onbellegiTemizle() } }) { Text(stringResource(Res.string.temizle)) } },
             dismissButton = { TextButton(onClick = { onbellekOnayi = false }) { Text(stringResource(Res.string.vazgec)) } },
         )
@@ -324,7 +342,7 @@ fun AyarlarSekmesi(k: UygulamaKapsayici) {
         AlertDialog(
             onDismissRequest = { silinecekKaynak = null },
             title = { Text(stringResource(Res.string.yerel_kaynak_sil_baslik)) },
-            text = { Text(stringResource(Res.string.yerel_kaynak_sil_onay, kt.ad)) },
+            text = { Text(stringResource(Res.string.yerel_kaynak_sil_onay, kt.ad), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = { silinecekKaynak = null; kapsam.launch { model.kaynakSil(kt.kimlik) } }) { Text(stringResource(Res.string.sil)) } },
             dismissButton = { TextButton(onClick = { silinecekKaynak = null }) { Text(stringResource(Res.string.vazgec)) } },
         )

@@ -1,0 +1,22 @@
+<resources>
+    <string name="sekme_defterler">الدفاتر</string>
+    <string name="sekme_hizli_belge">مستند سريع</string>
+    <string name="sekme_ayarlar">الإعدادات</string>
+    <string name="yeni_defter">دفتر جديد</string>
+    <string name="defterler_bos_baslik">لا توجد دفاتر بعد</string>
+    <string name="defterler_bos_aciklama">أنشئ دفترك الأول باختيار الآيات والتفاسير. يحفظ الدفتر اختيارك الذي ستقرؤه وتصدّره كتابًا.</string>
+    <string name="defter_sil_baslik">هل تريد حذف الدفتر؟</string>
+    <string name="defter_sil_aciklama">سيُحذف الدفتر «%1$s» والملفات المصدّرة منه. تبقى التفاسير المنزّلة في ذاكرة التخزين المؤقت.</string>
+    <string name="defter_ac_etiketi">فتح الدفتر</string>
+    <string name="hizli_disa_aktar">تصدير سريع</string>
+    <string name="defter_okunamadi">تعذّرت قراءة هذا الدفتر</string>
+    <string name="defter_ozeti">الآيات: %1$d، التفاسير: %2$d</string>
+    <string name="guncellenme">آخر تعديل: %1$s</string>
+    <string name="defter_secenekleri">خيارات %1$s</string>
+    <string name="hizli_adim_bicim">الصيغة والإنشاء</string>
+    <string name="hizli_belge_aciklama">يُنشأ الكتاب دون إنشاء دفتر. تُنزَّل التفاسير الناقصة أولًا، وتُحفظ الملفات في مجلد المستندات السريعة.</string>
+    <string name="hizli_belge_adi">اسم المستند</string>
+    <string name="hizli_belge_varsayilan_ad">مستند سريع</string>
+    <string name="hizli_uret">تنزيل وإنشاء</string>
+    <string name="yeni_hizli_belge">مستند سريع جديد</string>
+</resources>

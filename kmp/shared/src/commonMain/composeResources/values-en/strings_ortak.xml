@@ -1,0 +1,31 @@
+<resources>
+    <string name="yukleniyor">Loading</string>
+    <string name="hata_basligi">Something went wrong</string>
+    <string name="yeniden_dene">Retry</string>
+    <string name="durum_secili_degil">Not selected</string>
+    <string name="dosyayi_ac">Open file %1$s</string>
+    <string name="iptal">Cancel</string>
+    <string name="kapat">Close</string>
+    <string name="paylas">Share</string>
+    <string name="ac">Open</string>
+    <string name="geri">Back</string>
+    <string name="ileri">Next</string>
+    <string name="sil">Delete</string>
+    <string name="kaydet">Save</string>
+    <string name="ekle">Add</string>
+    <string name="tamam">OK</string>
+    <string name="vazgec">Cancel</string>
+    <string name="ara">Search</string>
+    <string name="aramayi_temizle">Clear search</string>
+    <string name="uretim_suruyor">Generating files</string>
+    <string name="uretim_bitti">Files ready</string>
+    <string name="uretim_hata">Couldn\'t generate files</string>
+    <string name="yuzde">%1$d percent</string>
+    <string name="bildirim_basligi">%1$s is ready</string>
+    <string name="bildirim_metni">%1$d files generated</string>
+    <string name="kaynaklar_hazirlaniyor">Preparing tafsir sources</string>
+    <string name="dosya_acilamadi">No app found to open this file</string>
+    <string name="paylasilamadi">Couldn\'t start sharing</string>
+    <string name="bilinmeyen_hata">Unknown error</string>
+    <string name="bicim_en_az_bir">At least one format must stay selected</string>
+</resources>

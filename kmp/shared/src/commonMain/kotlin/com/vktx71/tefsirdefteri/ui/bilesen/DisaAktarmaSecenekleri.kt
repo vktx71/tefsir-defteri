@@ -1,7 +1,10 @@
 package com.vktx71.tefsirdefteri.ui.bilesen
 
+import com.vktx71.tefsirdefteri.kaynaklar.bicim_en_az_bir
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi
 import com.vktx71.tefsirdefteri.cekirdek.Gruplama
 import com.vktx71.tefsirdefteri.disaaktarma.PdfTema
@@ -50,24 +53,29 @@ fun DisaAktarmaSecenekleri(
             IsaretSatiri(
                 baslik = bicimAdi(b),
                 secili = b in bicimler,
-                // Son biçim kaldırılamaz: en az bir çıktı seçili kalır
+                // Son biçim kaldırılamaz: en az bir çıktı seçili kalır; neden olduğu satırda yazar
+                aciklama = if (bicimler.size == 1 && b in bicimler) stringResource(Res.string.bicim_en_az_bir) else null,
                 degisti = { s -> if (s) bicimlerDegisti(bicimler + b) else if (bicimler.size > 1) bicimlerDegisti(bicimler - b) },
             )
         }
         BolumBasligi(stringResource(Res.string.gruplama_basligi))
-        SecimSatiri(
-            stringResource(Res.string.gruplama_tefsire_gore), gruplama == Gruplama.TEFSIRE_GORE, { gruplamaDegisti(Gruplama.TEFSIRE_GORE) },
-            aciklama = stringResource(Res.string.gruplama_tefsire_gore_aciklama),
-        )
-        SecimSatiri(
-            stringResource(Res.string.gruplama_ayete_gore), gruplama == Gruplama.AYETE_GORE, { gruplamaDegisti(Gruplama.AYETE_GORE) },
-            aciklama = stringResource(Res.string.gruplama_ayete_gore_aciklama),
-        )
+        Column(Modifier.selectableGroup()) {
+            SecimSatiri(
+                stringResource(Res.string.gruplama_tefsire_gore), gruplama == Gruplama.TEFSIRE_GORE, { gruplamaDegisti(Gruplama.TEFSIRE_GORE) },
+                aciklama = stringResource(Res.string.gruplama_tefsire_gore_aciklama),
+            )
+            SecimSatiri(
+                stringResource(Res.string.gruplama_ayete_gore), gruplama == Gruplama.AYETE_GORE, { gruplamaDegisti(Gruplama.AYETE_GORE) },
+                aciklama = stringResource(Res.string.gruplama_ayete_gore_aciklama),
+            )
+        }
         if (DisaAktarmaBicimi.PDF in bicimler) {
             BolumBasligi(stringResource(Res.string.pdf_tema_basligi))
-            SecimSatiri(stringResource(Res.string.pdf_tema_acik), pdfTema == PdfTema.ACIK, { pdfTemaDegisti(PdfTema.ACIK) })
-            SecimSatiri(stringResource(Res.string.pdf_tema_koyu), pdfTema == PdfTema.KOYU, { pdfTemaDegisti(PdfTema.KOYU) })
-            SecimSatiri(stringResource(Res.string.pdf_tema_ikisi), pdfTema == PdfTema.IKISI, { pdfTemaDegisti(PdfTema.IKISI) })
+            Column(Modifier.selectableGroup()) {
+                SecimSatiri(stringResource(Res.string.pdf_tema_acik), pdfTema == PdfTema.ACIK, { pdfTemaDegisti(PdfTema.ACIK) })
+                SecimSatiri(stringResource(Res.string.pdf_tema_koyu), pdfTema == PdfTema.KOYU, { pdfTemaDegisti(PdfTema.KOYU) })
+                SecimSatiri(stringResource(Res.string.pdf_tema_ikisi), pdfTema == PdfTema.IKISI, { pdfTemaDegisti(PdfTema.IKISI) })
+            }
         }
     }
 }

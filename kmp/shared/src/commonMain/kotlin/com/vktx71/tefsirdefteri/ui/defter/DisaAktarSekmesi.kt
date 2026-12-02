@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FileUpload
@@ -28,6 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.vktx71.tefsirdefteri.cekirdek.KapakAyari
 import com.vktx71.tefsirdefteri.cekirdek.KapakTuru
 import com.vktx71.tefsirdefteri.kaynaklar.Res
@@ -120,22 +124,24 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
                 pdfTema, { pdfTema = it },
             )
             BolumBasligi(stringResource(Res.string.kapak_basligi))
-            SecimSatiri(
-                stringResource(Res.string.kapak_otomatik), defter.kapak.tur == KapakTuru.OTOMATIK,
-                { kapsam.launch { model.degistir { it.copy(kapak = KapakAyari(KapakTuru.OTOMATIK, it.kapak.ozelDosya)) } } },
-                aciklama = stringResource(Res.string.kapak_otomatik_aciklama),
-            )
-            SecimSatiri(
-                stringResource(Res.string.kapak_galeri), defter.kapak.tur == KapakTuru.OZEL && defter.kapak.ozelDosya != null,
-                {
-                    if (defter.kapak.ozelDosya != null) kapsam.launch { model.degistir { it.copy(kapak = KapakAyari(KapakTuru.OZEL, it.kapak.ozelDosya)) } }
-                    else kapsam.launch { gorselSecVeKaydet(k, model, klasor) { gorselHatasi = !it } }
-                },
-            )
-            SecimSatiri(
-                stringResource(Res.string.kapak_yok), defter.kapak.tur == KapakTuru.YOK,
-                { kapsam.launch { model.degistir { it.copy(kapak = KapakAyari(KapakTuru.YOK, it.kapak.ozelDosya)) } } },
-            )
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                SecimSatiri(
+                    stringResource(Res.string.kapak_otomatik), defter.kapak.tur == KapakTuru.OTOMATIK,
+                    { kapsam.launch { model.degistir { it.copy(kapak = KapakAyari(KapakTuru.OTOMATIK, it.kapak.ozelDosya)) } } },
+                    aciklama = stringResource(Res.string.kapak_otomatik_aciklama),
+                )
+                SecimSatiri(
+                    stringResource(Res.string.kapak_galeri), defter.kapak.tur == KapakTuru.OZEL && defter.kapak.ozelDosya != null,
+                    {
+                        if (defter.kapak.ozelDosya != null) kapsam.launch { model.degistir { it.copy(kapak = KapakAyari(KapakTuru.OZEL, it.kapak.ozelDosya)) } }
+                        else kapsam.launch { gorselSecVeKaydet(k, model, klasor) { gorselHatasi = !it } }
+                    },
+                )
+                SecimSatiri(
+                    stringResource(Res.string.kapak_yok), defter.kapak.tur == KapakTuru.YOK,
+                    { kapsam.launch { model.degistir { it.copy(kapak = KapakAyari(KapakTuru.YOK, it.kapak.ozelDosya)) } } },
+                )
+            }
             FilledTonalButton(
                 onClick = { kapsam.launch { gorselSecVeKaydet(k, model, klasor) { gorselHatasi = !it } } },
                 modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
@@ -144,7 +150,10 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
                 Text(stringResource(Res.string.galeriden_sec), Modifier.padding(start = MaterialTheme.bosluk.s))
             }
             if (gorselHatasi) {
-                Text(stringResource(Res.string.gorsel_kaydedilemedi), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
+                Text(
+                    stringResource(Res.string.gorsel_kaydedilemedi), color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Assertive },
+                )
             }
             kapakResmi?.let {
                 Image(

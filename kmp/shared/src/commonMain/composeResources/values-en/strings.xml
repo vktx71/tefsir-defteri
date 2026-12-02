@@ -1,0 +1,15 @@
+<resources>
+    <string name="uygulama_adi">Tefsir Defteri</string>
+    <string name="gorunum_basligi">Appearance</string>
+    <string name="tema_basligi">Theme</string>
+    <string name="tema_koyu">Dark</string>
+    <string name="tema_acik">Light</string>
+    <string name="tema_sistem">System default</string>
+    <string name="dinamik_renk">Wallpaper colors</string>
+    <string name="dinamik_renk_aciklama">Use colors from your device wallpaper</string>
+    <string name="yuksek_kontrast">High contrast</string>
+    <string name="yuksek_kontrast_aciklama">Use a more distinct version of the brand colors</string>
+    <string name="durum_acik">On</string>
+    <string name="durum_kapali">Off</string>
+    <string name="secili">Selected</string>
+</resources>

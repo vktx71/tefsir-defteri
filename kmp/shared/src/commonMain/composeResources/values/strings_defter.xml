@@ -25,6 +25,7 @@
     <string name="okuma_bos_aciklama">Ağaçtan bir ayetin tefsirine dokunun ya da defterin ilk bölümünden başlayın. Açtığınız bölümler üstte sekme olur.</string>
     <string name="ilk_bolumden_basla">İlk bölümden başla</string>
     <string name="sekmeyi_kapat">Sekmeyi kapat</string>
+    <string name="sekmeyi_kapat_adli">%1$s sekmesini kapat</string>
     <string name="karsilastirmayi_ac">Yan yana karşılaştır</string>
     <string name="karsilastirmayi_kapat">Karşılaştırmayı kapat</string>
     <string name="sol_panel">Sol panel</string>
@@ -69,4 +70,6 @@
     <string name="yonlendirme_atif">%1$s, %2$s %3$d → %4$d. ayet</string>
     <string name="supheli_atif">Şüpheli: kitap künyesi ya da dipnot olabilir</string>
     <string name="yok_say_kisa">Yok say</string>
+    <string name="dali_ac">Dalı aç</string>
+    <string name="dali_kapat">Dalı kapat</string>
 </resources>

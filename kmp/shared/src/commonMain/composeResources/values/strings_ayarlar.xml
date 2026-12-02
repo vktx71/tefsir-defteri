@@ -62,7 +62,7 @@
     <string name="dil_secenek_tr">Türkçe</string>
     <string name="dil_secenek_en">English (İngilizce)</string>
     <string name="dil_secenek_ar">العربية (Arapça)</string>
-    <string name="dil_notu">Arayüz çevirileri sonraki sürümde tamamlanacak; seçiminiz şimdiden saklanır ve uygulanır.</string>
+    <string name="dil_notu">Dil hemen değişir; Arapça seçildiğinde arayüz sağdan sola döner. Tefsir metinleri kendi dillerinde kalır.</string>
     <string name="surum">Sürüm %1$s</string>
     <string name="uygulama_aciklamasi">Tefsirlerden kendi kitabınızı derleyin: ayetleri ve tefsirleri seçin, okuyun, EPUB, PDF ya da HTML olarak dışa aktarın.</string>
 </resources>

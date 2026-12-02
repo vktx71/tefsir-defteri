@@ -1,0 +1,31 @@
+<resources>
+    <string name="yukleniyor">جارٍ التحميل</string>
+    <string name="hata_basligi">حدثت مشكلة</string>
+    <string name="yeniden_dene">إعادة المحاولة</string>
+    <string name="durum_secili_degil">غير محدد</string>
+    <string name="dosyayi_ac">فتح الملف %1$s</string>
+    <string name="iptal">إلغاء</string>
+    <string name="kapat">إغلاق</string>
+    <string name="paylas">مشاركة</string>
+    <string name="ac">فتح</string>
+    <string name="geri">رجوع</string>
+    <string name="ileri">التالي</string>
+    <string name="sil">حذف</string>
+    <string name="kaydet">حفظ</string>
+    <string name="ekle">إضافة</string>
+    <string name="tamam">حسنًا</string>
+    <string name="vazgec">تراجع</string>
+    <string name="ara">بحث</string>
+    <string name="aramayi_temizle">مسح البحث</string>
+    <string name="uretim_suruyor">جارٍ إنشاء الملفات</string>
+    <string name="uretim_bitti">الملفات جاهزة</string>
+    <string name="uretim_hata">تعذّر إنشاء الملفات</string>
+    <string name="yuzde">%1$d٪</string>
+    <string name="bildirim_basligi">%1$s جاهز</string>
+    <string name="bildirim_metni">عدد الملفات المنشأة: %1$d</string>
+    <string name="kaynaklar_hazirlaniyor">جارٍ تجهيز مصادر التفسير</string>
+    <string name="dosya_acilamadi">لم يُعثر على تطبيق يفتح هذا الملف</string>
+    <string name="paylasilamadi">تعذّر بدء المشاركة</string>
+    <string name="bilinmeyen_hata">خطأ غير معروف</string>
+    <string name="bicim_en_az_bir">يجب أن تبقى صيغة واحدة على الأقل محددة</string>
+</resources>

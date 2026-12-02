@@ -1,0 +1,15 @@
+<resources>
+    <string name="uygulama_adi">دفتر التفسير</string>
+    <string name="gorunum_basligi">المظهر</string>
+    <string name="tema_basligi">السمة</string>
+    <string name="tema_koyu">داكن</string>
+    <string name="tema_acik">فاتح</string>
+    <string name="tema_sistem">حسب النظام</string>
+    <string name="dinamik_renk">ألوان الخلفية</string>
+    <string name="dinamik_renk_aciklama">استخدام ألوان خلفية الجهاز</string>
+    <string name="yuksek_kontrast">تباين عالٍ</string>
+    <string name="yuksek_kontrast_aciklama">استخدام نسخة أوضح من ألوان التطبيق</string>
+    <string name="durum_acik">مفعّل</string>
+    <string name="durum_kapali">متوقف</string>
+    <string name="secili">محدد</string>
+</resources>

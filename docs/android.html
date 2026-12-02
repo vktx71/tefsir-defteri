@@ -23,8 +23,85 @@
   </header>
   <main id="icerik" tabindex="-1">
 <h1>Android</h1>
-    <p>Tefsir Defteri'nin Android sürümü hazırlanıyor. Yayımlandığında indirme bağlantısı ve kullanım bilgisi bu sayfada olacak.</p>
-    <p>Şimdilik masaüstünde ürettiğiniz EPUB dosyalarını telefonunuzdaki bir e-kitap okuyucuyla okuyabilirsiniz. Bkz. <a href="nasil/e-kitap.html">E-kitap alma</a>.</p>
+    <p>Tefsir Defteri'nin Android sürümüyle tefsirleri telefonda ve tablette okuyabilir, kendi tefsir kitabınızı doğrudan cihazınızda hazırlayabilirsiniz. Masaüstü sürümündeki proje burada <strong>defter</strong> adını alır: sureleri, ayetleri ve tefsirleri seçersiniz, uygulama tefsirleri kaynak sitelerden indirip cihazınızda saklar, istediğinizde EPUB, PDF ya da HTML olarak e-kitap üretir.</p>
+    <p>Android 8.0 ve üstünde çalışır. Hesap açmanız gerekmez, kişisel veri toplanmaz; uygulama yalnız tefsir indirirken kaynak sitelere bağlanır. Ayrıntı için <a href="gizlilik.html">gizlilik politikası</a>.</p>
+
+    <section aria-labelledby="kurulum">
+      <h2 id="kurulum">Kurulum</h2>
+      <p>Uygulama şimdilik Google Play'de değildir; imzalı kurulum dosyası (APK) GitHub sürüm sayfasında yayımlanır.</p>
+      <ol>
+        <li>Telefonunuzun tarayıcısıyla <a href="https://github.com/vktx71/tefsir-defteri/releases">sürüm sayfasını</a> açın ve adı <code>android-v</code> ile başlayan en yeni sürümü bulun.</li>
+        <li>Sürümün altındaki <code>TefsirDefteri-android-&lt;sürüm&gt;.apk</code> dosyasını indirin.</li>
+        <li>İndirilen dosyaya dokunun. Android bilinmeyen kaynaktan kurulum için izin isterse, açılan ayarda tarayıcınıza “Bu kaynaktan izin ver” iznini verin ve geri dönün.</li>
+        <li>“Yükle” düğmesine dokunun. Kurulum bitince uygulama, uygulama listesinde Tefsir Defteri adıyla görünür.</li>
+      </ol>
+      <p><strong>Güncelleme:</strong> Yeni sürümün APK dosyasını aynı yoldan indirip kurun; defterleriniz ve ayarlarınız korunur. Bütün sürümler aynı anahtarla imzalandığı için Android güncellemeyi kabul eder.</p>
+      <p class="not">Dosyanın bozulmadığını denetlemek isterseniz her APK'nin yanında aynı adlı bir <code>.sha256</code> özet dosyası bulunur.</p>
+    </section>
+
+    <section aria-labelledby="ekranlar">
+      <h2 id="ekranlar">Ana ekran</h2>
+      <p>Ekranın altında üç sekme vardır; telefonda da tablette de yerleri aynıdır.</p>
+      <ul>
+        <li><strong>Defterler:</strong> Defterleriniz kartlar halinde listelenir. Her kartın üç nokta menüsünden defteri doğrudan dışa aktarabilir ya da silebilirsiniz. Sağ alttaki düğme yeni defter oluşturur.</li>
+        <li><strong>Hızlı Belge:</strong> Defter oluşturmadan ayet, tefsir ve biçim seçip hemen kitap üretir.</li>
+        <li><strong>Ayarlar:</strong> Görünüm, depolama, tefsir kaynakları, dışa aktarma varsayılanları ve uygulama dili.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="defter-olustur">
+      <h2 id="defter-olustur">Defter oluşturma</h2>
+      <p>Yeni defter dört adımlık bir sihirbazla oluşturulur:</p>
+      <ol>
+        <li><strong>Defter bilgisi:</strong> Defterin adı ve isterseniz kısa bir açıklama.</li>
+        <li><strong>Ayet seçimi:</strong> Bir sureyi bütünüyle ekleyebilir, ayet aralığı girebilir ya da ayetleri tek tek seçebilirsiniz. Hızlı arama kutusuna <code>Bakara 255</code>, <code>2:255</code> ya da <code>2:1-5</code> yazmak da yeter.</li>
+        <li><strong>Tefsir seçimi:</strong> Tefsirleri dile göre süzün, adıyla arayın ve istediğiniz kadarını işaretleyin. Alttaki anahtar açıksa indirme sonrasında yönlendirme taraması kendiliğinden yapılır.</li>
+        <li><strong>İndirme ve özet:</strong> İlerleme ekranda görünür. Bitince indirilenler, kaynakta bulunamayanlar ve hata alanlar ayrı ayrı listelenir; hata alanları tek dokunuşla yeniden deneyebilirsiniz. Ardından “Defteri aç” düğmesine dokunun.</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="defter-ekrani">
+      <h2 id="defter-ekrani">Defter ekranı</h2>
+      <p>Defter ekranının altında da üç sekme vardır: Okuma, Dışa Aktar ve Defter. Sure, ayet ve tefsir ağacı telefonda sol üstteki menü düğmesiyle açılan yan çekmecededir; tablette ve geniş ekranda solda sabit bir panel olarak hep açık durur, isterseniz daraltabilirsiniz. Ağaçta arama yapabilir, tefsirleri ayete ya da tefsire göre gruplayabilirsiniz.</p>
+      <h3>Okuma</h3>
+      <ul>
+        <li>Arapça metinler sağdan sola, uygun Arapça yazı tipiyle; Türkçe ve diğer diller soldan sağa gösterilir.</li>
+        <li>Açtığınız tefsirler üstte sekmeler halinde durur, aralarında tek dokunuşla geçersiniz. Tablette iki tefsiri yan yana açıp karşılaştırabilirsiniz.</li>
+        <li>Önceki ve sonraki tefsire geçme, yazıyı büyütüp küçültme ve bir tefsiri defterde yok sayma ya da yok saymayı geri alma düğmeleri okuma ekranındadır.</li>
+        <li>Koyu temada, sayfadaki koyu renkli yazılar zeminde kaybolmasın diye renkleri otomatik olarak açılır.</li>
+      </ul>
+      <h3>Dışa Aktar</h3>
+      <ul>
+        <li>Biçim: EPUB, PDF ve HTML; birkaçını birlikte seçebilirsiniz.</li>
+        <li>Gruplama: ayete göre ya da tefsire göre.</li>
+        <li>PDF teması: açık, koyu ya da ikisi birden.</li>
+        <li>Kapak: otomatik üretilir ya da galeriden bir görsel seçersiniz.</li>
+        <li>Üretim bitince ekranda, uygulama arka plandaysa bildirimde “Aç” ve “Paylaş” düğmeleri çıkar.</li>
+      </ul>
+      <h3>Defter</h3>
+      <p>Defterin adını ve açıklamasını düzenler, yeni ayet ya da tefsir ekleyip çıkarır, indirme durumunu görürsünüz. <strong>Yönlendirme taraması</strong> da buradadır: tefsirlerin başka ayetlere yaptığı yönlendirmeler bulunur, istediklerinizi deftere ekler, istemediklerinizi yok sayarsınız.</p>
+    </section>
+
+    <section aria-labelledby="ayarlar">
+      <h2 id="ayarlar">Ayarlar</h2>
+      <ul>
+        <li><strong>Görünüm:</strong> Tema (koyu, açık ya da sisteme göre; varsayılan koyu), Android 12 ve üstünde duvar kâğıdı renkleri, yüksek kontrast, okuma yazı boyutu ve yazı tipi.</li>
+        <li><strong>Depolama:</strong> Cihazda hafıza kartı varsa defterler varsayılan olarak oraya kaydedilir, yoksa telefon hafızasına. Yeri değiştirdiğinizde defterler önce yeni yere kopyalanıp doğrulanır, eskileri ancak ondan sonra silinir. Önbellek boyutunu görüp temizleyebilirsiniz.</li>
+        <li><strong>Kaynaklar:</strong> Tanımlı bütün tefsir kaynakları listelenir; yerel bir kaynak ekleyip silebilirsiniz.</li>
+        <li><strong>Dışa aktarma varsayılanları:</strong> Varsayılan biçim, gruplama ve PDF teması.</li>
+        <li><strong>Dil:</strong> Türkçe, İngilizce ya da Arapça. Arayüz hemen seçilen dile geçer; Arapça seçildiğinde düzen sağdan sola döner. Tefsir metinleri kendi dillerinde kalır.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="erisilebilirlik">
+      <h2 id="erisilebilirlik">Erişilebilirlik</h2>
+      <p>Uygulama TalkBack ile kullanılabilecek biçimde hazırlanmıştır: düğmelerin açıklamaları, bölüm başlıkları, seçili ya da açık olma gibi durumlar ekran okuyucuya bildirilir; liste satırları tek parça okunur, ağaçtaki tefsirleri yok sayma gibi işler TalkBack eylemler menüsünden de yapılabilir. Ekranlar, sistemin yazı boyutu iki katına çıkarıldığında da kullanılabilir kalır.</p>
+    </section>
+
+    <section aria-labelledby="masaustu">
+      <h2 id="masaustu">Masaüstü sürümüyle ilişkisi</h2>
+      <p>Android sürümü masaüstündeki tefsir kaynaklarını, yönlendirme taramasını ve e-kitap üretimini aynı kurallarla uygular; defterler masaüstü projeleriyle aynı JSON biçiminde saklanır. Masaüstü sürümü için bkz. <a href="nasil/kurulum.html">Kurulum ve güncelleme</a>.</p>
+    </section>
   </main>
   <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
 </body>

@@ -59,13 +59,13 @@ fun UretimDurumKarti(
     }
     Card(modifier.fillMaxWidth(), colors = renkler) {
         Column(
-            Modifier.padding(MaterialTheme.bosluk.l).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.padding(MaterialTheme.bosluk.l),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
         ) {
             when (durum) {
                 is UretimDurumu.Suruyor -> {
                     val yuzdeMetni = stringResource(Res.string.yuzde, (durum.oran * 100).roundToInt())
-                    Text(stringResource(Res.string.uretim_suruyor), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.uretim_suruyor), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     LinearProgressIndicator(
                         progress = { durum.oran },
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = yuzdeMetni },
@@ -74,7 +74,7 @@ fun UretimDurumKarti(
                     TextButton(onClick = onIptal) { Text(stringResource(Res.string.iptal)) }
                 }
                 is UretimDurumu.Bitti -> {
-                    Text(stringResource(Res.string.uretim_bitti), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.uretim_bitti), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     for (d in durum.dosyalar) {
                         val acEtiketi = stringResource(Res.string.dosyayi_ac, d.name)
                         OutlinedButton(onClick = { onAc(d) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = acEtiketi }) {
@@ -91,7 +91,7 @@ fun UretimDurumKarti(
                     }
                 }
                 is UretimDurumu.Hata -> {
-                    Text(stringResource(Res.string.uretim_hata), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.uretim_hata), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     Text(durum.mesaj, style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = onKapat) { Text(stringResource(Res.string.kapat)) }
                 }

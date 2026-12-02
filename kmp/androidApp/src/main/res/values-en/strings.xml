@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Tefsir Defteri</string>
+    <string name="bildirim_kanali">Export</string>
+    <string name="bildirim_ac">Open</string>
+    <string name="bildirim_paylas">Share</string>
+    <string name="birlikte_ac">Open with</string>
+    <string name="paylas_secici">Share</string>
+</resources>

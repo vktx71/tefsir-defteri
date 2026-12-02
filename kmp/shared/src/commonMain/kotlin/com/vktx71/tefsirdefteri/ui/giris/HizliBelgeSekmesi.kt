@@ -1,9 +1,11 @@
 package com.vktx71.tefsirdefteri.ui.giris
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -90,7 +92,7 @@ class HizliBelgeModeli(k: UygulamaKapsayici) {
  * Eksik tefsirler önce indirilir; çıktı defter klasöründeki
  * Hizli-Belgeler klasörüne yazılır. Üretim arka planda sürer.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
     val m = remember(k) { HizliBelgeModeli(k) }
@@ -102,20 +104,24 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
     Scaffold(
         topBar = {
             Column {
-                TopAppBar(title = {
-                    Column {
-                        Text(stringResource(Res.string.sekme_hizli_belge), modifier = Modifier.semantics { heading() })
-                        Text(adimDurumu, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                })
+                TopAppBar(title = { Text(stringResource(Res.string.sekme_hizli_belge), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) })
+                // Adım metni çubuğun altında: büyük yazıda sabit yükseklikli başlıkta kesilmez
+                Text(
+                    adimDurumu,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.xs),
+                )
                 LinearProgressIndicator(progress = { (m.adim + 1f) / adlar.size }, modifier = Modifier.fillMaxWidth().semantics { stateDescription = adimDurumu })
             }
         },
         bottomBar = {
             Surface(tonalElevation = MaterialTheme.bosluk.xs) {
-                Row(
+                // Büyük yazıda düğmeler yan yana sığmazsa alt satıra iner
+                FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.m),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
                 ) {
                     if (m.adim > 0) OutlinedButton(onClick = { m.adim-- }) { Text(stringResource(Res.string.geri)) }
                     when (m.adim) {

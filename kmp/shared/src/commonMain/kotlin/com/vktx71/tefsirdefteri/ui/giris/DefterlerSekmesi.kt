@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Add
@@ -226,7 +228,7 @@ fun DefterlerSekmesi(
         AlertDialog(
             onDismissRequest = { silinecek = null },
             title = { Text(stringResource(Res.string.defter_sil_baslik)) },
-            text = { Text(stringResource(Res.string.defter_sil_aciklama, o.ad)) },
+            text = { Text(stringResource(Res.string.defter_sil_aciklama, o.ad), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(onClick = { onSil(o); silinecek = null }) { Text(stringResource(Res.string.sil)) }
             },
@@ -259,10 +261,13 @@ private fun DefterKarti(
                     .weight(1f)
                     .clickable(enabled = !o.okunamadi, onClickLabel = acEtiketi, onClick = onAc)
                     .semantics(mergeDescendants = true) {
-                        customActions = listOf(
-                            CustomAccessibilityAction(disaAktarEtiketi) { onHizliDisaAktar(); true },
-                            CustomAccessibilityAction(silEtiketi) { onSil(); true },
-                        )
+                        // Menüdeki gibi: okunamayan ya da üretimi süren defterde dışa aktarma sunulmaz
+                        customActions = buildList {
+                            if (!o.okunamadi && uretim !is UretimDurumu.Suruyor) {
+                                add(CustomAccessibilityAction(disaAktarEtiketi) { onHizliDisaAktar(); true })
+                            }
+                            add(CustomAccessibilityAction(silEtiketi) { onSil(); true })
+                        }
                     }
                     .padding(MaterialTheme.bosluk.l),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs),

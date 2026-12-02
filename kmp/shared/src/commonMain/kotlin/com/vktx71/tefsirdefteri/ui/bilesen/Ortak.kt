@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.ui.bilesen
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -251,3 +252,10 @@ fun SatirIciHata(mesaj: String, onYenidenDene: (() -> Unit)?, modifier: Modifier
         if (onYenidenDene != null) FilledTonalButton(onClick = onYenidenDene) { Text(stringResource(Res.string.yeniden_dene)) }
     }
 }
+
+/** Yazı ölçeği bu eşiği geçince yan yana dizilen denetimler alt alta geçer. */
+const val BUYUK_YAZI_ESIGI = 1.5f
+
+/** Sistem yazı ölçeği büyük mü (1.5 ve üstü). */
+@Composable
+fun buyukYaziMi(): Boolean = LocalDensity.current.fontScale >= BUYUK_YAZI_ESIGI

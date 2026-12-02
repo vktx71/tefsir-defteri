@@ -1,13 +1,20 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
+import com.vktx71.tefsirdefteri.kaynaklar.dali_kapat
+import com.vktx71.tefsirdefteri.kaynaklar.dali_ac
+import androidx.compose.foundation.selection.selectableGroup
+import com.vktx71.tefsirdefteri.ui.bilesen.SecimSatiri
+import com.vktx71.tefsirdefteri.ui.bilesen.buyukYaziMi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -155,6 +162,30 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
         AgacPaneli(k, model, onYaprak = yaprakSecildi, bolunmus = model.ikinciSekme != null)
     }
 
+    val altCubuk: @Composable () -> Unit = {
+        NavigationBar {
+            for (s in DefterSekmesi.entries) {
+                NavigationBarItem(
+                    selected = sekme == s,
+                    onClick = { sekme = s },
+                    icon = {
+                        Icon(
+                            when (s) {
+                                DefterSekmesi.OKUMA -> Icons.AutoMirrored.Outlined.MenuBook
+                                DefterSekmesi.DISA_AKTAR -> Icons.Outlined.FileUpload
+                                DefterSekmesi.DEFTER -> Icons.Outlined.EditNote
+                            },
+                            contentDescription = null,
+                        )
+                    },
+                    label = { Text(stringResource(s.ad)) },
+                    alwaysShowLabel = true,
+                )
+            }
+        }
+    }
+
+    // Sekme içeriği ve üst çubuk; alt çubuk dışarıda, tam genişliktedir.
     val icerik: @Composable () -> Unit = {
         Scaffold(
             topBar = {
@@ -176,28 +207,8 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
                     },
                 )
             },
-            bottomBar = {
-                NavigationBar {
-                    for (s in DefterSekmesi.entries) {
-                        NavigationBarItem(
-                            selected = sekme == s,
-                            onClick = { sekme = s },
-                            icon = {
-                                Icon(
-                                    when (s) {
-                                        DefterSekmesi.OKUMA -> Icons.AutoMirrored.Outlined.MenuBook
-                                        DefterSekmesi.DISA_AKTAR -> Icons.Outlined.FileUpload
-                                        DefterSekmesi.DEFTER -> Icons.Outlined.EditNote
-                                    },
-                                    contentDescription = null,
-                                )
-                            },
-                            label = { Text(stringResource(s.ad)) },
-                        )
-                    }
-                }
-            },
             snackbarHost = { SnackbarHost(bildirim) },
+            contentWindowInsets = WindowInsets(0),
         ) { ic ->
             Box(Modifier.padding(ic).fillMaxSize().semantics { paneTitle = defter.ad }) {
                 when (sekme) {
@@ -209,22 +220,33 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
         }
     }
 
+    // Telefonda ve tablette gezinme her zaman ekranın altındadır. Geniş
+    // pencerede solda yalnız ağaç paneli sabit durur.
+    val govde: @Composable () -> Unit = {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                if (!dar && panelAcik) {
+                    Surface(Modifier.width(MaterialTheme.bosluk.yanPanel).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Box(Modifier.statusBarsPadding()) { agac() }
+                    }
+                    VerticalDivider()
+                }
+                Box(Modifier.weight(1f)) { icerik() }
+            }
+            altCubuk()
+        }
+    }
+
     if (dar) {
         ModalNavigationDrawer(
             drawerState = cekmece,
             drawerContent = {
                 ModalDrawerSheet(Modifier.width(MaterialTheme.bosluk.yanPanel)) { agac() }
             },
-            content = icerik,
+            content = govde,
         )
     } else {
-        Row(Modifier.fillMaxSize()) {
-            if (panelAcik) {
-                Surface(Modifier.width(MaterialTheme.bosluk.yanPanel).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) { agac() }
-                VerticalDivider()
-            }
-            Box(Modifier.weight(1f)) { icerik() }
-        }
+        govde()
     }
 }
 
@@ -256,15 +278,22 @@ fun AgacPaneli(k: UygulamaKapsayici, model: DefterModeli, onYaprak: (OkumaSekmes
             modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.l),
         )
         val secenekler = listOf(Gruplama.AYETE_GORE to Res.string.agac_ayete_gore, Gruplama.TEFSIRE_GORE to Res.string.agac_tefsire_gore)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(MaterialTheme.bosluk.l)) {
-            secenekler.forEachIndexed { i, (g, ad) ->
-                SegmentedButton(
-                    selected = model.agacGruplamasi == g,
-                    onClick = { model.agacGruplamasi = g },
-                    shape = SegmentedButtonDefaults.itemShape(i, secenekler.size),
-                    label = { Text(stringResource(ad)) },
-                )
+        if (buyukYaziMi()) {
+            // Büyük yazıda iki parçalı düğme dar panele sığmaz; seçenekler alt alta
+            Column(Modifier.selectableGroup()) {
+                for ((g, ad) in secenekler) SecimSatiri(stringResource(ad), model.agacGruplamasi == g, { model.agacGruplamasi = g })
             }
+        } else {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(MaterialTheme.bosluk.l)) {
+                secenekler.forEachIndexed { i, (g, ad) ->
+                    SegmentedButton(
+                        selected = model.agacGruplamasi == g,
+                        onClick = { model.agacGruplamasi = g },
+                        shape = SegmentedButtonDefaults.itemShape(i, secenekler.size),
+                        label = { Text(stringResource(ad)) },
+                    )
+                }
+    }
         }
         if (satirlar.isEmpty()) {
             Text(
@@ -311,7 +340,7 @@ private fun AgacSatirGorunumu(
             leadingContent = { Icon(if (s.acik) Icons.Outlined.ExpandMore else Icons.AutoMirrored.Outlined.ArrowRight, contentDescription = null) },
             colors = renkler,
             modifier = Modifier
-                .clickable(onClick = onDugum)
+                .clickable(onClickLabel = stringResource(if (s.acik) Res.string.dali_kapat else Res.string.dali_ac), onClick = onDugum)
                 .semantics { stateDescription = durum }
                 .padding(start = girinti),
         )

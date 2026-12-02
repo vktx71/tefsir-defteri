@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">دفتر التفسير</string>
+    <string name="bildirim_kanali">التصدير</string>
+    <string name="bildirim_ac">فتح</string>
+    <string name="bildirim_paylas">مشاركة</string>
+    <string name="birlikte_ac">فتح باستخدام</string>
+    <string name="paylas_secici">مشاركة</string>
+</resources>

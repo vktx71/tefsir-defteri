@@ -1,0 +1,19 @@
+<resources>
+    <string name="indirme_bekliyor">لم يبدأ التنزيل بعد</string>
+    <string name="indirme_suruyor">جارٍ تنزيل التفاسير</string>
+    <string name="indirme_ilerleme">اكتمل %1$d من %2$d</string>
+    <string name="indirme_son_oge">الأخير: %1$s</string>
+    <string name="indirme_tamamlandi">اكتمل التنزيل</string>
+    <string name="indirme_iptal_edildi">توقّف التنزيل قبل اكتماله</string>
+    <string name="indirilen_basligi">الجاهزة (%1$d)</string>
+    <string name="indirilen_satiri">%1$s: عدد الآيات %2$d</string>
+    <string name="bulunamayan_basligi">غير الموجودة في المصدر (%1$d)</string>
+    <string name="hata_alan_basligi">التي حدث فيها خطأ (%1$d)</string>
+    <string name="hatalilari_yeniden_dene">إعادة محاولة الآيات المتعثرة (%1$d)</string>
+    <string name="sebep_kaynakta_yok">هذه الآية غير موجودة في هذا التفسير</string>
+    <string name="sebep_baglanti">لا يوجد اتصال بالإنترنت</string>
+    <string name="sebep_zaman">لم يستجب الخادم في الوقت المحدد</string>
+    <string name="sebep_sunucu">خطأ في الخادم (%1$d)</string>
+    <string name="sebep_icerik">تعذّر استخراج نص التفسير من الصفحة</string>
+    <string name="sebep_diger">خطأ: %1$s</string>
+</resources>

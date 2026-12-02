@@ -1,9 +1,11 @@
 package com.vktx71.tefsirdefteri.ui.sihirbaz
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -193,13 +195,15 @@ fun SihirbazEkrani(
         topBar = {
             Column {
                 TopAppBar(
-                    title = {
-                        Column {
-                            Text(stringResource(Res.string.yeni_defter), modifier = Modifier.semantics { heading() })
-                            Text(adimDurumu, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    },
+                    title = { Text(stringResource(Res.string.yeni_defter), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
                     navigationIcon = { IpucluDugme(Icons.Outlined.Close, stringResource(Res.string.sihirbazi_kapat), onKapat) },
+                )
+                // Adım metni çubuğun altında: büyük yazıda sabit yükseklikli başlıkta kesilmez
+                Text(
+                    adimDurumu,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.xs),
                 )
                 LinearProgressIndicator(
                     progress = { (model.adim + 1f) / SihirbazModeli.ADIM_SAYISI },
@@ -289,12 +293,15 @@ private fun BilgiAdimi(model: SihirbazModeli) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AltDugmeler(model: SihirbazModeli, onOlustur: () -> Unit, onDefterAc: () -> Unit) {
     Surface(tonalElevation = MaterialTheme.bosluk.xs) {
-        Row(
+        // Büyük yazıda düğmeler yan yana sığmazsa alt satıra iner
+        FlowRow(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.m),
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m, androidx.compose.ui.Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
         ) {
             if (model.adim in 1..2) {
                 OutlinedButton(onClick = { model.adim-- }) { Text(stringResource(Res.string.geri)) }

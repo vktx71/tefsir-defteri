@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.ui.secim
 
+import com.vktx71.tefsirdefteri.ui.bilesen.buyukYaziMi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -139,7 +140,7 @@ fun AyetSecici(secili: List<AyetRef>, degisti: (List<AyetRef>) -> Unit, modifier
         item(key = "hizli") {
             Column(Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s)) {
                 val hataMetni = hizliHata?.let { ayristirmaHatasiMetni(it) }
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                val alan: @Composable (Modifier) -> Unit = { m ->
                     OutlinedTextField(
                         value = hizli,
                         onValueChange = { hizli = it; hizliHata = null },
@@ -149,10 +150,24 @@ fun AyetSecici(secili: List<AyetRef>, degisti: (List<AyetRef>) -> Unit, modifier
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { hizliEkle() }),
-                        modifier = Modifier.weight(1f),
+                        modifier = m,
                     )
-                    FilledTonalButton(onClick = ::hizliEkle, enabled = hizli.isNotBlank(), modifier = Modifier.padding(top = MaterialTheme.bosluk.s)) {
+                }
+                val dugme: @Composable (Modifier) -> Unit = { m ->
+                    FilledTonalButton(onClick = ::hizliEkle, enabled = hizli.isNotBlank(), modifier = m) {
                         Text(stringResource(Res.string.ekle))
+                    }
+                }
+                if (buyukYaziMi()) {
+                    // Büyük yazıda alan daralıp etiketi kesilmesin diye düğme alta iner
+                    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                        alan(Modifier.fillMaxWidth())
+                        dugme(Modifier)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                        alan(Modifier.weight(1f))
+                        dugme(Modifier.padding(top = MaterialTheme.bosluk.s))
                     }
                 }
             }
@@ -220,7 +235,8 @@ private fun SecimOzeti(
                         selected = true,
                         onClick = { onSureKaldir(s) },
                         label = { Text(ozet) },
-                        trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+                        // Çipe dokunmak seçimi kaldırır; TalkBack bunu ikon açıklamasından duyar
+                        trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = kaldir) },
                         modifier = Modifier.semantics { customActions = listOf(CustomAccessibilityAction(kaldir) { onSureKaldir(s); true }) },
                     )
                 }

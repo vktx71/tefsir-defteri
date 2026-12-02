@@ -16,7 +16,7 @@ enum class OkumaYaziTipi { VARSAYILAN, TIRNAKLI, SISTEM }
 /** Defterlerin tutulduğu yer. */
 enum class DepolamaYeri { TELEFON, HAFIZA_KARTI }
 
-/** Arayüz dili. Çeviriler Aşama 4'te gelir; seçim şimdiden saklanır ve uygulanır. */
+/** Arayüz dili: Türkçe, İngilizce ve Arapça (sağdan sola). */
 enum class UygulamaDili(val etiket: String) { TURKCE("tr"), INGILIZCE("en"), ARAPCA("ar") }
 
 /**

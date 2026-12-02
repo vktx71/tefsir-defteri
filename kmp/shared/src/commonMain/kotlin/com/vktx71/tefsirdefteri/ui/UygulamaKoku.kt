@@ -1,7 +1,6 @@
 package com.vktx71.tefsirdefteri.ui
 
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
@@ -10,12 +9,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -27,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.MaterialTheme
 import com.vktx71.tefsirdefteri.kaynaklar.Res
 import com.vktx71.tefsirdefteri.kaynaklar.kaynaklar_hazirlaniyor
 import com.vktx71.tefsirdefteri.kaynaklar.sekme_ayarlar
@@ -77,12 +72,14 @@ fun UygulamaKoku(k: UygulamaKapsayici) {
             yuksekKontrast = a.yuksekKontrast,
             genisEkran = pencere != PencereSinifi.DAR,
         ) {
-            CompositionLocalProvider(LocalPencere provides pencere) {
-                Surface(Modifier.fillMaxSize()) {
-                    when (val h = k.hazirlik) {
-                        HazirlikDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(Res.string.kaynaklar_hazirlaniyor))
-                        is HazirlikDurumu.Hata -> HataGorunumu(h.mesaj, k::hazirla)
-                        HazirlikDurumu.Hazir -> Gezinme(k)
+            DilSaglayici(a.dil) {
+                CompositionLocalProvider(LocalPencere provides pencere) {
+                    Surface(Modifier.fillMaxSize()) {
+                        when (val h = k.hazirlik) {
+                            HazirlikDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(Res.string.kaynaklar_hazirlaniyor))
+                            is HazirlikDurumu.Hata -> HataGorunumu(h.mesaj, k::hazirla)
+                            HazirlikDurumu.Hazir -> Gezinme(k)
+                        }
                     }
                 }
             }
@@ -109,41 +106,18 @@ private fun Gezinme(k: UygulamaKapsayici) {
 }
 
 /**
- * Giriş: dar pencerede alt gezinme çubuğu, orta ve geniş pencerede
- * soldaki gezinme rayı. Etiketler her zaman görünür.
+ * Giriş: her pencere genişliğinde ekranın altında gezinme çubuğu
+ * (telefon, tablet ve geniş ekran aynı). Etiketler her zaman görünür.
  */
 @Composable
 fun GirisEkrani(k: UygulamaKapsayici, onDefterAc: (Path) -> Unit, onYeniDefter: () -> Unit) {
     var sekme by rememberSaveable { mutableStateOf(GirisSekmesi.DEFTERLER) }
-    val dar = LocalPencere.current == PencereSinifi.DAR
     GeriTusu(etkin = sekme != GirisSekmesi.DEFTERLER) { sekme = GirisSekmesi.DEFTERLER }
-    val icerik: @Composable () -> Unit = {
-        when (sekme) {
-            GirisSekmesi.DEFTERLER -> DefterlerSekmesiRotasi(k, onDefterAc, onYeniDefter)
-            GirisSekmesi.HIZLI_BELGE -> HizliBelgeSekmesi(k)
-            GirisSekmesi.AYARLAR -> AyarlarSekmesi(k)
-        }
-    }
-    if (dar) {
-        Scaffold(
-            bottomBar = {
-                NavigationBar {
-                    for (s in GirisSekmesi.entries) {
-                        NavigationBarItem(
-                            selected = sekme == s,
-                            onClick = { sekme = s },
-                            icon = { Icon(s.ikon, contentDescription = null) },
-                            label = { Text(stringResource(s.ad)) },
-                        )
-                    }
-                }
-            },
-        ) { ic -> Box(Modifier.padding(ic).fillMaxSize()) { icerik() } }
-    } else {
-        Row(Modifier.fillMaxSize()) {
-            NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
                 for (s in GirisSekmesi.entries) {
-                    NavigationRailItem(
+                    NavigationBarItem(
                         selected = sekme == s,
                         onClick = { sekme = s },
                         icon = { Icon(s.ikon, contentDescription = null) },
@@ -152,8 +126,14 @@ fun GirisEkrani(k: UygulamaKapsayici, onDefterAc: (Path) -> Unit, onYeniDefter: 
                     )
                 }
             }
-            VerticalDivider()
-            Box(Modifier.weight(1f)) { icerik() }
+        },
+    ) { ic ->
+        Box(Modifier.padding(ic).fillMaxSize()) {
+            when (sekme) {
+                GirisSekmesi.DEFTERLER -> DefterlerSekmesiRotasi(k, onDefterAc, onYeniDefter)
+                GirisSekmesi.HIZLI_BELGE -> HizliBelgeSekmesi(k)
+                GirisSekmesi.AYARLAR -> AyarlarSekmesi(k)
+            }
         }
     }
 }

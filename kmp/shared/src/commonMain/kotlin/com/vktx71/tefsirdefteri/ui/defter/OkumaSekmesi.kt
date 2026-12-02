@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
@@ -63,6 +62,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
@@ -72,6 +74,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.ilk_bolumden_basla
 import com.vktx71.tefsirdefteri.kaynaklar.icerik_indirilmemis
 import com.vktx71.tefsirdefteri.kaynaklar.icerik_kaynakta_yok
 import com.vktx71.tefsirdefteri.kaynaklar.karsilastirmayi_ac
+import com.vktx71.tefsirdefteri.kaynaklar.sekmeyi_kapat_adli
 import com.vktx71.tefsirdefteri.kaynaklar.karsilastirmayi_kapat
 import com.vktx71.tefsirdefteri.kaynaklar.okuma_bos_aciklama
 import com.vktx71.tefsirdefteri.kaynaklar.okuma_bos_baslik
@@ -172,9 +175,7 @@ private fun SekmeCubugu(model: DefterModeli, tefsirAdi: (String) -> String, modi
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = MaterialTheme.bosluk.m)) {
                     Text(etiket, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-                    IconButton(onClick = { model.sekmeKapat(i) }) {
-                        Icon(Icons.Outlined.Close, contentDescription = "$kapatEtiketi: $etiket")
-                    }
+                    IpucluDugme(Icons.Outlined.Close, stringResource(Res.string.sekmeyi_kapat_adli, etiket), { model.sekmeKapat(i) })
                 }
             }
         }
@@ -300,14 +301,18 @@ private fun OkumaMetni(i: IcerikDurumu.Metin, koyu: Boolean, olcek: Float, tip: 
                         fontFamily = if (b.sagdanSola && amiri != null) amiri else (if (b.tur == BlokTuru.BASLIK) baslik else govde).fontFamily,
                     )
                     val metin = remember(b, amiri) { annotated(b, amiri) }
-                    Text(
-                        metin,
-                        style = stil,
-                        color = if (b.tur == BlokTuru.ALINTI) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth().then(
-                            if (b.tur == BlokTuru.BASLIK) Modifier.semantics { heading() } else Modifier,
-                        ).padding(start = if (b.tur == BlokTuru.ALINTI || b.tur == BlokTuru.LISTE) MaterialTheme.bosluk.l else MaterialTheme.bosluk.sifir),
-                    )
+                    // Blok kendi yönünde dizilir: arayüz dili ne olursa olsun Arapça
+                    // metin sağdan, Türkçe metin soldan başlar; girinti de ona uyar.
+                    CompositionLocalProvider(LocalLayoutDirection provides if (b.sagdanSola) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                        Text(
+                            metin,
+                            style = stil,
+                            color = if (b.tur == BlokTuru.ALINTI) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth().then(
+                                if (b.tur == BlokTuru.BASLIK) Modifier.semantics { heading() } else Modifier,
+                            ).padding(start = if (b.tur == BlokTuru.ALINTI || b.tur == BlokTuru.LISTE) MaterialTheme.bosluk.l else MaterialTheme.bosluk.sifir),
+                        )
+                    }
                 }
                 item { Spacer(Modifier.height(MaterialTheme.bosluk.xxl)) }
             }

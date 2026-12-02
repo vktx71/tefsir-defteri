@@ -1,0 +1,22 @@
+<resources>
+    <string name="sekme_defterler">Notebooks</string>
+    <string name="sekme_hizli_belge">Quick Document</string>
+    <string name="sekme_ayarlar">Settings</string>
+    <string name="yeni_defter">New notebook</string>
+    <string name="defterler_bos_baslik">No notebooks yet</string>
+    <string name="defterler_bos_aciklama">Create your first notebook by choosing verses and tafsirs. A notebook keeps the selection you\'ll read and export as a book.</string>
+    <string name="defter_sil_baslik">Delete notebook?</string>
+    <string name="defter_sil_aciklama">The notebook \"%1$s\" and its exported files will be deleted. Downloaded tafsirs stay in the cache.</string>
+    <string name="defter_ac_etiketi">Open notebook</string>
+    <string name="hizli_disa_aktar">Quick export</string>
+    <string name="defter_okunamadi">This notebook couldn\'t be read</string>
+    <string name="defter_ozeti">%1$d verses, %2$d tafsirs</string>
+    <string name="guncellenme">Last changed %1$s</string>
+    <string name="defter_secenekleri">%1$s options</string>
+    <string name="hizli_adim_bicim">Format and generate</string>
+    <string name="hizli_belge_aciklama">Generates a book without creating a notebook. Missing tafsirs are downloaded first; files are saved to the Quick Documents folder.</string>
+    <string name="hizli_belge_adi">Document name</string>
+    <string name="hizli_belge_varsayilan_ad">Quick document</string>
+    <string name="hizli_uret">Download and generate</string>
+    <string name="yeni_hizli_belge">New quick document</string>
+</resources>
