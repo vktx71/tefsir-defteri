@@ -21,8 +21,8 @@ import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import com.vktx71.tefsirdefteri.yonlendirme.BulunanYonlendirme
 import com.vktx71.tefsirdefteri.yonlendirme.YonlendirmeTaramasi
 import com.vktx71.tefsirdefteri.yonlendirme.yokSayilmayanYonlendirmeler
-import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeleriUygula
-import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeGorunurMu
+import com.vktx71.tefsirdefteri.yonlendirme.cozulmemisYonlendirmeSayisi
+import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeAyetiniDegistir
 import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeYokSaymayiDegistir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -40,11 +40,16 @@ sealed interface IcerikDurumu {
     data class Hata(val mesaj: String) : IcerikDurumu
 }
 
-/** Yönlendirme taramasının defter sekmesindeki durumu. */
+/**
+ * Arka plan yönlendirme taramasının durumu (masaüstündeki durum çubuğu
+ * düğmesinin idle/scanning/waiting halleri). Sonuçlar ayrı tutulur ki
+ * yeniden tarama sürerken sayaç eski sonucu göstermeye devam etsin.
+ */
 sealed interface YonlendirmeDurumu {
-    data object Taranmadi : YonlendirmeDurumu
+    data object Bosta : YonlendirmeDurumu
+    /** İndirme sürüyor; bitince tarama kendiliğinden başlayacak. */
+    data object IndirmeBekleniyor : YonlendirmeDurumu
     data class Suruyor(val taranan: Int, val toplam: Int) : YonlendirmeDurumu
-    data class Bitti(val hepsi: List<BulunanYonlendirme>) : YonlendirmeDurumu
     data class Hata(val mesaj: String) : YonlendirmeDurumu
 }
 
@@ -74,8 +79,18 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     var acikDugumler by mutableStateOf<Set<String>>(emptySet())
 
     val indirme = IndirmeIsi(k)
-    var yonlendirme by mutableStateOf<YonlendirmeDurumu>(YonlendirmeDurumu.Taranmadi)
+    var yonlendirme by mutableStateOf<YonlendirmeDurumu>(YonlendirmeDurumu.Bosta)
         private set
+    /** Son taramanın bütün sonuçları (yok sayılanlar dahil); null ise henüz taranmadı. */
+    var yonlendirmeSonuclari by mutableStateOf<List<BulunanYonlendirme>?>(null)
+        private set
+    /** Pencerede yok sayılanlar da listelensin (masaüstü "Yok sayılanları göster"). */
+    var yokSayilanlariGoster by mutableStateOf(false)
+    /** Elle başlatılan taramada genişletilmiş tarama; arka plan taraması hep dar tarar. */
+    var genisTarama by mutableStateOf(false)
+    private var taramaSuruyor = false
+    private var taramaBekliyor = false
+    private var bekleyenGenis = false
 
     val defter: Defter? get() = (durum as? EkranDurumu.Dolu)?.veri?.defter
     val klasor: Path? get() = yol.parent
@@ -273,35 +288,88 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         indirme.yenidenDene()
     }
 
-    // --- Yönlendirme ---
+    // --- Yönlendirme (masaüstü main_window._request_crossref_scan ve crossref_dialog) ---
 
-    suspend fun yonlendirmeTara() {
+    /**
+     * Taramayı ister. İndirme sürüyorsa indirme bitene, başka tarama
+     * sürüyorsa o bitene kadar ertelenir; ertelenen istek tek taramada
+     * birleşir. Defter açılınca, ayet ya da tefsir eklenince ve her
+     * indirme bitince çağrılır. [genis] yalnız elle taramada kullanılır.
+     */
+    suspend fun yonlendirmeTaramasiIste(genis: Boolean = false) {
+        if (defter == null) return
+        if (genis) bekleyenGenis = true
+        if (indirme.suruyor) {
+            taramaBekliyor = true
+            if (!taramaSuruyor) yonlendirme = YonlendirmeDurumu.IndirmeBekleniyor
+            return
+        }
+        if (taramaSuruyor) {
+            taramaBekliyor = true
+            return
+        }
+        taramaSuruyor = true
+        try {
+            do {
+                taramaBekliyor = false
+                val g = bekleyenGenis
+                bekleyenGenis = false
+                taramaYap(g)
+            } while (taramaBekliyor && !indirme.suruyor)
+            if (taramaBekliyor) yonlendirme = YonlendirmeDurumu.IndirmeBekleniyor
+        } finally {
+            taramaSuruyor = false
+            if (yonlendirme is YonlendirmeDurumu.Suruyor) yonlendirme = YonlendirmeDurumu.Bosta
+        }
+    }
+
+    /** Elle tarama (Defter sekmesindeki düğme); genişletilmiş tarama seçimine uyar. */
+    suspend fun yonlendirmeTara() = yonlendirmeTaramasiIste(genis = genisTarama)
+
+    private suspend fun taramaYap(genis: Boolean) {
         val d = defter ?: return
         yonlendirme = YonlendirmeDurumu.Suruyor(0, 0)
         yonlendirme = withContext(Dispatchers.Default) {
             try {
                 val tarayici = YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog)
-                YonlendirmeDurumu.Bitti(tarayici.tara(d, ilerleme = { t, n -> yonlendirme = YonlendirmeDurumu.Suruyor(t, n) }))
+                val sonuc = tarayici.tara(d, ilerleme = { t, n -> yonlendirme = YonlendirmeDurumu.Suruyor(t, n) }, genisTarama = genis)
+                yonlendirmeSonuclari = sonuc
+                YonlendirmeDurumu.Bosta
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 YonlendirmeDurumu.Hata(hataMetni(e))
             }
         }
     }
 
-    /** Görünmesi gereken atıflar: yok sayılmamış ve hedefi bu tefsirde henüz görünmeyen. */
-    fun bekleyenYonlendirmeler(): List<BulunanYonlendirme> {
+    /** Listelenecek atıflar: yok sayılanlar yalnız istenirse gösterilir. */
+    fun gorunenYonlendirmeler(): List<BulunanYonlendirme> {
         val d = defter ?: return emptyList()
-        val hepsi = (yonlendirme as? YonlendirmeDurumu.Bitti)?.hepsi ?: return emptyList()
-        return d.yokSayilmayanYonlendirmeler(hepsi).filter { !d.yonlendirmeGorunurMu(it) }
+        val hepsi = yonlendirmeSonuclari ?: return emptyList()
+        return if (yokSayilanlariGoster) hepsi else d.yokSayilmayanYonlendirmeler(hepsi)
     }
 
-    /** Atfın ayetini ekler; ayet defterde var ama bu tefsirde yok sayılmışsa görünür kılar. */
-    suspend fun yonlendirmeyiEkle(r: BulunanYonlendirme) = degistir { it.yonlendirmeleriUygula(listOf(r), listOf(r)).defter }
+    /** Defterde ayet olarak bulunmayan ve yok sayılmamış atıf sayısı (durum sayacı). */
+    val cozulmemisYonlendirme: Int
+        get() {
+            val d = defter ?: return 0
+            return d.cozulmemisYonlendirmeSayisi(yonlendirmeSonuclari ?: return 0)
+        }
 
+    /**
+     * "Ayeti ekle / Ayeti kaldır": hedef ayet defterdeyse kaldırılır (tüm
+     * tefsirlerdeki yok sayma kaydıyla), değilse eklenir ve atfı veren
+     * tefsir dışındaki tefsirlerde yok sayılır. Yeniden tarama yapılmaz.
+     */
+    suspend fun yonlendirmeAyetiniDegistir(r: BulunanYonlendirme) {
+        val kaldiriliyor = defter?.let { r.hedef in it.ayetler } ?: return
+        degistir { it.yonlendirmeAyetiniDegistir(r) }
+        if (kaldiriliyor) {
+            sekmeler.withIndex().filter { it.value.ayet == r.hedef }.map { it.index }.sortedDescending().forEach(::sekmeKapat)
+        }
+    }
+
+    /** "Yok say / Yok saymayı geri al". */
     suspend fun yonlendirmeyiYokSay(r: BulunanYonlendirme) = degistir { it.yonlendirmeYokSaymayiDegistir(r) }
-
-    suspend fun tumYonlendirmeleriEkle() {
-        val bekleyen = bekleyenYonlendirmeler()
-        degistir { d -> d.yonlendirmeleriUygula(bekleyen, bekleyen).defter }
-    }
 }

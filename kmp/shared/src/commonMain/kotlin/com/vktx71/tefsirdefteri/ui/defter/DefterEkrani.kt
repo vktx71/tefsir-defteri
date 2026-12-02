@@ -39,6 +39,11 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_sayaci_bekliyor
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_sayaci_taraniyor
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_sayaci
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -151,6 +156,11 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
     // Açılışta ve defter ya da indirme durumu değişince eksik bölümleri denetle
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
     LaunchedEffect(defter.ayetler, defter.tefsirler, indirmeBitti) { model.eksikleriDenetle() }
+    // Yönlendirme taraması arka planda (masaüstüyle aynı): açılışta ve her
+    // indirme bitince; indirme sürerken istek bekletilir. Tarama ekran
+    // kapsamında koşar ki sekme değişince yarıda kalmasın.
+    val indirmeSuruyor = model.indirme.suruyor
+    LaunchedEffect(indirmeSuruyor) { kapsam.launch { model.yonlendirmeTaramasiIste() } }
 
     LaunchedEffect(model.kayitHatasi) {
         model.kayitHatasi?.let { bildirim.showSnackbar(it); model.kayitHatasi = null }
@@ -174,14 +184,17 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
                     selected = sekme == s,
                     onClick = { sekme = s },
                     icon = {
-                        Icon(
-                            when (s) {
-                                DefterSekmesi.OKUMA -> Icons.AutoMirrored.Outlined.MenuBook
-                                DefterSekmesi.DISA_AKTAR -> Icons.Outlined.FileUpload
-                                DefterSekmesi.DEFTER -> Icons.Outlined.EditNote
-                            },
-                            contentDescription = null,
-                        )
+                        val simge: @Composable () -> Unit = {
+                            Icon(
+                                when (s) {
+                                    DefterSekmesi.OKUMA -> Icons.AutoMirrored.Outlined.MenuBook
+                                    DefterSekmesi.DISA_AKTAR -> Icons.Outlined.FileUpload
+                                    DefterSekmesi.DEFTER -> Icons.Outlined.EditNote
+                                },
+                                contentDescription = null,
+                            )
+                        }
+                        if (s == DefterSekmesi.DEFTER) YonlendirmeRozeti(model, simge) else simge()
                     },
                     label = { Text(stringResource(s.ad), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     alwaysShowLabel = true,
@@ -226,7 +239,7 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
                     when (sekme) {
                         DefterSekmesi.OKUMA -> OkumaSekmesiRotasi(k, model, onAgaciAc = { if (dar) kapsam.launch { cekmece.open() } else panelAcik = true })
                         DefterSekmesi.DISA_AKTAR -> DisaAktarSekmesiRotasi(k, model, ekranKapsami = kapsam)
-                        DefterSekmesi.DEFTER -> DefterBilgiSekmesiRotasi(k, model)
+                        DefterSekmesi.DEFTER -> DefterBilgiSekmesiRotasi(k, model, ekranKapsami = kapsam)
                     }
                 }
             }
@@ -387,3 +400,22 @@ private fun AgacSatirGorunumu(
 
 /** Sekme başlığı: "Bakara 255 · Tefsir adı". */
 fun sekmeEtiketi(s: OkumaSekmesi, tefsirAdi: String): String = "${DefterAgaci.sureAdi(s.ayet.sure)} ${s.ayet.ayet} · $tefsirAdi"
+
+/**
+ * Defter sekmesi simgesindeki çözülmemiş yönlendirme sayacı (masaüstü
+ * durum çubuğundaki CrossRefStatusButton). Sayı sıfırsa rozet gizlenir;
+ * ekran okuyucu sayıyı ve tarama durumunu sekme durumu olarak duyar.
+ */
+@Composable
+private fun YonlendirmeRozeti(model: DefterModeli, simge: @Composable () -> Unit) {
+    val n = model.cozulmemisYonlendirme
+    val durum = when (model.yonlendirme) {
+        is YonlendirmeDurumu.Suruyor -> stringResource(Res.string.yonlendirme_sayaci_taraniyor, n)
+        YonlendirmeDurumu.IndirmeBekleniyor -> stringResource(Res.string.yonlendirme_sayaci_bekliyor, n)
+        else -> stringResource(Res.string.yonlendirme_sayaci, n)
+    }
+    val gorunur = n > 0 || model.yonlendirme is YonlendirmeDurumu.Suruyor || model.yonlendirme == YonlendirmeDurumu.IndirmeBekleniyor
+    Box(Modifier.semantics { if (gorunur) stateDescription = durum }) {
+        BadgedBox(badge = { if (n > 0) Badge { Text(n.toString()) } }) { simge() }
+    }
+}

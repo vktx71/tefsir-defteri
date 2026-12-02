@@ -10,11 +10,7 @@
     <string name="defter_ad_bos">Notebook name can\'t be empty</string>
     <string name="defter_aciklama_etiketi">Description</string>
     <string name="istege_bagli">Optional; shown under the name on the cover</string>
-    <string name="otomatik_yonlendirme">Run cross-reference scan automatically</string>
-    <string name="otomatik_yonlendirme_aciklama">When the download finishes, tafsirs are searched for references to other verses</string>
     <string name="olustur_ve_indir">Create and download</string>
     <string name="defteri_ac">Open notebook</string>
     <string name="defter_olusturulamadi">Couldn\'t create notebook: %1$s</string>
-    <string name="yonlendirme_taraniyor">Running cross-reference scan</string>
-    <string name="yonlendirme_sonucu">%1$d cross-references found, %2$d not yet in the notebook. You can add or ignore them from the Notebook tab.</string>
 </resources>

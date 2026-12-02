@@ -60,14 +60,9 @@ import com.vktx71.tefsirdefteri.kaynaklar.geri
 import com.vktx71.tefsirdefteri.kaynaklar.ileri
 import com.vktx71.tefsirdefteri.kaynaklar.istege_bagli
 import com.vktx71.tefsirdefteri.kaynaklar.olustur_ve_indir
-import com.vktx71.tefsirdefteri.kaynaklar.otomatik_yonlendirme
-import com.vktx71.tefsirdefteri.kaynaklar.otomatik_yonlendirme_aciklama
 import com.vktx71.tefsirdefteri.kaynaklar.sihirbazi_kapat
 import com.vktx71.tefsirdefteri.kaynaklar.yeni_defter
-import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_sonucu
-import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_taraniyor
 import com.vktx71.tefsirdefteri.ui.GeriTusu
-import com.vktx71.tefsirdefteri.ui.bilesen.AnahtarSatiri
 import com.vktx71.tefsirdefteri.ui.bilesen.IcerikSutunu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumuGorunumu
@@ -78,8 +73,6 @@ import com.vktx71.tefsirdefteri.ui.secim.AyetSecici
 import com.vktx71.tefsirdefteri.ui.secim.TefsirSecici
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
-import com.vktx71.tefsirdefteri.yonlendirme.YonlendirmeTaramasi
-import com.vktx71.tefsirdefteri.yonlendirme.cozulmemisYonlendirmeSayisi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
@@ -87,13 +80,6 @@ import kotlinx.coroutines.withContext
 import okio.Path
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-
-/** Yönlendirme taramasının sihirbazdaki sonucu. */
-sealed interface TaramaDurumu {
-    data object Yok : TaramaDurumu
-    data object Suruyor : TaramaDurumu
-    data class Bitti(val bulunan: Int, val cozulmemis: Int) : TaramaDurumu
-}
 
 /** Dört adımlı defter oluşturma sihirbazının durumu. */
 class SihirbazModeli(private val k: UygulamaKapsayici) {
@@ -106,12 +92,9 @@ class SihirbazModeli(private val k: UygulamaKapsayici) {
     var aciklama by mutableStateOf("")
     var ayetler by mutableStateOf<List<AyetRef>>(emptyList())
     var tefsirler by mutableStateOf<List<String>>(emptyList())
-    var otomatikYonlendirme by mutableStateOf(true)
     var olusturmaHatasi by mutableStateOf<String?>(null)
         private set
     var olusan by mutableStateOf<Path?>(null)
-        private set
-    var tarama by mutableStateOf<TaramaDurumu>(TaramaDurumu.Yok)
         private set
     val indirme = IndirmeIsi(k)
 
@@ -122,7 +105,11 @@ class SihirbazModeli(private val k: UygulamaKapsayici) {
         else -> false
     }
 
-    /** Defteri oluşturur, tefsirleri indirir, istenirse yönlendirme taraması yapar. */
+    /**
+     * Defteri oluşturur ve tefsirleri indirir. Yönlendirme taraması
+     * sihirbazda yapılmaz (masaüstüyle aynı): defter açılınca arka planda,
+     * indirme sürüyorsa indirme bitince kendiliğinden başlar.
+     */
     suspend fun olusturVeIndir() {
         olusturmaHatasi = null
         adim = 3
@@ -138,24 +125,10 @@ class SihirbazModeli(private val k: UygulamaKapsayici) {
         olusan = dosya.yol
         k.defterlerDegisti()
         indirme.indir(k.kaynaklar.indirmeListesi(dosya.defter.ayetler, dosya.defter.tefsirler))
-        if (otomatikYonlendirme) tara()
     }
 
     suspend fun yenidenDene() {
         indirme.yenidenDene()
-        if (otomatikYonlendirme) tara()
-    }
-
-    private suspend fun tara() {
-        val yol = olusan ?: return
-        tarama = TaramaDurumu.Suruyor
-        tarama = withContext(Dispatchers.Default) {
-            runCatching {
-                val d = k.depo.ac(yol).defter
-                val bulunan = YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog).tara(d)
-                TaramaDurumu.Bitti(bulunan.size, d.cozulmemisYonlendirmeSayisi(bulunan))
-            }.getOrDefault(TaramaDurumu.Yok)
-        }
     }
 }
 
@@ -218,7 +191,7 @@ fun SihirbazEkrani(
                 0 -> BilgiAdimi(model)
                 1 -> IcerikSutunu { AyetSecici(model.ayetler, { model.ayetler = it }) }
                 2 -> IcerikSutunu {
-                    // Hata, süzgeçler, yönlendirme anahtarı ve liste tek kaydırılabilir listede:
+                    // Hata, süzgeçler ve liste tek kaydırılabilir listede:
                     // büyük yazıda sabit bir alan listeyi ezemez
                     TefsirSecici(
                         katalog, model.tefsirler, { model.tefsirler = it }, Modifier.fillMaxSize(),
@@ -231,12 +204,6 @@ fun SihirbazEkrani(
                                         modifier = Modifier.padding(MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Assertive },
                                     )
                                 }
-                                AnahtarSatiri(
-                                    stringResource(Res.string.otomatik_yonlendirme),
-                                    stringResource(Res.string.otomatik_yonlendirme_aciklama),
-                                    model.otomatikYonlendirme,
-                                    { model.otomatikYonlendirme = it },
-                                )
                                 HorizontalDivider()
                             }
                         },
@@ -248,18 +215,6 @@ fun SihirbazEkrani(
                         verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m),
                     ) {
                         IndirmeDurumuGorunumu(model.indirme.durum, onYenidenDene)
-                        when (val t = model.tarama) {
-                            TaramaDurumu.Yok -> Unit
-                            TaramaDurumu.Suruyor -> Text(
-                                stringResource(Res.string.yonlendirme_taraniyor),
-                                modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                            is TaramaDurumu.Bitti -> Text(
-                                stringResource(Res.string.yonlendirme_sonucu, t.bulunan, t.cozulmemis),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                        }
                     }
                 }
             }
@@ -320,7 +275,7 @@ private fun AltDugmeler(model: SihirbazModeli, onOlustur: () -> Unit, onDefterAc
                 2 -> Button(onClick = onOlustur, enabled = model.ileriGecebilir(), modifier = m, contentPadding = dar) { etiket(stringResource(Res.string.olustur_ve_indir)) }
                 else -> Button(
                     onClick = onDefterAc,
-                    enabled = model.olusan != null && !model.indirme.suruyor && model.tarama != TaramaDurumu.Suruyor,
+                    enabled = model.olusan != null && !model.indirme.suruyor,
                     modifier = m, contentPadding = dar,
                 ) { etiket(stringResource(Res.string.defteri_ac)) }
             }

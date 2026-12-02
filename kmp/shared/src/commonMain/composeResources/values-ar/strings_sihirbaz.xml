@@ -10,11 +10,7 @@
     <string name="defter_ad_bos">لا يمكن أن يكون اسم الدفتر فارغًا</string>
     <string name="defter_aciklama_etiketi">الوصف</string>
     <string name="istege_bagli">اختياري؛ يظهر على الغلاف تحت الاسم</string>
-    <string name="otomatik_yonlendirme">إجراء فحص الإحالات تلقائيًا</string>
-    <string name="otomatik_yonlendirme_aciklama">بعد انتهاء التنزيل يُبحث عن إحالات التفاسير إلى آيات أخرى</string>
     <string name="olustur_ve_indir">إنشاء وتنزيل</string>
     <string name="defteri_ac">فتح الدفتر</string>
     <string name="defter_olusturulamadi">تعذّر إنشاء الدفتر: %1$s</string>
-    <string name="yonlendirme_taraniyor">جارٍ فحص الإحالات</string>
-    <string name="yonlendirme_sonucu">عدد الإحالات: %1$d، منها %2$d غير موجودة في الدفتر بعد. يمكنك إضافتها أو تجاهلها من تبويب الدفتر.</string>
 </resources>

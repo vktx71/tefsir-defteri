@@ -73,11 +73,22 @@ import com.vktx71.tefsirdefteri.kaynaklar.supheli_atif
 import com.vktx71.tefsirdefteri.kaynaklar.tefsir_ekle
 import com.vktx71.tefsirdefteri.kaynaklar.tefsiri_cikar
 import com.vktx71.tefsirdefteri.kaynaklar.tefsirler_basligi
-import com.vktx71.tefsirdefteri.kaynaklar.tumunu_ekle
 import com.vktx71.tefsirdefteri.kaynaklar.yok_say_kisa
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_atif
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_bulunamadi
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_bulunan_yok_sayilanli
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_indirme_bekleniyor
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_durum_var
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_durum_yok
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_durum_yok_sayildi
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_durum_supheli
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_ayeti_ekle
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_ayeti_kaldir
+import com.vktx71.tefsirdefteri.kaynaklar.yok_saymayi_geri_al
+import com.vktx71.tefsirdefteri.kaynaklar.yok_sayilanlari_goster
+import com.vktx71.tefsirdefteri.kaynaklar.genis_tarama
+import com.vktx71.tefsirdefteri.kaynaklar.genis_tarama_aciklama
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_basligi
-import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_bekleyen_yok
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_bulunan
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_tara
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_taranmadi
@@ -96,6 +107,7 @@ import com.vktx71.tefsirdefteri.ui.secim.tefsirAciklamasi
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import com.vktx71.tefsirdefteri.yonlendirme.BulunanYonlendirme
+import com.vktx71.tefsirdefteri.ui.bilesen.AnahtarSatiri
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -105,7 +117,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
+fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsami: kotlinx.coroutines.CoroutineScope) {
     val defter = model.defter ?: return
     val kapsam = rememberCoroutineScope()
     val katalog = k.kaynaklar.katalog
@@ -221,13 +233,14 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
             item(key = "yonlendirme-baslik") {
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
                 BolumBasligi(stringResource(Res.string.yonlendirme_basligi))
-                YonlendirmeUstu(model, onTara = { kapsam.launch { model.yonlendirmeTara() } }, onTumunuEkle = { kapsam.launch { model.tumYonlendirmeleriEkle() } })
+                YonlendirmeUstu(model, onTara = { ekranKapsami.launch { model.yonlendirmeTara() } })
             }
-            val bekleyen = model.bekleyenYonlendirmeler()
-            items(bekleyen, key = { "y-${it.kimlik}" }) { r ->
+            items(model.gorunenYonlendirmeler(), key = { "y-${it.kimlik}" }) { r ->
                 YonlendirmeSatiri(
                     r, katalog.tefsir(r.tefsir)?.ad ?: r.tefsirAdi,
-                    onEkle = { kapsam.launch { model.yonlendirmeyiEkle(r) } },
+                    defterde = r.hedef in defter.ayetler,
+                    yokSayildi = defter.yonlendirmeYokSayildiMi(r.kimlik),
+                    onAyetiDegistir = { kapsam.launch { model.yonlendirmeAyetiniDegistir(r) } },
                     onYokSay = { kapsam.launch { model.yonlendirmeyiYokSay(r) } },
                 )
             }
@@ -240,7 +253,7 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
             baslik = stringResource(Res.string.ayet_ekle),
             onKapat = { ayetDiyalogu = false },
             baslangic = emptyList<AyetRef>(),
-            onOnayla = { yeni -> kapsam.launch { model.ayetEkle(yeni) } },
+            onOnayla = { yeni -> ekranKapsami.launch { model.ayetEkle(yeni); model.yonlendirmeTaramasiIste() } },
         ) { secim, degisti -> AyetSecici(secim, degisti, Modifier.fillMaxSize()) }
     }
     if (tefsirDiyalogu) {
@@ -248,16 +261,16 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli) {
             baslik = stringResource(Res.string.tefsir_ekle),
             onKapat = { tefsirDiyalogu = false },
             baslangic = emptyList<String>(),
-            onOnayla = { yeni -> kapsam.launch { model.tefsirEkle(yeni) } },
+            onOnayla = { yeni -> ekranKapsami.launch { model.tefsirEkle(yeni); model.yonlendirmeTaramasiIste() } },
         ) { secim, degisti -> TefsirSecici(katalog, secim, degisti, Modifier.fillMaxSize(), haric = defter.tefsirler.toSet()) }
     }
 }
 
 @Composable
-private fun YonlendirmeUstu(model: DefterModeli, onTara: () -> Unit, onTumunuEkle: () -> Unit) {
+private fun YonlendirmeUstu(model: DefterModeli, onTara: () -> Unit) {
+    val d = model.defter ?: return
     Column(Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
         when (val y = model.yonlendirme) {
-            YonlendirmeDurumu.Taranmadi -> Text(stringResource(Res.string.yonlendirme_taranmadi), style = MaterialTheme.typography.bodyLarge)
             is YonlendirmeDurumu.Suruyor -> {
                 val metin = stringResource(Res.string.yonlendirme_taraniyor_sayi, y.taranan, y.toplam)
                 Text(metin, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -266,51 +279,95 @@ private fun YonlendirmeUstu(model: DefterModeli, onTara: () -> Unit, onTumunuEkl
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = metin },
                 )
             }
+            YonlendirmeDurumu.IndirmeBekleniyor -> Text(
+                stringResource(Res.string.yonlendirme_indirme_bekleniyor),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
             is YonlendirmeDurumu.Hata -> SatirIciHata(y.mesaj, onTara, Modifier.padding(horizontal = MaterialTheme.bosluk.sifir))
-            is YonlendirmeDurumu.Bitti -> {
-                val bekleyen = model.bekleyenYonlendirmeler()
-                Text(
-                    if (bekleyen.isEmpty()) stringResource(Res.string.yonlendirme_bekleyen_yok, y.hepsi.size)
-                    else stringResource(Res.string.yonlendirme_bulunan, y.hepsi.size, bekleyen.size),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                if (bekleyen.isNotEmpty()) Button(onClick = onTumunuEkle) { Text(stringResource(Res.string.tumunu_ekle, bekleyen.size)) }
-            }
+            YonlendirmeDurumu.Bosta -> Unit
         }
+        // Özet (masaüstü CROSSREF_FOUND / CROSSREF_FOUND_WITH_IGNORED / CROSSREF_NO_RESULT)
+        if (model.yonlendirme !is YonlendirmeDurumu.Suruyor) {
+            val hepsi = model.yonlendirmeSonuclari
+            val ozet = when {
+                hepsi == null -> if (model.yonlendirme == YonlendirmeDurumu.Bosta) stringResource(Res.string.yonlendirme_taranmadi) else null
+                hepsi.isEmpty() -> stringResource(Res.string.yonlendirme_bulunamadi)
+                else -> {
+                    val yokSayilan = hepsi.count { d.yonlendirmeYokSayildiMi(it.kimlik) }
+                    val cozulmemis = model.cozulmemisYonlendirme
+                    if (yokSayilan > 0) stringResource(Res.string.yonlendirme_bulunan_yok_sayilanli, hepsi.size, hepsi.size - yokSayilan, yokSayilan, cozulmemis)
+                    else stringResource(Res.string.yonlendirme_bulunan, hepsi.size, cozulmemis)
+                }
+            }
+            ozet?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        }
+        AnahtarSatiri(
+            stringResource(Res.string.genis_tarama),
+            stringResource(Res.string.genis_tarama_aciklama),
+            model.genisTarama,
+            { model.genisTarama = it },
+            Modifier.padding(horizontal = MaterialTheme.bosluk.sifir),
+        )
         if (model.yonlendirme !is YonlendirmeDurumu.Suruyor) {
             OutlinedButton(onClick = onTara) {
                 Icon(Icons.Outlined.TravelExplore, contentDescription = null)
                 Text(stringResource(Res.string.yonlendirme_tara), Modifier.padding(start = MaterialTheme.bosluk.s))
             }
         }
+        if (!model.yonlendirmeSonuclari.isNullOrEmpty()) {
+            AnahtarSatiri(
+                stringResource(Res.string.yok_sayilanlari_goster),
+                null,
+                model.yokSayilanlariGoster,
+                { model.yokSayilanlariGoster = it },
+                Modifier.padding(horizontal = MaterialTheme.bosluk.sifir),
+            )
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun YonlendirmeSatiri(r: BulunanYonlendirme, tefsirAdi: String, onEkle: () -> Unit, onYokSay: () -> Unit) {
+private fun YonlendirmeSatiri(
+    r: BulunanYonlendirme,
+    tefsirAdi: String,
+    defterde: Boolean,
+    yokSayildi: Boolean,
+    onAyetiDegistir: () -> Unit,
+    onYokSay: () -> Unit,
+) {
     val sure = DefterAgaci.sureAdi(r.sure)
     val baslik = stringResource(Res.string.yonlendirme_atif, tefsirAdi, sure, r.ayet, r.hedefAyet)
-    val ekle = stringResource(Res.string.ekle)
-    val yokSay = stringResource(Res.string.yok_say_kisa)
+    val ayetEtiketi = stringResource(if (defterde) Res.string.yonlendirme_ayeti_kaldir else Res.string.yonlendirme_ayeti_ekle)
+    val yokSayEtiketi = stringResource(if (yokSayildi) Res.string.yok_saymayi_geri_al else Res.string.yok_say_kisa)
+    // Durum kolonu (masaüstü crossref_status_text): yok sayma önce gelir, şüphe işareti korunur
+    val temel = stringResource(
+        when {
+            yokSayildi -> Res.string.yonlendirme_durum_yok_sayildi
+            defterde -> Res.string.yonlendirme_durum_var
+            else -> Res.string.yonlendirme_durum_yok
+        },
+    )
+    val durum = if (r.supheli && !yokSayildi) stringResource(Res.string.yonlendirme_durum_supheli, temel) else temel
     val supheli = if (r.supheli) stringResource(Res.string.supheli_atif) else null
     Column(
         Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s)
             .semantics(mergeDescendants = true) {
                 customActions = listOf(
-                    CustomAccessibilityAction(ekle) { onEkle(); true },
-                    CustomAccessibilityAction(yokSay) { onYokSay(); true },
+                    CustomAccessibilityAction(ayetEtiketi) { onAyetiDegistir(); true },
+                    CustomAccessibilityAction(yokSayEtiketi) { onYokSay(); true },
                 )
             },
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs),
     ) {
         Text(baslik, style = MaterialTheme.typography.titleSmall)
+        Text(durum, style = MaterialTheme.typography.bodyMedium, color = if (r.supheli && !yokSayildi) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
         supheli?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary) }
         if (r.parca.isNotBlank()) Text(r.parca, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
-            FilledTonalButton(onClick = onEkle) { Text(ekle) }
-            TextButton(onClick = onYokSay) { Text(yokSay) }
+            FilledTonalButton(onClick = onAyetiDegistir) { Text(ayetEtiketi) }
+            TextButton(onClick = onYokSay) { Text(yokSayEtiketi) }
         }
     }
 }
