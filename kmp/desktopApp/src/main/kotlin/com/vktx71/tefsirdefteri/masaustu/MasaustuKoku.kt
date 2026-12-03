@@ -99,16 +99,26 @@ object Gezinme {
  * Python sürümündeki gibi karşılama ekranı ve defter çalışma ekranı.
  */
 @Composable
-fun MasaustuKoku(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefter: Path? = null) {
+fun MasaustuKoku(
+    k: UygulamaKapsayici,
+    y: KomutYonlendirici,
+    ilkDefter: Path? = null,
+    ustCubuk: @Composable () -> Unit = {},
+) {
     val a = k.ayarlar
     UygulamaTemasi(secim = a.tema, dinamikRenk = false, yuksekKontrast = a.yuksekKontrast, genisEkran = true) {
         DilSaglayici(a.dil) {
             CompositionLocalProvider(LocalPencere provides PencereSinifi.GENIS, LocalYatayPencere provides true) {
                 Surface(Modifier.fillMaxSize()) {
-                    when (val h = k.hazirlik) {
-                        HazirlikDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(Res.string.kaynaklar_hazirlaniyor))
-                        is HazirlikDurumu.Hata -> HataGorunumu(h.mesaj, k::hazirla)
-                        HazirlikDurumu.Hazir -> MasaustuGezinme(k, y, ilkDefter)
+                    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                        ustCubuk()
+                        androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxSize()) {
+                            when (val h = k.hazirlik) {
+                                HazirlikDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(Res.string.kaynaklar_hazirlaniyor))
+                                is HazirlikDurumu.Hata -> HataGorunumu(h.mesaj, k::hazirla)
+                                HazirlikDurumu.Hazir -> MasaustuGezinme(k, y, ilkDefter)
+                            }
+                        }
                     }
                     YardimPencereleri(k, y)
                 }

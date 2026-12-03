@@ -1,16 +1,10 @@
 package com.vktx71.tefsirdefteri.masaustu
 
-import androidx.compose.material3.ColorScheme
-import androidx.compose.ui.graphics.toArgb
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.IntByReference
 import java.awt.Window
-import javax.swing.JFrame
-import javax.swing.SwingUtilities
-import javax.swing.UIManager
-import javax.swing.plaf.ColorUIResource
 
 /**
  * Windows'ta başlık çubuğunu uygulama temasına uydurur (DWM'nin
@@ -50,46 +44,6 @@ internal object WindowsBasligi {
                 d.DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_ESKI, deger, 4)
             }
             user32?.SetWindowPos(hwnd, null, 0, 0, 0, 0, CERCEVEYI_YENILE)
-        }
-    }
-}
-
-/**
- * Swing menü çubuğunu (Dosya, Görünüm, Araçlar, Yardım) temanın renklerine
- * boyar. Renkler UIManager'a yazılır (sonradan kurulan menüler de alır) ve
- * var olan menü çubuğu yeniden boyanır.
- */
-internal object MenuRenkleri {
-    private val ONEKLER = listOf("MenuBar", "Menu", "MenuItem", "RadioButtonMenuItem", "CheckBoxMenuItem", "PopupMenu")
-
-    fun uygula(pencere: Window, renkler: ColorScheme) {
-        runCatching {
-            val zemin = ColorUIResource(renkler.surfaceContainer.toArgb() and 0xFFFFFF)
-            val yazi = ColorUIResource(renkler.onSurface.toArgb() and 0xFFFFFF)
-            val secimZemini = ColorUIResource(renkler.secondaryContainer.toArgb() and 0xFFFFFF)
-            val secimYazisi = ColorUIResource(renkler.onSecondaryContainer.toArgb() and 0xFFFFFF)
-            val soluk = ColorUIResource(renkler.onSurfaceVariant.toArgb() and 0xFFFFFF)
-            val cizgi = ColorUIResource(renkler.outlineVariant.toArgb() and 0xFFFFFF)
-            for (o in ONEKLER) {
-                UIManager.put("$o.background", zemin)
-                UIManager.put("$o.foreground", yazi)
-                UIManager.put("$o.selectionBackground", secimZemini)
-                UIManager.put("$o.selectionForeground", secimYazisi)
-                UIManager.put("$o.disabledForeground", soluk)
-                UIManager.put("$o.acceleratorForeground", soluk)
-                UIManager.put("$o.acceleratorSelectionForeground", secimYazisi)
-            }
-            // Metal görünümünün açık renkli geçişli menü çubuğu zemini kapatılır
-            UIManager.put("MenuBar.gradient", null)
-            UIManager.put("MenuBar.borderColor", cizgi)
-            UIManager.put("Separator.foreground", cizgi)
-            UIManager.put("Separator.background", zemin)
-            UIManager.put("PopupMenu.border", javax.swing.BorderFactory.createLineBorder(cizgi))
-            val cubuk = (pencere as? JFrame)?.jMenuBar ?: return
-            SwingUtilities.updateComponentTreeUI(cubuk)
-            cubuk.isOpaque = true
-            cubuk.background = zemin
-            cubuk.repaint()
         }
     }
 }
