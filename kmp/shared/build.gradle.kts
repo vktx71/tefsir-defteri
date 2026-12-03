@@ -50,6 +50,10 @@ kotlin {
         val masaustuMain by getting {
             dependencies {
                 implementation(libs.ktor.client.okhttp)
+                // Harici araç gerektirmeyen PDF üretimi (masaüstü ve komut satırı)
+                implementation(libs.openhtmltopdf.pdfbox)
+                implementation(libs.openhtmltopdf.rtl)
+                implementation(libs.jsoup)
             }
         }
         commonTest.dependencies {
@@ -62,6 +66,7 @@ kotlin {
 }
 
 compose.resources {
-    publicResClass = false
+    // Masaüstü uygulaması da aynı metin kaynaklarını kullanır
+    publicResClass = true
     packageOfResClass = "com.vktx71.tefsirdefteri.kaynaklar"
 }

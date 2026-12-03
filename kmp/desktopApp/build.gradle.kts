@@ -1,0 +1,100 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.compose.multiplatform)
+}
+
+// Uygulamanın görünen sürümü; paket sürümleri aşağıda ayrıca verilir
+val uygulamaSurumu = "0.1.0"
+
+kotlin {
+    jvmToolchain(21)
+    jvm()
+
+    sourceSets {
+        val jvmMain by getting {
+            kotlin.srcDir("src/main/kotlin")
+            resources.srcDir("src/main/resources")
+            dependencies {
+                implementation(project(":shared"))
+                implementation(compose.desktop.currentOs)
+                implementation(libs.compose.components.resources)
+                implementation(libs.kotlinx.coroutines.swing)
+            }
+        }
+        val jvmTest by getting {
+            kotlin.srcDir("src/test/kotlin")
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.kotlinx.coroutines.test)
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
+                implementation(compose.desktop.currentOs)
+            }
+        }
+    }
+}
+
+// Sürüm, çalışma anında okunabilsin diye kaynak olarak üretilir
+val surumKaynagi = layout.buildDirectory.dir("uretilen/surum")
+val surumDosyasi by tasks.registering {
+    val cikti = surumKaynagi
+    val surum = uygulamaSurumu
+    inputs.property("surum", surum)
+    outputs.dir(cikti)
+    doLast {
+        val f = cikti.get().file("tefsir-defteri-surum.txt").asFile
+        f.parentFile.mkdirs()
+        f.writeText(surum)
+    }
+}
+kotlin.sourceSets.getByName("jvmMain").resources.srcDir(surumDosyasi)
+
+compose.desktop {
+    application {
+        mainClass = "com.vktx71.tefsirdefteri.masaustu.AnaKt"
+        jvmArgs += listOf("-Dfile.encoding=UTF-8", "-Xmx1g", "-Dslf4j.internal.verbosity=ERROR")
+
+        buildTypes.release.proguard {
+            // Yansımayla yüklenen PDF ve ICU sınıfları küçültmede kırılmasın
+            isEnabled.set(false)
+        }
+
+        nativeDistributions {
+            // Windows: MSI ve EXE kurucu; Linux: deb, rpm ve AppImage
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
+            packageName = "tefsir-defteri"
+            packageVersion = uygulamaSurumu
+            description = "Kur'an tefsirlerini indirip okuma ve e-kitap olarak dışa aktarma"
+            vendor = "vktx71"
+            copyright = "GPL-3.0-only"
+            licenseFile.set(rootProject.file("../LICENSE"))
+            // jlink için gereken modüller (Swing, masaüstü bütünleşmesi, HTTP, XML)
+            modules("java.desktop", "java.naming", "java.net.http", "java.sql", "java.xml", "jdk.crypto.ec", "jdk.unsupported")
+
+            linux {
+                packageName = "tefsir-defteri"
+                debPackageVersion = uygulamaSurumu
+                rpmPackageVersion = uygulamaSurumu.replace('-', '.')
+                appCategory = "Office"
+                menuGroup = "Office;Education;"
+                shortcut = true
+                iconFile.set(project.file("simgeler/tefsir-defteri.png"))
+            }
+            windows {
+                // MSI sürümünün ana numarası sıfır olamaz; Windows paketleri 1.x ile başlar
+                msiPackageVersion = "1." + uygulamaSurumu.substringAfter('.')
+                exePackageVersion = "1." + uygulamaSurumu.substringAfter('.')
+                menuGroup = "Tefsir Defteri"
+                shortcut = true
+                dirChooser = true
+                perUserInstall = true
+                // Sabit yükseltme kodu: yeni sürüm eskisinin üzerine kurulur
+                upgradeUuid = "6f1d6d2e-4a5b-4f0e-9a51-6b8d7c3e2a10"
+                iconFile.set(project.file("simgeler/tefsir-defteri.ico"))
+            }
+        }
+    }
+}

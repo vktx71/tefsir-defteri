@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.vktx71.TefsirDefteri.Kmp</id>
+
+  <name>Tefsir Defteri (KMP)</name>
+  <summary>Read Qur'an commentaries side by side and export them as e-books</summary>
+  <summary xml:lang="tr">Kur'an tefsirlerini yan yana okuyun ve e-kitap olarak dışa aktarın</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+
+  <developer id="io.github.vktx71">
+    <name>Veysel Karani TEKGÖZ</name>
+  </developer>
+
+  <launchable type="desktop-id">io.github.vktx71.TefsirDefteri.Kmp.desktop</launchable>
+
+  <description>
+    <p>
+      The Kotlin Multiplatform desktop edition of Tefsir Defteri. Pick surahs,
+      verses and commentaries, download them into a local cache and read them
+      in several independent reading panels, each with its own tabs. Notebooks
+      can be exported as EPUB, HTML and PDF (light, dark or both) without any
+      external tools.
+    </p>
+    <p xml:lang="tr">
+      Tefsir Defteri'nin Kotlin Multiplatform masaüstü sürümü. Sure, ayet ve
+      tefsirleri seçin, yerel önbelleğe indirin ve her birinin kendi sekmeleri
+      olan birden çok okuma panelinde okuyun. Defterler harici araç
+      gerekmeden EPUB, HTML ve PDF (açık, koyu ya da ikisi) olarak dışa
+      aktarılır.
+    </p>
+  </description>
+
+  <categories>
+    <category>Office</category>
+    <category>Education</category>
+  </categories>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.0" date="2026-12-03">
+      <description>
+        <p>First desktop draft of the Kotlin Multiplatform edition.</p>
+      </description>
+    </release>
+  </releases>
+</component>

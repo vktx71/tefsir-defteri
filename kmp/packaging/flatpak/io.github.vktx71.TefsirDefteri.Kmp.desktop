@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Tefsir Defteri (KMP)
+GenericName=Tafsir reader and e-book tool
+GenericName[tr]=Tefsir okuma ve e-kitap aracı
+Comment=Read Qur'an commentaries side by side and export them as e-books
+Comment[tr]=Kur'an tefsirlerini yan yana okuyup e-kitap olarak dışa aktarır
+Exec=tefsir-defteri-kmp %f
+Icon=io.github.vktx71.TefsirDefteri.Kmp
+Terminal=false
+StartupNotify=true
+StartupWMClass=com-vktx71-tefsirdefteri-masaustu-AnaKt
+Categories=Office;Education;Viewer;
+Keywords=tafsir;quran;epub;pdf;ebook;
+Keywords[tr]=tefsir;kuran;kur'an;epub;pdf;e-kitap;

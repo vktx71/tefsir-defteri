@@ -1,0 +1,287 @@
+package com.vktx71.tefsirdefteri.cli
+
+import com.vktx71.tefsirdefteri.cekirdek.AyetRef
+import com.vktx71.tefsirdefteri.cekirdek.DefterDeposu
+import com.vktx71.tefsirdefteri.cekirdek.OnbellekAnahtari
+import com.vktx71.tefsirdefteri.cekirdek.SureYokSayma
+import com.vktx71.tefsirdefteri.kaynak.TefsirKaynaklari
+import com.vktx71.tefsirdefteri.kaynak.paketliKatalog
+import com.vktx71.tefsirdefteri.uygulama.MasaustuKlasorleri
+import com.vktx71.tefsirdefteri.uygulama.MasaustuPlatformHizmetleri
+import java.io.File
+import java.nio.file.Files
+import java.util.zip.ZipFile
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toOkioPath
+
+/**
+ * Komutların uçtan uca çalışması; her test kendi geçici kökünde
+ * (TEFSIR_DEFTERI_KOK düzeni) çalışır ve ağa çıkmaz: DNS çözücü her
+ * adı reddeder, içerik önbelleğe elle konur.
+ */
+class CalistirmaTest {
+    private val kok: File = Files.createTempDirectory("tefsir-cli-test").toFile()
+    private val fs = FileSystem.SYSTEM
+    private val klasorler = MasaustuKlasorleri.bul(mapOf("TEFSIR_DEFTERI_KOK" to kok.path))
+    private val platform = MasaustuPlatformHizmetleri("test", klasorler)
+    private val katalog = runBlocking { paketliKatalog() }
+    private val ortam = CliOrtami(platform, fs) { o ->
+        TefsirKaynaklari(fs, o.platform.onbellekKlasoru, o.platform.ayarKlasoru, katalog, dnsCozucu = { null })
+    }
+    private val defterKoku: Path = klasorler.veri / "Defterler"
+
+    @AfterTest fun temizle() {
+        kok.deleteRecursively()
+    }
+
+    private class Sonuc(val kod: Int, val cikis: String, val hata: String)
+
+    private fun cli(vararg arg: String, girdi: String? = null): Sonuc {
+        val c = BellekCiktisi()
+        val kod = CliUygulamasi(c, { ortam }, { girdi }).calistir(arg.toList())
+        return Sonuc(kod, c.cikis, c.hatalar)
+    }
+
+    private fun basarili(vararg arg: String): String {
+        val s = cli(*arg)
+        assertEquals(0, s.kod, "çıkış kodu; hata: ${s.hata}\nçıktı: ${s.cikis}")
+        return s.cikis
+    }
+
+    private fun onbellegeKoy(kaynak: String, tefsir: String, ayet: AyetRef, html: String) =
+        ortam.kaynaklar.onbellek.kaydet(OnbellekAnahtari(kaynak, tefsir, ayet), html)
+
+    private fun fatihaOlustur(): Path {
+        val cikis = basarili("new", "--name", "Fatiha Defteri", "--ayahs", "1:1-3", "--tafsirs", "001-001,001-002", "--no-download")
+        assertTrue("Proje oluşturuldu:" in cikis, cikis)
+        assertTrue("Ayet sayısı: 3, tefsir sayısı: 2" in cikis, cikis)
+        val tdp = DefterDeposu(fs, defterKoku).listele().single()
+        return tdp
+    }
+
+    private fun defter(tdp: Path) = DefterDeposu(fs, defterKoku).ac(tdp).defter
+
+    @Test fun defterOlusturVeListele() {
+        val tdp = fatihaOlustur()
+        assertTrue(tdp.toString().startsWith(defterKoku.toString()), "$tdp")
+        assertEquals(listOf(AyetRef(1, 1), AyetRef(1, 2), AyetRef(1, 3)), defter(tdp).ayetler)
+
+        val liste = basarili("recent")
+        assertTrue("Fatiha Defteri" in liste && tdp.toString() in liste, liste)
+        val json = Json.parseToJsonElement(basarili("list", "--json")).jsonArray
+        assertEquals("Fatiha Defteri", json.single().jsonObject["name"]!!.jsonPrimitive.content)
+
+        // Aynı ad ikinci kez oluşturulamaz
+        val ikinci = cli("new", "--name", "Fatiha Defteri", "--ayahs", "1", "--tafsirs", "001-001", "--no-download")
+        assertEquals(1, ikinci.kod)
+        assertTrue(ikinci.hata.startsWith("HATA:"), ikinci.hata)
+    }
+
+    @Test fun olusturmaHatalari() {
+        val tumu = cli("new", "--name", "X", "--tafsirs", "001-001")
+        assertEquals(1, tumu.kod)
+        assertTrue("Ayet belirtin" in tumu.hata, tumu.hata)
+
+        val bilinmeyen = cli("new", "--name", "X", "--ayahs", "1", "--tafsirs", "999-999", "--no-download")
+        assertEquals(1, bilinmeyen.kod)
+        assertTrue("Bilinmeyen tefsir kimlikleri: 999-999" in bilinmeyen.hata, bilinmeyen.hata)
+
+        val sabitYok = cli("new", "--name", "X", "--ayahs", "1", "--no-download")
+        assertTrue("sabit tefsir listesi boş" in sabitYok.hata, sabitYok.hata)
+
+        val gecersizAyet = cli("new", "--name", "X", "--ayahs", "1:9", "--tafsirs", "001-001", "--no-download")
+        assertEquals(1, gecersizAyet.kod)
+        assertTrue("ayetleri yok" in gecersizAyet.hata, gecersizAyet.hata)
+        assertTrue(DefterDeposu(fs, defterKoku).listele().isEmpty())
+    }
+
+    @Test fun eskiSureBicimiVeSabitListe() {
+        basarili("pin", "add", "001-002")
+        assertTrue("001-002" in basarili("pin", "list"))
+        assertTrue("[sabit]" in basarili("tafsirs", "--pinned"))
+        basarili("new", "--name", "Ihlas", "--surah", "112", "--no-download")
+        val d = defter(DefterDeposu(fs, defterKoku).listele().single())
+        assertEquals(4, d.ayetler.size)
+        assertEquals(listOf("001-002"), d.tefsirler)
+        basarili("pin", "remove", "001-002")
+        assertTrue("Sabit tefsir yok" in basarili("pin", "list"))
+    }
+
+    @Test fun ayetVeTefsirEkleCikarYokSay() {
+        val tdp = fatihaOlustur()
+        // Defter adıyla da bulunur
+        assertTrue("2 ayet eklendi." in basarili("project", "add-ayahs", "--project", "Fatiha Defteri", "--ayahs", "1:6-7", "--no-download"))
+        assertEquals(5, defter(tdp).ayetler.size)
+
+        basarili("project", "ignore", "--project", tdp.toString(), "--tafsir", "001-001", "--ayahs", "1:2-3")
+        assertEquals(SureYokSayma.Ayetler(setOf(2, 3)), defter(tdp).yokSayilanlar["001-001"]?.get(1))
+        basarili("project", "unignore", "--project", tdp.toString(), "--tafsir", "001-001", "--ayahs", "1:2")
+        assertEquals(SureYokSayma.Ayetler(setOf(3)), defter(tdp).yokSayilanlar["001-001"]?.get(1))
+
+        // Ayet çıkarılınca o ayetin yok sayma kaydı da gider
+        assertTrue("1 ayet çıkarıldı." in basarili("project", "remove-ayahs", "--project", tdp.toString(), "--ayahs", "1:3"))
+        val d = defter(tdp)
+        assertEquals(listOf(1, 2, 6, 7), d.ayetler.map { it.ayet })
+        assertTrue(d.yokSayilanlar.isEmpty(), "${d.yokSayilanlar}")
+
+        basarili("project", "add-tafsirs", "--project", tdp.toString(), "--tafsirs", "001-003", "--no-download")
+        basarili("project", "order", "--project", tdp.toString(), "--tafsirs", "001-003,001-001,001-002")
+        assertEquals(listOf("001-003", "001-001", "001-002"), defter(tdp).tefsirSirasi)
+        assertEquals(1, cli("project", "order", "--project", tdp.toString(), "--tafsirs", "001-001").kod)
+        basarili("project", "remove-tafsirs", "--project", tdp.toString(), "--tafsirs", "001-003")
+        assertEquals(listOf("001-001", "001-002"), defter(tdp).tefsirler)
+
+        assertEquals(1, cli("project", "ignore", "--project", tdp.toString(), "--tafsir", "001-009", "--ayahs", "1:1").kod)
+
+        basarili("project", "set", "--project", tdp.toString(), "--name", "Yeni Ad", "--grouping", "ayet", "--cover", "yok")
+        val bilgi = Json.parseToJsonElement(basarili("project", "info", "--project", tdp.toString(), "--json")).jsonObject
+        assertEquals("Yeni Ad", bilgi["name"]!!.jsonPrimitive.content)
+        assertEquals("ayah_based", bilgi["grouping_mode"]!!.jsonPrimitive.content)
+        assertEquals("none", bilgi["cover_settings"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertEquals(4, bilgi["ayah_count"]!!.jsonPrimitive.int)
+        val metin = basarili("project", "info", "--project", tdp.parent.toString())
+        assertTrue("Gruplama: ayet bazlı" in metin && "001-001  Beydavi Tefsiri" in metin, metin)
+    }
+
+    @Test fun projeBulunamadi() {
+        val s = cli("project", "info", "--project", (kok.toOkioPath() / "yok.tdp").toString())
+        assertEquals(1, s.kod)
+        assertTrue("Proje dosyası bulunamadı" in s.hata, s.hata)
+    }
+
+    @Test fun onbellektekiIcerikIndirmeyeGitmez() {
+        val tdp = fatihaOlustur()
+        for (a in 1..3) {
+            onbellegeKoy("001", "001", AyetRef(1, a), "<p>Beydavi $a</p>")
+            onbellegeKoy("001", "002", AyetRef(1, a), "<p>Celaleyn $a</p>")
+        }
+        val cikis = basarili("project", "download", "--project", tdp.toString())
+        assertTrue("Tamamlandı: 6 önbellekten, 0 indirildi, 0 kaynakta yok, 0 hata" in cikis, cikis)
+        val bilgi = basarili("cache", "--info")
+        assertTrue("Dosya sayısı: 6" in bilgi, bilgi)
+    }
+
+    private fun icerikleriKoy() {
+        for (a in 1..3) {
+            onbellegeKoy("001", "001", AyetRef(1, a), "<p>Beydavi metni $a</p>")
+            onbellegeKoy("001", "002", AyetRef(1, a), "<p>Celaleyn metni $a</p>")
+        }
+    }
+
+    @Test fun htmlVeEpubDisaAktarma() {
+        val tdp = fatihaOlustur()
+        icerikleriKoy()
+        val html = basarili("export", "--project", tdp.toString(), "--format", "html", "--no-embed-font")
+        val htmlYol = html.lineSequence().first { it.startsWith("Dışa aktarıldı: ") }.removePrefix("Dışa aktarıldı: ")
+        assertTrue(htmlYol.endsWith(".html") && htmlYol.contains("/exports/"), htmlYol)
+        val htmlMetni = File(htmlYol).readText()
+        assertTrue("Beydavi metni 2" in htmlMetni && "Celaleyn metni 3" in htmlMetni)
+
+        val epubHedef = File(kok, "cikti/fatiha.epub")
+        val epub = basarili("export", "--project", tdp.toString(), "--format", "epub", "--output", epubHedef.path, "--no-cover")
+        assertTrue("Dışa aktarıldı: ${epubHedef.path}" in epub, epub)
+        ZipFile(epubHedef).use { z ->
+            assertEquals("application/epub+zip", z.getInputStream(z.getEntry("mimetype")).readBytes().decodeToString())
+            val icerik = z.entries().toList().filter { it.name.endsWith(".xhtml") }
+                .joinToString { z.getInputStream(it).readBytes().decodeToString() }
+            assertTrue("Beydavi metni 1" in icerik)
+        }
+        // Geçici üretim klasörü kalmaz
+        assertEquals(listOf("fatiha.epub"), epubHedef.parentFile.list()!!.toList())
+    }
+
+    @Test fun eksikIcerikteUyariVerilir() {
+        val tdp = fatihaOlustur()
+        onbellegeKoy("001", "001", AyetRef(1, 1), "<p>Tek</p>")
+        val s = cli("export", "--project", tdp.toString(), "--format", "html")
+        assertEquals(0, s.kod, s.hata)
+        assertTrue("indirilmemiş" in s.hata, s.hata)
+    }
+
+    @Test fun pdfDisaAktarmaIkiTema() {
+        val tdp = fatihaOlustur()
+        icerikleriKoy()
+        val hedef = File(kok, "pdf/Fatiha.pdf")
+        val s = basarili("export", "--project", tdp.toString(), "--format", "pdf", "--pdf-theme", "both", "--output", hedef.path)
+        val koyu = File(kok, "pdf/Fatiha-koyu.pdf")
+        assertTrue("Dışa aktarıldı: ${hedef.path}" in s && "Dışa aktarıldı: ${koyu.path}" in s, s)
+        for (f in listOf(hedef, koyu)) {
+            assertTrue(f.length() > 1000, "${f.name}: ${f.length()}")
+            assertEquals("%PDF", f.readBytes().copyOf(4).decodeToString())
+        }
+
+        // Varsayılan yer ve Python adıyla tema
+        val acik = basarili("export", "--project", tdp.toString(), "--format", "pdf", "--pdf-tema", "koyu")
+        assertTrue(acik.trim().endsWith("-koyu.pdf"), acik)
+    }
+
+    @Test fun yonlendirmeTaramaUygulamaVeYokSayma() {
+        val tdp = fatihaOlustur()
+        // Kaynak 001 için arama kelimesi defterde ayarlanır
+        val depo = DefterDeposu(fs, defterKoku)
+        val dosya = depo.ac(tdp)
+        depo.kaydet(dosya, dosya.defter.yonlendirmeKelimesiAyarla("001", "bkz:"))
+        icerikleriKoy()
+        onbellegeKoy("001", "001", AyetRef(1, 1), "<p>Bu ayet için bkz: 5 ve ayrıca bkz: 2</p>")
+
+        val tarama = basarili("crossref", "--project", tdp.toString())
+        assertTrue("2 referans bulundu (1 tanesi projede yok" in tarama, tarama)
+        assertTrue("→ Ayet 5 [EKSİK]" in tarama && "→ Ayet 2 [projede]" in tarama, tarama)
+        assertTrue("--apply" in tarama)
+
+        val json = Json.parseToJsonElement(basarili("crossref", "--project", tdp.toString(), "--json")).jsonArray
+        val eksik = json.map { it.jsonObject }.single { it["ref_ayah"]!!.jsonPrimitive.int == 5 }
+        val kimlik = eksik["ref_id"]!!.jsonPrimitive.content
+
+        // Yok sayılan atıf gizlenir, uygulamada eklenmez
+        assertTrue("Yok sayıldı: $kimlik" in basarili("crossref", "--project", tdp.toString(), "--ignore", kimlik))
+        assertTrue(kimlik in defter(tdp).yokSayilanYonlendirmeler)
+        val gizli = basarili("crossref", "--project", tdp.toString())
+        assertTrue("1 yok sayılmış referans gizlendi" in gizli, gizli)
+        assertTrue("Eklenecek eksik referans yok." in basarili("crossref", "--project", tdp.toString(), "--apply", "--no-download"))
+        assertTrue("yok sayılmış" in basarili("crossref", "--project", tdp.toString(), "--include-ignored"))
+
+        basarili("crossref", "--project", tdp.toString(), "--unignore", kimlik)
+        val uygula = basarili("crossref", "--project", tdp.toString(), "--apply", "--no-download")
+        assertTrue("1 referans ayeti eklendi" in uygula, uygula)
+        val d = defter(tdp)
+        assertTrue(AyetRef(1, 5) in d.ayetler)
+        // Ayet yalnız atıf veren tefsirde listelenir
+        assertFalse(d.yokSayildiMi("001-001", 1, 5))
+        assertTrue(d.yokSayildiMi("001-002", 1, 5))
+
+        assertEquals(1, cli("crossref", "--project", tdp.toString(), "--apply", "--only", "99").kod)
+    }
+
+    @Test fun projeSilme() {
+        val tdp = fatihaOlustur()
+        assertTrue("İptal edildi." in cli("project", "delete", "--project", tdp.toString(), girdi = "h").cikis)
+        assertTrue(fs.exists(tdp))
+        assertTrue("Proje silindi" in cli("project", "delete", "--project", tdp.toString(), girdi = "e").cikis)
+        assertFalse(fs.exists(tdp.parent!!))
+        assertTrue("Proje yok" in basarili("recent"))
+    }
+
+    @Test fun listelerVeKilavuz() {
+        assertTrue("001  Tefsir Sitesi" in basarili("sources"))
+        assertTrue("114  " in basarili("surahs"))
+        val tr = basarili("tafsirs", "--language", "tr", "--source", "001")
+        assertTrue("001-001  Beydavi Tefsiri (Eş'ari, Şafii)" in tr, tr)
+        val json = Json.parseToJsonElement(basarili("tafsirs", "--json")).jsonObject
+        assertTrue("001-001" in json)
+        assertTrue("# Tefsir Defteri komut satırı kılavuzu" in basarili("manual"))
+        assertTrue("Yerel kaynak yok." in basarili("kaynak", "listele"))
+    }
+}

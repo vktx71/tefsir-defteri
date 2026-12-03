@@ -127,6 +127,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -388,6 +389,8 @@ fun AgacPaneli(
     /** Uzun süren işler (yeniden indirme) ekran kapsamında koşar; çekmece kapanınca yarıda kalmaz. */
     ekranKapsami: CoroutineScope,
     bildir: suspend (String) -> Unit,
+    /** Masaüstünde Ctrl+F arama kutusuna buradan odaklanır. */
+    aramaOdagi: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val defter = model.defter ?: return
     val kapsam = rememberCoroutineScope()
@@ -438,7 +441,8 @@ fun AgacPaneli(
                 { IpucluDugme(Icons.Outlined.Clear, stringResource(Res.string.aramayi_temizle), { model.agacArama = "" }) }
             } else null,
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.l),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.l)
+                .then(if (aramaOdagi != null) Modifier.focusRequester(aramaOdagi) else Modifier),
         )
         val secenekler = listOf(Gruplama.AYETE_GORE to Res.string.agac_ayete_gore, Gruplama.TEFSIRE_GORE to Res.string.agac_tefsire_gore)
         if (buyukYaziMi()) {

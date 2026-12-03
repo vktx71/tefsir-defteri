@@ -300,9 +300,9 @@ private fun OkumaPaneli(
 /** Okuma panelinin üst kontrollerine (başlık, araç düğmeleri) ayrılan en büyük yükseklik oranı. */
 private const val UST_KONTROL_EN_COK_ORANI = 0.4f
 
-/** Tefsir metni: yerli Compose metni; Arapça Amiri ile sağdan sola, diğerleri soldan sağa. */
+/** Tefsir metni: yerli Compose metni; Arapça Amiri ile sağdan sola, diğerleri soldan sağa. Masaüstü panelleri de kullanır. */
 @Composable
-private fun OkumaMetni(i: IcerikDurumu.Metin, koyu: Boolean, olcek: Float, tip: OkumaYaziTipi) {
+fun OkumaMetni(i: IcerikDurumu.Metin, koyu: Boolean, olcek: Float, tip: OkumaYaziTipi) {
     var bicim by remember(i, koyu) { mutableStateOf<BicimDurumu>(BicimDurumu.Hazirlaniyor) }
     var deneme by remember(i, koyu) { mutableStateOf(0) }
     LaunchedEffect(i, koyu, deneme) {

@@ -1,0 +1,223 @@
+package com.vktx71.tefsirdefteri.masaustu
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.FrameWindowScope
+import androidx.compose.ui.window.MenuBar
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.ms_agaci_goster_gizle
+import com.vktx71.tefsirdefteri.kaynaklar.ms_agacta_ara_kisayol
+import com.vktx71.tefsirdefteri.kaynaklar.ms_alt_alta
+import com.vktx71.tefsirdefteri.kaynaklar.ms_cikis
+import com.vktx71.tefsirdefteri.kaynaklar.ms_defter_bilgisi
+import com.vktx71.tefsirdefteri.kaynaklar.ms_defteri_kapat
+import com.vktx71.tefsirdefteri.kaynaklar.ms_etkin_sekmeyi_kapat
+import com.vktx71.tefsirdefteri.kaynaklar.ms_hakkinda
+import com.vktx71.tefsirdefteri.kaynaklar.ms_kisayollar
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_araclar
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_dosya
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_gorunum
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_yardim
+import com.vktx71.tefsirdefteri.kaynaklar.ms_onceki_panel
+import com.vktx71.tefsirdefteri.kaynaklar.ms_onceki_sekme
+import com.vktx71.tefsirdefteri.kaynaklar.ms_panel_ekle
+import com.vktx71.tefsirdefteri.kaynaklar.ms_panel_kapat
+import com.vktx71.tefsirdefteri.kaynaklar.ms_sonraki_panel
+import com.vktx71.tefsirdefteri.kaynaklar.ms_sonraki_sekme
+import com.vktx71.tefsirdefteri.kaynaklar.ms_tam_ekran
+import com.vktx71.tefsirdefteri.kaynaklar.ms_yan_yana
+import com.vktx71.tefsirdefteri.kaynaklar.onceki_bolum
+import com.vktx71.tefsirdefteri.kaynaklar.sekme_ayarlar
+import com.vktx71.tefsirdefteri.kaynaklar.sekme_disa_aktar
+import com.vktx71.tefsirdefteri.kaynaklar.sonraki_bolum
+import com.vktx71.tefsirdefteri.kaynaklar.yazi_buyut
+import com.vktx71.tefsirdefteri.kaynaklar.yazi_kucult
+import com.vktx71.tefsirdefteri.kaynaklar.yeni_defter
+import com.vktx71.tefsirdefteri.uygulama.MasaustuPlatformHizmetleri
+import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
+import java.awt.SystemTray
+import java.awt.Toolkit
+import java.awt.TrayIcon
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import java.util.Locale
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** Paketle gelen sürüm dosyası; geliştirmede bulunamazsa "geliştirme". */
+internal fun uygulamaSurumu(): String =
+    Thread.currentThread().contextClassLoader?.getResourceAsStream("tefsir-defteri-surum.txt")
+        ?.use { it.readBytes().decodeToString().trim() }?.takeIf { it.isNotEmpty() } ?: "geliştirme"
+
+/**
+ * Komut satırında verilen defter: .tdp dosyası ya da onu taşıyan klasör
+ * (dosya yöneticisinden "birlikte aç"). Bulunamazsa null.
+ */
+internal fun ilkDefter(args: Array<String>): okio.Path? {
+    val f = args.firstOrNull { !it.startsWith("-") }?.let { java.io.File(it).absoluteFile } ?: return null
+    val tdp = when {
+        f.isFile && f.name.endsWith(".tdp") -> f
+        f.isDirectory -> f.listFiles { x -> x.isFile && x.name.endsWith(".tdp") }?.minByOrNull { it.name }
+        else -> null
+    } ?: return null
+    return tdp.toOkioPath()
+}
+
+fun main(args: Array<String>) {
+    val acilacak = ilkDefter(args)
+    // Arayüz, ayar dosyası okunmadan önce bile doğru yerelle açılsın
+    System.setProperty("file.encoding", "UTF-8")
+    val platform = MasaustuPlatformHizmetleri(uygulamaSurumu())
+    val k = UygulamaKapsayici(FileSystem.SYSTEM, platform)
+    Locale.setDefault(Locale.forLanguageTag(k.ayarlar.dil.etiket))
+    k.hazirla()
+    application {
+        val pencereDurumu = rememberWindowState(size = DpSize(1280.dp, 820.dp))
+        val yonlendirici = remember { KomutYonlendirici() }
+        var oncekiYerlesim by remember { mutableStateOf(WindowPlacement.Floating) }
+        yonlendirici.kok = { komut ->
+            when (komut) {
+                Komut.CIKIS -> { exitApplication(); true }
+                Komut.TAM_EKRAN -> {
+                    if (pencereDurumu.placement == WindowPlacement.Fullscreen) {
+                        pencereDurumu.placement = oncekiYerlesim
+                    } else {
+                        oncekiYerlesim = pencereDurumu.placement
+                        pencereDurumu.placement = WindowPlacement.Fullscreen
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+        Window(
+            onCloseRequest = ::exitApplication,
+            state = pencereDurumu,
+            title = yonlendirici.baslik,
+            icon = painterResource("tefsir-defteri.png"),
+            onPreviewKeyEvent = { e ->
+                if (e.type != KeyEventType.KeyDown) return@Window false
+                val komut = Kisayollar.coz(e.key, e.isCtrlPressed || e.isMetaPressed, e.isShiftPressed, e.isAltPressed)
+                    ?: return@Window false
+                yonlendirici.calistir(komut)
+            },
+        ) {
+            PencereBaglantilari(platform)
+            // Dil değişince menü de yeniden kurulur
+            key(k.ayarlar.dil) {
+                Menuler(yonlendirici)
+                MasaustuKoku(k, yonlendirici, acilacak)
+            }
+        }
+    }
+}
+
+/** Dosya seçici, odak durumu ve arka plan bildirimi pencereye bağlanır. */
+@Composable
+private fun FrameWindowScope.PencereBaglantilari(platform: MasaustuPlatformHizmetleri) {
+    DisposableEffect(window) {
+        val secici = DosyaSecici { window }
+        platform.dosyaSecici = { baslik, uzantilar, klasor -> secici.sec(baslik, uzantilar, klasor) }
+        val dinleyici = object : WindowAdapter() {
+            override fun windowGainedFocus(e: WindowEvent?) { platform.odakta = true }
+            override fun windowLostFocus(e: WindowEvent?) { platform.odakta = false }
+        }
+        window.addWindowFocusListener(dinleyici)
+        platform.bildirimGosterici = { baslik, metin, _ -> sistemBildirimi(baslik, metin) }
+        onDispose {
+            window.removeWindowFocusListener(dinleyici)
+            platform.dosyaSecici = null
+            platform.bildirimGosterici = null
+        }
+    }
+}
+
+/** Pencere arka plandayken üretim bitince sistem bildirimi; tepsi yoksa sessiz geçer. */
+private fun sistemBildirimi(baslik: String, metin: String) {
+    runCatching {
+        if (!SystemTray.isSupported()) return
+        val tepsi = SystemTray.getSystemTray()
+        val gorsel = Toolkit.getDefaultToolkit().getImage(
+            Thread.currentThread().contextClassLoader.getResource("tefsir-defteri.png"),
+        )
+        val simge = TrayIcon(gorsel, "Tefsir Defteri").apply { isImageAutoSize = true }
+        tepsi.add(simge)
+        simge.displayMessage(baslik, metin, TrayIcon.MessageType.INFO)
+        // Bildirim gösterildikten sonra tepsi simgesi kaldırılır
+        Thread {
+            Thread.sleep(10_000)
+            runCatching { tepsi.remove(simge) }
+        }.apply { isDaemon = true }.start()
+    }
+}
+
+/** Python sürümündeki menü çubuğu: Dosya, Görünüm, Araçlar, Yardım. */
+@Composable
+private fun FrameWindowScope.Menuler(y: KomutYonlendirici) {
+    @Composable
+    fun ad(r: StringResource, komut: Komut): String =
+        stringResource(r) + (Kisayollar.etiket(komut)?.let { "   ($it)" } ?: "")
+    MenuBar {
+        Menu(stringResource(Res.string.ms_menu_dosya)) {
+            Item(ad(Res.string.yeni_defter, Komut.YENI_DEFTER), onClick = { y.calistir(Komut.YENI_DEFTER) })
+            Item(stringResource(Res.string.ms_defteri_kapat), enabled = y.defterAcik, onClick = { y.calistir(Komut.DEFTERI_KAPAT) })
+            Separator()
+            Item(ad(Res.string.sekme_ayarlar, Komut.AYARLAR), onClick = { y.calistir(Komut.AYARLAR) })
+            Separator()
+            Item(ad(Res.string.ms_cikis, Komut.CIKIS), onClick = { y.calistir(Komut.CIKIS) })
+        }
+        Menu(stringResource(Res.string.ms_menu_gorunum)) {
+            val d = y.defterAcik
+            Item(ad(Res.string.ms_panel_ekle, Komut.PANEL_EKLE), enabled = d, onClick = { y.calistir(Komut.PANEL_EKLE) })
+            Item(ad(Res.string.ms_panel_kapat, Komut.PANELI_KAPAT), enabled = d, onClick = { y.calistir(Komut.PANELI_KAPAT) })
+            Item(ad(Res.string.ms_etkin_sekmeyi_kapat, Komut.SEKMEYI_KAPAT), enabled = d, onClick = { y.calistir(Komut.SEKMEYI_KAPAT) })
+            Separator()
+            Item(ad(Res.string.ms_sonraki_panel, Komut.SONRAKI_BOLGE), enabled = d, onClick = { y.calistir(Komut.SONRAKI_BOLGE) })
+            Item(ad(Res.string.ms_onceki_panel, Komut.ONCEKI_BOLGE), enabled = d, onClick = { y.calistir(Komut.ONCEKI_BOLGE) })
+            Item(ad(Res.string.ms_sonraki_sekme, Komut.SONRAKI_SEKME), enabled = d, onClick = { y.calistir(Komut.SONRAKI_SEKME) })
+            Item(ad(Res.string.ms_onceki_sekme, Komut.ONCEKI_SEKME), enabled = d, onClick = { y.calistir(Komut.ONCEKI_SEKME) })
+            Item(ad(Res.string.onceki_bolum, Komut.ONCEKI_BOLUM), enabled = d, onClick = { y.calistir(Komut.ONCEKI_BOLUM) })
+            Item(ad(Res.string.sonraki_bolum, Komut.SONRAKI_BOLUM), enabled = d, onClick = { y.calistir(Komut.SONRAKI_BOLUM) })
+            Separator()
+            Item(ad(Res.string.ms_agacta_ara_kisayol, Komut.ARA), enabled = d, onClick = { y.calistir(Komut.ARA) })
+            Item(ad(Res.string.ms_agaci_goster_gizle, Komut.AGACI_AC_KAPA), enabled = d, onClick = { y.calistir(Komut.AGACI_AC_KAPA) })
+            Item(stringResource(Res.string.ms_yan_yana), enabled = d, onClick = { y.yanYana(true) })
+            Item(stringResource(Res.string.ms_alt_alta), enabled = d, onClick = { y.yanYana(false) })
+            Item(ad(Res.string.yazi_buyut, Komut.YAZI_BUYUT), enabled = d, onClick = { y.calistir(Komut.YAZI_BUYUT) })
+            Item(ad(Res.string.yazi_kucult, Komut.YAZI_KUCULT), enabled = d, onClick = { y.calistir(Komut.YAZI_KUCULT) })
+            Separator()
+            Item(ad(Res.string.ms_tam_ekran, Komut.TAM_EKRAN), onClick = { y.calistir(Komut.TAM_EKRAN) })
+        }
+        Menu(stringResource(Res.string.ms_menu_araclar)) {
+            val d = y.defterAcik
+            Item(ad(Res.string.sekme_disa_aktar, Komut.DISA_AKTAR), enabled = d, onClick = { y.calistir(Komut.DISA_AKTAR) })
+            Item(ad(Res.string.ms_defter_bilgisi, Komut.DEFTER_BILGISI), enabled = d, onClick = { y.calistir(Komut.DEFTER_BILGISI) })
+            Item(ad(Res.string.sekme_ayarlar, Komut.AYARLAR), onClick = { y.calistir(Komut.AYARLAR) })
+        }
+        Menu(stringResource(Res.string.ms_menu_yardim)) {
+            Item(ad(Res.string.ms_kisayollar, Komut.KISAYOLLAR), onClick = { y.calistir(Komut.KISAYOLLAR) })
+            Item(stringResource(Res.string.ms_hakkinda), onClick = { y.hakkindaAcik = true })
+        }
+    }
+}

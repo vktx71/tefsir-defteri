@@ -1,0 +1,163 @@
+package com.vktx71.tefsirdefteri.disaaktarma
+
+import com.openhtmltopdf.bidi.support.ICUBidiReorderer
+import com.openhtmltopdf.bidi.support.ICUBidiSplitter
+import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder
+import com.openhtmltopdf.pdfboxout.PdfRendererBuilder
+import com.vktx71.tefsirdefteri.uygulama.PdfBasici
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okio.Path
+import org.jsoup.Jsoup
+import org.jsoup.helper.W3CDom
+
+/**
+ * Masaüstü (Linux, Windows) PDF üreticisi. HTML ortak [PdfHtmlUretici]
+ * ile kurulur, OpenHTMLToPDF (PDFBox) ile sisteme bağımlı olmadan basılır;
+ * tarayıcı, wkhtmltopdf ya da LibreOffice gerekmez.
+ *
+ * - Arapça: Amiri gömülür; ICU ile çift yönlü metin bölünür ve harfler
+ *   bitişik biçimlerine çevrilir.
+ * - Latin metin de Amiri ile basılır; PDF'in yerleşik yazı tipleri
+ *   Türkçe harfleri (ğ, ş, ı) taşımaz.
+ * - Koyu tema: ortak HTML'in sayfa tablosu her sayfada tekrar eder,
+ *   renkler ortak [KontrastKoruma] süzgecinden geçer.
+ * - Güvenlik: yalnız `data:` adresleri yüklenir; içerikteki ağ ya da
+ *   dosya adresleri hiç açılmaz.
+ * - PDF aynı klasörde geçici dosyaya yazılıp atomik olarak yerine konur;
+ *   yarıda kalan üretim önceki PDF'e dokunmaz.
+ */
+class MasaustuPdfUretici(
+    private val htmlUretici: PdfHtmlUretici = PdfHtmlUretici(),
+) {
+    /** [PdfBasici] olarak kullanım (platform hizmetleri bunu verir). */
+    fun basici(): PdfBasici = PdfBasici { hedef, ad, aciklama, ogeler, tema, kapak, yaziTipleri, secenekler, ilerleme ->
+        uret(hedef, ad, aciklama, ogeler, tema, kapak, yaziTipleri, secenekler, ilerleme)
+    }
+
+    /**
+     * [tema] [PdfTema.IKISI] ise iki ayrı dosya üretir (koyusu "-koyu"
+     * ekli). Yazılan dosyaları döndürür.
+     */
+    suspend fun uret(
+        hedef: Path,
+        ad: String,
+        aciklama: String,
+        ogeler: List<DisaAktarmaOgesi>,
+        tema: PdfTema,
+        kapak: KapakGorseli? = null,
+        yaziTipleri: List<YaziTipi> = emptyList(),
+        secenekler: PdfSecenekleri = PdfSecenekleri(),
+        ilerleme: DisaAktarmaIlerlemesi = { _, _ -> },
+    ): List<Path> {
+        ilerleme(0, DisaAktarmaAdimi.HAZIRLANIYOR)
+        val ciktilar = PdfTema.ciktilar(hedef, tema)
+        val yazilan = mutableListOf<Path>()
+        val pay = 100 / ciktilar.size
+        for ((i, cikti) in ciktilar.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            val (yol, tekTema) = cikti
+            val taban = i * pay
+            ilerleme(taban + pay / 10, DisaAktarmaAdimi.ISLENIYOR)
+            val html = withContext(Dispatchers.Default) {
+                val b = coroutineContext
+                htmlUretici.uret(ad, aciklama, ogeler, tekTema, kapak, yaziTipleri, secenekler) { b.ensureActive() }
+            }
+            ilerleme(taban + pay / 3, DisaAktarmaAdimi.YAZILIYOR)
+            htmldenPdf(html, File(yol.toString()), yaziTipleri, tekTema == PdfTema.KOYU)
+            yazilan += yol
+            ilerleme(taban + pay, DisaAktarmaAdimi.ISLENIYOR)
+        }
+        ilerleme(100, DisaAktarmaAdimi.TAMAMLANDI)
+        return yazilan
+    }
+
+    /** Hazır HTML'i [hedef] PDF'ine basar (geçici dosya ve atomik yayımlama). */
+    suspend fun htmldenPdf(html: String, hedef: File, yaziTipleri: List<YaziTipi>, koyu: Boolean) {
+        val xhtml = withContext(Dispatchers.Default) { masaustuIcinHazirla(html, koyu) }
+        withContext(Dispatchers.IO) {
+            val gecici = geciciDosya(hedef)
+            try {
+                gecici.outputStream().buffered().use { cikis ->
+                    val b = PdfRendererBuilder()
+                    b.useFastMode()
+                    b.useUnicodeBidiSplitter(ICUBidiSplitter.ICUBidiSplitterFactory())
+                    b.useUnicodeBidiReorderer(ICUBidiReorderer())
+                    b.defaultTextDirection(BaseRendererBuilder.TextDirection.LTR)
+                    for (y in yaziTipleri) {
+                        val agirlik = if (y.agirlik == "bold") 700 else 400
+                        val bayt = y.bayt
+                        b.useFont({ ByteArrayInputStream(bayt) }, YaziTipi.AILE, agirlik, BaseRendererBuilder.FontStyle.NORMAL, true)
+                    }
+                    // Yalnız gömülü veri adresleri; ağ ve dosya erişimi kapalı
+                    b.useUriResolver { _, uri -> uri?.takeIf { it.startsWith("data:") } }
+                    b.withW3cDocument(W3CDom().fromJsoup(Jsoup.parse(xhtml)), BELGE_KOKENI)
+                    b.toStream(cikis)
+                    b.run()
+                }
+                ensureActive()
+                yayimla(gecici, hedef)
+            } finally {
+                if (gecici.exists()) gecici.delete()
+            }
+        }
+    }
+
+    companion object {
+        init {
+            // Kitaplığın CSS ve yükleme günlükleri uygulama ve komut satırı çıktısına karışmasın
+            com.openhtmltopdf.util.XRLog.setLoggingEnabled(false)
+        }
+
+        /** Göreli adresler bu kökten çözülür; hiçbiri açılmaz. */
+        const val BELGE_KOKENI = "https://tefsirdefteri.invalid/"
+
+        private val FONT_FACE = Regex("""@font-face\s*\{[^}]*\}""")
+
+        /**
+         * Ortak PDF HTML'ini OpenHTMLToPDF'e uyarlar: veri adresli
+         * @font-face kuralları çıkarılır (yazı tipleri doğrudan kaydedilir),
+         * gövde yazı tipi Amiri olur, koyu sayfa tablosu her sayfada
+         * tekrar eder.
+         */
+        fun masaustuIcinHazirla(html: String, koyu: Boolean): String {
+            val ek = buildString {
+                append("\nbody { font-family: \"${YaziTipi.AILE}\", serif; }\n")
+                append(".cover-page .cover-image { max-height: 16cm; }\n")
+                if (koyu) {
+                    append("table.koyu-sayfa { -fs-table-paginate: paginate; }\n")
+                    append("@page { background-color: ${KoyuPdfRenkleri.ZEMIN}; }\n")
+                }
+            }
+            val sade = FONT_FACE.replace(html, "")
+            val i = sade.indexOf("</style>")
+            return if (i < 0) sade else sade.substring(0, i) + ek + sade.substring(i)
+        }
+
+        private fun geciciDosya(hedef: File): File {
+            val klasor = hedef.absoluteFile.parentFile ?: throw IOException("PDF hedef klasörü yok: $hedef")
+            if (!klasor.isDirectory && !klasor.mkdirs() && !klasor.isDirectory) {
+                throw IOException("PDF klasörü oluşturulamadı: $klasor")
+            }
+            return File.createTempFile(".${hedef.name}.", ".yaziliyor", klasor)
+        }
+
+        private fun yayimla(gecici: File, hedef: File) {
+            if (!gecici.isFile || gecici.length() == 0L) throw IOException("PDF boş yazıldı")
+            try {
+                Files.move(gecici.toPath(), hedef.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: AtomicMoveNotSupportedException) {
+                throw IOException("PDF hedef konumda güvenle değiştirilemiyor: ${hedef.name}", e)
+            }
+        }
+    }
+}
+

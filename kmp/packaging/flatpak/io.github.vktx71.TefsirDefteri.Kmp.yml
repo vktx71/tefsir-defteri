@@ -1,0 +1,58 @@
+# Tefsir Defteri KMP masaüstü sürümü - Flatpak manifest TASLAĞI
+#
+# Python sürümünün manifesti (packaging/flatpak/) olduğu gibi durur; bu
+# taslak ayrı bir uygulama kimliğiyle kurulur, iki sürüm yan yana
+# çalışabilir.
+#
+# Paketin içeriği Compose Desktop'ın "createDistributable" çıktısıdır:
+# uygulama jar'ları ve jlink ile küçültülmüş Java çalışma ortamı. Bu
+# yüzden manifestte OpenJDK uzantısı gerekmez. Çıktı önceden üretilir:
+#   cd kmp && ./gradlew :desktopApp:createReleaseDistributable
+# Yerel kurulum: kmp/packaging/flatpak/kur.sh (README.md'ye bakın).
+
+id: io.github.vktx71.TefsirDefteri.Kmp
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: tefsir-defteri-kmp
+
+finish-args:
+  # Compose Desktop (AWT/Skia) X11 ile çizer; Wayland oturumunda Xwayland kullanılır
+  - --share=ipc
+  - --socket=x11
+  - --device=dri
+  # Tefsir içeriği kaynak sitelerden indirilir
+  - --share=network
+  # Kapak görseli ve yerel kaynak deposu seçimi (Swing seçicisi portal
+  # kullanmaz; yalnız bu klasörler okunur)
+  - --filesystem=xdg-documents:ro
+  - --filesystem=xdg-download:ro
+  - --filesystem=xdg-pictures:ro
+  # Ekran okuyucu (AT-SPI)
+  - --talk-name=org.a11y.Bus
+  # Java'nın yazı tipi ve önbellek dosyaları uygulama alanında kalsın
+  - --env=JAVA_TOOL_OPTIONS=-Djava.util.prefs.userRoot=/var/config/java-prefs
+
+modules:
+  - name: tefsir-defteri-kmp
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lib/tefsir-defteri
+      - cp -a tefsir-defteri/. /app/lib/tefsir-defteri/
+      - install -Dm755 tefsir-defteri-kmp.sh /app/bin/tefsir-defteri-kmp
+      - install -Dm644 io.github.vktx71.TefsirDefteri.Kmp.desktop /app/share/applications/io.github.vktx71.TefsirDefteri.Kmp.desktop
+      - install -Dm644 io.github.vktx71.TefsirDefteri.Kmp.metainfo.xml /app/share/metainfo/io.github.vktx71.TefsirDefteri.Kmp.metainfo.xml
+      - install -Dm644 io.github.vktx71.TefsirDefteri.svg /app/share/icons/hicolor/scalable/apps/io.github.vktx71.TefsirDefteri.Kmp.svg
+    sources:
+      # Gradle çıktısı; Flathub'a gönderilirken bu kaynak, sürüm
+      # etiketinden derlenmiş arşivle değiştirilir (README: "Flathub")
+      - type: dir
+        path: ../../desktopApp/build/compose/binaries/main-release/app
+      - type: file
+        path: tefsir-defteri-kmp.sh
+      - type: file
+        path: io.github.vktx71.TefsirDefteri.Kmp.desktop
+      - type: file
+        path: io.github.vktx71.TefsirDefteri.Kmp.metainfo.xml
+      - type: file
+        path: ../../../resources/io.github.vktx71.TefsirDefteri.svg

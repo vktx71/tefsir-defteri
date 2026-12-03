@@ -1,0 +1,236 @@
+package com.vktx71.tefsirdefteri.masaustu
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.defterlere_don
+import com.vktx71.tefsirdefteri.kaynaklar.kaynaklar_hazirlaniyor
+import com.vktx71.tefsirdefteri.kaynaklar.ms_hakkinda
+import com.vktx71.tefsirdefteri.kaynaklar.ms_hakkinda_metni
+import com.vktx71.tefsirdefteri.kaynaklar.ms_kapat
+import com.vktx71.tefsirdefteri.kaynaklar.ms_kisayol_listesi
+import com.vktx71.tefsirdefteri.kaynaklar.ms_kisayollar
+import com.vktx71.tefsirdefteri.kaynaklar.sekme_ayarlar
+import com.vktx71.tefsirdefteri.kaynaklar.yeni_defter
+import com.vktx71.tefsirdefteri.ui.DilSaglayici
+import com.vktx71.tefsirdefteri.ui.GirisSekmesi
+import com.vktx71.tefsirdefteri.ui.bilesen.HataGorunumu
+import com.vktx71.tefsirdefteri.ui.bilesen.IpucluDugme
+import com.vktx71.tefsirdefteri.ui.bilesen.YukleniyorGorunumu
+import com.vktx71.tefsirdefteri.ui.giris.AyarlarSekmesi
+import com.vktx71.tefsirdefteri.ui.giris.DefterlerSekmesiRotasi
+import com.vktx71.tefsirdefteri.ui.giris.HizliBelgeSekmesi
+import com.vktx71.tefsirdefteri.ui.sihirbaz.SihirbazRotasi
+import com.vktx71.tefsirdefteri.ui.tema.LocalPencere
+import com.vktx71.tefsirdefteri.ui.tema.LocalYatayPencere
+import com.vktx71.tefsirdefteri.ui.tema.PencereSinifi
+import com.vktx71.tefsirdefteri.ui.tema.UygulamaTemasi
+import com.vktx71.tefsirdefteri.ui.tema.bosluk
+import com.vktx71.tefsirdefteri.uygulama.HazirlikDurumu
+import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
+import okio.Path
+import org.jetbrains.compose.resources.stringResource
+
+/** Masaüstü gezinme yığınının durakları. */
+sealed interface MasaustuRota {
+    data class Giris(val sekme: GirisSekmesi = GirisSekmesi.DEFTERLER) : MasaustuRota
+    data object Sihirbaz : MasaustuRota
+    data class Defter(val yol: Path, val eksikleriIndir: Boolean = false) : MasaustuRota
+    data object Ayarlar : MasaustuRota
+}
+
+/** Gezinme yığını; saf işlemler birim testle sınanır. */
+object Gezinme {
+    fun git(y: List<MasaustuRota>, r: MasaustuRota): List<MasaustuRota> =
+        if (y.lastOrNull() == r) y else y + r
+
+    fun geri(y: List<MasaustuRota>): List<MasaustuRota> = if (y.size > 1) y.dropLast(1) else y
+
+    /** Sihirbaz yığından çıkar; geri dönüş deftere değil listeye olur. */
+    fun sihirbazdanDeftere(y: List<MasaustuRota>, yol: Path, indir: Boolean): List<MasaustuRota> =
+        y.filterNot { it == MasaustuRota.Sihirbaz } + MasaustuRota.Defter(yol, indir)
+}
+
+/**
+ * Masaüstü kökü: ortak tema ve dil, kaynak hazırlığı, gezinme yığını.
+ * Python sürümündeki gibi karşılama ekranı ve defter çalışma ekranı.
+ */
+@Composable
+fun MasaustuKoku(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefter: Path? = null) {
+    val a = k.ayarlar
+    UygulamaTemasi(secim = a.tema, dinamikRenk = false, yuksekKontrast = a.yuksekKontrast, genisEkran = true) {
+        DilSaglayici(a.dil) {
+            CompositionLocalProvider(LocalPencere provides PencereSinifi.GENIS, LocalYatayPencere provides true) {
+                Surface(Modifier.fillMaxSize()) {
+                    when (val h = k.hazirlik) {
+                        HazirlikDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(Res.string.kaynaklar_hazirlaniyor))
+                        is HazirlikDurumu.Hata -> HataGorunumu(h.mesaj, k::hazirla)
+                        HazirlikDurumu.Hazir -> MasaustuGezinme(k, y, ilkDefter)
+                    }
+                    YardimPencereleri(k, y)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefter: Path?) {
+    var yigin by remember {
+        mutableStateOf(listOfNotNull(MasaustuRota.Giris(), ilkDefter?.let { MasaustuRota.Defter(it) }))
+    }
+    val ust = yigin.last()
+    SideEffect {
+        y.defterAcik = ust is MasaustuRota.Defter
+        if (ust !is MasaustuRota.Defter) y.baslik = "Tefsir Defteri"
+    }
+    y.gezinme = { komut ->
+        when (komut) {
+            Komut.YENI_DEFTER -> { yigin = Gezinme.git(yigin, MasaustuRota.Sihirbaz); true }
+            Komut.AYARLAR -> { yigin = Gezinme.git(yigin, MasaustuRota.Ayarlar); true }
+            Komut.DEFTERI_KAPAT -> if (yigin.last() is MasaustuRota.Defter) { yigin = Gezinme.geri(yigin); true } else false
+            Komut.GERI -> if (yigin.last() is MasaustuRota.Ayarlar) { yigin = Gezinme.geri(yigin); true } else false
+            else -> false
+        }
+    }
+    val geri = { yigin = Gezinme.geri(yigin) }
+    when (ust) {
+        is MasaustuRota.Giris -> KarsilamaEkrani(
+            k,
+            sekme = ust.sekme,
+            onSekme = { s -> yigin = yigin.dropLast(1) + MasaustuRota.Giris(s) },
+            onDefterAc = { yigin = Gezinme.git(yigin, MasaustuRota.Defter(it)) },
+            onYeniDefter = { yigin = Gezinme.git(yigin, MasaustuRota.Sihirbaz) },
+        )
+        MasaustuRota.Sihirbaz -> SihirbazRotasi(
+            k,
+            onKapat = geri,
+            onDefterAc = { yol, indir -> yigin = Gezinme.sihirbazdanDeftere(yigin, yol, indir) },
+        )
+        is MasaustuRota.Defter -> MasaustuDefterRotasi(k, y, ust.yol, ust.eksikleriIndir, onKapat = geri)
+        MasaustuRota.Ayarlar -> AyarlarEkrani(k, onGeri = geri)
+    }
+}
+
+/**
+ * Karşılama: solda gezinme rayı (Defterler, Hızlı Belge, Ayarlar) ve
+ * yeni defter düğmesi; sağda seçilen bölüm. Defter kartları ortak
+ * bileşenden gelir.
+ */
+@Composable
+private fun KarsilamaEkrani(
+    k: UygulamaKapsayici,
+    sekme: GirisSekmesi,
+    onSekme: (GirisSekmesi) -> Unit,
+    onDefterAc: (Path) -> Unit,
+    onYeniDefter: () -> Unit,
+) {
+    Row(Modifier.fillMaxSize()) {
+        NavigationRail(
+            header = {
+                ExtendedFloatingActionButton(
+                    onClick = onYeniDefter,
+                    icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                    text = { Text(stringResource(Res.string.yeni_defter)) },
+                    modifier = Modifier.padding(MaterialTheme.bosluk.s),
+                )
+            },
+            modifier = Modifier.fillMaxHeight(),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                for (s in GirisSekmesi.entries) {
+                    NavigationRailItem(
+                        selected = sekme == s,
+                        onClick = { onSekme(s) },
+                        icon = { Icon(s.ikon, contentDescription = null) },
+                        label = { Text(stringResource(s.ad)) },
+                        alwaysShowLabel = true,
+                    )
+                }
+            }
+        }
+        VerticalDivider()
+        Box(Modifier.weight(1f).fillMaxSize()) {
+            when (sekme) {
+                GirisSekmesi.DEFTERLER -> DefterlerSekmesiRotasi(k, onDefterAc, onYeniDefter)
+                GirisSekmesi.HIZLI_BELGE -> HizliBelgeSekmesi(k)
+                GirisSekmesi.AYARLAR -> AyarlarSekmesi(k)
+            }
+        }
+    }
+}
+
+/** Defter açıkken de erişilen ayarlar; Esc ya da geri düğmesiyle dönülür. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AyarlarEkrani(k: UygulamaKapsayici, onGeri: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.sekme_ayarlar), Modifier.semantics { heading() }) },
+                navigationIcon = { IpucluDugme(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.defterlere_don), onGeri) },
+            )
+        },
+    ) { ic -> Box(Modifier.padding(ic).fillMaxSize()) { AyarlarSekmesi(k) } }
+}
+
+@Composable
+private fun YardimPencereleri(k: UygulamaKapsayici, y: KomutYonlendirici) {
+    if (y.kisayollarAcik) {
+        AlertDialog(
+            onDismissRequest = { y.kisayollarAcik = false },
+            icon = { Icon(Icons.Outlined.Keyboard, contentDescription = null) },
+            title = { Text(stringResource(Res.string.ms_kisayollar)) },
+            text = {
+                Text(
+                    stringResource(Res.string.ms_kisayol_listesi),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = { TextButton(onClick = { y.kisayollarAcik = false }) { Text(stringResource(Res.string.ms_kapat)) } },
+        )
+    }
+    if (y.hakkindaAcik) {
+        AlertDialog(
+            onDismissRequest = { y.hakkindaAcik = false },
+            title = { Text(stringResource(Res.string.ms_hakkinda)) },
+            text = { Text(stringResource(Res.string.ms_hakkinda_metni, k.platform.surum)) },
+            confirmButton = { TextButton(onClick = { y.hakkindaAcik = false }) { Text(stringResource(Res.string.ms_kapat)) } },
+        )
+    }
+}

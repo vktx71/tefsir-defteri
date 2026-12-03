@@ -196,6 +196,17 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         if (sagPanele && ikinciSekme != null) ikinciSekme = hedef else etkinSekme = hedef
     }
 
+    /**
+     * Masaüstünün çok panelli düzeninde etkin panelin sekmelerini yansıtır;
+     * ağaç vurgusu ve bölüm durumu bunlara bakar. Okuma durumu masaüstünde
+     * [arayuzDurumunuKaydet] ile saklanır.
+     */
+    fun etkinPaneliYansit(panelSekmeleri: List<OkumaSekmesi>, etkin: Int) {
+        if (sekmeler != panelSekmeleri) sekmeler = panelSekmeleri
+        if (etkinSekme != etkin) etkinSekme = etkin
+        if (ikinciSekme != null) ikinciSekme = null
+    }
+
     fun sekmeSec(i: Int, sagPanel: Boolean = false) {
         if (i !in sekmeler.indices) return
         if (sagPanel) ikinciSekme = i else etkinSekme = i
@@ -352,6 +363,16 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     suspend fun okumaDurumunuKaydet() {
         val d = defter ?: return
         val yeni = OkumaDurumu(sekmeler, etkinSekme, ikinciSekme).arayuzDurumuna(d.arayuzDurumu, acikDugumler.toList())
+        if (yeni == d.arayuzDurumu) return
+        degistir { it.copy(arayuzDurumu = yeni) }
+    }
+
+    /**
+     * Masaüstü çok panelli okuma düzenini saklar (Python ile aynı biçim).
+     * Değişmediyse diske dokunmaz.
+     */
+    suspend fun arayuzDurumunuKaydet(yeni: com.vktx71.tefsirdefteri.cekirdek.ArayuzDurumu) {
+        val d = defter ?: return
         if (yeni == d.arayuzDurumu) return
         degistir { it.copy(arayuzDurumu = yeni) }
     }
