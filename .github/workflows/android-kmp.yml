@@ -1,16 +1,33 @@
-# Android (Kotlin Multiplatform) uygulamasi: her degisiklikte birim
-# testleri ve hata ayiklama derlemesi; imza bilgisi varsa imzali dagitim
-# APK'si; android-v* etiketi atildiginda bu APK GitHub Release'e eklenir.
+# Android (Kotlin Multiplatform) uygulamasi.
 #
-# Gerekli GitHub Secrets (yoksa test ve debug derlemesi yine gecer):
-#   ANDROID_KEYSTORE_BASE64  imza anahtar deposu (.jks), base64 ile
-#   ANDROID_STORE_PASSWORD   anahtar deposu parolasi
-#   ANDROID_KEY_ALIAS        anahtar adi
-#   ANDROID_KEY_PASSWORD     anahtar parolasi
+# Uc is vardir ve sirlar yalniz ortadakine verilir:
+#   test    her degisiklikte (push, cekme istegi, elle tetikleme) birim
+#           testleri ve debug derlemesi; imzasiz, sir gormez.
+#   imza    yalniz android-v* etiketi itildiginde, "android-yayin" GitHub
+#           Environment'i icinde calisir; etiketin commit'i korumali main
+#           dalinda olmali. Izin: contents: read.
+#   yayin   imzali APK'yi is ciktisindan alip GitHub Release'e ekler; sir
+#           gormez, depo koduna dokunmaz. Izin: contents: write.
+#
+# Depo ayari (bir kez, GitHub arayuzunden):
+#   Settings > Environments > android-yayin
+#     - Deployment branches and tags: yalniz "android-v*" etiket kurali
+#     - Required reviewers: yayin onayi verecek kisi
+#     - Environment secrets: ANDROID_KEYSTORE_BASE64, ANDROID_STORE_PASSWORD,
+#       ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (depo duzeyindeki ayni adli
+#       sirlar silinmeli)
+#   Settings > Rules > Tags: android-v* etiketlerini yalniz yoneticiler
+#     olusturabilir, silemez ve degistiremez.
+#   Settings > Branches: main korumali.
+#
+# Beklenen imza sertifikasinin SHA-256 ozeti kmp/androidApp/imza-sertifikasi.sha256
+# dosyasindadir; farkli anahtarla imzalanan APK yayinlanmaz.
 #
 # Masaustu surumu v* etiketleriyle yayinlanir ve uygulama ici guncelleyici
 # releases/latest adresine bakar. Android yayini bu yuzden ayri etiket
 # (android-v0.1.0 gibi) alir ve hicbir zaman "latest" isaretlenmez.
+#
+# Action'lar tam commit kimligine sabitlidir; yorumdaki surum bilgi icindir.
 
 name: Android KMP
 
@@ -28,8 +45,7 @@ on:
       - '.github/workflows/android-kmp.yml'
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: android-kmp-${{ github.ref }}
@@ -45,73 +61,60 @@ jobs:
     name: Birim testleri ve debug derlemesi
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - name: Kaynagi al
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
       - name: Birim testleri
-        run: ./gradlew --no-daemon --console=plain :shared:masaustuTest :shared:testAndroidHostTest
+        run: ./gradlew --no-daemon --console=plain :shared:masaustuTest :shared:testAndroidHostTest :androidApp:test
 
       - name: Debug APK
         run: ./gradlew --no-daemon --console=plain :androidApp:assembleDebug
 
       - name: Test raporlari
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-raporlari
           path: kmp/shared/build/reports/tests/
           retention-days: 7
 
-  dagitim:
+  imza:
     name: Imzali dagitim APK'si
     needs: test
+    # Yalniz etiket itilince; cekme istegi, dal itmesi ve elle tetikleme
+    # bu ise hic girmez, sirlar o ref'lerin Gradle koduna verilmez.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/android-v')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    environment: android-yayin
     permissions:
-      contents: write
-    env:
-      IMZA_VAR: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-      ETIKETLI: ${{ startsWith(github.ref, 'refs/tags/android-v') }}
+      contents: read
+    outputs:
+      surum: ${{ steps.apk.outputs.surum }}
+      ad: ${{ steps.apk.outputs.ad }}
     steps:
-      - name: Imza bilgisi yoksa atla
-        if: env.IMZA_VAR != 'true'
-        working-directory: .
-        run: |
-          if [ "${ETIKETLI}" = "true" ]; then
-            echo "::error::Etiket atildi ama ANDROID_KEYSTORE_BASE64 secret'i tanimli degil; imzasiz yayin yapilmaz."
-            exit 1
-          fi
-          echo "::notice::Imza secret'lari tanimli degil; imzali derleme atlandi (test ve debug derlemesi gecti)."
-
       - name: Kaynagi al
-        if: env.IMZA_VAR == 'true'
-        uses: actions/checkout@v4
-
-      - name: JDK 21
-        if: env.IMZA_VAR == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          distribution: temurin
-          java-version: '21'
+          persist-credentials: false
+          # Tum gecmis ve etiketler: main soyu ve onceki surum kodu denetimi icin
+          fetch-depth: 0
 
-      - name: Gradle
-        if: env.IMZA_VAR == 'true'
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: true
-
-      - name: Etiket ile uygulama surumu ayni mi
-        if: env.IMZA_VAR == 'true' && env.ETIKETLI == 'true'
+      - name: Etiket main dalindan mi, surumler tutarli mi
         env:
           ETIKET: ${{ github.ref_name }}
         run: |
@@ -119,14 +122,38 @@ jobs:
             echo "::error::Gecersiz etiket bicimi (beklenen: android-v0.1.0)."
             exit 1
           fi
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "::error::Etiketin commit'i korumali main dalinda degil; yayin yapilmaz."
+            exit 1
+          fi
           surum="$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' androidApp/build.gradle.kts)"
           if [ "android-v${surum}" != "${ETIKET}" ]; then
             echo "::error::Etiket ${ETIKET}, uygulama surumu ${surum}; androidApp/build.gradle.kts icindeki versionName'i guncelleyin."
             exit 1
           fi
+          kod="$(sed -nE 's/^\s*versionCode = ([0-9]+).*/\1/p' androidApp/build.gradle.kts)"
+          onceki="$(git tag -l 'android-v*' --sort=-v:refname | grep -vxF "${ETIKET}" | head -1 || true)"
+          if [ -n "${onceki}" ]; then
+            onceki_kod="$(git show "${onceki}:kmp/androidApp/build.gradle.kts" | sed -nE 's/^\s*versionCode = ([0-9]+).*/\1/p')"
+            if [ -z "${kod}" ] || [ -z "${onceki_kod}" ] || [ "${kod}" -le "${onceki_kod}" ]; then
+              echo "::error::versionCode ${kod:-yok}, onceki yayin ${onceki} icin ${onceki_kod:-yok}; yeni yayinin versionCode'u buyuk olmali."
+              exit 1
+            fi
+          fi
+
+      - name: JDK 21
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          # Imza isi ortak onbellege yazmaz
+          cache-read-only: true
 
       - name: Imza dosyalarini yaz
-        if: env.IMZA_VAR == 'true'
         # Degerler yalniz ortam degiskeniyle gecer, loga basilmaz; dosyalar
         # .gitignore kapsamindaki kmp/signing/ altinda kalir ve is sonunda silinir.
         env:
@@ -135,6 +162,10 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          if [ -z "${KEYSTORE_B64}" ]; then
+            echo "::error::android-yayin ortaminda ANDROID_KEYSTORE_BASE64 tanimli degil; imzasiz yayin yapilmaz."
+            exit 1
+          fi
           umask 077
           mkdir -p signing
           printf '%s' "${KEYSTORE_B64}" | base64 --decode > signing/tefsir-defteri-release.jks
@@ -146,17 +177,27 @@ jobs:
           } > signing/tefsir-defteri-signing.properties
 
       - name: Imzali APK'yi derle
-        if: env.IMZA_VAR == 'true'
         run: ./gradlew --no-daemon --console=plain :androidApp:assembleRelease
 
-      - name: Imzayi dogrula ve adlandir
-        if: env.IMZA_VAR == 'true'
+      - name: Imza dosyalarini sil
+        if: always()
+        run: rm -f signing/tefsir-defteri-release.jks signing/tefsir-defteri-signing.properties
+
+      - name: Imzayi ve sertifikayi dogrula, adlandir
         id: apk
         run: |
           apk="androidApp/build/outputs/apk/release/androidApp-release.apk"
           test -f "${apk}"
           araclar="$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)"
           "${araclar}/apksigner" verify --verbose "${apk}" | grep -E '^Verified using|^Verifies'
+          beklenen="$(tr -d '[:space:]' < androidApp/imza-sertifikasi.sha256 | tr 'A-F' 'a-f')"
+          gercek="$("${araclar}/apksigner" verify --print-certs "${apk}" \
+            | sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)$/\1/p' | tr 'A-F' 'a-f')"
+          imzaci_sayisi="$("${araclar}/apksigner" verify --print-certs "${apk}" | grep -c '^Signer #[0-9]* certificate SHA-256 digest:')"
+          if [ "${imzaci_sayisi}" != "1" ] || [ "${gercek}" != "${beklenen}" ]; then
+            echo "::error::APK beklenen dagitim sertifikasiyla imzalanmamis (beklenen ${beklenen}, bulunan ${gercek:-yok})."
+            exit 1
+          fi
           surum="$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' androidApp/build.gradle.kts)"
           ad="TefsirDefteri-android-${surum}.apk"
           mkdir -p cikti
@@ -165,28 +206,40 @@ jobs:
           echo "surum=${surum}" >> "${GITHUB_OUTPUT}"
           echo "ad=${ad}" >> "${GITHUB_OUTPUT}"
 
-      - name: Imza dosyalarini sil
-        if: always() && env.IMZA_VAR == 'true'
-        run: rm -f signing/tefsir-defteri-release.jks signing/tefsir-defteri-signing.properties
-
       - name: APK'yi is ciktisi olarak sakla
-        if: env.IMZA_VAR == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ${{ steps.apk.outputs.ad }}
+          name: imzali-apk
           path: kmp/cikti/
           retention-days: 30
 
-      - name: GitHub Release'e ekle
-        if: env.IMZA_VAR == 'true' && env.ETIKETLI == 'true'
+  yayin:
+    name: GitHub Release'e ekle
+    needs: imza
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Imzali APK'yi al
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: imzali-apk
+          path: cikti
+
+      - name: Release olustur ve yukle
         env:
           GH_TOKEN: ${{ github.token }}
           ETIKET: ${{ github.ref_name }}
-          SURUM: ${{ steps.apk.outputs.surum }}
+          SURUM: ${{ needs.imza.outputs.surum }}
         run: |
-          if ! gh release view "${ETIKET}" >/dev/null 2>&1; then
-            gh release create "${ETIKET}" --title "Tefsir Defteri Android ${SURUM}" \
+          if ! gh release view "${ETIKET}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create "${ETIKET}" --repo "${GITHUB_REPOSITORY}" \
+              --title "Tefsir Defteri Android ${SURUM}" \
               --notes "Android 8.0 ve ustu icin imzali dagitim paketi. Kurulum: https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/android.html" \
               --latest=false --verify-tag
           fi
-          gh release upload "${ETIKET}" --clobber cikti/*
+          gh release upload "${ETIKET}" --repo "${GITHUB_REPOSITORY}" --clobber cikti/*

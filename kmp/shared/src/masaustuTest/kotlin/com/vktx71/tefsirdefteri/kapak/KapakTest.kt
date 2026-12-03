@@ -9,6 +9,7 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
@@ -77,7 +78,7 @@ class KapakTest {
         val b = BufferedImage(800, 3200, BufferedImage.TYPE_INT_ARGB)
         for (x in 0 until 800 step 3) for (y in 0 until 3200 step 5) b.setRGB(x, y, (x * 31 + y * 17) or 0x40000000)
         val veri = ByteArrayOutputStream().also { ImageIO.write(b, "png", it) }.toByteArray()
-        val k = MasaustuGorselIsleyici().gommeIcinHazirla(veri)
+        val k = MasaustuGorselIsleyici().gommeIcinHazirla(veri)!!
         assertEquals(".jpg", k.uzanti)
         assertEquals("image/jpeg", k.mime)
         val r = ImageIO.read(ByteArrayInputStream(k.bayt))
@@ -85,25 +86,58 @@ class KapakTest {
         assertEquals(400, r.width)
     }
 
-    @Test fun cozulemeyenVeyaKucukGorselOzgunKalir() {
+    /** Yalnız IHDR'si olan PNG: başlık [g] x [y] bildirir, piksel verisi yok. */
+    private fun pngBasligi(g: Int, y: Int): ByteArray {
+        val govde = java.nio.ByteBuffer.allocate(17).put("IHDR".toByteArray()).putInt(g).putInt(y)
+            .put(8).put(6).put(0).put(0).put(0).array()
+        val crc = java.util.zip.CRC32().apply { update(govde) }.value.toInt()
+        return java.nio.ByteBuffer.allocate(8 + 4 + 17 + 4)
+            .put(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10))
+            .putInt(13).put(govde).putInt(crc).array()
+    }
+
+    @Test fun basliktakiAsiriOlcuCozulmedenReddedilir() {
+        assertNull(MasaustuGorselIsleyici().gommeIcinHazirla(pngBasligi(30_000, 30_000)))
+        assertNull(MasaustuGorselIsleyici().gommeIcinHazirla(pngBasligi(10_000, 9_000)))
+    }
+
+    @Test fun genisGorselGenisliktenKucultulur() {
+        val b = BufferedImage(6400, 400, BufferedImage.TYPE_INT_RGB)
+        for (x in 0 until 6400 step 7) for (y in 0 until 400 step 3) b.setRGB(x, y, x * 131 + y * 7)
+        val veri = ByteArrayOutputStream().also { ImageIO.write(b, "png", it) }.toByteArray()
+        val k = MasaustuGorselIsleyici().gommeIcinHazirla(veri)!!
+        val r = ImageIO.read(ByteArrayInputStream(k.bayt))
+        assertEquals(GorselIsleyici.EN_BUYUK_GENISLIK, r.width)
+        assertEquals(100, r.height)
+        assertEquals("image/jpeg", k.mime)
+    }
+
+    @Test fun pngVeJpegDisiBicimJpegOlur() {
+        val gif = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "gif", it) }.toByteArray()
+        val k = MasaustuGorselIsleyici().gommeIcinHazirla(gif)!!
+        assertEquals(".jpg", k.uzanti)
+        assertTrue(GorselIsleyici.jpegMi(k.bayt))
+    }
+
+    @Test fun cozulemeyenReddedilirKucukGorselOzgunKalir() {
         val cop = byteArrayOf(1, 2, 3, 4)
-        assertSame(cop, MasaustuGorselIsleyici().gommeIcinHazirla(cop).bayt)
+        assertNull(MasaustuGorselIsleyici().gommeIcinHazirla(cop), "doğrulanmamış bayt çıktıya gitmez")
         val kucuk = BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB)
         val png = ByteArrayOutputStream().also { ImageIO.write(kucuk, "png", it) }.toByteArray()
-        val k = MasaustuGorselIsleyici().gommeIcinHazirla(png)
+        val k = MasaustuGorselIsleyici().gommeIcinHazirla(png)!!
         assertEquals(".png", k.uzanti)
         assertSame(png, k.bayt)
     }
 
     @Test fun kapakUreticiKaynaklari() {
         val u = KapakUretici(MasaustuKapakCizici(), MasaustuGorselIsleyici(), FileSystem.SYSTEM)
-        val oto = u.hazirla(KapakKaynagi.Otomatik("Defter", "Açıklama"), File(kaynakKlasoru, "kapak-sablonu.jpg").readBytes(), amiri)
+        val oto = u.hazirla(KapakKaynagi.Otomatik("Defter", "Açıklama"), File(kaynakKlasoru, "kapak-sablonu.jpg").readBytes(), amiri)!!
         assertEquals("image/jpeg", oto.mime)
         val dosya = File.createTempFile("kapak", ".png")
         val png = u.otomatikPng("A", "", null, amiri)
         dosya.writeBytes(png)
-        assertTrue(u.hazirla(KapakKaynagi.Dosya(dosya.toOkioPath())).bayt.isNotEmpty())
-        assertTrue(u.hazirla(KapakKaynagi.Bayt(png)).bayt.isNotEmpty())
+        assertTrue(u.hazirla(KapakKaynagi.Dosya(dosya.toOkioPath()))!!.bayt.isNotEmpty())
+        assertTrue(u.hazirla(KapakKaynagi.Bayt(png))!!.bayt.isNotEmpty())
         dosya.delete()
     }
 

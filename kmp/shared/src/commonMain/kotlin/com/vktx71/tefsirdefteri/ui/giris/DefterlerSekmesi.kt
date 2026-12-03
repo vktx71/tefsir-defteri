@@ -76,10 +76,7 @@ import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.DisaAktarmaIstegi
 import com.vktx71.tefsirdefteri.uygulama.UretimDurumu
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import okio.Path
 import org.jetbrains.compose.resources.stringResource
 
@@ -102,7 +99,8 @@ class DefterlerModeli(private val k: UygulamaKapsayici) {
     suspend fun yukle() {
         durum = EkranDurumu.Yukleniyor
         durum = try {
-            val liste = withContext(Dispatchers.IO) {
+            // Taşıma sürüyorsa bitince yeni kökten listelenir
+            val liste = k.depolamada {
                 val depo = k.depo
                 depo.listele().map { yol ->
                     try {
@@ -119,13 +117,22 @@ class DefterlerModeli(private val k: UygulamaKapsayici) {
         }
     }
 
-    suspend fun sil(o: DefterOzeti): Boolean = withContext(Dispatchers.IO) {
-        val depo = k.depo
-        runCatching { depo.sil(depo.ac(o.yol)) }.getOrDefault(false)
+    suspend fun sil(o: DefterOzeti): Boolean = try {
+        k.defterSil(o.yol)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
     }.also { if (it) k.defterlerDegisti() }
 
     suspend fun hizliDisaAktar(o: DefterOzeti) {
-        val dosya = withContext(Dispatchers.IO) { runCatching { k.depo.ac(o.yol) }.getOrNull() } ?: return
+        val dosya = try {
+            k.defterAc(o.yol)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
         val a = k.ayarlar
         k.defteriDisaAktar(
             o.yol,

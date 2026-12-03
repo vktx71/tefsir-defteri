@@ -72,43 +72,96 @@ object HtmlIsleyici {
         return sonuc
     }
 
+    /** Görüntüleme ve HTML/PDF çıktısında korunan biçim öğeleri; listede olmayan öğe açılır, metni kalır. */
+    val IZINLI_ETIKETLER = setOf(
+        "html", "head", "body",
+        "p", "br", "hr", "div", "span", "h1", "h2", "h3", "h4", "h5", "h6",
+        "b", "strong", "i", "em", "u", "s", "strike", "del", "ins", "sub", "sup", "small", "big", "mark",
+        "abbr", "cite", "q", "blockquote", "pre", "code", "kbd", "samp", "var", "dfn", "tt",
+        "ul", "ol", "li", "dl", "dt", "dd",
+        "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "colgroup", "col",
+        "a", "img", "font", "center", "bdi", "bdo", "ruby", "rt", "rp", "wbr",
+        "figure", "figcaption", "section", "article", "aside", "header", "footer", "address", "time",
+    )
+
+    /** Her öğede korunan öznitelikler; listede olmayan öznitelik silinir. */
+    private val GENEL_OZNITELIKLER = setOf(
+        "id", "title", "lang", "dir", "class", "style",
+        "align", "valign", "bgcolor", "width", "height", "border", "cellpadding", "cellspacing", "nowrap",
+    )
+
+    /** Yalnız belirli öğelerde anlamlı öznitelikler. */
+    private val OGE_OZNITELIKLERI = mapOf(
+        "a" to setOf("href", "name"),
+        "img" to setOf("src", "alt"),
+        "font" to setOf("color", "face", "size"),
+        "td" to setOf("colspan", "rowspan", "headers", "scope"),
+        "th" to setOf("colspan", "rowspan", "headers", "scope", "abbr"),
+        "col" to setOf("span"),
+        "colgroup" to setOf("span"),
+        "ol" to setOf("start", "type", "reversed"),
+        "ul" to setOf("type"),
+        "li" to setOf("value", "type"),
+        "time" to setOf("datetime"),
+    )
+
     /**
-     * Kaynaktan gelen HTML'i etkin içerikten arındırır: betik, iframe, olay
-     * işleyicileri, tehlikeli adres şemaları, stildeki uzak kaynaklar.
+     * Stil özniteliğinde korunan CSS özellikleri. Konum, katman, içerik
+     * üretimi, etkileşim ve dış kaynak isteyebilen özellikler listede yoktur.
+     */
+    private val IZINLI_CSS = setOf(
+        "color", "background-color", "background",
+        "font", "font-family", "font-size", "font-style", "font-weight", "font-variant",
+        "text-align", "text-decoration", "text-decoration-line", "text-decoration-color", "text-decoration-style",
+        "text-indent", "text-transform", "letter-spacing", "word-spacing", "line-height", "white-space",
+        "direction", "unicode-bidi", "vertical-align",
+        "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+        "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+        "border", "border-top", "border-right", "border-bottom", "border-left",
+        "border-color", "border-style", "border-width", "border-collapse", "border-spacing",
+        "width", "max-width", "min-width", "height", "max-height", "min-height",
+        "list-style", "list-style-type", "list-style-position", "float", "clear", "display",
+    )
+
+    /**
+     * Kaynaktan gelen HTML'i izin listesine göre arındırır. Etkin içerik
+     * taşıyabilen öğeler içerikleriyle silinir, listede olmayan öğeler açılır
+     * (metni kalır), listede olmayan öznitelik ve CSS özellikleri düşer;
+     * tehlikeli adres şemaları ve stildeki uzak kaynaklar kaldırılır.
      * [uzakGorsellereIzin] kapalıyken uzak img etiketleri de düşer.
      */
     fun goruntulemeIcinTemizle(html: String, uzakGorsellereIzin: Boolean = false): String {
         if (html.isEmpty()) return ""
         val belge = Html.ayristir(html)
         ogeler(belge, GUVENSIZ_ETIKETLER).forEach { it.remove() }
+        belge.body().getAllElements().drop(1).filter { it.normalName() !in IZINLI_ETIKETLER }.forEach { it.unwrap() }
 
-        for (oge in belge.getAllElements()) {
+        for (oge in belge.body().getAllElements()) {
+            val ogeAdi = oge.normalName()
+            val ogeyeOzgu = OGE_OZNITELIKLERI[ogeAdi].orEmpty()
             for (a in oge.attributes().asList().toList()) {
                 val ad = a.key
                 val kucuk = ad.lowercase()
-                if (kucuk.startsWith("on") || kucuk == "ping") {
+                if (kucuk !in GENEL_OZNITELIKLER && kucuk !in ogeyeOzgu) {
                     oge.removeAttr(ad); continue
                 }
                 if (kucuk in ADRES_OZNITELIKLERI) {
                     val norm = ADRES_DENETIM.replace(a.value, "").lowercase()
-                    val satirIciGorsel = kucuk == "src" && oge.normalName() == "img" &&
+                    val satirIciGorsel = kucuk == "src" && ogeAdi == "img" &&
                         norm.startsWith("data:image/") && !norm.startsWith("data:image/svg")
                     val sema = ADRES_SEMASI.find(norm)?.groupValues?.get(1)
                     if (sema != null && sema !in GUVENLI_SEMALAR && !satirIciGorsel) {
                         oge.removeAttr(ad); continue
                     }
-                    if (kucuk == "srcset") {
-                        oge.removeAttr(ad); continue
-                    }
                     val uzak = sema == "http" || sema == "https" ||
                         norm.startsWith("//") || norm.startsWith("\\\\") || norm.startsWith("/\\") || norm.startsWith("\\/")
-                    if (uzak && !(uzakGorsellereIzin && kucuk == "src" && oge.normalName() == "img")) {
+                    if (uzak && !(uzakGorsellereIzin && kucuk == "src" && ogeAdi == "img")) {
                         oge.removeAttr(ad); continue
                     }
                 }
                 if (kucuk == "style") {
-                    val stil = a.value
-                    if (CSS_ADRES.containsMatchIn(stil) || CSS_IFADE.containsMatchIn(stil)) oge.removeAttr(ad)
+                    val stil = stiliSuz(a.value)
+                    if (stil.isEmpty()) oge.removeAttr(ad) else if (stil != a.value) oge.attr(ad, stil)
                 }
             }
         }
@@ -118,6 +171,55 @@ object HtmlIsleyici {
                 val norm = ADRES_DENETIM.replace(img.attr("src"), "").lowercase()
                 if (!(norm.startsWith("data:image/") && !norm.startsWith("data:image/svg"))) img.remove()
             }
+        }
+        return Html.govde(belge)
+    }
+
+    /**
+     * Satır içi stili izinli CSS özelliklerine indirger. Adres, ifade ya da
+     * kaçış dizisi taşıyan bildirim tümüyle düşer.
+     */
+    internal fun stiliSuz(stil: String): String {
+        if (CSS_ADRES.containsMatchIn(stil) || CSS_IFADE.containsMatchIn(stil)) {
+            // Tek bir kötü bildirim bütün stili düşürür; parçalı ayrıştırmaya güvenilmez
+            return ""
+        }
+        return stil.split(';').mapNotNull { bildirim ->
+            val iki = bildirim.indexOf(':')
+            if (iki <= 0) return@mapNotNull null
+            val ozellik = bildirim.substring(0, iki).trim().lowercase()
+            val deger = bildirim.substring(iki + 1).trim()
+            if (ozellik !in IZINLI_CSS || deger.isEmpty()) null else "$ozellik: $deger"
+        }.joinToString("; ")
+    }
+
+    /**
+     * Bölüm içeriğindeki id ve name değerlerini [onEk] ile yeniden adlandırır,
+     * aynı bölüme giden "#ad" bağlantılarını birlikte dönüştürür. Bölüm
+     * içinde karşılığı olmayan yerel bağlantı açılır (metni kalır). Böylece
+     * farklı kaynakların aynı kimlikleri ve üretilen bölüm çapaları çakışmaz.
+     */
+    fun kimlikleriOnEkle(html: String, onEk: String): String {
+        if (html.isEmpty()) return ""
+        val belge = Html.ayristir(html)
+        val tum = belge.body().getAllElements().drop(1)
+        val adlar = mutableSetOf<String>()
+        for (oge in tum) {
+            for (k in listOf("id", "name")) {
+                if (!oge.hasAttr(k)) continue
+                val deger = oge.attr(k).trim()
+                if (deger.isEmpty()) {
+                    oge.removeAttr(k); continue
+                }
+                adlar += deger
+                oge.attr(k, onEk + deger)
+            }
+        }
+        for (a in tum.filter { it.normalName() == "a" && it.hasAttr("href") }) {
+            val href = a.attr("href").trim()
+            if (!href.startsWith("#")) continue
+            val hedef = href.substring(1)
+            if (hedef in adlar) a.attr("href", "#$onEk$hedef") else a.removeAttr("href")
         }
         return Html.govde(belge)
     }
@@ -295,16 +397,25 @@ object DilBilgisi {
     /** Sağdan sola yazılan diller. */
     val SAGDAN_SOLA = setOf("ar", "ur", "fa", "ps", "ckb", "sd", "ug")
 
-    fun sagdanSolaMi(kod: String?): Boolean = (kod ?: "").trim().lowercase() in SAGDAN_SOLA
+    /** Küçük harfli, boşluksuz dil kodu ("AR-sa" → "ar-sa"); boşsa "". */
+    fun kod(dil: String?): String = (dil ?: "").trim().lowercase()
+
+    fun sagdanSolaMi(kod: String?): Boolean = kod(kod).substringBefore('-') in SAGDAN_SOLA
 
     /**
-     * Dışa aktarılan bölüm kabının lang ve dir öznitelikleri. Türkçe ve boş
-     * dilde boş metin; sağdan sola dillerde dir="rtl" de eklenir.
+     * Dışa aktarılan bölüm kabının lang ve dir öznitelikleri. Bölüm dili
+     * belgenin diliyle aynıysa ya da boşsa boş metin; aksi halde lang ve
+     * yön belge yönünden farklıysa dir eklenir.
      */
-    fun bolumOznitelikleri(dil: String?): String {
-        val kod = (dil ?: "").trim().lowercase()
-        if (kod.isEmpty() || kod == "tr") return ""
-        if (kod in SAGDAN_SOLA) return " lang=\"$kod\" dir=\"rtl\""
-        return " lang=\"$kod\""
+    fun bolumOznitelikleri(dil: String?, belgeDili: String = "tr"): String {
+        val k = kod(dil)
+        if (k.isEmpty() || k == kod(belgeDili)) return ""
+        val rtl = sagdanSolaMi(k)
+        val yon = when {
+            rtl -> " dir=\"rtl\""
+            sagdanSolaMi(belgeDili) -> " dir=\"ltr\""
+            else -> ""
+        }
+        return " lang=\"$k\"$yon"
     }
 }

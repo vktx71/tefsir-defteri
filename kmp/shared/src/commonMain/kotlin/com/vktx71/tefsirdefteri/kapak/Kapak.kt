@@ -135,20 +135,25 @@ interface KapakCizici {
 /** Platform görsel işleyicisi; masaüstü prepare_cover_image. */
 interface GorselIsleyici {
     /**
-     * Kapağı çıktıya gömmek için küçültür: saydamlık beyaza yatırılır,
-     * yükseklik [EN_BUYUK_YUKSEKLIK] pikseli aşıyorsa oran korunarak
-     * küçültülür, JPEG'e çevrilir. Görsel çözülemezse ya da JPEG daha
-     * büyük çıkarsa özgün veri döner.
+     * Kapağı çıktıya gömmek için hazırlar: önce başlıktan boyutlar okunur
+     * ve [olculerGecerliMi] denetlenir, görsel örneklenerek çözülür,
+     * saydamlık beyaza yatırılır, [EN_BUYUK_GENISLIK] x [EN_BUYUK_YUKSEKLIK]
+     * kutusuna oran korunarak sığdırılır ve JPEG'e çevrilir. Küçültme
+     * gerekmeyen PNG ya da JPEG, JPEG'den küçükse özgün kalır ([sonucSec]).
+     *
+     * Çözülemeyen, desteklenmeyen ya da sınırı aşan görselde null döner;
+     * doğrulanmamış bayt hiçbir zaman çıktıya gitmez.
      */
-    fun gommeIcinHazirla(veri: ByteArray): KapakGorseli
+    fun gommeIcinHazirla(veri: ByteArray): KapakGorseli?
 
     companion object {
         const val EN_BUYUK_YUKSEKLIK = 1600
+        const val EN_BUYUK_GENISLIK = 1600
         const val JPEG_KALITESI = 85
 
-        /** Özgün veri; PNG imzası taşıyorsa PNG, değilse JPEG sayılır. */
-        fun ozgun(veri: ByteArray): KapakGorseli =
-            if (pngMi(veri)) KapakGorseli(veri, ".png", "image/png") else KapakGorseli(veri, ".jpg", "image/jpeg")
+        /** Başlıkta bildirilen en uzun kenar ve toplam piksel sınırı. */
+        const val EN_BUYUK_KENAR = 20_000
+        const val EN_COK_PIKSEL = 64_000_000L
 
         fun pngMi(veri: ByteArray): Boolean =
             veri.size >= 8 && veri[0] == 0x89.toByte() && veri[1] == 'P'.code.toByte() &&
@@ -156,6 +161,42 @@ interface GorselIsleyici {
 
         fun jpegMi(veri: ByteArray): Boolean =
             veri.size >= 3 && veri[0] == 0xFF.toByte() && veri[1] == 0xD8.toByte() && veri[2] == 0xFF.toByte()
+
+        /** Başlıktaki boyutlar çözmeye değer mi: pozitif ve sınır içinde. */
+        fun olculerGecerliMi(genislik: Int, yukseklik: Int): Boolean =
+            genislik in 1..EN_BUYUK_KENAR && yukseklik in 1..EN_BUYUK_KENAR &&
+                genislik.toLong() * yukseklik <= EN_COK_PIKSEL
+
+        /** Oran korunarak en büyük kutuya sığan ölçü; zaten sığıyorsa aynısı. */
+        fun hedefOlcu(genislik: Int, yukseklik: Int): Pair<Int, Int> {
+            val oran = minOf(1.0, EN_BUYUK_GENISLIK.toDouble() / genislik, EN_BUYUK_YUKSEKLIK.toDouble() / yukseklik)
+            if (oran >= 1.0) return genislik to yukseklik
+            return maxOf(1, kotlin.math.round(genislik * oran).toInt()) to maxOf(1, kotlin.math.round(yukseklik * oran).toInt())
+        }
+
+        /**
+         * Çözerken kullanılacak ikinin kuvveti örnekleme: çözülen görsel
+         * hedef ölçünün altına düşmeden olabildiğince küçük olur.
+         */
+        fun ornekleme(genislik: Int, yukseklik: Int): Int {
+            val (hg, hy) = hedefOlcu(genislik, yukseklik)
+            var s = 1
+            while (genislik / (s * 2) >= hg && yukseklik / (s * 2) >= hy) s *= 2
+            return s
+        }
+
+        /**
+         * Hazır JPEG ile özgün arasında seçim: özgün yalnız küçültme
+         * gerekmediyse, gerçekten PNG ya da JPEG ise ve JPEG'den küçükse
+         * kalır; uzantı ve içerik türü baytların gerçek biçimindendir.
+         */
+        fun sonucSec(ozgun: ByteArray, kucultuldu: Boolean, jpeg: ByteArray): KapakGorseli {
+            if (!kucultuldu && ozgun.size <= jpeg.size) {
+                if (pngMi(ozgun)) return KapakGorseli(ozgun, ".png", "image/png")
+                if (jpegMi(ozgun)) return KapakGorseli(ozgun, ".jpg", "image/jpeg")
+            }
+            return KapakGorseli(jpeg, ".jpg", "image/jpeg")
+        }
     }
 }
 
@@ -169,11 +210,12 @@ class KapakUretici(
     fun otomatikPng(ad: String, aciklama: String, sablon: ByteArray?, yaziTipi: ByteArray?): ByteArray =
         cizici.ciz(sablon, ad, aciklama, yaziTipi)
 
-    fun hazirla(kaynak: KapakKaynagi, sablon: ByteArray? = null, yaziTipi: ByteArray? = null): KapakGorseli {
+    /** Görsel doğrulanamazsa null; dosya [KapakDosyasi.EN_BUYUK_BAYT] ile sınırlı okunur. */
+    fun hazirla(kaynak: KapakKaynagi, sablon: ByteArray? = null, yaziTipi: ByteArray? = null): KapakGorseli? {
         val ham = when (kaynak) {
             is KapakKaynagi.Otomatik -> cizici.ciz(sablon, kaynak.ad, kaynak.aciklama, yaziTipi)
             is KapakKaynagi.Bayt -> kaynak.veri
-            is KapakKaynagi.Dosya -> fs.read(kaynak.yol) { readByteArray() }
+            is KapakKaynagi.Dosya -> KapakDosyasi.sinirliOku(fs, kaynak.yol)
         }
         return gorsel.gommeIcinHazirla(ham)
     }

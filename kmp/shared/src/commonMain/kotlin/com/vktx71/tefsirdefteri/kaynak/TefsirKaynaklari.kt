@@ -8,6 +8,7 @@ import com.vktx71.tefsirdefteri.cekirdek.IndirmeYoneticisi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekAnahtari
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekIcerigi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekYoneticisi
+import com.vktx71.tefsirdefteri.cekirdek.Sureler
 import com.vktx71.tefsirdefteri.kaynaklar.Res
 import kotlin.random.Random
 import kotlin.time.Duration
@@ -47,7 +48,7 @@ class TefsirKaynaklari(
         fs = fs,
         kok = onbellekKoku,
         gecersizIcerik = { kaynak, icerik -> katalog.kaynak(kaynak)?.let { k -> KaynakIsaretleri.isaretler(k).any { it in icerik } } == true },
-        yerelDepo = KatalogYerelDepo { katalog.kaynaklar },
+        yerelDepo = KatalogYerelDepo(fs) { katalog.kaynaklar },
     )
 
     val indirici = TefsirIndirici({ katalog }, onbellek, fs, GuvenliIstemci(httpIstemcisi, dnsCozucu))
@@ -134,7 +135,7 @@ class TefsirKaynaklari(
                     }
                 }
                 if (tanim != null) {
-                    val bolumler = AyetBolucu.kaynakIcinBol(tanim, html)
+                    val bolumler = AyetBolucu.kaynakIcinBol(tanim, html, Sureler.ayetSayisi(ayet.sure))
                     if (bolumler != null && ayet.ayet in bolumler) {
                         for ((n, b) in bolumler) {
                             val r = AyetRef(ayet.sure, n)

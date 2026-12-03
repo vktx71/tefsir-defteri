@@ -75,6 +75,10 @@ fun UretimDurumKarti(
                 }
                 is UretimDurumu.Bitti -> {
                     Text(stringResource(Res.string.uretim_bitti), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    // Eksik ya da hatalı kısım varsa kitap başarı gibi sunulmaz
+                    for (u in durum.uyarilar) {
+                        Text(u, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
                     for (d in durum.dosyalar) {
                         val acEtiketi = stringResource(Res.string.dosyayi_ac, d.name)
                         OutlinedButton(onClick = { onAc(d) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = acEtiketi }) {

@@ -7,7 +7,12 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# WebView PDF üretimi: android.print paketindeki köprü sınıfı paket-özel yapıcıları kullanır
+# WebView PDF üretimi: android.print paketindeki köprü sınıfı, yazdırma
+# geri çağrılarının paket-özel (SDK dışı) yapıcılarını kullanır. Kural
+# yalnız R8'in köprüyü ve iç sınıflarını başka pakete taşımasını ya da
+# yeniden adlandırmasını önler; Android'in bu yapıcılara çalışma zamanı
+# erişim kararını değiştiremez. Erişim köprüde yansıma ile denetlenir,
+# kapalıysa PDF açıklayıcı hatayla biter (PdfYazdirmaKoprusu belgesi).
 -keep class android.print.PdfYazdirmaKoprusu { *; }
 -keep class android.print.PdfYazdirmaKoprusu$* { *; }
 -dontwarn android.print.**

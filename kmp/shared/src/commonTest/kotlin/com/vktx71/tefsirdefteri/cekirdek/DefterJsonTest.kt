@@ -18,7 +18,7 @@ class DefterJsonTest {
         olusturulma = "2026-12-02T04:00:00+00:00",
         guncellenme = "2026-12-02T04:00:00+00:00",
         gruplama = Gruplama.AYETE_GORE,
-        kapak = KapakAyari(KapakTuru.OZEL, "kapak.png"),
+        kapak = KapakAyari(KapakTuru.OZEL, "kapak-ozel.png"),
         ayetler = listOf(AyetRef(1, 1), AyetRef(2, 255)),
         tefsirler = listOf("a", "b"),
         tefsirSirasi = listOf("b", "a"),

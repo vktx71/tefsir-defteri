@@ -3,6 +3,7 @@ package com.vktx71.tefsirdefteri.ui.secim
 import com.vktx71.tefsirdefteri.ui.bilesen.buyukYaziMi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import com.vktx71.tefsirdefteri.ui.tema.Yerlesim
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Clear
@@ -298,24 +301,43 @@ private fun SureAyetSayfasi(
                 }
                 if (secili.isNotEmpty()) OutlinedButton(onClick = { onCikar(tum.toList()) }) { Text(stringResource(Res.string.tum_sureyi_cikar)) }
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
-                verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
-                itemVerticalAlignment = Alignment.Top,
-            ) {
+            // Dar pencerede ya da büyük yazıda iki alan ve düğme alt alta dizilir;
+            // tek satıra sıkıştırılmış alanlarda etiket ve rakam okunmaz olur
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val yanYana = Yerlesim.sigarMi(maxWidth, Yerlesim.ARALIK_SATIRI_EN_AZ, LocalDensity.current.fontScale)
                 val sayi = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
-                OutlinedTextField(bas, { bas = it.filter(Char::isDigit); aralikHata = false }, label = { Text(stringResource(Res.string.ayet_araligi_bas)) }, singleLine = true, keyboardOptions = sayi, isError = aralikHata, modifier = Modifier.weight(1f))
-                OutlinedTextField(son, { son = it.filter(Char::isDigit); aralikHata = false }, label = { Text(stringResource(Res.string.ayet_araligi_son)) }, singleLine = true, keyboardOptions = sayi, isError = aralikHata, modifier = Modifier.weight(1f))
-                FilledTonalButton(
-                    onClick = {
-                        val b = bas.toIntOrNull()
-                        val s = son.toIntOrNull() ?: b
-                        if (b == null || s == null || b < 1 || s > sure.ayetSayisi || b > s) aralikHata = true
-                        else { onEkle((b..s).toList()); bas = ""; son = "" }
-                    },
-                    enabled = bas.isNotBlank(),
-                    modifier = Modifier.padding(top = MaterialTheme.bosluk.s),
-                ) { Text(stringResource(Res.string.ayet_araligi_ekle)) }
+                val alanAyari = if (yanYana) Modifier else Modifier.fillMaxWidth()
+                val basAlani: @Composable (Modifier) -> Unit = { m ->
+                    OutlinedTextField(bas, { bas = it.filter(Char::isDigit); aralikHata = false }, label = { Text(stringResource(Res.string.ayet_araligi_bas)) }, singleLine = true, keyboardOptions = sayi, isError = aralikHata, modifier = m.then(alanAyari))
+                }
+                val sonAlani: @Composable (Modifier) -> Unit = { m ->
+                    OutlinedTextField(son, { son = it.filter(Char::isDigit); aralikHata = false }, label = { Text(stringResource(Res.string.ayet_araligi_son)) }, singleLine = true, keyboardOptions = sayi, isError = aralikHata, modifier = m.then(alanAyari))
+                }
+                val ekleDugmesi: @Composable (Modifier) -> Unit = { m ->
+                    FilledTonalButton(
+                        onClick = {
+                            val b = bas.toIntOrNull()
+                            val s = son.toIntOrNull() ?: b
+                            if (b == null || s == null || b < 1 || s > sure.ayetSayisi || b > s) aralikHata = true
+                            else { onEkle((b..s).toList()); bas = ""; son = "" }
+                        },
+                        enabled = bas.isNotBlank(),
+                        modifier = m,
+                    ) { Text(stringResource(Res.string.ayet_araligi_ekle)) }
+                }
+                if (yanYana) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s), verticalAlignment = Alignment.Top) {
+                        basAlani(Modifier.weight(1f))
+                        sonAlani(Modifier.weight(1f))
+                        ekleDugmesi(Modifier.padding(top = MaterialTheme.bosluk.s))
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                        basAlani(Modifier)
+                        sonAlani(Modifier)
+                        ekleDugmesi(Modifier)
+                    }
+                }
             }
             if (aralikHata) Text(stringResource(Res.string.ayet_araligi_gecersiz, sure.ayetSayisi), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             BolumBasligi(stringResource(Res.string.tek_tek_ayet), kenarli = false)

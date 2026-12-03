@@ -16,7 +16,7 @@
     <string name="dugum_alt_sayisi">%1$d verses</string>
     <string name="oku_etiketi">Read</string>
     <string name="okunuyor">Reading</string>
-    <string name="sag_panelde_ac">Open in right panel</string>
+    <string name="sag_panelde_ac">Open in comparison panel</string>
     <string name="yok_say">Ignore this verse</string>
     <string name="yok_saymayi_geri_al">Stop ignoring</string>
     <string name="yok_sayildi">Ignored</string>
@@ -27,8 +27,8 @@
     <string name="sekmeyi_kapat">Close tab</string>
     <string name="karsilastirmayi_ac">Compare side by side</string>
     <string name="karsilastirmayi_kapat">Close comparison</string>
-    <string name="sol_panel">Left panel</string>
-    <string name="sag_panel">Right panel</string>
+    <string name="sol_panel">Main reading panel</string>
+    <string name="sag_panel">Comparison panel</string>
     <string name="onceki_bolum">Previous tafsir</string>
     <string name="sonraki_bolum">Next tafsir</string>
     <string name="yazi_kucult">Decrease text size</string>
@@ -96,4 +96,5 @@
     <string name="bolum_sirada">Queued</string>
     <string name="bolum_hata">Download error</string>
     <string name="bolum_indirilmedi">Not downloaded</string>
+    <string name="bolum_bicimlenemedi">This verse\'s tafsir text couldn\'t be displayed</string>
 </resources>

@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -37,6 +39,19 @@ data class Bosluk(
     /** Kapak önizlemesinin yüksekliği. */
     val kapakOnizleme: Dp = 160.dp,
 ) {
+    /**
+     * Sabit duran ağaç panelinin genişliği: en çok [yanPanel], ama
+     * pencerenin [Yerlesim.YAN_PANEL_EN_COK_ORANI] oranını aşmaz. Böylece
+     * orta boy pencerede okuma alanı ağaca kurban edilmez.
+     */
+    fun yanPanelGenisligi(): Modifier = Modifier.layout { olculebilir, kisit ->
+        val enCok = yanPanel.roundToPx()
+        val hedef = if (kisit.hasBoundedWidth) minOf(enCok, (kisit.maxWidth * Yerlesim.YAN_PANEL_EN_COK_ORANI).toInt()) else enCok
+        val genislik = if (kisit.hasBoundedWidth) hedef.coerceIn(kisit.minWidth, kisit.maxWidth) else hedef.coerceAtLeast(kisit.minWidth)
+        val p = olculebilir.measure(kisit.copy(minWidth = genislik, maxWidth = genislik))
+        layout(p.width, p.height) { p.place(0, 0) }
+    }
+
     companion object {
         val Telefon = Bosluk()
         val Genis = Bosluk(ekranKenari = 24.dp)

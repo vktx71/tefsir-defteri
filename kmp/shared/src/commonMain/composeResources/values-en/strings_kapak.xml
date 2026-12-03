@@ -1,0 +1,4 @@
+<resources>
+    <string name="kapak_cok_buyuk">The image is too large. Choose an image smaller than 25 MB.</string>
+    <string name="kapak_gecersiz">The selected image could not be opened. Choose a PNG or JPEG image no larger than 20,000 pixels on a side.</string>
+</resources>

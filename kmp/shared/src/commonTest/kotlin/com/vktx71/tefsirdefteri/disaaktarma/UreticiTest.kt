@@ -108,7 +108,9 @@ class HtmlUreticiTest {
         assertTrue("data:font/ttf;base64,AQID" in html)
         assertTrue("""<div class="toc">""" in html)
         assertTrue("""<a href="#section_0">Fatiha - Ayet 1 - Beydavi Tefsiri</a>""" in html)
-        assertTrue("""<div class="section" id="section_2" lang="ar" dir="rtl"><h2>Fatiha - Ayet 1 - Tefsir et-Taberi</h2>""" in html)
+        // Başlık belgenin dilinde kalır; kaynağın dili ve yönü yalnız içeriği sarar
+        assertTrue("""<div class="section" id="section_2"><h2>Fatiha - Ayet 1 - Tefsir et-Taberi</h2><div lang="ar" dir="rtl">""" in html, html)
+        assertTrue("""<html lang="tr">""" in html)
         assertTrue("Bu tefsirde ilgili ayet bulunmamaktadır." in html)
         assertTrue(html.trimEnd().endsWith("</html>"))
         // İçindekiler başlığın hemen ardından gelir
@@ -136,7 +138,7 @@ class PdfHtmlUreticiTest {
         val html = u.uret("Defter", "Açıklama", Ornek.ogeler(), PdfTema.ACIK)
         assertEquals(0, cagri)
         assertFalse(KoyuPdfRenkleri.ZEMIN in html)
-        assertTrue("""<div class="cover-page"><h1>Defter</h1><p>Açıklama</p></div>""" in html)
+        assertTrue("""<div class="cover-page"><h1 dir="auto">Defter</h1><p dir="auto">Açıklama</p></div>""" in html)
         assertTrue("font-size: 12pt" in html)
     }
 

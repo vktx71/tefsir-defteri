@@ -39,18 +39,8 @@ object KontrastKoruma {
     /** Koyu PDF için. */
     fun koyuPdfIcin(html: String): String = duzelt(html, PDF_EN_AZ_YAZI_L, PDF_EN_COK_ZEMIN_L)
 
-    // Tek geçişte hex ve rgb/rgba
-    private val RENK = Regex(
-        "rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*(?:,\\s*([\\d.]+)\\s*)?\\)" +
-            "|#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\\b",
-        RegexOption.IGNORE_CASE,
-    )
-
     // CSS bildirimi: "özellik: değer" (değer ; ya da blok sınırına kadar)
     private val BILDIRIM = Regex("([-a-zA-Z]+)(\\s*:\\s*)([^;{}]+)")
-
-    // Değer içindeki isimli renk adayları
-    private val KELIME = Regex("\\b[a-zA-Z]+\\b")
 
     /** CSS isimli renkleri (148). */
     val ISIMLI_RENKLER: Map<String, Int> = mapOf(
@@ -111,34 +101,52 @@ object KontrastKoruma {
 
     private fun iki(n: Int): String = n.toString(16).padStart(2, '0')
 
-    private fun rgbAyarla(r: Int, g: Int, b: Int, alfa: String?, sinir: Double, zemin: Boolean): String {
-        val (h, l, s) = Hls.rgbdenHls(r / 255.0, g / 255.0, b / 255.0)
+    /** Desteklenmeyen yazı rengi yerine: üst öğenin (sonunda temanın) okunur yazı rengi. */
+    const val DESTEKLENMEYEN_YAZI_YERINE = "currentcolor"
+
+    /** Desteklenmeyen zemin rengi yerine: temanın koyu sayfa zemini görünür. */
+    const val DESTEKLENMEYEN_ZEMIN_YERINE = "transparent"
+
+    /** Yalnız renk alan özellikler; bunlarda var(...) de bilinmeyen renk sayılır. */
+    private val SAF_RENK_OZELLIKLERI = setOf("color", "background-color")
+
+    private fun alfaYaz(a: Double): String {
+        val v = round(a.coerceIn(0.0, 1.0) * 1000) / 1000
+        return if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
+    }
+
+    private fun renkAyarla(renk: CssRengi, alfaMetni: String?, sinir: Double, zemin: Boolean): String {
+        val (h, l, s) = Hls.rgbdenHls(renk.kirmizi / 255.0, renk.yesil / 255.0, renk.mavi / 255.0)
         val yeniL = if (zemin) zeminL(l, sinir) else yaziL(l, sinir)
         val (nr, ng, nb) = Hls.hlsdenRgb(h, yeniL, s)
         // Python round yarıyı çifte yuvarlar; kotlin.math.round da öyle
-        val rr = round(nr * 255).toInt()
-        val gg = round(ng * 255).toInt()
-        val bb = round(nb * 255).toInt()
-        return if (alfa != null) "rgba($rr,$gg,$bb,$alfa)" else "#${iki(rr)}${iki(gg)}${iki(bb)}"
+        val rr = round(nr * 255).toInt().coerceIn(0, 255)
+        val gg = round(ng * 255).toInt().coerceIn(0, 255)
+        val bb = round(nb * 255).toInt().coerceIn(0, 255)
+        return when {
+            alfaMetni != null -> "rgba($rr,$gg,$bb,$alfaMetni)"
+            renk.alfaVar -> "rgba($rr,$gg,$bb,${alfaYaz(renk.alfa)})"
+            else -> "#${iki(rr)}${iki(gg)}${iki(bb)}"
+        }
     }
 
-    /** Bir CSS değerindeki hex, rgb ve isimli renkleri ayarlar. */
-    fun degerAyarla(deger: String, sinir: Double, zemin: Boolean): String {
-        val ara = RENK.replace(deger) { m ->
-            val g = m.groups
-            if (g[1] != null) {
-                rgbAyarla(g[1]!!.value.toInt(), g[2]!!.value.toInt(), g[3]!!.value.toInt(), g[4]?.value, sinir, zemin)
-            } else {
-                var hex = g[5]!!.value
-                if (hex.length == 3) hex = hex.map { "$it$it" }.joinToString("")
-                rgbAyarla(hex.substring(0, 2).toInt(16), hex.substring(2, 4).toInt(16), hex.substring(4, 6).toInt(16), null, sinir, zemin)
+    /**
+     * Bir CSS değerindeki renkleri ayarlar: hex (alfalı dahil), rgb()/hsl()
+     * (eski ve yeni sözdizimi) ve isimli renkler. Çözülemeyen renk
+     * (lab(), color-mix(), bozuk rgb() gibi) okunabilir tema rengine
+     * döner: yazıda [DESTEKLENMEYEN_YAZI_YERINE], zeminde
+     * [DESTEKLENMEYEN_ZEMIN_YERINE]. [safRenk] açıksa (color,
+     * background-color) değeri bilinmeyen var(...) de böyle döner.
+     */
+    fun degerAyarla(deger: String, sinir: Double, zemin: Boolean, safRenk: Boolean = false): String =
+        CssRenk.degistir(deger) { b ->
+            when (b) {
+                is RenkBelirteci.Renk -> renkAyarla(b.renk, b.alfaMetni, sinir, zemin)
+                is RenkBelirteci.Desteklenmeyen -> if (zemin) DESTEKLENMEYEN_ZEMIN_YERINE else DESTEKLENMEYEN_YAZI_YERINE
+                is RenkBelirteci.Degisken ->
+                    if (!safRenk) null else if (zemin) DESTEKLENMEYEN_ZEMIN_YERINE else DESTEKLENMEYEN_YAZI_YERINE
             }
         }
-        return KELIME.replace(ara) { m ->
-            val rgb = ISIMLI_RENKLER[m.value.lowercase()] ?: return@replace m.value
-            rgbAyarla((rgb shr 16) and 0xff, (rgb shr 8) and 0xff, rgb and 0xff, null, sinir, zemin)
-        }
-    }
 
     /**
      * CSS metnindeki renkleri özellik türüne göre ayarlar. background*
@@ -154,14 +162,24 @@ object KontrastKoruma {
                 listOf("border", "outline", "text-decoration", "column-rule").any { ozellik.startsWith(it) } ||
                 ozellik in setOf("caret-color", "text-shadow", "box-shadow")
             if (!zemin && !yazi) return@replace m.value
-            val yeni = degerAyarla(deger, if (zemin) maxZeminL else minL, zemin)
+            val yeni = degerAyarla(deger, if (zemin) maxZeminL else minL, zemin, safRenk = ozellik in SAF_RENK_OZELLIKLERI)
             if (yeni == deger) m.value else m.groupValues[1] + m.groupValues[2] + yeni
         }
+
+    /** Eski color= / bgcolor= değeri: isimli, #'li ya da tarayıcıların kabul ettiği #'siz 6 haneli hex. */
+    private fun eskiOznitelikRengi(deger: String): CssRengi? {
+        val d = deger.trim()
+        CssRenk.ayristir(d)?.let { return it }
+        if (d.length == 6 && d.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return CssRenk.ayristir("#$d")
+        return null
+    }
 
     /**
      * HTML içindeki <style> bloklarını, satır içi style özelliklerini ve
      * eski color= / bgcolor= özniteliklerini ayarlar. Gövde içeriği
-     * döner; başa taşınmış <style> blokları önde kalır.
+     * döner; başa taşınmış <style> blokları önde kalır. Çözülemeyen eski
+     * renk özniteliği silinir; metin tema rengiyle, zemin tema zeminiyle
+     * görünür.
      */
     fun duzelt(
         html: String,
@@ -185,9 +203,9 @@ object KontrastKoruma {
         for ((oznitelik, zemin) in listOf("color" to false, "bgcolor" to true)) {
             val sinir = if (zemin) enCokZeminL else enAzYaziL
             for (e in belge.select("[$oznitelik]")) {
-                var deger = e.attr(oznitelik).trim()
-                ISIMLI_RENKLER[deger.lowercase()]?.let { deger = "#" + it.toString(16).padStart(6, '0') }
-                e.attr(oznitelik, degerAyarla(deger, sinir, zemin).trim())
+                val renk = eskiOznitelikRengi(e.attr(oznitelik))
+                if (renk == null) e.removeAttr(oznitelik)
+                else e.attr(oznitelik, renkAyarla(renk, null, sinir, zemin))
             }
         }
 

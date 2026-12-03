@@ -1,6 +1,9 @@
 package com.vktx71.tefsirdefteri.cekirdek
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
@@ -126,8 +129,52 @@ class IndirmeTest {
         onbellek.kaydet(oge("001", 1, 1).anahtar, "var")
         val bildirimler = mutableListOf<IndirmeIlerlemesi>()
         IndirmeYoneticisi(onbellek, { sahte }).indir(listOf(oge("001", 1, 1), oge("001", 2, 1)), ilerleme = { bildirimler += it })
-        assertEquals(IndirmeIlerlemesi(IndirmeOzeti(onbellekte = 1), kalan = 1, toplam = 2, sonOge = null), bildirimler.first())
+        assertEquals(IndirmeIlerlemesi(onbellekte = 1, indirilen = 0, bulunamayan = 0, hataAlan = 0, kalan = 1, toplam = 2, sonOge = null), bildirimler.first())
         assertEquals(0, bildirimler.last().kalan)
-        assertEquals(1, bildirimler.last().ozet.indirilen)
+        assertEquals(1, bildirimler.last().indirilen)
     }
+
+    /** O07: iki ayrı çağrı aynı anahtarı aynı anda isterse ağ işi bir kez yapılır, ikisi de sonucu alır. */
+    @Test fun ayniAnahtarEszamanliTekIsleIndirilir() = runTest {
+        var cagri = 0
+        val kapi = CompletableDeferred<Unit>()
+        val yavas = Indirici { o ->
+            cagri++
+            kapi.await()
+            IndiriciYaniti.Metin("<p>${o.ayet}</p>")
+        }
+        val yonetici = IndirmeYoneticisi(onbellek, { yavas })
+        val ogeler = listOf(oge("001", 1, 1))
+        val birinci = async { yonetici.indir(ogeler) }
+        val ikinci = async { yonetici.indir(ogeler) }
+        testScheduler.advanceUntilIdle()
+        kapi.complete(Unit)
+        assertEquals(1, birinci.await().indirilen)
+        assertEquals(1, ikinci.await().indirilen)
+        assertEquals(1, cagri)
+        assertIs<OnbellekIcerigi.Metin>(onbellek.oku(oge("001", 1, 1).anahtar))
+        // Önbellek klasöründe yarım kalmış geçici dosya yok
+        assertTrue(fs.listRecursively("/onbellek".toPath()).none { it.name.endsWith(".yaziliyor") })
+    }
+
+    /** O07: indirmeyi yapan çağrı iptal edilirse bekleyen çağrı işi devralır. */
+    @Test fun sahipIptalEdilirseBekleyenDevralir() = runTest {
+        var cagri = 0
+        val ilkKapi = CompletableDeferred<Unit>()
+        val indirici = Indirici { o ->
+            cagri++
+            if (cagri == 1) ilkKapi.await()
+            IndiriciYaniti.Metin("<p>ok</p>")
+        }
+        val yonetici = IndirmeYoneticisi(onbellek, { indirici })
+        val ogeler = listOf(oge("001", 1, 1))
+        val sahip = launch { yonetici.indir(ogeler) }
+        testScheduler.advanceUntilIdle()
+        val bekleyen = async { yonetici.indir(ogeler) }
+        testScheduler.advanceUntilIdle()
+        sahip.cancel()
+        assertEquals(1, bekleyen.await().indirilen)
+        assertEquals(2, cagri)
+    }
+
 }

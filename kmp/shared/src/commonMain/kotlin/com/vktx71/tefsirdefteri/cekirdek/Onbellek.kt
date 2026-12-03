@@ -3,6 +3,7 @@ package com.vktx71.tefsirdefteri.cekirdek
 import okio.FileSystem
 import okio.IOException
 import okio.Path
+import kotlin.random.Random
 
 /** Bir kaynaktaki tek tefsirin tek ayeti. */
 data class OnbellekAnahtari(val kaynak: String, val tefsir: String, val ayet: AyetRef) {
@@ -101,14 +102,31 @@ class OnbellekYoneticisi(
         return runCatching { fs.read(dosya) { readUtf8() }.trim() == BULUNAMADI_ISARETI }.getOrDefault(false)
     }
 
-    /** Atomik yazma: kesinti yarım dosya bırakmaz. Yerel kaynağa yazılmaz. */
+    /**
+     * Atomik yazma: içerik yazıcıya özgü geçici dosyaya yazılıp tamamlanınca
+     * yerine taşınır; kesinti yarım dosya bırakmaz, aynı anahtarı eşzamanlı
+     * yazan iki iş birbirinin geçici dosyasını bozmaz (son tamamlanan kalır).
+     * Önbellek temizliği aynı anda klasörü kaldırırsa yazma bir kez yinelenir.
+     * Yerel kaynağa yazılmaz.
+     */
     fun kaydet(a: OnbellekAnahtari, html: String) {
         if (yerelMi(a.kaynak)) return
         val hedef = yol(a)
-        fs.createDirectories(hedef.parent!!)
-        val gecici = hedef.parent!! / (hedef.name + GECICI_EK)
-        fs.write(gecici) { writeUtf8(html) }
-        fs.atomicMove(gecici, hedef)
+        val klasor = hedef.parent!!
+        var deneme = 0
+        while (true) {
+            val gecici = klasor / "${hedef.name}.${Random.nextLong().toULong().toString(16)}$GECICI_EK"
+            try {
+                fs.createDirectories(klasor)
+                fs.write(gecici) { writeUtf8(html) }
+                fs.atomicMove(gecici, hedef)
+                return
+            } catch (e: IOException) {
+                if (++deneme >= 2) throw e
+            } finally {
+                runCatching { fs.delete(gecici, mustExist = false) }
+            }
+        }
     }
 
     fun bulunamadiOlarakIsaretle(a: OnbellekAnahtari) = kaydet(a, BULUNAMADI_ISARETI)
@@ -147,8 +165,9 @@ class OnbellekYoneticisi(
         }
     }
 
+    /** Silme sırasında başka iş dosya ekleyip kaldırabilir; kaybolan dosya hata sayılmaz. */
     private fun dosyalariSil(klasor: Path, kokuKoru: Boolean) {
-        onbellekDosyalari(klasor).toList().forEach { fs.delete(it) }
+        onbellekDosyalari(klasor).toList().forEach { fs.delete(it, mustExist = false) }
         bosKlasorleriSil(klasor)
         if (!kokuKoru && fs.exists(klasor) && fs.list(klasor).isEmpty()) fs.delete(klasor)
     }
@@ -160,6 +179,6 @@ class OnbellekYoneticisi(
             .filter { fs.metadataOrNull(it)?.isDirectory == true }
             .toList()
             .sortedByDescending { it.segments.size }
-        for (k in klasorler) if (fs.list(k).isEmpty()) fs.delete(k)
+        for (k in klasorler) runCatching { if (fs.list(k).isEmpty()) fs.delete(k) }
     }
 }

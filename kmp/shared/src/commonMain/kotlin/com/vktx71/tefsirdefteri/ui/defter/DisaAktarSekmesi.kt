@@ -34,6 +34,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.vktx71.tefsirdefteri.cekirdek.KapakAyari
 import com.vktx71.tefsirdefteri.cekirdek.KapakTuru
+import com.vktx71.tefsirdefteri.kapak.KapakBoyutHatasi
+import com.vktx71.tefsirdefteri.kapak.KapakDosyasi
+import com.vktx71.tefsirdefteri.kapak.KapakKaynagi
+import com.vktx71.tefsirdefteri.kaynaklar.kapak_cok_buyuk
+import com.vktx71.tefsirdefteri.kaynaklar.kapak_gecersiz
 import com.vktx71.tefsirdefteri.kaynaklar.Res
 import com.vktx71.tefsirdefteri.kaynaklar.disa_aktar_indirmeden_sonra
 import com.vktx71.tefsirdefteri.kaynaklar.disa_aktar
@@ -63,6 +68,7 @@ import com.vktx71.tefsirdefteri.uygulama.DisaAktarmaIstegi
 import com.vktx71.tefsirdefteri.uygulama.UretimDurumu
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import com.vktx71.tefsirdefteri.cekirdek.DefterDeposu
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -72,12 +78,6 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 
-/** Kapak görselini defter klasörüne yazar; dosya adı döner. */
-private fun kapakAdi(bayt: ByteArray): String {
-    val png = bayt.size > 4 && bayt[0] == 0x89.toByte() && bayt[1] == 'P'.code.toByte() && bayt[2] == 'N'.code.toByte()
-    return if (png) "kapak-ozel.png" else "kapak-ozel.jpg"
-}
-
 @OptIn(ExperimentalResourceApi::class)
 @Composable
 fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsami: CoroutineScope) {
@@ -86,7 +86,7 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
     val kapsam = rememberCoroutineScope()
     var bicimler by remember { mutableStateOf(k.ayarlar.varsayilanBicimler) }
     var pdfTema by remember { mutableStateOf(k.ayarlar.pdfTema) }
-    var gorselHatasi by remember { mutableStateOf(false) }
+    var gorselHatasi by remember { mutableStateOf<KapakSecimHatasi?>(null) }
     val anahtar = defterUretimAnahtari(model.yol)
     val uretim = k.uretimler[anahtar]
     val sayilar = model.eksikSayilari
@@ -94,8 +94,21 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
     val kapakResmi by produceState<ImageBitmap?>(null, defter.kapak, defter.guncellenme) {
         value = withContext(Dispatchers.IO) {
             defter.kapak.ozelDosya?.takeIf { defter.kapak.tur == KapakTuru.OZEL }?.let { ad ->
-                runCatching { k.fs.read(klasor / ad) { readByteArray() }.decodeToImageBitmap() }.getOrNull()
+                // Yalnız defter klasöründeki geçerli kapak, boyut sınırıyla ve doğrulanarak okunur
+                runCatching {
+                    val bayt = KapakDosyasi.oku(k.fs, klasor, ad) ?: return@runCatching null
+                    val uretici = k.platform.kapakUretici
+                    val gosterilecek = if (uretici != null) uretici.hazirla(KapakKaynagi.Bayt(bayt))?.bayt else bayt
+                    gosterilecek?.decodeToImageBitmap()
+                }.getOrNull()
             }
+        }
+    }
+    // Seçim ekran kapsamında koşar: sekme değişince yarıda kalmasın
+    val kapakSec: () -> Unit = {
+        ekranKapsami.launch {
+            gorselHatasi = null
+            gorselHatasi = gorselSecVeKaydet(k, model, klasor)
         }
     }
 
@@ -146,7 +159,7 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
                     stringResource(Res.string.kapak_galeri), defter.kapak.tur == KapakTuru.OZEL && defter.kapak.ozelDosya != null,
                     {
                         if (defter.kapak.ozelDosya != null) kapsam.launch { model.degistir { it.copy(kapak = KapakAyari(KapakTuru.OZEL, it.kapak.ozelDosya)) } }
-                        else kapsam.launch { gorselSecVeKaydet(k, model, klasor) { gorselHatasi = !it } }
+                        else kapakSec()
                     },
                 )
                 SecimSatiri(
@@ -155,15 +168,22 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
                 )
             }
             FilledTonalButton(
-                onClick = { kapsam.launch { gorselSecVeKaydet(k, model, klasor) { gorselHatasi = !it } } },
+                onClick = kapakSec,
                 modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
             ) {
                 Icon(Icons.Outlined.Image, contentDescription = null)
                 Text(stringResource(Res.string.galeriden_sec), Modifier.padding(start = MaterialTheme.bosluk.s))
             }
-            if (gorselHatasi) {
+            gorselHatasi?.let { hata ->
                 Text(
-                    stringResource(Res.string.gorsel_kaydedilemedi), color = MaterialTheme.colorScheme.error,
+                    stringResource(
+                        when (hata) {
+                            KapakSecimHatasi.COK_BUYUK -> Res.string.kapak_cok_buyuk
+                            KapakSecimHatasi.GECERSIZ -> Res.string.kapak_gecersiz
+                            KapakSecimHatasi.KAYDEDILEMEDI -> Res.string.gorsel_kaydedilemedi
+                        },
+                    ),
+                    color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Assertive },
                 )
             }
@@ -232,16 +252,31 @@ private fun EksikOnayiGoster(
     )
 }
 
-private suspend fun gorselSecVeKaydet(k: UygulamaKapsayici, model: DefterModeli, klasor: okio.Path, sonuc: (Boolean) -> Unit) {
-    val bayt = k.platform.gorselSec() ?: return
-    val ad = kapakAdi(bayt)
-    val tamam = withContext(Dispatchers.IO) {
-        runCatching {
-            // Önceki özel kapak başka uzantıdaysa kalmasın
-            listOf("kapak-ozel.png", "kapak-ozel.jpg").filter { it != ad }.forEach { k.fs.delete(klasor / it, mustExist = false) }
-            k.fs.write(klasor / ad) { write(bayt) }
-        }.isSuccess
+/** Kapak seçiminde kullanıcıya gösterilen hata. */
+private enum class KapakSecimHatasi { COK_BUYUK, GECERSIZ, KAYDEDILEMEDI }
+
+/**
+ * Galeriden görsel seçtirir, doğrulayıp gömmeye hazır biçime çevirir ve
+ * deftere kaydeder. Seçici, okuma ve doğrulama hataları ekrana döner;
+ * eski kapak ancak defter yeni adla kaydedildikten sonra silinir.
+ * Vazgeçilirse ya da her şey yolundaysa null.
+ */
+private suspend fun gorselSecVeKaydet(k: UygulamaKapsayici, model: DefterModeli, klasor: okio.Path): KapakSecimHatasi? {
+    val bayt = try {
+        k.platform.gorselSec() ?: return null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: KapakBoyutHatasi) {
+        return KapakSecimHatasi.COK_BUYUK
+    } catch (_: Exception) {
+        return KapakSecimHatasi.GECERSIZ
     }
-    sonuc(tamam)
-    if (tamam) model.degistir { it.copy(kapak = KapakAyari(KapakTuru.OZEL, ad)) }
+    val gorsel = withContext(Dispatchers.Default) { KapakDosyasi.dogrula(k.platform.kapakUretici, bayt) }
+        ?: return KapakSecimHatasi.GECERSIZ
+    val eski = model.defter?.kapak?.ozelDosya
+    val ad = KapakDosyasi.degistir(k.fs, klasor, gorsel, eski) { yeni ->
+        model.degistir { it.copy(kapak = KapakAyari(KapakTuru.OZEL, yeni)) }
+        model.defter?.kapak?.ozelDosya == yeni
+    }
+    return if (ad == null) KapakSecimHatasi.KAYDEDILEMEDI else null
 }

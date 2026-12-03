@@ -8,6 +8,7 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.IOException
 import okio.Path
+import kotlin.random.Random
 
 /** Diskte açık bir defter: yolu, içeriği ve çakışma denetimi için disk özeti. */
 data class DefterDosyasi(
@@ -207,9 +208,18 @@ class DefterDeposu(
         }
     }
 
+    /**
+     * Yazıcıya özgü geçici dosyaya yazar, sonra yerine taşır. Aynı defteri
+     * yazan iki iş birbirinin geçici dosyasını değiştiremez; kayıtların
+     * sırası yol başına kilitle (bkz. UygulamaKapsayici.defterKaydet) sağlanır.
+     */
     private fun atomikYaz(hedef: Path, metin: String) {
-        val gecici = hedef.parent!! / (hedef.name + GECICI_EK)
-        fs.write(gecici) { writeUtf8(metin) }
-        fs.atomicMove(gecici, hedef)
+        val gecici = hedef.parent!! / "${hedef.name}.${Random.nextLong().toULong().toString(16)}$GECICI_EK"
+        try {
+            fs.write(gecici) { writeUtf8(metin) }
+            fs.atomicMove(gecici, hedef)
+        } finally {
+            runCatching { fs.delete(gecici, mustExist = false) }
+        }
     }
 }

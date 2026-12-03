@@ -11,7 +11,38 @@ data class HtmlSecenekleri(
     val icindekilerDahil: Boolean = true,
     /** Amiri data: URI olarak gömülür; tek dosya taşınabilir kalır. */
     val yaziTipiGom: Boolean = true,
+    /** Belgenin (başlık, içindekiler) dili; null ise metinlerin dili. */
+    val dil: String? = null,
 )
+
+/**
+ * Bölüm içeriğini HTML ve PDF çıktısı için hazırlar: kodlama düzeltmesi,
+ * ayet işaretleri, izin listeli temizlik, bölüme özgü kimlikler.
+ * [sira] bölümün sırasıdır; kaynak kimlikleri "b<sira>-" ön ekini alır,
+ * üretilen "section_<sira>" çapalarıyla ve birbirleriyle çakışmaz.
+ */
+internal fun bolumIcerigiHazirla(o: DisaAktarmaOgesi, sira: Int, metinler: DisaAktarmaMetinleri): String {
+    var icerik = if (o.icerikVar) o.icerik else metinler.yerTutucuHtml(o)
+    icerik = HtmlIsleyici.dileGoreKodlamaDuzelt(icerik, o.dil)
+    icerik = HtmlIsleyici.ayetIsaretleriniTemizle(icerik)
+    icerik = HtmlIsleyici.goruntulemeIcinTemizle(icerik)
+    icerik = HtmlIsleyici.kimlikleriOnEkle(icerik, "b$sira-")
+    return icerik
+}
+
+/**
+ * Bölüm kabı: başlık belgenin dilinde kalır, kaynağın dil ve yönü
+ * yalnız içeriği saran iç kaba verilir.
+ */
+internal fun bolumKabi(capa: String, baslik: String, icerik: String, dil: String?, belgeDili: String): String {
+    val oz = DilBilgisi.bolumOznitelikleri(dil, belgeDili)
+    val ic = if (oz.isNotEmpty()) "<div$oz>$icerik</div>" else icerik
+    return "<div class=\"section\" id=\"$capa\"><h2>${kacis(baslik)}</h2>$ic</div>"
+}
+
+/** Kök html öğesinin lang ve (sağdan sola dilde) dir öznitelikleri. */
+internal fun kokOznitelikleri(dil: String): String =
+    " lang=\"$dil\"" + if (DilBilgisi.sagdanSolaMi(dil)) " dir=\"rtl\"" else ""
 
 /** Tek HTML dosyası üretici; masaüstü src/exporters/html_exporter.py birebir. */
 class HtmlUretici(private val metinler: DisaAktarmaMetinleri = DisaAktarmaMetinleri()) {
@@ -21,26 +52,42 @@ class HtmlUretici(private val metinler: DisaAktarmaMetinleri = DisaAktarmaMetinl
         ogeler: List<DisaAktarmaOgesi>,
         yaziTipleri: List<YaziTipi> = emptyList(),
         secenekler: HtmlSecenekleri = HtmlSecenekleri(),
-    ): String {
-        val parcalar = mutableListOf(baslik(ad, aciklama, if (secenekler.yaziTipiGom) yaziTipleri else emptyList()))
-        val icindekiler = mutableListOf<Pair<String, String>>()
-        for ((i, o) in ogeler.withIndex()) {
-            val baslik = metinler.baslik(o)
-            val capa = "section_$i"
-            var icerik = if (o.icerikVar) o.icerik else metinler.icerikYokHtml()
-            icindekiler += baslik to capa
-            icerik = HtmlIsleyici.dileGoreKodlamaDuzelt(icerik, o.dil)
-            icerik = HtmlIsleyici.ayetIsaretleriniTemizle(icerik)
-            icerik = HtmlIsleyici.goruntulemeIcinTemizle(icerik)
-            icerik = ArapcaCeviriYazi.cevir(icerik)
-            val oz = DilBilgisi.bolumOznitelikleri(o.dil)
-            parcalar += "<div class=\"section\" id=\"$capa\"$oz><h2>${kacis(baslik)}</h2>$icerik</div>\n"
+    ): String = buildString { yaz(ad, aciklama, ogeler, yaziTipleri, secenekler, {}) { append(it) } }
+
+    /**
+     * Bölümleri sırayla işleyip parça parça [cikti] işlevine verir; bütün
+     * belge bellekte kurulmaz. [iptalDenetimi] her bölümde çağrılır.
+     */
+    fun yaz(
+        ad: String,
+        aciklama: String,
+        ogeler: List<DisaAktarmaOgesi>,
+        yaziTipleri: List<YaziTipi> = emptyList(),
+        secenekler: HtmlSecenekleri = HtmlSecenekleri(),
+        iptalDenetimi: () -> Unit = {},
+        cikti: (String) -> Unit,
+    ) {
+        val dil = DilBilgisi.kod(secenekler.dil ?: metinler.dil).ifEmpty { "tr" }
+        cikti(baslik(ad, aciklama, if (secenekler.yaziTipiGom) yaziTipleri else emptyList(), dil))
+        if (secenekler.icindekilerDahil && ogeler.isNotEmpty()) {
+            cikti("\n")
+            cikti(icindekilerHtml(ogeler.mapIndexed { i, o -> metinler.baslik(o) to "section_$i" }))
         }
-        if (secenekler.icindekilerDahil && icindekiler.isNotEmpty()) parcalar.add(1, icindekilerHtml(icindekiler))
-        parcalar += "</body>\n</html>"
-        return parcalar.joinToString("\n")
+        for ((i, o) in ogeler.withIndex()) {
+            iptalDenetimi()
+            var icerik = bolumIcerigiHazirla(o, i, metinler)
+            icerik = ArapcaCeviriYazi.cevir(icerik)
+            cikti("\n")
+            cikti(bolumKabi("section_$i", metinler.baslik(o), icerik, o.dil, dil) + "\n")
+        }
+        cikti("\n</body>\n</html>")
     }
 
+    /**
+     * Üretip [hedef] dosyasına atomik yazar; bölümler doğrudan bu denemeye
+     * özgü geçici dosyaya akıtılır. [iptalDenetimi] her bölümde ve dosya
+     * yayımlanmadan önce çağrılır; fırlatırsa hedef değişmez.
+     */
     fun dosyayaYaz(
         fs: FileSystem,
         hedef: Path,
@@ -49,21 +96,24 @@ class HtmlUretici(private val metinler: DisaAktarmaMetinleri = DisaAktarmaMetinl
         ogeler: List<DisaAktarmaOgesi>,
         yaziTipleri: List<YaziTipi> = emptyList(),
         secenekler: HtmlSecenekleri = HtmlSecenekleri(),
-    ) = fs.atomikYaz(hedef, uret(ad, aciklama, ogeler, yaziTipleri, secenekler).encodeToByteArray())
+        iptalDenetimi: () -> Unit = {},
+    ) = fs.atomikYaz(hedef, iptalDenetimi) { sink ->
+        yaz(ad, aciklama, ogeler, yaziTipleri, secenekler, iptalDenetimi) { sink.writeUtf8(it) }
+    }
 
     private fun icindekilerHtml(girdiler: List<Pair<String, String>>): String {
         val ogeler = girdiler.joinToString("") { (b, c) -> "<li><a href=\"#$c\">${kacis(b)}</a></li>\n" }
         return "<div class=\"toc\">\n<h2>${kacis(metinler.icindekiler)}</h2>\n<ul>\n$ogeler\n</ul>\n</div>"
     }
 
-    private fun baslik(ad: String, aciklama: String, yaziTipleri: List<YaziTipi>): String {
+    private fun baslik(ad: String, aciklama: String, yaziTipleri: List<YaziTipi>, dil: String): String {
         val guvenliAd = kacis(ad)
         val guvenliAciklama = kacis(aciklama)
         val aciklamaMeta = if (guvenliAciklama.isNotEmpty()) "\n<meta name=\"description\" content=\"$guvenliAciklama\">" else ""
-        val aciklamaHtml = if (guvenliAciklama.isNotEmpty()) "\n<p class=\"description\">$guvenliAciklama</p>" else ""
+        val aciklamaHtml = if (guvenliAciklama.isNotEmpty()) "\n<p class=\"description\" dir=\"auto\">$guvenliAciklama</p>" else ""
         val fontlar = YaziTipi.fontFaceCss(yaziTipleri, YaziTipi::veriAdresi)
         return """<!DOCTYPE html>
-<html lang="tr">
+<html${kokOznitelikleri(dil)}>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
@@ -130,7 +180,7 @@ h2 {
 </style>
 </head>
 <body>
-<h1>$guvenliAd</h1>$aciklamaHtml"""
+<h1 dir="auto">$guvenliAd</h1>$aciklamaHtml"""
     }
 }
 
@@ -166,6 +216,8 @@ data class PdfSecenekleri(
     val kapakDahil: Boolean = true,
     val icindekilerDahil: Boolean = true,
     val yaziBoyutu: Int = 12,
+    /** Belgenin (başlık, içindekiler) dili; null ise metinlerin dili. */
+    val dil: String? = null,
 )
 
 /**
@@ -176,7 +228,8 @@ data class PdfSecenekleri(
  * max_bg_lightness=0.22) çağrısıdır.
  */
 class PdfHtmlUretici(
-    private val metinler: DisaAktarmaMetinleri = DisaAktarmaMetinleri(),
+    /** null ise [PdfSecenekleri.dil] diline göre hazır metinler kullanılır. */
+    private val sabitMetinler: DisaAktarmaMetinleri? = null,
     private val koyuRenkDuzelt: (String) -> String = KontrastKoruma::koyuPdfIcin,
 ) {
     fun uret(
@@ -187,31 +240,32 @@ class PdfHtmlUretici(
         kapak: KapakGorseli? = null,
         yaziTipleri: List<YaziTipi> = emptyList(),
         secenekler: PdfSecenekleri = PdfSecenekleri(),
+        /** Her bölümde çağrılır; iptal edilen üretim fırlatarak durur. */
+        iptalDenetimi: () -> Unit = {},
     ): String {
         require(tema != PdfTema.IKISI) { "Tek PDF tek temayla üretilir; PdfTema.ciktilar kullanın" }
         val boyut = secenekler.yaziBoyutu.takeIf { it in 6..72 } ?: 12
         val koyu = tema == PdfTema.KOYU
-        val parcalar = mutableListOf(baslik(ad, boyut, tema, yaziTipleri) + if (koyu) KOYU_SAYFA_ACILIS else "")
+        val metinler = sabitMetinler ?: DisaAktarmaMetinleri.dilIcin(secenekler.dil ?: "tr")
+        val dil = DilBilgisi.kod(secenekler.dil ?: metinler.dil).ifEmpty { "tr" }
+        val parcalar = mutableListOf(baslik(ad, boyut, tema, yaziTipleri, dil) + if (koyu) KOYU_SAYFA_ACILIS else "")
         if (secenekler.kapakDahil && kapak != null) {
             parcalar += "\n<div class=\"cover-page\">\n    <img src=\"${kapak.veriAdresi()}\" class=\"cover-image\" alt=\"${kacis(metinler.kapak)}\"/>\n" +
-                "    <h1>${kacis(ad)}</h1>\n    <p>${kacis(aciklama)}</p>\n</div>"
+                "    <h1 dir=\"auto\">${kacis(ad)}</h1>\n    <p dir=\"auto\">${kacis(aciklama)}</p>\n</div>"
         } else {
-            val acik = if (aciklama.isNotEmpty()) "<p>${kacis(aciklama)}</p>" else ""
-            parcalar += "<div class=\"cover-page\"><h1>${kacis(ad)}</h1>$acik</div>"
+            val acik = if (aciklama.isNotEmpty()) "<p dir=\"auto\">${kacis(aciklama)}</p>" else ""
+            parcalar += "<div class=\"cover-page\"><h1 dir=\"auto\">${kacis(ad)}</h1>$acik</div>"
         }
         val icindekiler = mutableListOf<Pair<String, String>>()
         for ((i, o) in ogeler.withIndex()) {
+            iptalDenetimi()
             val baslik = metinler.baslik(o)
             val capa = "section_$i"
-            var icerik = if (o.icerikVar) o.icerik else metinler.icerikYokHtml()
             icindekiler += baslik to capa
-            icerik = HtmlIsleyici.dileGoreKodlamaDuzelt(icerik, o.dil)
-            icerik = HtmlIsleyici.ayetIsaretleriniTemizle(icerik)
-            icerik = HtmlIsleyici.goruntulemeIcinTemizle(icerik)
+            var icerik = bolumIcerigiHazirla(o, i, metinler)
             icerik = HtmlIsleyici.arapcayiSar(icerik)
             if (tema == PdfTema.KOYU) icerik = koyuRenkDuzelt(icerik)
-            val oz = DilBilgisi.bolumOznitelikleri(o.dil)
-            parcalar += "<div class=\"section\" id=\"$capa\"$oz><h2>${kacis(baslik)}</h2>$icerik</div>"
+            parcalar += bolumKabi(capa, baslik, icerik, o.dil, dil)
         }
         if (secenekler.icindekilerDahil && icindekiler.isNotEmpty()) {
             val li = icindekiler.joinToString("") { (b, c) -> "<li><a href=\"#$c\">${kacis(b)}</a></li>\n" }
@@ -248,10 +302,10 @@ a { color: ${KoyuPdfRenkleri.BAGLANTI}; }
 sup { color: ${KoyuPdfRenkleri.VURGU}; }
 """
 
-    private fun baslik(ad: String, boyut: Int, tema: PdfTema, yaziTipleri: List<YaziTipi>): String {
+    private fun baslik(ad: String, boyut: Int, tema: PdfTema, yaziTipleri: List<YaziTipi>, dil: String): String {
         val fontlar = YaziTipi.fontFaceCss(yaziTipleri, YaziTipi::veriAdresi)
         return """<!DOCTYPE html>
-<html lang="tr">
+<html${kokOznitelikleri(dil)}>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">

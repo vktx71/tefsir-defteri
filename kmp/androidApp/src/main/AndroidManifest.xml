@@ -13,7 +13,6 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:networkSecurityConfig="@xml/ag_guvenligi"
-        android:usesCleartextTraffic="true"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.TefsirDefteri">
         <activity

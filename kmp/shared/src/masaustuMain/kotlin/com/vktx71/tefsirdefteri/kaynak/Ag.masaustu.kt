@@ -4,7 +4,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import com.vktx71.tefsirdefteri.kaynak.KtorHttpIstemcisi.Companion.ortakAyarlar
 import java.net.InetAddress
+import java.net.Proxy
 import java.net.UnknownHostException
+import okhttp3.Dns
+import okhttp3.Interceptor
+import okhttp3.Response
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,15 +22,50 @@ actual suspend fun adresleriCoz(ad: String): List<ByteArray>? = withContext(Disp
     }
 }
 
-actual fun platformHttpIstemcisi(): HttpClient = HttpClient(OkHttp) {
+actual fun platformHttpIstemcisi(): HttpClient = guvenliHttpIstemcisi()
+
+/**
+ * Hedef denetimini bağlantının kendisine bağlayan OkHttp istemcisi:
+ * - [GuvenliDns] her bağlantıda adı çözer ve genel olmayan adrese
+ *   çözülen adı reddeder; denetlenen ile bağlanılan aynı çözümdür.
+ * - [BaglantiHedefiDenetimi] kurulmuş soketin IP'sini, şemayı ve portu
+ *   yeniden denetler; IP yazılı adreslerde DNS çağrılmadığı için bu da
+ *   gerekir.
+ * - Vekil sunucu kullanılmaz ([Proxy.NO_PROXY]): vekilde hedef adı vekil
+ *   çözer ve gerçek hedefin adresi denetlenemez. Sistem vekil ayarı
+ *   bilerek yok sayılır.
+ * - Yönlendirmeler izlenmez; [GuvenliIstemci] her adımı elle denetler.
+ */
+internal fun guvenliHttpIstemcisi(dns: Dns = GuvenliDns()): HttpClient = HttpClient(OkHttp) {
     engine {
         config {
-            // Yönlendirmeler GuvenliIstemci içinde elle izlenir
             followRedirects(false)
             followSslRedirects(false)
+            proxy(Proxy.NO_PROXY)
+            dns(dns)
+            addNetworkInterceptor(BaglantiHedefiDenetimi)
         }
     }
 }.ortakAyarlar()
+
+/** Sistem DNS'inin denetimli sarmalayıcısı; sonuçlardan biri bile yerelse bağlantı kurulmaz. */
+internal class GuvenliDns(private val taban: Dns = Dns.SYSTEM) : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        val adresler = taban.lookup(hostname)
+        AgKorumasi.cozumuDenetle(hostname, adresler.map { it.address })
+        return adresler
+    }
+}
+
+/** Kurulmuş bağlantının gerçek hedefini (soket IP'si, şema, port) denetleyen ağ arayıcısı. */
+internal object BaglantiHedefiDenetimi : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val istek = chain.request()
+        val ip = chain.connection()?.route()?.socketAddress?.address?.address
+        AgKorumasi.baglantiHedefiniDenetle(istek.url.scheme, istek.url.port, ip)
+        return chain.proceed(istek)
+    }
+}
 
 actual fun agHatasinaCevir(e: Throwable): AgHatasi = AgHataCevirici.cevir(e, jvmAgIstisnasi(e), null)
 

@@ -1,5 +1,17 @@
 package com.vktx71.tefsirdefteri.ui.giris
 
+import com.vktx71.tefsirdefteri.ui.uretVeOzetle
+import com.vktx71.tefsirdefteri.ui.TaslakModeli
+import com.vktx71.tefsirdefteri.ui.rememberTaslakModeli
+import com.vktx71.tefsirdefteri.ui.ayetlerMetni
+import com.vktx71.tefsirdefteri.ui.ayetlerCoz
+import com.vktx71.tefsirdefteri.ui.listeMetni
+import com.vktx71.tefsirdefteri.ui.listeCoz
+import okio.FileSystem
+import okio.Path
+import com.vktx71.tefsirdefteri.kaynaklar.yeniden_dene
+import com.vktx71.tefsirdefteri.kaynaklar.eksiklerle_uret
+import com.vktx71.tefsirdefteri.kaynaklar.hizli_belge_indirilemedi
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,7 +89,12 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** Hızlı belgenin seçimleri; defter kaydedilmez. */
-class HizliBelgeModeli(k: UygulamaKapsayici) {
+/**
+ * Hızlı Belge taslağı. Kapsayıcıda yaşar: alt sekme değişince ya da
+ * etkinlik yeniden kurulunca seçimler kaybolmaz; süreç geri gelince
+ * küçük taslaktan yüklenir.
+ */
+class HizliBelgeModeli(k: UygulamaKapsayici) : TaslakModeli {
     var adim by mutableIntStateOf(0)
     var ad by mutableStateOf("")
     var ayetler by mutableStateOf<List<AyetRef>>(emptyList())
@@ -86,10 +103,34 @@ class HizliBelgeModeli(k: UygulamaKapsayici) {
     var gruplama by mutableStateOf<Gruplama>(k.ayarlar.varsayilanGruplama)
     var pdfTema by mutableStateOf<PdfTema>(k.ayarlar.pdfTema)
 
+    /** Son üretimde indirilemeyen bölüm sayısı; "yeniden dene" ve "eksiklerle üret" seçeneği gösterilir. */
+    var indirilemeyen by mutableStateOf<Int?>(null)
+
     fun sifirla() {
-        adim = 0; ad = ""; ayetler = emptyList(); tefsirler = emptyList()
+        adim = 0; ad = ""; ayetler = emptyList(); tefsirler = emptyList(); indirilemeyen = null
+    }
+
+    override fun taslak(): List<String> = listOf(
+        adim.toString(), ad, ayetlerMetni(ayetler), listeMetni(tefsirler),
+        listeMetni(bicimler.map { it.name }), gruplama.name, pdfTema.name,
+    )
+
+    override fun geriYukle(taslak: List<String>) {
+        if (taslak.size < 7) return
+        adim = taslak[0].toIntOrNull()?.coerceIn(0, 2) ?: 0
+        ad = taslak[1]
+        ayetler = ayetlerCoz(taslak[2])
+        tefsirler = listeCoz(taslak[3])
+        listeCoz(taslak[4]).mapNotNull { b -> DisaAktarmaBicimi.entries.firstOrNull { it.name == b } }.toSet().takeIf { it.isNotEmpty() }?.let { bicimler = it }
+        Gruplama.entries.firstOrNull { it.name == taslak[5] }?.let { gruplama = it }
+        PdfTema.entries.firstOrNull { it.name == taslak[6] }?.let { pdfTema = it }
     }
 }
+
+private const val HIZLI_BELGE_MODELI = "hizli-belge"
+
+/** Hızlı Belge'de bazı bölümler indirilemedi; kitap sessizce eksik üretilmez. */
+private class EksikIndirmeHatasi(val sayi: Int, mesaj: String) : Exception(mesaj)
 
 /**
  * Hızlı Belge: defter açmadan ayet, tefsir ve biçim seçip kitap üretir.
@@ -99,7 +140,7 @@ class HizliBelgeModeli(k: UygulamaKapsayici) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
-    val m = remember(k) { HizliBelgeModeli(k) }
+    val m = rememberTaslakModeli(k, HIZLI_BELGE_MODELI) { HizliBelgeModeli(k) }
     val uretim = k.uretimler[HIZLI_BELGE_ANAHTARI]
     val varsayilanAd = stringResource(Res.string.hizli_belge_varsayilan_ad)
     // Ad boş bırakılırsa seçilen ayetlerden öneri ("Kevser", "Bakara 255")
@@ -134,7 +175,7 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
                         0 -> Button(onClick = { m.adim++ }, enabled = m.ayetler.isNotEmpty()) { Text(stringResource(Res.string.ileri)) }
                         1 -> Button(onClick = { m.adim++ }, enabled = m.tefsirler.isNotEmpty()) { Text(stringResource(Res.string.ileri)) }
                         else -> Button(
-                            onClick = { hizliBelgeUret(k, m, m.ad.trim().ifBlank { onerilenAd }) },
+                            onClick = { hizliBelgeUret(k, m, m.ad.trim().ifBlank { onerilenAd }, eksiklerleDevam = false) },
                             enabled = uretim !is UretimDurumu.Suruyor && m.bicimler.isNotEmpty(),
                         ) { Text(stringResource(Res.string.hizli_uret)) }
                     }
@@ -158,6 +199,21 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
                                 onIptal = { k.uretimiIptalEt(HIZLI_BELGE_ANAHTARI) },
                                 modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
                             )
+                            val eksik = m.indirilemeyen
+                            if (uretim is UretimDurumu.Hata && eksik != null) {
+                                // İndirilemeyen bölüm var: yeniden dene ya da bilerek eksik üret
+                                FlowRow(
+                                    Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+                                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
+                                ) {
+                                    Button(onClick = { hizliBelgeUret(k, m, m.ad.trim().ifBlank { onerilenAd }, eksiklerleDevam = false) }) {
+                                        Text(stringResource(Res.string.yeniden_dene))
+                                    }
+                                    OutlinedButton(onClick = { hizliBelgeUret(k, m, m.ad.trim().ifBlank { onerilenAd }, eksiklerleDevam = true) }) {
+                                        Text(stringResource(Res.string.eksiklerle_uret))
+                                    }
+                                }
+                            }
                             if (uretim is UretimDurumu.Bitti) {
                                 OutlinedButton(onClick = { k.uretimiUnut(HIZLI_BELGE_ANAHTARI); m.sifirla() }, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari)) {
                                     Text(stringResource(Res.string.yeni_hizli_belge))
@@ -184,11 +240,17 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
     }
 }
 
-/** İndirme yarı, dışa aktarma yarı ilerleme sayılır. */
-private fun hizliBelgeUret(k: UygulamaKapsayici, m: HizliBelgeModeli, ad: String) {
+/**
+ * İndirme yarı, dışa aktarma yarı ilerleme sayılır. İndirilemeyen bölüm
+ * varsa ve [eksiklerleDevam] kapalıysa üretim durur, kullanıcıya sorulur.
+ * Çıktı her üretimde yeni bir klasöre yazılır: aynı ya da aynı ada
+ * indirgenen başlıklar önceki belgelerin üzerine yazmaz. Kullanıcının
+ * özgün başlığı belgenin meta verisinde (kitap adı) korunur.
+ */
+private fun hizliBelgeUret(k: UygulamaKapsayici, m: HizliBelgeModeli, ad: String, eksiklerleDevam: Boolean) {
     val defter = Defter(ad = ad, gruplama = m.gruplama).ayetEkle(m.ayetler).tefsirEkle(m.tefsirler)
     val istek = DisaAktarmaIstegi(m.bicimler, m.gruplama, m.pdfTema, KapakAyari())
-    val cikis = k.hizliBelgeKlasoru / DosyaAdi.guvenli(ad, "hizli-belge")
+    m.indirilemeyen = null
     k.uretimBaslat(
         anahtar = HIZLI_BELGE_ANAHTARI,
         bildirim = { d -> getString(Res.string.bildirim_basligi, ad) to getString(Res.string.bildirim_metni, d.size) },
@@ -196,9 +258,35 @@ private fun hizliBelgeUret(k: UygulamaKapsayici, m: HizliBelgeModeli, ad: String
         herZamanBildir = true,
     ) { ilerleme ->
         val liste = k.kaynaklar.indirmeListesi(defter.ayetler, defter.tefsirler)
-        withContext(Dispatchers.IO) {
+        val ozet = withContext(Dispatchers.IO) {
             k.kaynaklar.indirmeYoneticisi.indir(liste, { i -> ilerleme(0.5f * (i.toplam - i.kalan) / i.toplam.coerceAtLeast(1)) })
         }
-        k.disaAktarici().uret(defter, cikis, null, istek) { ilerleme(0.5f + it / 2) }
+        if (ozet.hataAlan > 0 && !eksiklerleDevam) {
+            m.indirilemeyen = ozet.hataAlan
+            throw EksikIndirmeHatasi(ozet.hataAlan, getString(Res.string.hizli_belge_indirilemedi, ozet.hataAlan, liste.size))
+        }
+        // Yazma depolama kilidi altında: taşıma sürüyorsa bitince güncel köke yazılır.
+        // Eksik ve kaynakta olmayan bölümler sonuç kartında sayılarıyla yazar.
+        k.depolamada {
+            val cikis = benzersizKlasor(k.fs, k.hizliBelgeKlasoru, DosyaAdi.guvenli(ad, "hizli-belge"))
+            k.uretVeOzetle(defter, cikis, null, istek) { ilerleme(0.5f + it / 2) }
+        }
+    }
+}
+
+/**
+ * [kok] altında [ad] klasörü varsa "-2", "-3" ekiyle ilk boş adı seçip
+ * oluşturur. Depolama kilidi altında çağrılır; Hızlı Belge üretimi tek
+ * anahtarla sıralı olduğundan iki üretim aynı adı seçmez.
+ */
+internal fun benzersizKlasor(fs: FileSystem, kok: Path, ad: String): Path {
+    var n = 1
+    while (true) {
+        val aday = kok / (if (n == 1) ad else "$ad-$n")
+        if (!fs.exists(aday)) {
+            fs.createDirectories(aday)
+            return aday
+        }
+        n++
     }
 }

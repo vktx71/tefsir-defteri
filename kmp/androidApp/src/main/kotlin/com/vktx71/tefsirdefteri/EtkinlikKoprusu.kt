@@ -2,55 +2,71 @@ package com.vktx71.tefsirdefteri
 
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import kotlinx.coroutines.CompletableDeferred
+import com.vktx71.tefsirdefteri.uygulama.BirlesikIstek
+import com.vktx71.tefsirdefteri.uygulama.SonucSahibi
 
 /**
- * Etkinlik sonuç başlatıcılarını askıya alınabilir işlevlere çevirir.
- * Başlatıcılar etkinlik oluşturulurken kaydedilmek zorundadır; bu yüzden
- * köprü onCreate içinde kurulur. Aynı anda tek istek beklenir.
+ * Etkinlik sonuçlarının uygulama ölçeğindeki sahibi. Bekleyen istekler
+ * burada durur, etkinlik örneğinde değil: etkinlik yeniden kurulunca
+ * Android sonucu yeni etkinliğin aynı sıradaki başlatıcısına teslim
+ * eder ve o da sonucu buraya iletir.
  */
-class EtkinlikKoprusu(val etkinlik: ComponentActivity) {
-    private var gorselBekleyen: CompletableDeferred<Uri?>? = null
-    private var klasorBekleyen: CompletableDeferred<Uri?>? = null
-    private var zipBekleyen: CompletableDeferred<Uri?>? = null
-    private var izinBekleyen: CompletableDeferred<Boolean>? = null
-
-    private val gorsel = etkinlik.registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { gorselBekleyen?.complete(it) }
-    private val klasor = etkinlik.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { klasorBekleyen?.complete(it) }
-    private val zip = etkinlik.registerForActivityResult(ActivityResultContracts.OpenDocument()) { zipBekleyen?.complete(it) }
-    private val izin = etkinlik.registerForActivityResult(ActivityResultContracts.RequestPermission()) { izinBekleyen?.complete(it) }
-
-    suspend fun gorselSec(): Uri? {
-        val d = CompletableDeferred<Uri?>().also { gorselBekleyen = it }
-        gorsel.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        return d.await()
+class EtkinlikSonuclari {
+    companion object {
+        const val GORSEL = "gorsel"
+        const val KLASOR = "klasor"
+        const val ZIP = "zip"
     }
 
-    suspend fun klasorSec(): Uri? {
-        val d = CompletableDeferred<Uri?>().also { klasorBekleyen = it }
-        klasor.launch(null)
-        return d.await()
+    /** Galeri, klasör ve ZIP seçicileri: aynı anda tek seçici. */
+    val seciciler = SonucSahibi<Uri?>(null)
+
+    /** Bildirim izni: eşzamanlı istekler tek pencerede birleşir. */
+    val izin = BirlesikIstek(false)
+
+    /** Etkinlik gerçekten kapandı; bekleyenler boş sonuçla biter. */
+    fun vazgec() {
+        seciciler.vazgec()
+        izin.vazgec()
+    }
+}
+
+/**
+ * Bir etkinliğin sonuç başlatıcıları. Başlatıcılar etkinlik oluşturulurken
+ * her seferinde aynı sırayla kaydedilir; Android bekleyen sonucu bu
+ * sıradan bulduğu için yeniden kurulan etkinlik de sonucu alır. Sonuçlar
+ * [EtkinlikSonuclari]'na gider; köprü yalnız başlatır.
+ */
+class EtkinlikKoprusu(val etkinlik: ComponentActivity, sonuclar: EtkinlikSonuclari) {
+    private val gorsel: ActivityResultLauncher<PickVisualMediaRequest> =
+        etkinlik.registerForActivityResult(ActivityResultContracts.PickVisualMedia()) {
+            sonuclar.seciciler.teslim(EtkinlikSonuclari.GORSEL, it)
+        }
+    private val klasor: ActivityResultLauncher<Uri?> =
+        etkinlik.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+            sonuclar.seciciler.teslim(EtkinlikSonuclari.KLASOR, it)
+        }
+    private val zip: ActivityResultLauncher<Array<String>> =
+        etkinlik.registerForActivityResult(ActivityResultContracts.OpenDocument()) {
+            sonuclar.seciciler.teslim(EtkinlikSonuclari.ZIP, it)
+        }
+    private val izin: ActivityResultLauncher<String> =
+        etkinlik.registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            sonuclar.izin.teslim(it)
+        }
+
+    /** Seçici türüne göre başlatır; [tur] [EtkinlikSonuclari] sabitlerinden biri. */
+    fun seciciBaslat(tur: String) {
+        when (tur) {
+            EtkinlikSonuclari.GORSEL -> gorsel.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            EtkinlikSonuclari.KLASOR -> klasor.launch(null)
+            EtkinlikSonuclari.ZIP -> zip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+            else -> error("Bilinmeyen seçici: $tur")
+        }
     }
 
-    suspend fun zipSec(): Uri? {
-        val d = CompletableDeferred<Uri?>().also { zipBekleyen = it }
-        zip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
-        return d.await()
-    }
-
-    suspend fun izinIste(izinAdi: String): Boolean {
-        val d = CompletableDeferred<Boolean>().also { izinBekleyen = it }
-        izin.launch(izinAdi)
-        return d.await()
-    }
-
-    /** Etkinlik kapanırken bekleyen istekler boş sonuçla biter. */
-    fun kapat() {
-        gorselBekleyen?.complete(null)
-        klasorBekleyen?.complete(null)
-        zipBekleyen?.complete(null)
-        izinBekleyen?.complete(false)
-    }
+    fun izinBaslat(izinAdi: String) = izin.launch(izinAdi)
 }

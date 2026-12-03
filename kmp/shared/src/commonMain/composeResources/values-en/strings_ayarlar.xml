@@ -32,6 +32,10 @@
     <string name="tasima_siliniyor">Deleting old folder</string>
     <string name="tasima_tamam">Notebooks moved</string>
     <string name="tasima_hata">Couldn\'t move: %1$s. Notebooks remain in their old location.</string>
+    <string name="tasima_kaydediliyor">Saving the new location</string>
+    <string name="tasima_temizlik_eksik">Notebooks are in the new location, but %1$d file(s) in the old location could not be deleted or changed during the move. Those files were kept.</string>
+    <string name="tasima_temizligi_yeniden_dene">Clean up old copy again</string>
+    <string name="ayar_kaydedilemedi">Settings could not be saved to disk. The change applies to this session but may be lost when the app restarts.</string>
     <string name="defter_klasoru">Notebook folder: %1$s</string>
     <string name="onbellek_boyutu">Downloaded tafsirs: %1$s, %2$d files</string>
     <string name="onbellegi_temizle">Clear cache</string>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="kapak_cok_buyuk">الصورة كبيرة جدًا. اختر صورة أصغر من 25 ميغابايت.</string>
+    <string name="kapak_gecersiz">تعذّر فتح الصورة المختارة. اختر صورة PNG أو JPEG لا يتجاوز ضلعها 20000 بكسل.</string>
+</resources>

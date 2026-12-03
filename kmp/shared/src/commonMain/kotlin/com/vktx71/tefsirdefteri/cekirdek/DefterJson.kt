@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.cekirdek
 
+import com.vktx71.tefsirdefteri.kapak.KapakDosyasi
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -91,7 +92,8 @@ object DefterJson {
             gruplama = Gruplama.jsondan(veri.metin("grouping_mode")) ?: Gruplama.TEFSIRE_GORE,
             kapak = if (kapakJson == null) KapakAyari() else KapakAyari(
                 tur = KapakTuru.jsondan(kapakJson.metin("type")) ?: KapakTuru.OTOMATIK,
-                ozelDosya = temizMetin(kapakJson.metin("custom_path"), 255).ifEmpty { null },
+                // Yalnız uygulamanın ürettiği tek parçalı kapak adı; yol ya da yabancı ad düşer
+                ozelDosya = KapakDosyasi.temizle(temizMetin(kapakJson.metin("custom_path"), 255)),
             ),
             ayetler = veri.dizi("ayahs").take(EN_COK_AYET).mapNotNull { e ->
                 val o = e as? JsonObject ?: return@mapNotNull null

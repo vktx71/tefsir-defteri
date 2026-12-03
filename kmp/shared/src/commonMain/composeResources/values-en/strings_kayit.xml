@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="degisikligi_yeniden_uygula">Reapply</string>
+    <string name="uretim_uyari_eksik_bolum">%1$d of %2$d sections are not downloaded or failed to download; they are missing from the book.</string>
+    <string name="eksik_disa_aktarma_baslik">Some sections could not be downloaded</string>
+    <string name="eksik_disa_aktarma_metni">%1$d section(s) could not be downloaded. You can retry, or produce the book without them.</string>
+    <string name="eksiklerle_uret">Produce without them</string>
+    <string name="indirme_iptal_ayrinti">Download stopped: %1$d of %2$d sections were done.</string>
+    <string name="daha_fazla_goster">Show more (%1$d left)</string>
+    <string name="hizli_belge_indirilemedi">%1$d of %2$d sections could not be downloaded; the document was not produced. Retry or produce it without them.</string>
+    <string name="uretim_uyari_kaynakta_yok">The source has no commentary for %1$d section(s); they are not in the book.</string>
+    <string name="uretim_uyari_dosya_hatasi">%1$s could not be written: %2$s</string>
+</resources>

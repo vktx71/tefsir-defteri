@@ -57,27 +57,50 @@ class MasaustuKapakCizici : KapakCizici {
     }
 }
 
-/** ImageIO ile kapak küçültme ve JPEG'e çevirme. */
+/**
+ * ImageIO ile kapak hazırlama. Boyutlar okuyucunun başlığından alınır;
+ * sınırı aşan ya da çözülemeyen görsel reddedilir, kabul edilen görsel
+ * alt örneklenerek okunur.
+ */
 class MasaustuGorselIsleyici : GorselIsleyici {
-    override fun gommeIcinHazirla(veri: ByteArray): KapakGorseli {
-        val ozgun = GorselIsleyici.ozgun(veri)
-        return try {
-            val resim = ImageIO.read(ByteArrayInputStream(veri)) ?: return ozgun
-            var g = resim.width
-            var y = resim.height
-            if (y > GorselIsleyici.EN_BUYUK_YUKSEKLIK) {
-                g = maxOf(1, Math.round(resim.width.toDouble() * GorselIsleyici.EN_BUYUK_YUKSEKLIK / resim.height).toInt())
-                y = GorselIsleyici.EN_BUYUK_YUKSEKLIK
+    override fun gommeIcinHazirla(veri: ByteArray): KapakGorseli? = try {
+        hazirla(veri)
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    }
+
+    private fun hazirla(veri: ByteArray): KapakGorseli? {
+        val resim = ImageIO.createImageInputStream(ByteArrayInputStream(veri))?.use { girdi ->
+            val okuyucu = ImageIO.getImageReaders(girdi).asSequence().firstOrNull() ?: return null
+            try {
+                okuyucu.input = girdi
+                val gg = okuyucu.getWidth(0)
+                val gy = okuyucu.getHeight(0)
+                if (!GorselIsleyici.olculerGecerliMi(gg, gy)) return null
+                val s = GorselIsleyici.ornekleme(gg, gy)
+                val p = okuyucu.defaultReadParam.apply { setSourceSubsampling(s, s, 0, 0) }
+                Triple(okuyucu.read(0, p), gg, gy)
+            } finally {
+                okuyucu.dispose()
             }
-            val rgb = BufferedImage(g, y, BufferedImage.TYPE_INT_RGB)
-            val c: Graphics2D = rgb.createGraphics()
+        } ?: return null
+        val (okunan, gg, gy) = resim
+        val (g, y) = GorselIsleyici.hedefOlcu(gg, gy)
+        val rgb = BufferedImage(g, y, BufferedImage.TYPE_INT_RGB)
+        val c: Graphics2D = rgb.createGraphics()
+        try {
             c.color = Color.WHITE
             c.fillRect(0, 0, g, y)
             c.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-            c.drawImage(resim, 0, 0, g, y, null)
+            c.drawImage(okunan, 0, 0, g, y, null)
+        } finally {
             c.dispose()
-            val cikti = ByteArrayOutputStream()
-            val yazici = ImageIO.getImageWritersByFormatName("jpeg").next()
+        }
+        val cikti = ByteArrayOutputStream()
+        val yazici = ImageIO.getImageWritersByFormatName("jpeg").next()
+        try {
             val p = yazici.defaultWriteParam
             p.compressionMode = ImageWriteParam.MODE_EXPLICIT
             p.compressionQuality = GorselIsleyici.JPEG_KALITESI / 100f
@@ -85,11 +108,9 @@ class MasaustuGorselIsleyici : GorselIsleyici {
                 yazici.output = akis
                 yazici.write(null, IIOImage(rgb, null, null), p)
             }
+        } finally {
             yazici.dispose()
-            val jpeg = cikti.toByteArray()
-            if (jpeg.size >= veri.size) ozgun else KapakGorseli(jpeg, ".jpg", "image/jpeg")
-        } catch (_: Exception) {
-            ozgun
         }
+        return GorselIsleyici.sonucSec(veri, kucultuldu = g != gg || y != gy, jpeg = cikti.toByteArray())
     }
 }

@@ -10,7 +10,6 @@ import android.graphics.Typeface
 import com.vktx71.tefsirdefteri.disaaktarma.KapakGorseli
 import java.io.ByteArrayOutputStream
 import java.io.File
-import kotlin.math.roundToInt
 
 /**
  * Android kapak çizimi (Bitmap, Canvas, Paint). Typeface baytlardan
@@ -63,32 +62,42 @@ class AndroidKapakCizici(private val geciciKlasor: File) : KapakCizici {
     }
 }
 
-/** BitmapFactory ile kapak küçültme ve JPEG'e çevirme. */
+/**
+ * BitmapFactory ile kapak hazırlama. Önce yalnız başlık okunur; ölçüsü
+ * sınırı aşan ya da çözülemeyen görsel reddedilir. Kabul edilen görsel
+ * örneklenerek çözülür, böylece piksel belleği hedef ölçünün birkaç
+ * katıyla sınırlı kalır.
+ */
 class AndroidGorselIsleyici : GorselIsleyici {
-    override fun gommeIcinHazirla(veri: ByteArray): KapakGorseli {
-        val ozgun = GorselIsleyici.ozgun(veri)
+    override fun gommeIcinHazirla(veri: ByteArray): KapakGorseli? {
+        var resim: Bitmap? = null
+        var zemin: Bitmap? = null
         return try {
-            val resim = BitmapFactory.decodeByteArray(veri, 0, veri.size) ?: return ozgun
-            var g = resim.width
-            var y = resim.height
-            if (y > GorselIsleyici.EN_BUYUK_YUKSEKLIK) {
-                g = maxOf(1, (resim.width.toDouble() * GorselIsleyici.EN_BUYUK_YUKSEKLIK / resim.height).roundToInt())
-                y = GorselIsleyici.EN_BUYUK_YUKSEKLIK
+            val baslik = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(veri, 0, veri.size, baslik)
+            val gg = baslik.outWidth
+            val gy = baslik.outHeight
+            if (!GorselIsleyici.olculerGecerliMi(gg, gy)) return null
+            val (g, y) = GorselIsleyici.hedefOlcu(gg, gy)
+            val secenek = BitmapFactory.Options().apply {
+                inSampleSize = GorselIsleyici.ornekleme(gg, gy)
+                inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-            val zemin = Bitmap.createBitmap(g, y, Bitmap.Config.ARGB_8888)
+            resim = BitmapFactory.decodeByteArray(veri, 0, veri.size, secenek) ?: return null
+            zemin = Bitmap.createBitmap(g, y, Bitmap.Config.ARGB_8888)
             val tuval = Canvas(zemin)
             tuval.drawColor(Color.WHITE)
             tuval.drawBitmap(resim, null, Rect(0, 0, g, y), Paint(Paint.FILTER_BITMAP_FLAG))
-            resim.recycle()
             val cikti = ByteArrayOutputStream()
-            zemin.compress(Bitmap.CompressFormat.JPEG, GorselIsleyici.JPEG_KALITESI, cikti)
-            zemin.recycle()
-            val jpeg = cikti.toByteArray()
-            if (jpeg.size >= veri.size) ozgun else KapakGorseli(jpeg, ".jpg", "image/jpeg")
+            if (!zemin.compress(Bitmap.CompressFormat.JPEG, GorselIsleyici.JPEG_KALITESI, cikti)) return null
+            GorselIsleyici.sonucSec(veri, kucultuldu = g != gg || y != gy, jpeg = cikti.toByteArray())
         } catch (_: Exception) {
-            ozgun
+            null
         } catch (_: OutOfMemoryError) {
-            ozgun
+            null
+        } finally {
+            resim?.recycle()
+            zemin?.recycle()
         }
     }
 }

@@ -8,6 +8,7 @@ import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AyarlarTest {
@@ -66,5 +67,24 @@ class AyarlarTest {
         a = a.sabitlemeDegistir("t2")
         assertEquals(listOf("t1"), a.sabitTefsirler)
         assertEquals(listOf("x"), UygulamaAyarlari(sabitTefsirler = listOf("x", "", "x")).duzelt().sabitTefsirler)
+    }
+
+    /** O03: yazım yazıcıya özgü geçici dosya kullanır ve arkasında geçici dosya bırakmaz. */
+    @Test fun yazmaGeciciDosyaBirakmazVeSonYaziKalir() {
+        val d = AyarDeposu(fs, yol)
+        for (i in 1..5) assertTrue(d.yaz(UygulamaAyarlari(okumaOlcegi = 1f + i / 10f)))
+        assertEquals(1.5f, d.oku().okumaOlcegi)
+        assertEquals(listOf("ayarlar.json"), fs.list(yol.parent!!).map { it.name })
+    }
+
+    /** O03: yazılamazsa false döner ve önceki sağlam dosya bozulmaz. */
+    @Test fun yazilamazsaEskiDosyaKorunur() {
+        val d = AyarDeposu(fs, yol)
+        assertTrue(d.yaz(UygulamaAyarlari(dil = UygulamaDili.INGILIZCE)))
+        // Ayar klasörü salt okunur hale gelir: geçici dosya açılamaz
+        val salt = AyarDeposu(fs, "/olmayan-kok-dosya/ayarlar.json".toPath())
+        fs.write("/olmayan-kok-dosya".toPath()) { writeUtf8("dosya, klasör değil") }
+        assertFalse(salt.yaz(UygulamaAyarlari()))
+        assertEquals(UygulamaDili.INGILIZCE, d.oku().dil)
     }
 }

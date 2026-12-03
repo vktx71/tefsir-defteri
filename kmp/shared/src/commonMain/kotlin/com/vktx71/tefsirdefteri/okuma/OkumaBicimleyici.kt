@@ -6,6 +6,7 @@ import com.fleeksoft.ksoup.nodes.TextNode
 import com.vktx71.tefsirdefteri.disaaktarma.DilBilgisi
 import com.vktx71.tefsirdefteri.disaaktarma.HtmlIsleyici
 import com.vktx71.tefsirdefteri.html.Html
+import com.vktx71.tefsirdefteri.renk.CssRenk
 import com.vktx71.tefsirdefteri.renk.KontrastKoruma
 
 /** Satır içi biçimli metin parçası. [renk] 0xRRGGBB, yoksa tema rengi kullanılır. */
@@ -46,7 +47,15 @@ object OkumaBicimleyici {
     private val BOSLUK = Regex("\\s+")
     private val HARF = Regex("\\p{L}")
     private val STIL_RENK = Regex("(?:^|;)\\s*color\\s*:\\s*([^;]+)", RegexOption.IGNORE_CASE)
-    private val RGB = Regex("rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)")
+    private val KALIN_ETIKETLER = setOf("b", "strong")
+    private val EGIK_ETIKETLER = setOf("i", "em", "cite")
+    private val ALTI_CIZILI_ETIKETLER = setOf("u", "a")
+
+    /**
+     * Dolaşımın en derin öğe düzeyi. Daha derindeki alt ağacın biçimi
+     * izlenmez, düz metni alınır; olağan tefsir metni bu derinliğe inmez.
+     */
+    const val EN_DERIN = 256
     private val KALIN_STIL = Regex("font-weight\\s*:\\s*(bold|[6-9]00)", RegexOption.IGNORE_CASE)
     private val EGIK_STIL = Regex("font-style\\s*:\\s*italic", RegexOption.IGNORE_CASE)
 
@@ -87,41 +96,68 @@ object OkumaBicimleyici {
             if (son < metin.length) parcalar += OkumaParcasi(metin.substring(son), b.kalin, b.egik, b.alti, b.renk)
         }
 
-        fun gez(n: Node, b: Bicim, onBicimli: Boolean) {
-            when (n) {
-                is TextNode -> {
-                    val ham = n.getWholeText()
-                    ekle(if (onBicimli) ham else BOSLUK.replace(ham, " "), b)
+        // Dolaşım yinelemelidir (yığın taşmaz). Derinlik sınırını aşan
+        // alt ağacın yalnız düz metni alınır; biçimi üst öğeden gelir.
+        val yigin = ArrayDeque<Adim>()
+        for (c in govde.childNodes().asReversed()) yigin.addLast(Adim.Gir(c, Bicim(), false, 1))
+        while (yigin.isNotEmpty()) {
+            when (val adim = yigin.removeLast()) {
+                is Adim.Cik -> {
+                    if (adim.blok) bitir()
                 }
-                is Element -> {
-                    val ad = n.normalName()
-                    if (ad in ATLANAN) return
-                    if (ad == "br") {
-                        parcalar += OkumaParcasi("\n")
-                        return
+                is Adim.Gir -> {
+                    val n = adim.dugum
+                    val b = adim.bicim
+                    when (n) {
+                        is TextNode -> {
+                            val ham = n.getWholeText()
+                            ekle(if (adim.onBicimli) ham else BOSLUK.replace(ham, " "), b)
+                        }
+                        is Element -> {
+                            val ad = n.normalName()
+                            if (ad in ATLANAN) continue
+                            if (ad == "br") {
+                                parcalar += OkumaParcasi("\n")
+                                continue
+                            }
+                            val blok = ad in BLOKLAR
+                            if (blok) bitir()
+                            if (ad in BASLIKLAR) tur = BlokTuru.BASLIK
+                            if (ad == "blockquote") tur = BlokTuru.ALINTI
+                            if (ad == "li") tur = BlokTuru.LISTE
+                            val stil = n.attr("style")
+                            val yeni = b.copy(
+                                kalin = b.kalin || ad in KALIN_ETIKETLER || ad in BASLIKLAR || KALIN_STIL.containsMatchIn(stil),
+                                egik = b.egik || ad in EGIK_ETIKETLER || EGIK_STIL.containsMatchIn(stil),
+                                alti = b.alti || ad in ALTI_CIZILI_ETIKETLER,
+                                renk = renkCoz(stil, n.attr("color")) ?: b.renk,
+                            )
+                            if (adim.derinlik >= EN_DERIN) {
+                                ekle(BOSLUK.replace(n.text(), " "), yeni)
+                                if (blok) bitir()
+                                continue
+                            }
+                            // Çıkış adımı önce, çocuklar ters sırayla: yığından doğru sırada çıkarlar
+                            yigin.addLast(Adim.Cik(blok))
+                            val onBicimli = adim.onBicimli || ad == "pre"
+                            val cocuklar = n.childNodes()
+                            for (k in cocuklar.indices.reversed()) {
+                                yigin.addLast(Adim.Gir(cocuklar[k], yeni, onBicimli, adim.derinlik + 1))
+                            }
+                        }
+                        else -> Unit
                     }
-                    val blok = ad in BLOKLAR
-                    if (blok) bitir()
-                    if (ad in BASLIKLAR) tur = BlokTuru.BASLIK
-                    if (ad == "blockquote") tur = BlokTuru.ALINTI
-                    if (ad == "li") tur = BlokTuru.LISTE
-                    val stil = n.attr("style")
-                    val yeni = b.copy(
-                        kalin = b.kalin || ad in setOf("b", "strong") || ad in BASLIKLAR || KALIN_STIL.containsMatchIn(stil),
-                        egik = b.egik || ad in setOf("i", "em", "cite") || EGIK_STIL.containsMatchIn(stil),
-                        alti = b.alti || ad in setOf("u", "a"),
-                        renk = renkCoz(stil, n.attr("color")) ?: b.renk,
-                    )
-                    for (c in n.childNodes()) gez(c, yeni, onBicimli || ad == "pre")
-                    if (blok) bitir()
                 }
-                else -> Unit
             }
         }
-
-        for (c in govde.childNodes()) gez(c, Bicim(), false)
         bitir()
         return bloklar
+    }
+
+    /** Dolaşım yığınının adımı: düğüme gir ya da öğeden çık (blok bitir). */
+    private sealed interface Adim {
+        class Gir(val dugum: Node, val bicim: Bicim, val onBicimli: Boolean, val derinlik: Int) : Adim
+        class Cik(val blok: Boolean) : Adim
     }
 
     /** Harflerin yarısından çoğu Arapça ise sağdan sola; harf yoksa dilin yönü. */
@@ -132,19 +168,23 @@ object OkumaBicimleyici {
         return arapca * 2 > harf
     }
 
+    /**
+     * Öğenin yazı rengi (0xRRGGBB). Stilde son "color" bildirimi geçerlidir;
+     * yoksa eski color= özniteliği. Çözülemeyen, bilinmeyen ya da tamamen
+     * saydam renk null döner: metin üst öğenin rengiyle, o da yoksa tema
+     * rengiyle gösterilir. Hiçbir girdide istisna atmaz.
+     */
     internal fun renkCoz(stil: String, ozellik: String): Int? {
-        val deger = STIL_RENK.find(stil)?.groupValues?.get(1)?.trim() ?: ozellik.trim().takeIf { it.isNotEmpty() } ?: return null
-        RGB.find(deger)?.let { m ->
-            val (r, g, b) = m.destructured
-            return (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
-        }
-        val hex = deger.removePrefix("#").takeIf { deger.startsWith("#") } ?: return null
-        return when (hex.length) {
-            3 -> hex.map { "$it$it" }.joinToString("").toIntOrNull(16)
-            6 -> hex.toIntOrNull(16)
-            else -> null
-        }
+        val stilDegeri = STIL_RENK.findAll(stil).lastOrNull()?.groupValues?.get(1)
+            ?.replace(ONEMLI, "")?.trim()?.takeIf { it.isNotEmpty() }
+        val deger = stilDegeri ?: ozellik.trim().takeIf { it.isNotEmpty() } ?: return null
+        val renk = CssRenk.ayristir(deger)
+            ?: deger.takeIf { stilDegeri == null && it.length == 6 }?.let { CssRenk.ayristir("#$it") }
+            ?: return null
+        return renk.rgb.takeIf { renk.alfa > 0.0 }
     }
+
+    private val ONEMLI = Regex("!\\s*important", RegexOption.IGNORE_CASE)
 
     /** Aynı biçimli komşu parçaları birleştirir, art arda boşlukları teke indirir. */
     private fun birlestir(parcalar: List<OkumaParcasi>): List<OkumaParcasi> {

@@ -1,5 +1,15 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.vktx71.tefsirdefteri.kaynaklar.degisikligi_yeniden_uygula
+import com.vktx71.tefsirdefteri.kaynaklar.eksik_disa_aktarma_baslik
+import com.vktx71.tefsirdefteri.kaynaklar.eksik_disa_aktarma_metni
+import com.vktx71.tefsirdefteri.kaynaklar.eksiklerle_uret
+import com.vktx71.tefsirdefteri.kaynaklar.yeniden_dene
+import com.vktx71.tefsirdefteri.kaynaklar.vazgec
 import com.vktx71.tefsirdefteri.kaynaklar.dali_kapat
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,7 +71,9 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -190,8 +202,31 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
         model.okumaDurumunuKaydet()
     }
 
+    val yenidenUygulaEtiketi = stringResource(Res.string.degisikligi_yeniden_uygula)
     LaunchedEffect(model.kayitHatasi) {
-        model.kayitHatasi?.let { bildirim.showSnackbar(it); model.kayitHatasi = null }
+        val hata = model.kayitHatasi ?: return@LaunchedEffect
+        model.kayitHatasi = null
+        // Çakışmada kullanıcının değişikliği kaybolmaz: güncel deftere yeniden uygulanabilir
+        if (model.bekleyenDegisiklik != null) {
+            val sonuc = bildirim.showSnackbar(hata, actionLabel = yenidenUygulaEtiketi, duration = SnackbarDuration.Indefinite, withDismissAction = true)
+            if (sonuc == SnackbarResult.ActionPerformed) model.cakisaniYenidenUygula() else model.cakisaniBirak()
+        } else {
+            bildirim.showSnackbar(hata)
+        }
+    }
+    model.eksikliDisaAktarmaSorusu?.let { n ->
+        AlertDialog(
+            onDismissRequest = model::eksikliDisaAktarmadanVazgec,
+            title = { Text(stringResource(Res.string.eksik_disa_aktarma_baslik)) },
+            text = { Text(stringResource(Res.string.eksik_disa_aktarma_metni, n), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { kapsam.launch { model.eksikliDisaAktarmayiYenidenDene() } }) { Text(stringResource(Res.string.yeniden_dene)) } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = model::eksikliDisaAktarmadanVazgec) { Text(stringResource(Res.string.vazgec)) }
+                    TextButton(onClick = { kapsam.launch { model.eksiklerleDisaAktar() } }) { Text(stringResource(Res.string.eksiklerle_uret)) }
+                }
+            },
+        )
     }
     GeriTusu(etkin = dar && cekmece.isOpen) { kapsam.launch { cekmece.close() } }
     GeriTusu(etkin = !(dar && cekmece.isOpen), onGeri = onGeri)
@@ -280,7 +315,8 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (!dar && panelAcik) {
-                    Surface(Modifier.width(MaterialTheme.bosluk.yanPanel).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    // Ağaç pencerenin en çok %40'ını alır; okuma alanının panel kararı kalan genişliğe göre verilir
+                    Surface(MaterialTheme.bosluk.yanPanelGenisligi().fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Box(Modifier.statusBarsPadding()) { agac() }
                     }
                     VerticalDivider()
@@ -295,7 +331,7 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
         ModalNavigationDrawer(
             drawerState = cekmece,
             drawerContent = {
-                ModalDrawerSheet(Modifier.width(MaterialTheme.bosluk.yanPanel)) { agac() }
+                ModalDrawerSheet(MaterialTheme.bosluk.yanPanelGenisligi()) { agac() }
             },
             content = govde,
         )

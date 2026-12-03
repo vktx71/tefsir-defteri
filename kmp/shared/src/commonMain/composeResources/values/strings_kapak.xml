@@ -1,0 +1,4 @@
+<resources>
+    <string name="kapak_cok_buyuk">Görsel çok büyük. 25 MB’tan küçük bir görsel seçin.</string>
+    <string name="kapak_gecersiz">Seçilen görsel açılamadı. PNG ya da JPEG biçiminde, en çok 20.000 piksel kenarlı bir görsel seçin.</string>
+</resources>

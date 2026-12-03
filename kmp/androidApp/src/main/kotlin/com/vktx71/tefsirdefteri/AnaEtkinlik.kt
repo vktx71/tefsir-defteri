@@ -28,9 +28,12 @@ class AnaEtkinlik : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        kopru = EtkinlikKoprusu(this)
+        // Başlatıcılar her oluşturmada aynı sırayla kaydedilir; bekleyen sonuç yeni etkinliğe gelir
+        kopru = EtkinlikKoprusu(this, uygulama.platform.sonuclar)
         uygulama.platform.kopru = kopru
         val k = uygulama.kapsayici
+        // API 33+: Android'in uygulama dili tek kaynak; ayar dosyası ilk çizimden önce ona uyar
+        uygulama.platform.diliEsitle(k)
         setContent {
             SistemCubuklari(k.ayarlar.tema.koyuMu())
             UygulamaKoku(k)
@@ -39,7 +42,8 @@ class AnaEtkinlik : ComponentActivity() {
 
     override fun onDestroy() {
         if (uygulama.platform.kopru === kopru) uygulama.platform.kopru = null
-        kopru.kapat()
+        // Yeniden kurulmak için yıkılan etkinliğin bekleyen sonuçları korunur
+        if (isFinishing && !isChangingConfigurations) uygulama.platform.sonuclar.vazgec()
         super.onDestroy()
     }
 

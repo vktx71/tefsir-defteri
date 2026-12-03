@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="degisikligi_yeniden_uygula">إعادة التطبيق</string>
+    <string name="uretim_uyari_eksik_bolum">%1$d من %2$d قسمًا لم يُنزَّل أو تعذّر تنزيله؛ هذه الأقسام ناقصة في الكتاب.</string>
+    <string name="eksik_disa_aktarma_baslik">تعذّر تنزيل بعض الأقسام</string>
+    <string name="eksik_disa_aktarma_metni">تعذّر تنزيل %1$d قسمًا. يمكنك إعادة المحاولة أو إنتاج الكتاب دون هذه الأقسام.</string>
+    <string name="eksiklerle_uret">إنتاج مع النقص</string>
+    <string name="indirme_iptal_ayrinti">توقّف التنزيل: اكتمل %1$d من %2$d قسمًا.</string>
+    <string name="daha_fazla_goster">عرض المزيد (بقي %1$d)</string>
+    <string name="hizli_belge_indirilemedi">تعذّر تنزيل %1$d من %2$d قسمًا؛ لم يُنتَج المستند. أعد المحاولة أو أنتجه مع النقص.</string>
+    <string name="uretim_uyari_kaynakta_yok">لا يوجد تفسير في المصدر لـ %1$d قسمًا؛ هذه الأقسام ليست في الكتاب.</string>
+    <string name="uretim_uyari_dosya_hatasi">تعذّرت كتابة %1$s: %2$s</string>
+</resources>

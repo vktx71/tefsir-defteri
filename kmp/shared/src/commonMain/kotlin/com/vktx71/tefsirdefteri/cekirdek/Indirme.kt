@@ -2,7 +2,12 @@ package com.vktx71.tefsirdefteri.cekirdek
 
 import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -80,20 +85,48 @@ data class IndirmeOzeti(
     fun yenidenDenenecekler(): List<IndirmeOgesi> = hataAlanlar.map { it.oge }
 }
 
-/** İlerleme bildirimi; [sonOge] o an biten öğe, önbellek taramasında null. */
-data class IndirmeIlerlemesi(val ozet: IndirmeOzeti, val kalan: Int, val toplam: Int, val sonOge: IndirmeOgesi?)
+/**
+ * İlerleme bildirimi; [sonOge] o an biten öğe, önbellek taramasında null.
+ * Yalnız sayılar taşınır: büyük listelerde her bildirimde listeler
+ * kopyalanmaz, tam özet [IndirmeYoneticisi.indir] sonucundadır.
+ */
+data class IndirmeIlerlemesi(
+    val onbellekte: Int,
+    val indirilen: Int,
+    val bulunamayan: Int,
+    val hataAlan: Int,
+    val kalan: Int,
+    val toplam: Int,
+    val sonOge: IndirmeOgesi?,
+)
 
 /**
  * İndirme yöneticisi; masaüstündeki DownloadManager.download_all akışı:
  * önce önbellek taranır, eksikler kaynak başına kuyruğa girer, her kaynak
  * kendi kuyruğunu kendi bekleme aralığıyla sıralı indirir, kaynaklar
  * birbirini beklemez. Hatadan sonra bekleme iki katına çıkar.
+ *
+ * Aynı yönetici Hızlı Belge, sihirbaz ve defter tarafından paylaşılır;
+ * aynı anahtar için aynı anda tek ağ işi yürür, ikinci istek onun
+ * sonucunu bekler (önbellek dosyası iki kez yazılmaz).
  */
 class IndirmeYoneticisi(
     private val onbellek: OnbellekYoneticisi,
     private val indiriciBul: (kaynak: String) -> Indirici?,
     private val bekleme: (kaynak: String) -> Duration = { Duration.ZERO },
 ) {
+    private val surenlerKilidi = Mutex()
+    private val surenler = mutableMapOf<OnbellekAnahtari, CompletableDeferred<OgeSonucu>>()
+
+    /** Önbellekteki gerçek içeriğe göre sınıflama; okunamayan dosya eksik sayılır. */
+    private enum class OnbellekHali { EKSIK, BULUNAMADI, HAZIR }
+
+    private fun onbellekHali(a: OnbellekAnahtari): OnbellekHali = when (onbellek.oku(a)) {
+        OnbellekIcerigi.Yok -> OnbellekHali.EKSIK
+        OnbellekIcerigi.Bulunamadi -> OnbellekHali.BULUNAMADI
+        is OnbellekIcerigi.Metin -> OnbellekHali.HAZIR
+    }
+
     suspend fun indir(
         ogeler: List<IndirmeOgesi>,
         ilerleme: (IndirmeIlerlemesi) -> Unit = {},
@@ -103,25 +136,31 @@ class IndirmeYoneticisi(
         val tekil = ogeler.distinctBy { it.anahtar }
         val toplam = tekil.size
         val kilit = Mutex()
-        var ozet = IndirmeOzeti()
+        var onbellekte = 0
+        var indirilen = 0
+        val bulunamayanlar = ArrayList<BasarisizOge>()
+        val hataAlanlar = ArrayList<BasarisizOge>()
         var kalan = toplam
+        fun bildir(son: IndirmeOgesi?) =
+            ilerleme(IndirmeIlerlemesi(onbellekte, indirilen, bulunamayanlar.size, hataAlanlar.size, kalan, toplam, son))
 
         val eksikler = mutableListOf<IndirmeOgesi>()
         for (oge in tekil) {
-            when {
-                !onbellek.varMi(oge.anahtar) -> eksikler += oge
-                onbellek.bulunamadiIsaretliMi(oge.anahtar) || onbellek.oku(oge.anahtar) == OnbellekIcerigi.Bulunamadi -> {
-                    ozet = ozet.copy(bulunamayanlar = ozet.bulunamayanlar + BasarisizOge(oge, IndirmeSebebi.KaynaktaYok))
+            currentCoroutineContext().ensureActive()
+            when (onbellekHali(oge.anahtar)) {
+                OnbellekHali.EKSIK -> eksikler += oge
+                OnbellekHali.BULUNAMADI -> {
+                    bulunamayanlar += BasarisizOge(oge, IndirmeSebebi.KaynaktaYok)
                     ogeBitti(oge, OgeSonucu.Bulunamadi())
                     kalan--
                 }
-                else -> {
-                    ozet = ozet.copy(onbellekte = ozet.onbellekte + 1)
+                OnbellekHali.HAZIR -> {
+                    onbellekte++
                     kalan--
                 }
             }
         }
-        ilerleme(IndirmeIlerlemesi(ozet, kalan, toplam, null))
+        bildir(null)
 
         var iptal = false
         coroutineScope {
@@ -133,20 +172,21 @@ class IndirmeYoneticisi(
                             break
                         }
                         // Sayfa tabanlı kaynakta önceki indirme surenin tüm ayetlerini yazmış olabilir
-                        val zatenVardi = onbellek.varMi(oge.anahtar)
-                        val sonuc = when {
-                            !zatenVardi -> tekOge(oge)
-                            onbellek.bulunamadiIsaretliMi(oge.anahtar) -> OgeSonucu.Bulunamadi()
-                            else -> OgeSonucu.Indirildi
+                        val hal = onbellekHali(oge.anahtar)
+                        val zatenVardi = hal != OnbellekHali.EKSIK
+                        val sonuc = when (hal) {
+                            OnbellekHali.EKSIK -> ortakTekOge(oge)
+                            OnbellekHali.BULUNAMADI -> OgeSonucu.Bulunamadi()
+                            OnbellekHali.HAZIR -> OgeSonucu.Indirildi
                         }
                         kilit.withLock {
-                            ozet = when (sonuc) {
-                                OgeSonucu.Indirildi -> ozet.copy(indirilen = ozet.indirilen + 1)
-                                is OgeSonucu.Bulunamadi -> ozet.copy(bulunamayanlar = ozet.bulunamayanlar + BasarisizOge(oge, sonuc.sebep))
-                                is OgeSonucu.Hata -> ozet.copy(hataAlanlar = ozet.hataAlanlar + BasarisizOge(oge, sonuc.sebep))
+                            when (sonuc) {
+                                OgeSonucu.Indirildi -> indirilen++
+                                is OgeSonucu.Bulunamadi -> bulunamayanlar += BasarisizOge(oge, sonuc.sebep)
+                                is OgeSonucu.Hata -> hataAlanlar += BasarisizOge(oge, sonuc.sebep)
                             }
                             kalan--
-                            ilerleme(IndirmeIlerlemesi(ozet, kalan, toplam, oge))
+                            bildir(oge)
                             // Kilit içinde: dinleyiciler kaynaklar arası yarışa girmesin
                             ogeBitti(oge, sonuc)
                         }
@@ -158,7 +198,7 @@ class IndirmeYoneticisi(
                 }
             }
         }
-        return if (iptal) ozet.copy(iptalEdildi = true) else ozet
+        return IndirmeOzeti(onbellekte, indirilen, bulunamayanlar.toList(), hataAlanlar.toList(), iptal)
     }
 
     /** Hata alanları yeniden dener; önceki özetin önbellek ve indirilen sayıları korunur. */
@@ -173,6 +213,42 @@ class IndirmeYoneticisi(
             indirilen = onceki.indirilen + yeni.indirilen,
             bulunamayanlar = onceki.bulunamayanlar + yeni.bulunamayanlar,
         )
+    }
+
+    /**
+     * Aynı anahtarı başka bir çağrı indiriyorsa onun sonucunu bekler;
+     * yoksa indirmeyi kendisi yapar ve sonucu bekleyenlerle paylaşır.
+     * Sahip iptal edilirse bekleyen kendi işi sürüyorsa indirmeyi devralır.
+     */
+    private suspend fun ortakTekOge(oge: IndirmeOgesi): OgeSonucu {
+        while (true) {
+            var sahip = false
+            val is_ = surenlerKilidi.withLock {
+                surenler[oge.anahtar] ?: CompletableDeferred<OgeSonucu>().also {
+                    surenler[oge.anahtar] = it
+                    sahip = true
+                }
+            }
+            if (!sahip) {
+                try {
+                    return is_.await()
+                } catch (e: CancellationException) {
+                    // Kendi işimiz iptal edildiyse dur; yalnız sahip iptal edildiyse yeniden dene
+                    currentCoroutineContext().ensureActive()
+                    continue
+                }
+            }
+            try {
+                val sonuc = tekOge(oge)
+                is_.complete(sonuc)
+                return sonuc
+            } catch (e: Throwable) {
+                is_.completeExceptionally(e)
+                throw e
+            } finally {
+                withContext(NonCancellable) { surenlerKilidi.withLock { if (surenler[oge.anahtar] === is_) surenler.remove(oge.anahtar) } }
+            }
+        }
     }
 
     /** Tek öğe kendi hata sınırı içinde işlenir; beklenmeyen istisna hata sayılır. */

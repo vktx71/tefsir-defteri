@@ -3,6 +3,7 @@ package com.vktx71.tefsirdefteri.kaynak
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
+import kotlinx.io.IOException
 
 /** Tek HTTP yanıtı; yönlendirmeler izlenmez, [konum] Location başlığıdır. */
 class HttpYaniti(
@@ -95,34 +96,81 @@ object AgKorumasi {
         return yetki.lowercase().ifEmpty { null }
     }
 
-    /** Ayrıştırılmış ve denetlenmiş adres. */
-    data class DenetlenmisAdres(val adres: String, val ad: String, val ipMi: Boolean)
+    /** Ayrıştırılmış ve denetlenmiş adres; istek yalnız [adres] ile yapılır. */
+    data class DenetlenmisAdres(val adres: String, val ad: String, val ipMi: Boolean, val sema: String = "https", val port: Int = 443)
 
     /**
-     * Şema, alan adı, port ve IP denetimi; DNS denetimi ayrıca
-     * [GuvenliIstemci] içinde yapılır. Uygun değilse [AgEngeli].
+     * Şema, alan adı, port ve IP denetimi. Denetim ayrıştırılmış adres
+     * üzerinde yapılır ve istek de yalnız bu ayrıştırılmış biçimle
+     * ([DenetlenmisAdres.adres]) gönderilir; ham metinle ayrıştırıcının
+     * farklı okuduğu adres (kullanıcı bilgisi, çelişen şema ya da port)
+     * reddedilir. DNS denetimi ayrıca [GuvenliIstemci] içinde, bağlantı
+     * anındaki asıl denetim ise platformun HTTP katmanında yapılır.
+     * Uygun değilse [AgEngeli].
      */
     fun denetle(adres: String, izinliler: List<String>): DenetlenmisAdres {
+        val hamSema = adres.substringBefore(':', "").lowercase()
+        if (hamSema !in IZINLI_SEMALAR) throw AgEngeli("İzin verilmeyen şema: ${hamSema.take(16)}")
         val url = try {
             Url(adres)
         } catch (e: Exception) {
             throw AgEngeli("Geçersiz adres")
         }
-        val sema = adres.substringBefore(':').lowercase()
-        if (sema !in IZINLI_SEMALAR) throw AgEngeli("İzin verilmeyen şema: $sema")
-        val ad = url.host.lowercase()
+        val sema = url.protocol.name.lowercase()
+        if (sema != hamSema) throw AgEngeli("İzin verilmeyen şema: ${sema.take(16)}")
+        if (!url.encodedUser.isNullOrEmpty() || !url.encodedPassword.isNullOrEmpty()) {
+            throw AgEngeli("Adreste kullanıcı bilgisi olamaz")
+        }
+        val ad = url.host.lowercase().trimEnd('.')
         if (ad.isEmpty()) throw AgEngeli("Adreste ana bilgisayar adı yok")
         val acikPort = acikPort(adres)
         if (acikPort != null) {
-            val p = acikPort.toIntOrNull() ?: throw AgEngeli("Geçersiz port")
+            val p = acikPort.takeIf { it.length <= 5 }?.toIntOrNull() ?: throw AgEngeli("Geçersiz port")
             if (p !in IZINLI_PORTLAR) throw AgEngeli("İzin verilmeyen port: $p")
+            if (p != url.port) throw AgEngeli("Geçersiz port")
         }
+        val port = url.port
+        if (port !in IZINLI_PORTLAR) throw AgEngeli("İzin verilmeyen port: $port")
         if (izinliler.isNotEmpty() && izinliler.none { alanEslesir(ad, it) }) {
             throw AgEngeli("İzin verilmeyen alan adı: $ad")
         }
         val ip = IpAdresi.coz(ad)
         if (ip != null && !IpAdresi.genelMi(ip)) throw AgEngeli("İzin verilmeyen IP adresi: $ad")
-        return DenetlenmisAdres(url.toString(), ad, ip != null)
+        return DenetlenmisAdres(url.toString(), ad, ip != null, sema, port)
+    }
+
+    /**
+     * Yönlendirme adımının denetimi: güvenli (https) adresten şifresiz
+     * (http) adrese inilmez. Aksi halde ağdaki biri şifresiz yanıtı
+     * değiştirip önbelleğe ve kitaba taşıyabilir.
+     */
+    fun yonlendirmeyiDenetle(onceki: DenetlenmisAdres, sonraki: DenetlenmisAdres) {
+        if (onceki.sema == "https" && sonraki.sema != "https") {
+            throw AgEngeli("Güvenli bağlantıdan şifresiz adrese yönlendirme reddedildi: ${sonraki.ad}")
+        }
+    }
+
+    /**
+     * Bağlantı katmanındaki DNS sonucunun denetimi. Adlardan biri bile
+     * genel olmayan bir adrese çözülüyorsa bağlantı kurulmaz; platformun
+     * DNS çözücüsü (OkHttp `Dns`) her bağlantıda bunu çağırır.
+     */
+    fun cozumuDenetle(ad: String, ipler: List<ByteArray>) {
+        if (ipler.isEmpty()) throw BaglantiHedefiEngeli("Sunucu adı hiçbir adrese çözülmedi: $ad")
+        if (ipler.any { !IpAdresi.genelMi(it) }) throw BaglantiHedefiEngeli("Ana bilgisayar yerel bir adrese çözülüyor: $ad")
+    }
+
+    /**
+     * Kurulmuş bağlantının asıl hedefinin denetimi: soketin bağlandığı IP,
+     * istek şeması ve portu. Vekil sunucu kullanılmadığından ([ip]) gerçek
+     * hedefin adresidir; IP yazılı adreslerde DNS hiç çağrılmadığı için bu
+     * denetim ikisini de kapsar.
+     */
+    fun baglantiHedefiniDenetle(sema: String, port: Int, ip: ByteArray?) {
+        if (sema.lowercase() !in IZINLI_SEMALAR) throw BaglantiHedefiEngeli("İzin verilmeyen şema: $sema")
+        if (port !in IZINLI_PORTLAR) throw BaglantiHedefiEngeli("İzin verilmeyen port: $port")
+        if (ip == null) throw BaglantiHedefiEngeli("Bağlantı hedefinin adresi bilinmiyor")
+        if (!IpAdresi.genelMi(ip)) throw BaglantiHedefiEngeli("Bağlantı yerel bir adrese yöneldi")
     }
 
     private fun acikPort(adres: String): String? {
@@ -247,7 +295,21 @@ expect suspend fun adresleriCoz(ad: String): List<ByteArray>?
 
 /**
  * Denetimli GET; masaüstü safe_get. Yönlendirmeler elle izlenir ve her
- * adım yeniden denetlenir; ad yalnız genel IP'lere çözülmelidir.
+ * adımda ayrıştırılmış adresin şeması, alan adı, portu ve IP'si yeniden
+ * denetlenir; https'ten http'ye inen yönlendirme reddedilir.
+ *
+ * Ad çözümü iki yerde denetlenir: burada [dnsCozucu] ile erken (açık bir
+ * hata iletisi ve platformdan bağımsız sınama için) ve platformun HTTP
+ * katmanında, bağlantının gerçekten kurulduğu adresle (Android ve
+ * masaüstünde OkHttp `Dns` ve ağ arayıcısı). Bağlayıcı olan ikincisidir:
+ * DNS yanıtı iki çözüm arasında değişse bile yerel adrese bağlanılmaz.
+ * Bağlantı katmanının reddi [BaglantiHedefiEngeli] olarak gelir ve
+ * burada [AgEngeli]'ne çevrilir (yeniden denenmez).
+ *
+ * Vekil sunucu: platform istemcisi vekil kullanmaz, doğrudan bağlanır.
+ * Vekil üzerinden giden istekte hedef adı vekil çözdüğü için gerçek
+ * hedefin IP'si uygulamaca denetlenemez; bu yüzden sistem vekil ayarı
+ * bilerek yok sayılır.
  */
 class GuvenliIstemci(
     private val ham: HttpIstemcisi,
@@ -262,24 +324,48 @@ class GuvenliIstemci(
         sslDogrula: Boolean = true,
         iptalIstendi: () -> Boolean = { false },
     ): Sonuc {
-        var simdiki = dnsDenetle(AgKorumasi.denetle(adres, izinliler))
+        var simdiki = AgKorumasi.denetle(adres, izinliler).also { dnsDenetle(it) }
         repeat(AgKorumasi.EN_COK_YONLENDIRME + 1) {
             if (iptalIstendi()) throw IstekIptalEdildi()
-            val y = ham.getir(simdiki, enCokBayt, sslDogrula)
+            val y = hamGetir(simdiki.adres, sslDogrula)
             if (y.yonlendirmeMi) {
-                val konum = y.konum?.takeIf { it.isNotBlank() } ?: throw AgEngeli("Yönlendirme hedefi belirtilmemiş")
-                simdiki = dnsDenetle(AgKorumasi.denetle(AgKorumasi.birlestir(simdiki, konum), izinliler))
+                val konum = y.konum?.trim()?.takeIf { it.isNotEmpty() } ?: throw AgEngeli("Yönlendirme hedefi belirtilmemiş")
+                val sonraki = AgKorumasi.denetle(AgKorumasi.birlestir(simdiki.adres, konum), izinliler)
+                AgKorumasi.yonlendirmeyiDenetle(simdiki, sonraki)
+                dnsDenetle(sonraki)
+                simdiki = sonraki
                 return@repeat
             }
             if ((y.bildirilenBoyut ?: 0L) > enCokBayt) throw AgEngeli("Yanıt çok büyük: ${y.bildirilenBoyut} bayt")
             if (y.govde.size > enCokBayt) throw AgEngeli("Yanıt boyut sınırını aştı: $enCokBayt bayt")
-            return Sonuc(y, simdiki)
+            return Sonuc(y, simdiki.adres)
         }
         throw AgEngeli("Çok fazla yönlendirme")
     }
 
-    private suspend fun dnsDenetle(d: AgKorumasi.DenetlenmisAdres): String {
-        if (d.ipMi) return d.adres
+    /** Ham istek; bağlantı katmanının hedef reddi neden zincirinde gelirse [AgEngeli] olur. */
+    private suspend fun hamGetir(adres: String, sslDogrula: Boolean): HttpYaniti =
+        try {
+            ham.getir(adres, enCokBayt, sslDogrula)
+        } catch (e: AgEngeli) {
+            throw e
+        } catch (e: Exception) {
+            val engel = hedefEngeli(e) ?: throw e
+            throw AgEngeli(engel.message ?: "Bağlantı hedefi reddedildi")
+        }
+
+    private fun hedefEngeli(e: Throwable): BaglantiHedefiEngeli? {
+        var x: Throwable? = e
+        var derinlik = 0
+        while (x != null && derinlik++ < 8) {
+            if (x is BaglantiHedefiEngeli) return x
+            x = x.cause
+        }
+        return null
+    }
+
+    private suspend fun dnsDenetle(d: AgKorumasi.DenetlenmisAdres) {
+        if (d.ipMi) return
         val ipler = dnsCozucu(d.ad)
         if (ipler.isNullOrEmpty()) {
             // Çözülemeyen ad güvenlik sorunu değil, ağ sorunudur
@@ -288,9 +374,15 @@ class GuvenliIstemci(
         if (ipler.any { !IpAdresi.genelMi(it) }) {
             throw AgEngeli("Ana bilgisayar yerel bir adrese çözülüyor: ${d.ad}")
         }
-        return d.adres
     }
 }
+
+/**
+ * Bağlantı katmanında (DNS çözümü ya da kurulmuş soket) reddedilen
+ * hedef. OkHttp yalnız G/Ç istisnasını isteğin hatası olarak taşır,
+ * başka türü iş parçacığını çökertir; bu yüzden IOException'dan türer.
+ */
+class BaglantiHedefiEngeli(mesaj: String) : IOException(mesaj)
 
 /** DNS çözümü boş döndü; platform sınıflandırıcısı bağlantı durumuna göre yorumlar. */
 class AdCozulemedi(val ad: String) : Exception("Sunucu adı çözülemedi: $ad")

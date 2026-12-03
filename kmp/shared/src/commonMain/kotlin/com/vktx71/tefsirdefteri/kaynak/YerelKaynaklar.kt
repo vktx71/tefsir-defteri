@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.kaynak
 
+import com.vktx71.tefsirdefteri.cekirdek.DosyaAdi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekAnahtari
 import com.vktx71.tefsirdefteri.cekirdek.YerelDepo
 import kotlinx.serialization.json.Json
@@ -112,7 +113,7 @@ class YerelKaynaklar(private val fs: FileSystem, private val ayarKlasoru: Path) 
             if (o == null || dizin.isNullOrEmpty() || o.metin("ad").isNullOrEmpty()) {
                 throw YerelKaynakHatasi("$KUNYE_DOSYASI tefsir ${i + 1}: 'dizin' ve 'ad' zorunlu")
             }
-            if (!goreliGuvenliMi(dizin) || ':' in dizin) {
+            if (!goreliGuvenliMi(dizin) || ':' in dizin || !kokteMi(depo, depo / dizin)) {
                 throw YerelKaynakHatasi("$KUNYE_DOSYASI tefsir ${i + 1}: dizin depo içinde olmalı")
             }
         }
@@ -130,10 +131,48 @@ class YerelKaynaklar(private val fs: FileSystem, private val ayarKlasoru: Path) 
         return veri
     }
 
+    /** Var olan [yol] sembolik bağlar çözüldükten sonra da [depo] kökünde mi; yoksa denetlenecek bir şey yok. */
+    private fun kokteMi(depo: Path, yol: Path): Boolean {
+        if (fs.metadataOrNull(yol) == null) return true
+        return yolKokte(kanonik(depo), kanonik(yol))
+    }
+
+    /**
+     * Künyedeki her tefsirin önbellek ve indirme anahtarı olacak güvenli
+     * kimliği ile içerik dizini ayrı tutulur: dizin alt klasör, boşluk ya
+     * da Unicode içerebilir ama kimlik [DosyaAdi.kimlikGuvenliMi] kuralına
+     * uymalıdır. Dizin zaten güvenli bir adsa (eski depolarla uyum için)
+     * kimlik odur; değilse "t<sıra 3 hane>" verilir. Kimlik -> dizin
+     * eşlemesi kaynağın "book_slugs" alanında ([KaynakTanimi.kitapAdlari])
+     * saklanır ve [KatalogYerelDepo] dosya yolunu bununla kurar.
+     */
+    internal fun tefsirKimlikleri(tefsirler: List<JsonObject?>): List<Pair<String, String>?> {
+        val kullanilan = HashSet<String>()
+        val dizinler = tefsirler.map { it?.metin("dizin").orEmpty() }
+        // Önce güvenli dizin adları kendi adlarını alır; üretilen kimlik onlarla çakışmaz
+        val dogrudan = dizinler.map { d -> d.takeIf { DosyaAdi.kimlikGuvenliMi(it) && kullanilan.add(it) } }
+        return tefsirler.indices.map { i ->
+            if (tefsirler[i] == null) return@map null
+            val kimlik = dogrudan[i] ?: run {
+                var n = i + 1
+                var aday: String
+                do {
+                    aday = "t" + n.toString().padStart(3, '0')
+                    n++
+                } while (!kullanilan.add(aday))
+                aday
+            }
+            kimlik to dizinler[i]
+        }
+    }
+
     /** Künyeden kaynak ve tefsir tanımları. Tefsir kimlikleri "<kaynak>-<sıra 3 hane>". */
     fun tanimlariKur(kimlik: String, depo: Path, kunye: JsonObject): Pair<KaynakTanimi, Map<String, TefsirTanimi>> {
         val dil = kunye.metin("dil")?.ifEmpty { null } ?: "tr"
+        val liste = (kunye["tefsirler"] as? JsonArray).orEmpty().map { it as? JsonObject }
+        val kimlikler = tefsirKimlikleri(liste)
         val ham = buildJsonObject {
+            put("book_slugs", buildJsonObject { kimlikler.filterNotNull().forEach { (k, d) -> put(k, d) } })
             put("id", kimlik)
             put("name", kunye.metin("kaynak_adi")?.ifEmpty { null } ?: "Yerel Kitaplık (${depo.name})")
             put("source_type", KaynakTuru.YEREL.jsonDegeri)
@@ -147,13 +186,13 @@ class YerelKaynaklar(private val fs: FileSystem, private val ayarKlasoru: Path) 
         }
         val kaynak = KaynakKatalogu.kaynakCoz(kimlik, ham)
         val tefsirler = LinkedHashMap<String, TefsirTanimi>()
-        (kunye["tefsirler"] as? JsonArray).orEmpty().forEachIndexed { i, e ->
-            val t = e as? JsonObject ?: return@forEachIndexed
+        liste.forEachIndexed { i, t ->
+            if (t == null) return@forEachIndexed
             val tid = "$kimlik-${(i + 1).toString().padStart(3, '0')}"
             tefsirler[tid] = TefsirTanimi(
                 kimlik = tid,
                 kaynak = kimlik,
-                kaynakTefsirKimligi = t.metin("dizin").orEmpty(),
+                kaynakTefsirKimligi = kimlikler[i]!!.first,
                 ad = t.metin("ad").orEmpty(),
                 yazar = t.metin("yazar").orEmpty(),
                 itikad = t.metin("itikad").orEmpty(),
@@ -237,26 +276,48 @@ class YerelKaynaklar(private val fs: FileSystem, private val ayarKlasoru: Path) 
     private fun JsonObject.metin(a: String): String? = (this[a] as? JsonPrimitive)?.contentOrNull
 }
 
+/** [yol] [kok]'ün altında mı (ikisi de normalleştirilmiş ya da kanonik olmalı). */
+internal fun yolKokte(kok: Path, yol: Path): Boolean {
+    val ks = kok.segments
+    return yol.root == kok.root && yol.segments.size > ks.size && yol.segments.subList(0, ks.size) == ks
+}
+
 /**
  * Katalogdaki yerel kaynakları önbellek yöneticisine tanıtır; dosya yolu
- * kalıptan çözülür ve depo dışına çıkan yol reddedilir.
+ * kalıptan çözülür ve depo dışına çıkan yol reddedilir. Anahtardaki
+ * tefsir kimliği içerik dizinine kaynağın kimlik -> dizin eşlemesiyle
+ * ([KaynakTanimi.kitapAdlari]) çevrilir; eşleme yoksa kimlik dizindir.
+ * [fs] verilirse var olan dosyanın sembolik bağları da çözülür ve
+ * kanonik yol depo kökünün kanonik yolunda kalmalıdır.
  */
-class KatalogYerelDepo(private val kaynaklar: () -> Map<String, KaynakTanimi>) : YerelDepo {
+class KatalogYerelDepo(
+    private val fs: FileSystem? = null,
+    private val kaynaklar: () -> Map<String, KaynakTanimi>,
+) : YerelDepo {
     override fun yerelMi(kaynak: String): Boolean = kaynaklar()[kaynak]?.let { it.yerelMi && !it.yerelKlasor.isNullOrBlank() } == true
 
     override fun dosya(a: OnbellekAnahtari): Path? {
         val k = kaynaklar()[a.kaynak] ?: return null
         val kok = k.yerelKlasor?.toPath()?.normalized() ?: return null
+        val dizin = k.kitapAdlari[a.tefsir] ?: a.tefsir
         val goreli = try {
             Sablon.doldur(k.yerelDosyaKalibi ?: YerelKaynaklar.VARSAYILAN_DOSYA_KALIBI,
-                mapOf("tefsir_dizin" to a.tefsir, "sure_no" to a.ayet.sure, "ayet_no" to a.ayet.ayet))
+                mapOf("tefsir_dizin" to dizin, "sure_no" to a.ayet.sure, "ayet_no" to a.ayet.ayet))
         } catch (_: Exception) {
             return null
         }
         val yol = kok.resolve(goreli, normalize = true)
         // Kalıp ya da künye depo dışına çıkamaz
-        val ks = kok.segments
-        if (yol.root != kok.root || yol.segments.size <= ks.size || yol.segments.subList(0, ks.size) != ks) return null
+        if (!yolKokte(kok, yol)) return null
+        if (fs != null && fs.metadataOrNull(yol) != null) {
+            // Depo içindeki sembolik bağ da depo dışını gösteremez
+            val kanonik = try {
+                fs.canonicalize(kok) to fs.canonicalize(yol)
+            } catch (_: IOException) {
+                return null
+            }
+            if (!yolKokte(kanonik.first, kanonik.second)) return null
+        }
         return yol
     }
 

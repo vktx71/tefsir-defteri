@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="degisikligi_yeniden_uygula">Yeniden uygula</string>
+    <string name="uretim_uyari_eksik_bolum">%1$d / %2$d bölüm indirilmemiş ya da indirilemedi; kitapta bu bölümler eksik.</string>
+    <string name="eksik_disa_aktarma_baslik">Bazı bölümler indirilemedi</string>
+    <string name="eksik_disa_aktarma_metni">%1$d bölüm indirilemedi. Yeniden deneyebilir ya da kitabı bu bölümler eksik olarak üretebilirsiniz.</string>
+    <string name="eksiklerle_uret">Eksiklerle üret</string>
+    <string name="indirme_iptal_ayrinti">İndirme durduruldu: %1$d / %2$d bölüm tamamlanmıştı.</string>
+    <string name="daha_fazla_goster">Daha fazla göster (%1$d kaldı)</string>
+    <string name="hizli_belge_indirilemedi">%1$d / %2$d bölüm indirilemedi; belge üretilmedi. Yeniden deneyin ya da eksiklerle üretin.</string>
+    <string name="uretim_uyari_kaynakta_yok">%1$d bölüm için kaynakta tefsir yok; bu bölümler kitapta yer almıyor.</string>
+    <string name="uretim_uyari_dosya_hatasi">%1$s yazılamadı: %2$s</string>
+</resources>

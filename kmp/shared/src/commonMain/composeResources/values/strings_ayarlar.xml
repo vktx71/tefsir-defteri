@@ -32,6 +32,10 @@
     <string name="tasima_siliniyor">Eski klasör siliniyor</string>
     <string name="tasima_tamam">Defterler taşındı</string>
     <string name="tasima_hata">Taşınamadı: %1$s. Defterler eski yerinde duruyor.</string>
+    <string name="tasima_kaydediliyor">Yeni yer kaydediliyor</string>
+    <string name="tasima_temizlik_eksik">Defterler yeni yerde, ama eski yerde %1$d dosya silinemedi ya da taşıma sırasında değişti. Bu dosyalar silinmedi.</string>
+    <string name="tasima_temizligi_yeniden_dene">Eski kopyayı yeniden temizle</string>
+    <string name="ayar_kaydedilemedi">Ayarlar diske kaydedilemedi. Değişiklik bu oturumda geçerli, ama uygulama yeniden açılınca kaybolabilir.</string>
     <string name="defter_klasoru">Defter klasörü: %1$s</string>
     <string name="onbellek_boyutu">İndirilen tefsirler: %1$s, %2$d dosya</string>
     <string name="onbellegi_temizle">Önbelleği temizle</string>

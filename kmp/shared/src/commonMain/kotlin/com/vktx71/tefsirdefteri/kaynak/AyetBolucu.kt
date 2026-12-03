@@ -26,38 +26,67 @@ object AyetBolucu {
     private val PARAGRAF_NUMARASI = Regex("^$B*($R+)(?:$B*[-–]$B*($R+))?$B*[.),;](?!$R)")
     private val BAS_NUMARALARI = Regex("($R+)$B*[.)]")
 
+    /** Bir surede olabilecek en çok ayet (Bakara); sure bilinmiyorsa sınır budur. */
+    const val EN_COK_AYET = 286
+
     private data class Isaret(val konum: Int, val bas: Int, val son: Int)
 
+    /**
+     * Bölme sonucu. [bolumler] null ise içerik bölünmedi. [gecersizIsaretVar]:
+     * içerikte "N. Ayet" başlığı var ama numara surenin ayet sınırı dışında
+     * (ya da sayı taşıyor); böyle işaret bölme noktası sayılmaz.
+     */
+    data class Bolme(val bolumler: Map<Int, String>?, val gecersizIsaretVar: Boolean)
+
     /** Kaynak bölme destekliyorsa bölümler; değilse ya da içerik tek ayetse null. */
-    fun kaynakIcinBol(kaynak: KaynakTanimi, html: String): Map<Int, String>? {
-        if (!kaynak.ayeteBol) return null
-        return sureyiBol(html, kaynak.ayetBaslikDeseni ?: VARSAYILAN_BASLIK_DESENI)
+    fun kaynakIcinBol(kaynak: KaynakTanimi, html: String, ayetSayisi: Int? = null): Map<Int, String>? =
+        kaynakIcinBolme(kaynak, html, ayetSayisi).bolumler
+
+    /** [kaynakIcinBol] ile aynı; geçersiz işaret bilgisini de verir. */
+    fun kaynakIcinBolme(kaynak: KaynakTanimi, html: String, ayetSayisi: Int?): Bolme {
+        if (!kaynak.ayeteBol) return Bolme(null, false)
+        return bol(html, kaynak.ayetBaslikDeseni ?: VARSAYILAN_BASLIK_DESENI, ayetSayisi)
     }
 
-    private fun baslikIsaretleri(html: String, desen: String): List<Isaret> {
+    /**
+     * Başlık işaretleri. Numara [enCok] sınırı dışındaysa, sayı taşıyorsa
+     * ya da aralık ters ise işaret alınmaz ve geçersiz sayılır.
+     */
+    private fun baslikIsaretleri(html: String, desen: String, enCok: Int): Pair<List<Isaret>, Boolean> {
         val d = Regex(desen)
         val sonuc = mutableListOf<Isaret>()
+        var gecersiz = false
         for (m in BASLIK_ETIKETI.findAll(html)) {
             val metin = ETIKET.replace(m.groupValues[2], " ")
             val pm = d.find(metin) ?: continue
-            val bas = pm.groupValues[1].toIntOrNull() ?: continue
+            val bas = pm.groupValues[1].toIntOrNull()
             val sonGrup = if (pm.groups.size > 2) pm.groups[2]?.value else null
-            var son = sonGrup?.toIntOrNull() ?: bas
+            var son = if (sonGrup.isNullOrEmpty()) bas else sonGrup.toIntOrNull()
+            if (bas == null || son == null || bas !in 1..enCok) {
+                gecersiz = true
+                continue
+            }
             if (son < bas) son = bas
+            if (son > enCok) {
+                gecersiz = true
+                continue
+            }
             sonuc += Isaret(m.range.first, bas, son)
         }
-        return sonuc
+        return sonuc to gecersiz
     }
 
-    private fun sayiAdaylari(html: String, etiket: Regex, grup: Int): List<Isaret> {
+    /** Numaralı başlık ve paragraf adayları; sınır dışı numara sessizce elenir (yıl, sayfa no gibi). */
+    private fun sayiAdaylari(html: String, etiket: Regex, grup: Int, enCok: Int): List<Isaret> {
         val sonuc = mutableListOf<Isaret>()
         for (m in etiket.findAll(html)) {
             val metin = ETIKET.replace(m.groupValues[grup], " ").trim()
             val pm = PARAGRAF_NUMARASI.find(metin) ?: continue
             if (pm.range.first != 0) continue
             val bas = pm.groupValues[1].toIntOrNull() ?: continue
-            var son = pm.groupValues[2].toIntOrNull() ?: bas
+            var son = if (pm.groupValues[2].isEmpty()) bas else pm.groupValues[2].toIntOrNull() ?: continue
             if (son < bas) son = bas
+            if (bas !in 1..enCok || son > enCok) continue
             sonuc += Isaret(m.range.first, bas, son)
         }
         return sonuc
@@ -81,24 +110,38 @@ object AyetBolucu {
         return enIyi
     }
 
-    private fun sayiliBaslikIsaretleri(html: String): List<Isaret> =
-        zincirSec(sayiAdaylari(html, BASLIK_ETIKETI, 2)).takeIf { it.size >= 2 } ?: emptyList()
+    private fun sayiliBaslikIsaretleri(html: String, enCok: Int): List<Isaret> =
+        zincirSec(sayiAdaylari(html, BASLIK_ETIKETI, 2, enCok)).takeIf { it.size >= 2 } ?: emptyList()
 
-    private fun paragrafIsaretleri(html: String): List<Isaret> {
-        val z = zincirSec(sayiAdaylari(html, PARAGRAF, 1))
+    private fun paragrafIsaretleri(html: String, enCok: Int): List<Isaret> {
+        val z = zincirSec(sayiAdaylari(html, PARAGRAF, 1, enCok))
         return if (z.isNotEmpty() && z.last().son >= EN_KISA_PARAGRAF_ZINCIRI) z else emptyList()
     }
 
     /** Tüm sureyi içeren HTML'i ayetlere böler; en az iki işaret yoksa null. */
-    fun sureyiBol(html: String, baslikDeseni: String = VARSAYILAN_BASLIK_DESENI): Map<Int, String>? {
-        if (html.isEmpty()) return null
-        if (html.take(BOLUM_ISARETI.length + 32).contains(BOLUM_ISARETI)) return null
+    fun sureyiBol(html: String, baslikDeseni: String = VARSAYILAN_BASLIK_DESENI, ayetSayisi: Int? = null): Map<Int, String>? =
+        bol(html, baslikDeseni, ayetSayisi).bolumler
 
-        var isaretler = baslikIsaretleri(html, baslikDeseni)
-        if (isaretler.size < 2) isaretler = sayiliBaslikIsaretleri(html)
-        if (isaretler.size < 2) isaretler = paragrafIsaretleri(html)
-        if (isaretler.size < 2) return null
+    /**
+     * Tüm sureyi içeren HTML'i ayetlere böler. Ayet numaraları
+     * genişletilmeden önce [ayetSayisi] (bilinmiyorsa [EN_COK_AYET]) ile
+     * sınırlanır; böylece bozuk bir "1-2000000000. Ayet" başlığı bellekte
+     * dev bir liste kurdurmaz.
+     */
+    fun bol(html: String, baslikDeseni: String = VARSAYILAN_BASLIK_DESENI, ayetSayisi: Int? = null): Bolme {
+        if (html.isEmpty()) return Bolme(null, false)
+        if (html.take(BOLUM_ISARETI.length + 32).contains(BOLUM_ISARETI)) return Bolme(null, false)
+        val enCok = (ayetSayisi ?: EN_COK_AYET).coerceIn(1, EN_COK_AYET)
 
+        val (basliklar, gecersiz) = baslikIsaretleri(html, baslikDeseni, enCok)
+        var isaretler = basliklar
+        if (isaretler.size < 2) isaretler = sayiliBaslikIsaretleri(html, enCok)
+        if (isaretler.size < 2) isaretler = paragrafIsaretleri(html, enCok)
+        if (isaretler.size < 2) return Bolme(null, gecersiz)
+        return Bolme(isaretlereGoreBol(html, isaretler, enCok), gecersiz)
+    }
+
+    private fun isaretlereGoreBol(html: String, isaretler: List<Isaret>, enCok: Int): Map<Int, String>? {
         val bolumler = LinkedHashMap<Int, String>()
         var onceki = 0
         var sonAnahtarlar: List<Int> = emptyList()
@@ -119,11 +162,12 @@ object AyetBolucu {
                     son = beklenen
                 }
             }
-            if (bas <= onceki) {
+            // Geri giden ya da surenin sonunu aşan numara önceki bölüme eklenir
+            if (bas <= onceki || bas > enCok) {
                 for (k in sonAnahtarlar) bolumler[k] = bolumler.getValue(k) + bolum
                 continue
             }
-            val anahtarlar = (bas..son).toList()
+            val anahtarlar = (bas..son.coerceAtMost(enCok)).toList()
             for (n in anahtarlar) bolumler[n] = BOLUM_ISARETI + bolum
             sonAnahtarlar = anahtarlar
             onceki = son

@@ -11,14 +11,17 @@ data class EpubSecenekleri(
     val kapakDahil: Boolean = true,
     /** Kapalıyken gezinme belgesi yine üretilir (EPUB 3 zorunlu) ama okuma sırasına girmez. */
     val icindekilerDahil: Boolean = true,
-    val dil: String = "tr",
+    /** Belgenin (başlık, kapak, içindekiler) dili; null ise metinlerin dili. */
+    val dil: String? = null,
 )
 
 /**
  * EPUB 3 üretici; masaüstü src/exporters/epub_exporter.py (ebooklib)
  * çıktısının karşılığı. Kapak sayfası, başlık sayfası, isteğe bağlı
  * içindekiler, gömülü Amiri ve bölümlerden oluşur. Uzun içerik
- * parçalanır, başlık yalnız ilk parçada yer alır.
+ * parçalanır, başlık yalnız ilk parçada yer alır. Bölümler sırayla
+ * işlenip doğrudan arşive yazılır; dosyaya yazarken arşiv gövdesi
+ * bellekte tutulmaz.
  */
 class EpubUretici(
     private val metinler: DisaAktarmaMetinleri = DisaAktarmaMetinleri(),
@@ -27,6 +30,7 @@ class EpubUretici(
 ) {
     private class Bolum(val dosya: String, val kimlik: String, val baslik: String, val ilkParca: Boolean)
 
+    /** Bellekte üretir (küçük kitaplar ve testler için). */
     fun uret(
         ad: String,
         aciklama: String,
@@ -36,57 +40,16 @@ class EpubUretici(
         secenekler: EpubSecenekleri = EpubSecenekleri(),
         ilerleme: DisaAktarmaIlerlemesi = { _, _ -> },
     ): ByteArray {
-        ilerleme(0, DisaAktarmaAdimi.HAZIRLANIYOR)
         val zip = ZipYazici()
-        zip.ekle("mimetype", "application/epub+zip".encodeToByteArray(), saklanmis = true)
-        zip.ekle("META-INF/container.xml", CONTAINER)
-
-        val kapakVar = secenekler.kapakDahil && kapak != null
-        val kapakAdi = kapak?.let { "cover${it.uzanti}" }
-        if (kapakVar) {
-            zip.ekle("EPUB/$kapakAdi", kapak!!.bayt)
-            zip.ekle("EPUB/cover_page.xhtml", kapakSayfasi(ad, kapakAdi!!, secenekler.dil))
-        }
-        zip.ekle("EPUB/title_page.xhtml", baslikSayfasi(ad, aciklama, secenekler.dil))
-        ilerleme(10, DisaAktarmaAdimi.ISLENIYOR)
-
-        zip.ekle("EPUB/style/default.css", varsayilanCss(yaziTipleri))
-        for (y in yaziTipleri) zip.ekle("EPUB/fonts/${y.dosyaAdi}", y.bayt)
-
-        val bolumler = mutableListOf<Bolum>()
-        var sayac = 0
-        for ((i, o) in ogeler.withIndex()) {
-            val icerik = if (o.icerikVar) o.icerik else metinler.icerikYokHtml()
-            val baslik = metinler.baslik(o)
-            val parcalar = HtmlIsleyici.buyukHtmliBol(icerik)
-            for ((pi, parca) in parcalar.withIndex()) {
-                sayac++
-                val dosya = "chapter_${sayac.toString().padStart(4, '0')}.xhtml"
-                val duzeltilmis = HtmlIsleyici.dileGoreKodlamaDuzelt(parca, o.dil)
-                var temiz = HtmlIsleyici.ayetIsaretleriniTemizle(duzeltilmis)
-                temiz = ArapcaCeviriYazi.cevir(temiz)
-                temiz = HtmlIsleyici.epubIcinTemizle(temiz)
-                var govde = if (pi == 0) "<h2>${kacis(baslik)}</h2>\n$temiz" else temiz
-                val oz = DilBilgisi.bolumOznitelikleri(o.dil)
-                if (oz.isNotEmpty()) govde = "<div$oz>$govde</div>"
-                val sayfaBasligi = if (pi == 0) baslik else "$baslik ${metinler.devam}"
-                zip.ekle("EPUB/$dosya", xhtmlBelge(sayfaBasligi, xhtmlGovde(govde), secenekler.dil, stil = true))
-                bolumler += Bolum(dosya, "chapter_$sayac", sayfaBasligi, pi == 0)
-            }
-            if (ogeler.isNotEmpty()) ilerleme(10 + (i + 1) * 80 / ogeler.size, DisaAktarmaAdimi.ISLENIYOR)
-        }
-
-        ilerleme(90, DisaAktarmaAdimi.YAZILIYOR)
-        val icindekiler = bolumler.filter { it.ilkParca }
-        zip.ekle("EPUB/nav.xhtml", nav(ad, icindekiler, secenekler.dil))
-        zip.ekle("EPUB/toc.ncx", ncx(ad, icindekiler))
-        zip.ekle("EPUB/content.opf", opf(ad, aciklama, kapakVar, kapakAdi, kapak?.mime, yaziTipleri, bolumler, secenekler))
-        val sonuc = zip.baytlar()
-        ilerleme(100, DisaAktarmaAdimi.TAMAMLANDI)
-        return sonuc
+        yaz(zip, ad, aciklama, ogeler, kapak, yaziTipleri, secenekler, {}, ilerleme)
+        return zip.baytlar()
     }
 
-    /** Üretip [hedef] dosyasına atomik yazar. */
+    /**
+     * Üretip [hedef] dosyasına atomik yazar; arşiv bu denemeye özgü geçici
+     * dosyaya akıtılır. [iptalDenetimi] her bölümde ve dosya yayımlanmadan
+     * önce çağrılır; fırlatırsa hedef değişmez.
+     */
     fun dosyayaYaz(
         fs: FileSystem,
         hedef: Path,
@@ -96,10 +59,76 @@ class EpubUretici(
         kapak: KapakGorseli? = null,
         yaziTipleri: List<YaziTipi> = emptyList(),
         secenekler: EpubSecenekleri = EpubSecenekleri(),
+        iptalDenetimi: () -> Unit = {},
         ilerleme: DisaAktarmaIlerlemesi = { _, _ -> },
     ) {
-        val veri = uret(ad, aciklama, ogeler, kapak, yaziTipleri, secenekler, ilerleme)
-        fs.atomikYaz(hedef, veri)
+        fs.atomikYaz(hedef, iptalDenetimi) { cikti ->
+            val zip = ZipYazici(cikti)
+            yaz(zip, ad, aciklama, ogeler, kapak, yaziTipleri, secenekler, iptalDenetimi, ilerleme)
+            zip.bitir()
+        }
+    }
+
+    private fun yaz(
+        zip: ZipYazici,
+        ad: String,
+        aciklama: String,
+        ogeler: List<DisaAktarmaOgesi>,
+        kapak: KapakGorseli?,
+        yaziTipleri: List<YaziTipi>,
+        secenekler: EpubSecenekleri,
+        iptalDenetimi: () -> Unit,
+        ilerleme: DisaAktarmaIlerlemesi,
+    ) {
+        val dil = DilBilgisi.kod(secenekler.dil ?: metinler.dil).ifEmpty { "tr" }
+        ilerleme(0, DisaAktarmaAdimi.HAZIRLANIYOR)
+        zip.ekle("mimetype", "application/epub+zip".encodeToByteArray(), saklanmis = true)
+        zip.ekle("META-INF/container.xml", CONTAINER)
+
+        val kapakVar = secenekler.kapakDahil && kapak != null
+        val kapakAdi = kapak?.let { "cover${it.uzanti}" }
+        if (kapakVar) {
+            zip.ekle("EPUB/$kapakAdi", kapak!!.bayt)
+            zip.ekle("EPUB/cover_page.xhtml", kapakSayfasi(ad, kapakAdi!!, dil))
+        }
+        zip.ekle("EPUB/title_page.xhtml", baslikSayfasi(ad, aciklama, dil))
+        ilerleme(10, DisaAktarmaAdimi.ISLENIYOR)
+
+        zip.ekle("EPUB/style/default.css", varsayilanCss(yaziTipleri))
+        for (y in yaziTipleri) zip.ekle("EPUB/fonts/${y.dosyaAdi}", y.bayt)
+
+        val bolumler = mutableListOf<Bolum>()
+        var sayac = 0
+        for ((i, o) in ogeler.withIndex()) {
+            iptalDenetimi()
+            val icerik = if (o.icerikVar) o.icerik else metinler.yerTutucuHtml(o)
+            val baslik = metinler.baslik(o)
+            val parcalar = HtmlIsleyici.buyukHtmliBol(icerik)
+            for ((pi, parca) in parcalar.withIndex()) {
+                sayac++
+                val dosya = "chapter_${sayac.toString().padStart(4, '0')}.xhtml"
+                val duzeltilmis = HtmlIsleyici.dileGoreKodlamaDuzelt(parca, o.dil)
+                var temiz = HtmlIsleyici.ayetIsaretleriniTemizle(duzeltilmis)
+                temiz = ArapcaCeviriYazi.cevir(temiz)
+                temiz = HtmlIsleyici.epubIcinTemizle(temiz)
+                // Başlık belgenin dilindedir; kaynağın dil ve yönü yalnız içeriği sarar
+                val oz = DilBilgisi.bolumOznitelikleri(o.dil, dil)
+                val icGovde = if (oz.isNotEmpty()) "<div$oz>$temiz</div>" else temiz
+                val govde = if (pi == 0) "<h2>${kacis(baslik)}</h2>\n$icGovde" else icGovde
+                val sayfaBasligi = if (pi == 0) baslik else "$baslik ${metinler.devam}"
+                zip.ekle("EPUB/$dosya", xhtmlBelge(sayfaBasligi, xhtmlGovde(govde), dil, stil = true))
+                bolumler += Bolum(dosya, "chapter_$sayac", sayfaBasligi, pi == 0)
+            }
+            if (ogeler.isNotEmpty()) ilerleme(10 + (i + 1) * 80 / ogeler.size, DisaAktarmaAdimi.ISLENIYOR)
+        }
+
+        iptalDenetimi()
+        ilerleme(90, DisaAktarmaAdimi.YAZILIYOR)
+        val icindekiler = bolumler.filter { it.ilkParca }
+        zip.ekle("EPUB/nav.xhtml", nav(ad, icindekiler, dil))
+        zip.ekle("EPUB/toc.ncx", ncx(ad, icindekiler))
+        zip.ekle("EPUB/content.opf", opf(ad, aciklama, kapakVar, kapakAdi, kapak?.mime, yaziTipleri, bolumler, secenekler, dil))
+        ilerleme(100, DisaAktarmaAdimi.TAMAMLANDI)
     }
 
     private fun kimlikAdi(ad: String): String = "tefsir-defteri-$ad"
@@ -113,14 +142,15 @@ class EpubUretici(
         yaziTipleri: List<YaziTipi>,
         bolumler: List<Bolum>,
         s: EpubSecenekleri,
+        dil: String,
     ): String = buildString {
         val zaman = degistirilme ?: Clock.System.now().toString().substringBefore('.').removeSuffix("Z") + "Z"
         append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
-        append("<package xmlns=\"http://www.idpf.org/2007/opf\" unique-identifier=\"id\" version=\"3.0\" xml:lang=\"${s.dil}\">\n")
+        append("<package xmlns=\"http://www.idpf.org/2007/opf\" unique-identifier=\"id\" version=\"3.0\" xml:lang=\"$dil\">\n")
         append("  <metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf\">\n")
         append("    <dc:identifier id=\"id\">${kacis(kimlikAdi(ad))}</dc:identifier>\n")
         append("    <dc:title>${kacis(ad)}</dc:title>\n")
-        append("    <dc:language>${s.dil}</dc:language>\n")
+        append("    <dc:language>$dil</dc:language>\n")
         if (aciklama.isNotEmpty()) append("    <dc:description>${kacis(aciklama)}</dc:description>\n")
         append("    <meta property=\"dcterms:modified\">$zaman</meta>\n")
         if (kapakVar) append("    <meta name=\"cover\" content=\"cover-img\"/>\n")
@@ -148,7 +178,7 @@ class EpubUretici(
 
     private fun nav(ad: String, icindekiler: List<Bolum>, dil: String): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n")
-        append("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"$dil\" xml:lang=\"$dil\">\n")
+        append("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"$dil\" xml:lang=\"$dil\"${yon(dil)}>\n")
         append("<head><title>${kacis(ad)}</title></head>\n<body>\n")
         append("<nav epub:type=\"toc\" id=\"id\" role=\"doc-toc\">\n<h2>${kacis(metinler.icindekiler)}</h2>\n<ol>\n")
         for (b in icindekiler) append("<li><a href=\"${b.dosya}\">${kacis(b.baslik)}</a></li>\n")
@@ -170,11 +200,11 @@ class EpubUretici(
     }
 
     private fun baslikSayfasi(ad: String, aciklama: String, dil: String): String {
-        val acik = if (aciklama.isNotEmpty()) "<p>${kacis(aciklama)}</p>" else ""
+        val acik = if (aciklama.isNotEmpty()) "<p dir=\"auto\">${kacis(aciklama)}</p>" else ""
         val stil = "<style>\nbody { margin: 2em; text-align: center; }\n" +
             "h1 { font-size: 1.8em; margin-top: 3em; margin-bottom: 1em; }\n" +
             "p { font-size: 1.1em; line-height: 1.6; text-align: center; color: #444; }\n</style>"
-        return xhtmlBelge(ad, "<h1>${kacis(ad)}</h1>\n$acik", dil, stil = false, ekBas = stil)
+        return xhtmlBelge(ad, "<h1 dir=\"auto\">${kacis(ad)}</h1>\n$acik", dil, stil = false, ekBas = stil)
     }
 
     private fun kapakSayfasi(ad: String, kapakAdi: String, dil: String): String {
@@ -189,10 +219,13 @@ class EpubUretici(
 
     private fun xhtmlBelge(baslik: String, govde: String, dil: String, stil: Boolean, ekBas: String = ""): String =
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n" +
-            "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"$dil\" xml:lang=\"$dil\">\n" +
+            "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"$dil\" xml:lang=\"$dil\"${yon(dil)}>\n" +
             "<head>\n<title>${kacis(baslik)}</title>\n" +
             (if (stil) "<link href=\"style/default.css\" rel=\"stylesheet\" type=\"text/css\"/>\n" else "") +
             ekBas + "\n</head>\n<body>\n$govde\n</body>\n</html>\n"
+
+    /** Sağdan sola belge dilinde kök dir özniteliği. */
+    private fun yon(dil: String): String = if (DilBilgisi.sagdanSolaMi(dil)) " dir=\"rtl\"" else ""
 
     /** HTML parçasını iyi biçimli XHTML gövdesine çevirir. */
     private fun xhtmlGovde(html: String): String = Html.govde(Html.xhtmlAyristir(html))

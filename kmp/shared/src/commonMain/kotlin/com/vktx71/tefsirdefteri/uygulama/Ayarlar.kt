@@ -5,10 +5,12 @@ import com.vktx71.tefsirdefteri.cekirdek.Gruplama
 import com.vktx71.tefsirdefteri.disaaktarma.PdfTema
 import com.vktx71.tefsirdefteri.ui.tema.TemaSecimi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okio.FileSystem
 import okio.IOException
 import okio.Path
+import kotlin.random.Random
 
 /** Okuma ekranında Arapça dışı metnin yazı tipi; Arapça her zaman Amiri ile gösterilir (SISTEM hariç). */
 enum class OkumaYaziTipi { VARSAYILAN, TIRNAKLI, SISTEM }
@@ -64,7 +66,12 @@ data class UygulamaAyarlari(
         copy(sabitTefsirler = if (kimlik in sabitTefsirler) sabitTefsirler - kimlik else sabitTefsirler + kimlik)
 }
 
-/** Ayarları tek JSON dosyasında tutar; yazma atomiktir. */
+/**
+ * Ayarları tek JSON dosyasında tutar. Yazma atomiktir: içerik yazıcıya
+ * özgü geçici dosyaya yazılır, geri okunup çözümlenerek doğrulanır ve
+ * ancak ondan sonra asıl dosyanın yerine taşınır. Eşzamanlı yazımların
+ * sırası çağıranın işidir ([UygulamaKapsayici] tek yazıcıyla sıralar).
+ */
 class AyarDeposu(private val fs: FileSystem, private val yol: Path) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true; prettyPrint = true }
 
@@ -76,13 +83,29 @@ class AyarDeposu(private val fs: FileSystem, private val yol: Path) {
     }
 
     /** Kaydedemezse false döner; ayar bellekte geçerli kalır. */
-    fun yaz(ayarlar: UygulamaAyarlari): Boolean = try {
-        yol.parent?.let { fs.createDirectories(it) }
-        val gecici = (yol.parent ?: yol) / "${yol.name}.yaziliyor"
-        fs.write(gecici) { writeUtf8(json.encodeToString(UygulamaAyarlari.serializer(), ayarlar)) }
-        fs.atomicMove(gecici, yol)
-        true
-    } catch (_: IOException) {
-        false
+    fun yaz(ayarlar: UygulamaAyarlari): Boolean {
+        val klasor = yol.parent ?: return false
+        val gecici = klasor / "${yol.name}.${Random.nextLong().toULong().toString(16)}.yaziliyor"
+        return try {
+            // Başka bir iş (kaynak kataloğu) klasörü aynı anda oluşturabilir; var olması yeterli
+            try {
+                fs.createDirectories(klasor)
+            } catch (e: IOException) {
+                if (fs.metadataOrNull(klasor)?.isDirectory != true) throw e
+            }
+            val metin = json.encodeToString(UygulamaAyarlari.serializer(), ayarlar)
+            fs.write(gecici) { writeUtf8(metin) }
+            // Geri okunan içerik aynı ayarlara çözülmüyorsa asıl dosyaya dokunulmaz
+            val okunan = json.decodeFromString(UygulamaAyarlari.serializer(), fs.read(gecici) { readUtf8() })
+            if (okunan != ayarlar) return false
+            fs.atomicMove(gecici, yol)
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: SerializationException) {
+            false
+        } finally {
+            runCatching { fs.delete(gecici, mustExist = false) }
+        }
     }
 }

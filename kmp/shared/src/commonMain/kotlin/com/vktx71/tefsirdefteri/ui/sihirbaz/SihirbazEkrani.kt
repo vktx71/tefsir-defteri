@@ -1,5 +1,11 @@
 package com.vktx71.tefsirdefteri.ui.sihirbaz
 
+import com.vktx71.tefsirdefteri.ui.TaslakModeli
+import com.vktx71.tefsirdefteri.ui.rememberTaslakModeli
+import com.vktx71.tefsirdefteri.ui.ayetlerMetni
+import com.vktx71.tefsirdefteri.ui.ayetlerCoz
+import com.vktx71.tefsirdefteri.ui.listeMetni
+import com.vktx71.tefsirdefteri.ui.listeCoz
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,16 +74,16 @@ import com.vktx71.tefsirdefteri.ui.secim.AyetSecici
 import com.vktx71.tefsirdefteri.ui.secim.TefsirSecici
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import okio.Path
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Üç adımlı defter oluşturma sihirbazının durumu. */
-class SihirbazModeli(private val k: UygulamaKapsayici) {
+/**
+ * Üç adımlı defter oluşturma sihirbazının durumu. Kapsayıcıda yaşar;
+ * etkinlik yeniden kurulunca ya da süreç geri gelince taslak kaybolmaz.
+ */
+class SihirbazModeli(private val k: UygulamaKapsayici) : TaslakModeli {
     /** Ayarlardaki sabit tefsirler (seçicide en üstte). */
     val sabitTefsirler: List<String> get() = k.ayarlar.sabitTefsirler
 
@@ -98,6 +104,17 @@ class SihirbazModeli(private val k: UygulamaKapsayici) {
     var olusturuluyor by mutableStateOf(false)
         private set
 
+    override fun taslak(): List<String> = listOf(adim.toString(), ad, aciklama, ayetlerMetni(ayetler), listeMetni(tefsirler))
+
+    override fun geriYukle(taslak: List<String>) {
+        if (taslak.size < 5) return
+        adim = taslak[0].toIntOrNull()?.coerceIn(0, ADIM_SAYISI - 1) ?: 0
+        ad = taslak[1]
+        aciklama = taslak[2]
+        ayetler = ayetlerCoz(taslak[3])
+        tefsirler = listeCoz(taslak[4])
+    }
+
     fun ileriGecebilir(): Boolean = when (adim) {
         0 -> ad.isNotBlank()
         1 -> ayetler.isNotEmpty()
@@ -113,7 +130,8 @@ class SihirbazModeli(private val k: UygulamaKapsayici) {
         olusturmaHatasi = null
         olusturuluyor = true
         return try {
-            val dosya = withContext(Dispatchers.IO) {
+            // Depolama kilidi altında: taşıma sürüyorsa bitince yeni köke yazılır
+            val dosya = k.depolamada {
                 k.depo.olustur(ad.trim(), aciklama.trim(), ayetler, tefsirler, k.ayarlar.varsayilanGruplama)
             }
             k.defterlerDegisti()
@@ -132,18 +150,28 @@ class SihirbazModeli(private val k: UygulamaKapsayici) {
 /** [onDefterAc] ikinci değişkeni: defter açılınca eksikler arka planda indirilsin. */
 @Composable
 fun SihirbazRotasi(k: UygulamaKapsayici, onKapat: () -> Unit, onDefterAc: (Path, Boolean) -> Unit) {
-    val model = remember(k) { SihirbazModeli(k) }
+    val model = rememberTaslakModeli(k, SIHIRBAZ_MODELI) { SihirbazModeli(k) }
     val kapsam = rememberCoroutineScope()
+    val kapat = { k.ekranModeliniBirak(SIHIRBAZ_MODELI); onKapat() }
     GeriTusu {
-        if (model.adim in 1..2) model.adim-- else onKapat()
+        if (model.adim in 1..2) model.adim-- else kapat()
     }
     SihirbazEkrani(
         model = model,
         katalog = k.kaynaklar.katalog,
-        onKapat = onKapat,
-        onOlustur = { kapsam.launch { model.olustur()?.let { onDefterAc(it, true) } } },
+        onKapat = kapat,
+        onOlustur = {
+            kapsam.launch {
+                model.olustur()?.let {
+                    k.ekranModeliniBirak(SIHIRBAZ_MODELI)
+                    onDefterAc(it, true)
+                }
+            }
+        },
     )
 }
+
+private const val SIHIRBAZ_MODELI = "sihirbaz"
 
 private val ADIM_ADLARI: List<StringResource> = listOf(Res.string.adim_bilgi, Res.string.adim_ayetler, Res.string.adim_tefsirler)
 

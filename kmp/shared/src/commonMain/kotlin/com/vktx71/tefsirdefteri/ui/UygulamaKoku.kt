@@ -1,5 +1,7 @@
 package com.vktx71.tefsirdefteri.ui
 
+import androidx.compose.runtime.saveable.listSaver
+import okio.Path.Companion.toPath
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -89,9 +91,36 @@ fun UygulamaKoku(k: UygulamaKapsayici) {
     }
 }
 
+/**
+ * Gezinme yığını sistemin saklanan durumuna yazılır; etkinlik ya da süreç
+ * yeniden kurulunca açık defter ve sihirbaz yerinde kalır. Geri gelen
+ * defter rotası eksikleri yeniden indirmeye başlatmaz.
+ */
+private val RotaKaydedici = listSaver<List<Rota>, String>(
+    save = { yigin ->
+        yigin.map {
+            when (it) {
+                Rota.Giris -> "g"
+                Rota.Sihirbaz -> "s"
+                is Rota.DefterAc -> "d:${it.yol}"
+            }
+        }
+    },
+    restore = { kayit ->
+        kayit.mapNotNull {
+            when {
+                it == "g" -> Rota.Giris
+                it == "s" -> Rota.Sihirbaz
+                it.startsWith("d:") -> Rota.DefterAc(it.removePrefix("d:").toPath())
+                else -> null
+            }
+        }.ifEmpty { listOf(Rota.Giris) }
+    },
+)
+
 @Composable
 private fun Gezinme(k: UygulamaKapsayici) {
-    var yigin by remember { mutableStateOf<List<Rota>>(listOf(Rota.Giris)) }
+    var yigin by rememberSaveable(stateSaver = RotaKaydedici) { mutableStateOf<List<Rota>>(listOf(Rota.Giris)) }
     fun git(r: Rota) { yigin = yigin + r }
     fun geri() { if (yigin.size > 1) yigin = yigin.dropLast(1) }
 

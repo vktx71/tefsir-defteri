@@ -16,7 +16,7 @@
     <string name="dugum_alt_sayisi">الآيات: %1$d</string>
     <string name="oku_etiketi">قراءة</string>
     <string name="okunuyor">قيد القراءة</string>
-    <string name="sag_panelde_ac">فتح في اللوحة اليمنى</string>
+    <string name="sag_panelde_ac">فتح في لوحة المقارنة</string>
     <string name="yok_say">تجاهل هذه الآية</string>
     <string name="yok_saymayi_geri_al">إلغاء التجاهل</string>
     <string name="yok_sayildi">متجاهَل</string>
@@ -27,8 +27,8 @@
     <string name="sekmeyi_kapat">إغلاق التبويب</string>
     <string name="karsilastirmayi_ac">مقارنة جنبًا إلى جنب</string>
     <string name="karsilastirmayi_kapat">إغلاق المقارنة</string>
-    <string name="sol_panel">اللوحة اليسرى</string>
-    <string name="sag_panel">اللوحة اليمنى</string>
+    <string name="sol_panel">لوحة القراءة الرئيسية</string>
+    <string name="sag_panel">لوحة المقارنة</string>
     <string name="onceki_bolum">التفسير السابق</string>
     <string name="sonraki_bolum">التفسير التالي</string>
     <string name="yazi_kucult">تصغير الخط</string>
@@ -96,4 +96,5 @@
     <string name="bolum_sirada">في الانتظار</string>
     <string name="bolum_hata">خطأ في التنزيل</string>
     <string name="bolum_indirilmedi">لم يُنزَّل</string>
+    <string name="bolum_bicimlenemedi">تعذّر عرض نص تفسير هذه الآية</string>
 </resources>

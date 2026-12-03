@@ -55,12 +55,27 @@ class TefsirIndirici(
     private val enCokDeneme: Int = 3,
     private val zaman: TimeSource = TimeSource.Monotonic,
     private val rastgele: Random = Random.Default,
+    private val kaynakToplamBaytSiniri: Long = KAYNAK_TOPLAM_BAYT_SINIRI,
+    private val bolumOnbellekBaytSiniri: Long = BOLUM_ONBELLEK_BAYT_SINIRI,
 ) : Indirici {
     companion object {
         /** Diyanet sure haritası alınamazsa aynı sure bu süre yeniden istenmez. */
         val DIYANET_HARITA_HATA_SURESI: Duration = 120.seconds
         private const val SAYFA_SINIRI = 50
         private const val BOLUM_ONBELLEK_SINIRI = 32
+
+        /**
+         * Tek indirme işinde bir kaynaktan toplanan ham baytın üst sınırı
+         * (sayfalı kaynakta bütün sayfaların toplamı). Tek yanıt ayrıca
+         * [AgKorumasi.EN_COK_YANIT_BAYTI] ile sınırlıdır.
+         */
+        const val KAYNAK_TOPLAM_BAYT_SINIRI: Long = 24L * 1024 * 1024
+
+        /**
+         * Bölümlü JSON önbelleğinin ağırlık sınırı: tutulan yanıtların ham
+         * bayt toplamı. Aşılınca en uzun süredir kullanılmayan atılır.
+         */
+        const val BOLUM_ONBELLEK_BAYT_SINIRI: Long = 16L * 1024 * 1024
         private val json = Json { ignoreUnknownKeys = true }
         private val DIYANET_BAG = Regex("""/tefsir/([^/]+)/(\d+)/(\d+)(?:-(\d+))?-ayet-tefsiri""")
 
@@ -114,12 +129,15 @@ class TefsirIndirici(
     private val diyanetKilidi = Mutex()
     private val diyanetHatalari = HashMap<Int, Pair<IndirmeSebebi, TimeMark>>()
     private val bolumKilidi = Mutex()
-    private val bolumOnbellegi = LinkedHashMap<String, JsonElement>()
+    /** Ekleme sırası kullanım sırasıdır: okunan kayıt sona taşınır, baştaki atılır. */
+    private val bolumOnbellegi = LinkedHashMap<String, Pair<JsonElement, Long>>()
+    private var bolumOnbellegiBayti = 0L
 
     // --- Yardımcı sonuç tipleri ---
 
     private sealed interface Ham {
-        class Tamam(val bayt: ByteArray) : Ham
+        /** [adres] yönlendirmeler izlendikten sonraki nihai adrestir. */
+        class Tamam(val bayt: ByteArray, val adres: String) : Ham
         data object Yok : Ham
         class Hata(val sebep: IndirmeSebebi) : Ham
     }
@@ -165,7 +183,7 @@ class TefsirIndirici(
             try {
                 val s = istemci.getir(adres, izin, sslDogrula)
                 when (s.yanit.durum) {
-                    200 -> return if (yonlendirmeDenetle && !ayniAdres(s.sonAdres, adres)) Ham.Yok else Ham.Tamam(s.yanit.govde)
+                    200 -> return if (yonlendirmeDenetle && !ayniAdres(s.sonAdres, adres)) Ham.Yok else Ham.Tamam(s.yanit.govde, s.sonAdres)
                     404 -> return Ham.Yok
                     else -> sebep = IndirmeSebebi.SunucuHatasi(s.yanit.durum)
                 }
@@ -221,16 +239,16 @@ class TefsirIndirici(
         val adres = adresKur(kaynak, tefsir, sure, ayet)
         var sebep: IndirmeSebebi = IndirmeSebebi.IcerikAyiklanamadi
         for (deneme in 0 until enCokDeneme) {
-            val ham = hamIndir(adres, kaynak.sslDogrula)
-            val bayt = when (ham) {
+            val ham = when (val h = hamIndir(adres, kaynak.sslDogrula)) {
                 Ham.Yok -> return IndiriciYaniti.Yok
                 is Ham.Hata -> {
-                    sebep = ham.sebep
+                    sebep = h.sebep
                     if (deneme < enCokDeneme - 1) delay(1.seconds)
                     continue
                 }
-                is Ham.Tamam -> ham.bayt
+                is Ham.Tamam -> h
             }
+            val bayt = ham.bayt
 
             var icerik: String?
             if (kaynak.tur == KaynakTuru.JSON_API) {
@@ -250,7 +268,7 @@ class TefsirIndirici(
             } else {
                 icerik = cozumle(bayt, kaynak)
                 if (icerik.isNotEmpty() && kaynak.iframeGerekli) {
-                    icerik = iframeIcerigi(icerik, kaynak)
+                    icerik = iframeIcerigi(icerik, kaynak, ham.adres)
                 } else if (icerik.isNotEmpty()) {
                     if (bulunamadiIsaretiVar(kaynak, icerik)) return IndiriciYaniti.Yok
                     val secici = kaynak.icerikSecici
@@ -272,21 +290,28 @@ class TefsirIndirici(
         return IndiriciYaniti.Hata(sebep)
     }
 
-    /** iframe içeriğini kaynağın kendi alan adından çeker; iframe yoksa sayfa olduğu gibi, indirilemezse null. */
-    private suspend fun iframeIcerigi(html: String, kaynak: KaynakTanimi): String? {
+    /**
+     * iframe içeriğini kaynağın kendi alan adından çeker. Göreli adres,
+     * sayfanın yönlendirmelerden sonraki nihai adresine ([sayfaAdresi])
+     * göre çözülür (belgede <base href> varsa ona göre). Kaynak çerçeve
+     * gerektirdiği halde beklenen çerçeve yoksa ya da indirilemezse null
+     * döner: sarmalayıcı ya da arıza sayfası tefsir olarak saklanmaz,
+     * ayrıştırma hatası sayılır.
+     */
+    private suspend fun iframeIcerigi(html: String, kaynak: KaynakTanimi, sayfaAdresi: String): String? {
         val belge = Html.ayristir(html)
         val ad = kaynak.iframeAdi
         val iframe = belge.select("iframe").firstOrNull { ad.isNullOrEmpty() || it.attr("name") == ad }
-        val src = iframe?.attr("src")?.takeIf { it.isNotEmpty() } ?: return html
-        val kalip = kaynak.adresKalibi.orEmpty()
-        val hedef = if (src.startsWith("http")) src else {
-            if (kalip.isEmpty()) return html
-            val sema = kalip.substringBefore("://")
-            val ana = kalip.substringAfter("://").substringBefore('/')
-            AgKorumasi.birlestir("$sema://$ana/", src.trimStart('/'))
+        val src = iframe?.attr("src")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val izinliler = AgKorumasi.izinliAdlar(kaynak.adresKalibi)
+        if (izinliler.isEmpty()) return null
+        val hedef = try {
+            val taban = belge.selectFirst("base[href]")?.attr("href")?.trim()?.takeIf { it.isNotEmpty() }
+                ?.let { AgKorumasi.birlestir(sayfaAdresi, it) } ?: sayfaAdresi
+            AgKorumasi.birlestir(taban, src)
+        } catch (_: Exception) {
+            return null
         }
-        val izinliler = AgKorumasi.izinliAdlar(kalip)
-        if (izinliler.isEmpty()) return html
         return when (val h = hamIndir(hedef, kaynak.sslDogrula, izinliler = izinliler)) {
             is Ham.Tamam -> cozumle(h.bayt, kaynak)
             // iframe vardı ama alınamadı: sarmalayıcı sayfa tefsir değildir
@@ -336,21 +361,28 @@ class TefsirIndirici(
         return if (icerik.isBlank()) OnbellekYoneticisi.BULUNAMADI_ISARETI else icerik
     }
 
-    private fun jsonAyetleri(bayt: ByteArray, yol: String): List<AyetRef> {
-        val veri = jsonCoz(bayt) ?: return emptyList()
-        val o = try { yoldaIlerle(veri, yol) } catch (_: Exception) { null } ?: return emptyList()
+    /**
+     * Yanıttaki ayet anahtarları ("sure:ayet"). Yol yoksa, liste boşsa ya
+     * da tek bir anahtar bile geçersizse (biçim bozuk ya da Kur'an'da
+     * olmayan ayet) null: hiza doğrulanamaz.
+     */
+    private fun jsonAyetleri(bayt: ByteArray, yol: String): List<AyetRef>? {
+        val veri = jsonCoz(bayt) ?: return null
+        val o = try { yoldaIlerle(veri, yol) } catch (_: Exception) { null } ?: return null
         val anahtarlar: List<String> = when (o) {
             is JsonObject -> o.keys.toList()
             is JsonArray -> o.map { (it as? JsonPrimitive)?.content ?: it.toString() }
-            else -> emptyList()
+            else -> return null
         }
-        return anahtarlar.mapNotNull { k ->
+        if (anahtarlar.isEmpty() || anahtarlar.size > Sureler.TOPLAM_AYET) return null
+        val sonuc = anahtarlar.map { k ->
             val p = k.split(':', limit = 2)
-            if (p.size != 2) return@mapNotNull null
-            val s = p[0].trim().toIntOrNull() ?: return@mapNotNull null
-            val a = p[1].trim().toIntOrNull() ?: return@mapNotNull null
-            AyetRef(s, a)
-        }.sorted()
+            if (p.size != 2) return null
+            val s = p[0].trim().toIntOrNull() ?: return null
+            val a = p[1].trim().toIntOrNull() ?: return null
+            AyetRef(s, a).takeIf { Sureler.gecerliMi(s, a) } ?: return null
+        }
+        return sonuc.sorted()
     }
 
     private fun sonrakiAyet(r: AyetRef): AyetRef? {
@@ -376,11 +408,17 @@ class TefsirIndirici(
         class Tekrar(val sebep: IndirmeSebebi) : Hiza
     }
 
-    /** quran.com ayet gruplu yanıtın hiza denetimi (_align_json_content). */
+    /**
+     * quran.com ayet gruplu yanıtın hiza denetimi (_align_json_content).
+     * Kaynak bir ayet listesi yolu tanımlıyorsa liste zorunludur: eksik,
+     * boş ya da geçersiz liste içeriği doğrulanamaz kılar ve yeniden
+     * denenecek ayrıştırma hatası olur. Yalnız "tefsir yok" işareti
+     * listesiz kabul edilir; saklanacak metin yoktur.
+     */
     private suspend fun jsonHizala(kaynak: KaynakTanimi, tefsir: String, sure: Int, ayet: Int, bayt: ByteArray, icerik: String?): Hiza {
         val yol = kaynak.jsonAyetYolu?.takeIf { it.isNotEmpty() } ?: return Hiza.Tamam(icerik)
         val ayetler = jsonAyetleri(bayt, yol)
-        if (ayetler.isEmpty()) return Hiza.Tamam(icerik)
+            ?: return if (icerik == OnbellekYoneticisi.BULUNAMADI_ISARETI) Hiza.Tamam(icerik) else Hiza.Tekrar(IndirmeSebebi.IcerikAyiklanamadi)
         val istenen = AyetRef(sure, ayet)
         if (istenen !in ayetler) return Hiza.Kayik
         if (ayetler.first() == istenen || !kayikGrupMu(ayetler)) return Hiza.Tamam(icerik)
@@ -391,8 +429,8 @@ class TefsirIndirici(
             is Ham.Hata -> return Hiza.Tekrar(h.sebep)
             is Ham.Tamam -> h.bayt
         }
-        val ayetler2 = jsonAyetleri(bayt2, yol)
-        if (ayetler2.isEmpty() || ayetler2.first() != sonraki || !kayikGrupMu(ayetler2)) return Hiza.Kayik
+        val ayetler2 = jsonAyetleri(bayt2, yol) ?: return Hiza.Tekrar(IndirmeSebebi.IcerikAyiklanamadi)
+        if (ayetler2.first() != sonraki || !kayikGrupMu(ayetler2)) return Hiza.Kayik
         return Hiza.Tamam(jsonIcerik(bayt2, kaynak))
     }
 
@@ -404,8 +442,34 @@ class TefsirIndirici(
         onbellek.kaynaklarKlasoru / kaynak.kimlik / "_ayah_maps" / "${sure.toString().padStart(3, '0')}.json"
 
     private sealed interface Harita {
-        class Tamam(val harita: Map<Int, DiyanetKaydi>) : Harita
+        /** [gecersizIsaretVar]: sayfada surenin ayet sınırına uymayan bağlar vardı. */
+        class Tamam(val harita: Map<Int, DiyanetKaydi>, val gecersizIsaretVar: Boolean = false) : Harita
         class Hata(val sebep: IndirmeSebebi) : Harita
+    }
+
+    /**
+     * Sure sayfasındaki ayet bağlarından ayet -> tefsir sayfası haritası.
+     * Aralıklar genişletilmeden önce surenin ayet sayısıyla doğrulanır;
+     * sınır dışı, ters ya da taşan aralık atlanır ve ikinci değer true
+     * döner (ayrıştırma hatası, "bulunamadı" değil).
+     */
+    private fun diyanetHaritasiniAyristir(html: String, sure: Int): Pair<Map<Int, DiyanetKaydi>, Boolean> {
+        val sayi = Sureler.ayetSayisi(sure) ?: return emptyMap<Int, DiyanetKaydi>() to true
+        val harita = LinkedHashMap<Int, DiyanetKaydi>()
+        var gecersiz = false
+        for (a in Html.ayristir(html).select("a[href]")) {
+            val href = a.attr("href")
+            if ("ayet-tefsiri" !in href) continue
+            val m = DIYANET_BAG.find(href) ?: continue
+            val bas = m.groupValues[3].toIntOrNull()
+            val son = if (m.groupValues[4].isEmpty()) bas else m.groupValues[4].toIntOrNull()
+            if (bas == null || son == null || bas < 1 || son < bas || son > sayi) {
+                gecersiz = true
+                continue
+            }
+            for (n in bas..son) harita[n] = DiyanetKaydi(m.groupValues[2], m.groupValues[1])
+        }
+        return harita to gecersiz
     }
 
     private suspend fun diyanetHaritasi(kaynak: KaynakTanimi, sure: Int): Harita = diyanetKilidi.withLock {
@@ -422,9 +486,9 @@ class TefsirIndirici(
                     val vo = v as? JsonObject ?: return@mapNotNull null
                     val t = (vo["tefsir_id"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
                     val s = (vo["slug"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-                    k.toIntOrNull()?.let { it to DiyanetKaydi(t, s) }
+                    k.toIntOrNull()?.takeIf { Sureler.gecerliMi(sure, it) }?.let { it to DiyanetKaydi(t, s) }
                 }.toMap()
-                return@withLock Harita.Tamam(h)
+                if (h.size == o.size) return@withLock Harita.Tamam(h)
             } catch (_: Exception) {
             }
         }
@@ -440,21 +504,15 @@ class TefsirIndirici(
                 return@withLock Harita.Hata(h.sebep)
             }
         }
-        val belge = Html.ayristir(bayt.decodeToString())
-        val harita = LinkedHashMap<Int, DiyanetKaydi>()
-        for (a in belge.select("a[href]")) {
-            val href = a.attr("href")
-            if ("ayet-tefsiri" !in href) continue
-            val m = DIYANET_BAG.find(href) ?: continue
-            val bas = m.groupValues[3].toInt()
-            val son = m.groupValues[4].toIntOrNull() ?: bas
-            for (n in bas..son) harita[n] = DiyanetKaydi(m.groupValues[2], m.groupValues[1])
-        }
+        val (harita, gecersiz) = diyanetHaritasiniAyristir(bayt.decodeToString(), sure)
         if (harita.isEmpty()) {
-            val sebep = IndirmeSebebi.Diger("Sure haritası boş geldi (site erişimi engellemiş olabilir)")
+            val sebep = if (gecersiz) IndirmeSebebi.IcerikAyiklanamadi
+            else IndirmeSebebi.Diger("Sure haritası boş geldi (site erişimi engellemiş olabilir)")
             diyanetHatalari[sure] = sebep to zaman.markNow()
             return@withLock Harita.Hata(sebep)
         }
+        // Geçersiz işaret taşıyan harita diske yazılmaz; bir sonraki istekte yeniden ayrıştırılır
+        if (gecersiz) return@withLock Harita.Tamam(harita, gecersizIsaretVar = true)
         try {
             fs.createDirectories(dosya.parent!!)
             val metin = buildString {
@@ -473,21 +531,26 @@ class TefsirIndirici(
     }
 
     private suspend fun diyanet(kaynak: KaynakTanimi, sure: Int, ayet: Int): IndiriciYaniti {
-        val harita = when (val h = diyanetHaritasi(kaynak, sure)) {
+        val h = when (val h = diyanetHaritasi(kaynak, sure)) {
             is Harita.Hata -> return IndiriciYaniti.Hata(h.sebep)
-            is Harita.Tamam -> h.harita
+            is Harita.Tamam -> h
         }
-        val kayit = harita[ayet] ?: return IndiriciYaniti.Yok
+        // Haritada geçersiz işaret varken ayetin yokluğu kaynağın cevabı değil, ayrıştırma hatasıdır
+        val kayit = h.harita[ayet]
+            ?: return if (h.gecersizIsaretVar) IndiriciYaniti.Hata(IndirmeSebebi.IcerikAyiklanamadi) else IndiriciYaniti.Yok
         val adres = "https://kuran.diyanet.gov.tr/tefsir/${kayit.slug}/${kayit.tefsir}/$ayet-ayet-tefsiri"
-        val bayt = when (val h = hamIndir(adres)) {
+        val bayt = when (val y = hamIndir(adres)) {
             Ham.Yok -> return IndiriciYaniti.Yok
-            is Ham.Hata -> return IndiriciYaniti.Hata(h.sebep)
-            is Ham.Tamam -> h.bayt
+            is Ham.Hata -> return IndiriciYaniti.Hata(y.sebep)
+            is Ham.Tamam -> y.bayt
         }
         val icerik = bayt.decodeToString()
         val secici = kaynak.icerikSecici
         if (!secici.isNullOrBlank()) {
-            seciciIleAyikla(icerik, secici, kaynak)?.takeIf { it.isNotEmpty() }?.let { return IndiriciYaniti.Metin(it) }
+            // Seçici tutmayan sayfa (arıza ya da engel sayfası) tefsir diye saklanmaz
+            val ayiklanan = seciciIleAyikla(icerik, secici, kaynak)?.takeIf { it.isNotBlank() }
+                ?: return IndiriciYaniti.Hata(IndirmeSebebi.IcerikAyiklanamadi)
+            return IndiriciYaniti.Metin(ayiklanan)
         }
         return IndiriciYaniti.Metin(icerik)
     }
@@ -495,12 +558,18 @@ class TefsirIndirici(
     // --- Sayfa tabanlı ve sure tabanlı ---
 
     /** Tek sayfa: yönlendirme ya da 404 bulunamadı; seçici tutmazsa bulunamadı. */
-    private suspend fun sayfaIcerigi(adres: String, kaynak: KaynakTanimi, deneme: Int = enCokDeneme): IndiriciYaniti {
+    private suspend fun sayfaIcerigi(
+        adres: String,
+        kaynak: KaynakTanimi,
+        deneme: Int = enCokDeneme,
+        sayac: BaytSayaci? = null,
+    ): IndiriciYaniti {
         val bayt = when (val h = hamIndir(adres, kaynak.sslDogrula, yonlendirmeDenetle = true, deneme = deneme)) {
             Ham.Yok -> return IndiriciYaniti.Yok
             is Ham.Hata -> return IndiriciYaniti.Hata(h.sebep)
             is Ham.Tamam -> h.bayt
         }
+        if (sayac != null && !sayac.ekle(bayt.size)) return IndiriciYaniti.Hata(sayac.asimSebebi())
         val icerik = cozumle(bayt, kaynak)
         val secici = kaynak.icerikSecici
         if (!secici.isNullOrBlank()) {
@@ -518,7 +587,9 @@ class TefsirIndirici(
             if (slug.isEmpty()) return IndiriciYaniti.Hata(IndirmeSebebi.Diger("Sure adresi kurulamadı"))
             Sablon.doldur(sablon, mapOf("slug" to slug))
         }
-        val ilk = sayfaIcerigi(tabanAdres, kaynak)
+        // Bütün sayfaların toplamı sınırlıdır; tek tek sınırlı yanıtlar 50 sayfada yüzlerce MB edebilir
+        val sayac = BaytSayaci(kaynakToplamBaytSiniri)
+        val ilk = sayfaIcerigi(tabanAdres, kaynak, sayac = sayac)
         if (ilk !is IndiriciYaniti.Metin || !kaynak.sayfali) return ilk
 
         val parcalar = mutableListOf(ilk.html)
@@ -527,7 +598,7 @@ class TefsirIndirici(
         while (no <= SAYFA_SINIRI) {
             val (alt, ust) = kaynak.beklemeAraligi
             delay((alt + rastgele.nextDouble() * (ust - alt).coerceAtLeast(0.0)).seconds)
-            when (val s = sayfaIcerigi("$taban/$no/", kaynak)) {
+            when (val s = sayfaIcerigi("$taban/$no/", kaynak, sayac = sayac)) {
                 // Sayfalama sonu
                 IndiriciYaniti.Yok -> break
                 // Ara sayfa inemedi: kısmi içerik başarı sayılmaz
@@ -543,7 +614,14 @@ class TefsirIndirici(
         val sonuc = sayfaTabanliSure(kaynak, sure)
         if (sonuc !is IndiriciYaniti.Metin) return sonuc
         // Sure ayet bölümlerine ayrılır, her ayet kendi bölümüyle önbelleğe yazılır
-        val bolumler = AyetBolucu.kaynakIcinBol(kaynak, sonuc.html) ?: return sonuc
+        val bolme = AyetBolucu.kaynakIcinBolme(kaynak, sonuc.html, Sureler.ayetSayisi(sure))
+        val bolumler = bolme.bolumler
+        // Surenin sınırına uymayan ayet işaretleri varken istenen ayet bulunamadıysa
+        // bölme güvenilmez: sure sayfasının tamamı ayetin tefsiri diye saklanmaz
+        if (bolme.gecersizIsaretVar && (bolumler == null || ayet !in bolumler)) {
+            return IndiriciYaniti.Hata(IndirmeSebebi.IcerikAyiklanamadi)
+        }
+        if (bolumler == null) return sonuc
         for ((n, html) in bolumler) {
             if (n == ayet || !Sureler.gecerliMi(sure, n)) continue
             try {
@@ -569,18 +647,49 @@ class TefsirIndirici(
     }
 
     private suspend fun bolumJsonu(adres: String, kaynak: KaynakTanimi): BolumVerisi {
-        bolumKilidi.withLock { bolumOnbellegi[adres] }?.let { return BolumVerisi.Tamam(it) }
+        bolumKilidi.withLock {
+            // Okunan kayıt sona taşınır: atma sırası en uzun süredir kullanılmayandan başlar
+            bolumOnbellegi.remove(adres)?.also { bolumOnbellegi[adres] = it }
+        }?.let { return BolumVerisi.Tamam(it.first) }
         val bayt = when (val h = hamIndir(adres, kaynak.sslDogrula, deneme = enCokDeneme)) {
             Ham.Yok -> return BolumVerisi.Yok
             is Ham.Hata -> return BolumVerisi.Hata(h.sebep)
             is Ham.Tamam -> h.bayt
         }
         val veri = jsonCoz(bayt) ?: return BolumVerisi.Hata(IndirmeSebebi.IcerikAyiklanamadi)
-        bolumKilidi.withLock {
-            if (bolumOnbellegi.size >= BOLUM_ONBELLEK_SINIRI) bolumOnbellegi.clear()
-            bolumOnbellegi[adres] = veri
-        }
+        bolumOnbellegineKoy(adres, veri, bayt.size.toLong())
         return BolumVerisi.Tamam(veri)
+    }
+
+    /**
+     * Ağırlıklı önbellek: ağırlık yanıtın ham bayt boyudur. Kayıt sayısı
+     * ve bayt toplamı sınırı aşılırsa en eski kullanılan kayıtlar atılır;
+     * tek başına sınırı aşan yanıt hiç saklanmaz.
+     */
+    private suspend fun bolumOnbellegineKoy(adres: String, veri: JsonElement, agirlik: Long) = bolumKilidi.withLock {
+        bolumOnbellegi.remove(adres)?.let { bolumOnbellegiBayti -= it.second }
+        if (agirlik > bolumOnbellekBaytSiniri) return@withLock
+        while (bolumOnbellegi.isNotEmpty() &&
+            (bolumOnbellegi.size >= BOLUM_ONBELLEK_SINIRI || bolumOnbellegiBayti + agirlik > bolumOnbellekBaytSiniri)
+        ) {
+            val eski = bolumOnbellegi.keys.first()
+            bolumOnbellegi.remove(eski)?.let { bolumOnbellegiBayti -= it.second }
+        }
+        bolumOnbellegi[adres] = veri to agirlik
+        bolumOnbellegiBayti += agirlik
+    }
+
+    /** Tek indirme işinde toplanan ham bayt sayacı. */
+    private class BaytSayaci(private val sinir: Long) {
+        private var toplam = 0L
+
+        /** Ekler; sınır aşıldıysa false. */
+        fun ekle(n: Int): Boolean {
+            toplam += n
+            return toplam <= sinir
+        }
+
+        fun asimSebebi(): IndirmeSebebi = IndirmeSebebi.Diger("Kaynak yanıtları toplam boyut sınırını aştı: $sinir bayt")
     }
 
     private suspend fun bolumluJson(kaynak: KaynakTanimi, tefsir: String, sure: Int, ayet: Int): IndiriciYaniti {
@@ -594,18 +703,27 @@ class TefsirIndirici(
         }
         val bolumler = (veri as? JsonObject)?.get("sections") as? JsonArray
             ?: return IndiriciYaniti.Hata(IndirmeSebebi.IcerikAyiklanamadi)
+        val ayetSayisi = Sureler.ayetSayisi(sure) ?: return IndiriciYaniti.Hata(IndirmeSebebi.IcerikAyiklanamadi)
         var bulunan: Triple<Int, Int, JsonObject>? = null
+        var gecersiz = false
         for (b in bolumler) {
             val o = b as? JsonObject ?: continue
             val bas = (o["ayah_start"] as? JsonPrimitive)?.let { it.intOrNull ?: it.content.toIntOrNull() } ?: continue
             val sonE = o["ayah_end"] as? JsonPrimitive
             val son = sonE?.let { it.intOrNull ?: it.contentOrNull?.toIntOrNull() }?.takeIf { it != 0 } ?: bas
+            // Aralık surenin ayet sınırıyla doğrulanır; bozuk bölüm atlanır
+            if (bas < 1 || son < bas || son > ayetSayisi) {
+                gecersiz = true
+                continue
+            }
             if (ayet in bas..son) {
                 bulunan = Triple(bas, son, o)
                 break
             }
         }
-        val (bas, son, bolum) = bulunan ?: return IndiriciYaniti.Yok
+        // Bozuk bölüm varken ayetin bulunamaması kaynağın cevabı değil, ayrıştırma hatasıdır
+        val (bas, son, bolum) = bulunan
+            ?: return if (gecersiz) IndiriciYaniti.Hata(IndirmeSebebi.IcerikAyiklanamadi) else IndiriciYaniti.Yok
         // Metin öbeğin son ayetine yazılır; öbeğin diğer ayetleri "yok"
         if (ayet != son) return IndiriciYaniti.Yok
         var icerik: String? = (bolum["content"] as? JsonPrimitive)?.contentOrNull

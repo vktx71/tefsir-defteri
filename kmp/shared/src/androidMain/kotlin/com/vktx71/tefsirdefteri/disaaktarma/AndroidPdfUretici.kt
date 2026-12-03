@@ -3,7 +3,6 @@ package com.vktx71.tefsirdefteri.disaaktarma
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.os.Build
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -21,28 +21,41 @@ import android.webkit.WebViewClient
 import okio.Path.Companion.toPath
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 /**
- * WebView tabanlı PDF üretici. HTML [PdfHtmlUretici] ile kurulur, geçici
- * dosyadan yüklenir ve yazdırma bağdaştırıcısıyla iletişim kutusu
- * göstermeden PDF'e basılır. Ağ ve dosya erişimi kapalıdır; yalnız
- * geçici HTML ve gömülü data: kaynakları yüklenir.
+ * WebView tabanlı PDF üretici. HTML [PdfHtmlUretici] ile kurulur ve
+ * yazdırma bağdaştırıcısıyla iletişim kutusu göstermeden PDF'e basılır
+ * (neden bu yolun seçildiği [PdfYazdirmaKoprusu] belgesinde).
  *
- * Gerçek cihazda takılmayı önleyen üç kural:
+ * Güvenlik: WebView dosya, içerik ve ağ erişimi kapalı çalışır. Belge
+ * file:// ile değil, yapay bir https kökeninden ([BELGE_KOKENI]) yüklenir;
+ * o kökende yalnız bu üretimin hazırladığı tek belge sunulur, başka her
+ * istek boş yanıt alır.
+ *
+ * Gerçek cihazda takılmayı önleyen kurallar:
  * - WebView boyutsuz ve pencereye bağlı değilken Chromium yazdırma
  *   hattı (onLayout/onWrite) hiç geri çağırmayabiliyor. Etkinlik varsa
  *   WebView, ekran dışına kaydırılmış ve erişilebilirlikten gizlenmiş
  *   olarak etkinliğin içerik görünümüne eklenir; etkinlik yoksa elle
  *   ölçülüp yerleştirilir.
- * - Görünmeyen WebView'ın çizici süreci önemsiz sayılır; Android 14 ve
- *   sonrasında dondurulabildiği için önceliği "önemli" yapılır.
+ * - Etkinlik kapanırsa (geri, döndürme) WebView pencereden ayrılır; bu
+ *   anda üretim tek temizleme yolundan bitirilir, kapanan etkinlik
+ *   tutulmaz ve PDF baştan, o an geçerli etkinlikle (yoksa elle
+ *   yerleştirilerek) yeniden başlatılır.
+ * - Görünmeyen WebView'ın çizici süreci önemsiz sayılır; dondurulmasın
+ *   diye önceliği "önemli" yapılır.
+ * - Yazdırma, sayfanın çizildiğini bildiren görsel durum sinyalinden
+ *   sonra başlar; sinyal gelmezse yedek süre dolunca başlar.
  * - Her aşamanın zaman aşımı vardır; çizici çökerse ya da süre dolarsa
  *   üretim hata ile biter, sonsuza kadar beklemez.
  */
@@ -59,14 +72,31 @@ class AndroidPdfUretici(
         /** PDF'in dosyaya yazılması için en uzun bekleme (büyük defterler dahil). */
         const val YAZMA_ZAMAN_ASIMI_MS = 5 * 60_000L
 
+        /** Belgenin sunulduğu yapay köken; .invalid alan adı hiçbir ağda çözülmez. */
+        const val BELGE_KOKENI = "https://tefsirdefteri.invalid/"
+
+        /** Etkinlik kapandığında PDF'in baştan kaç kez daha deneneceği. */
+        private const val EN_FAZLA_YENIDEN_BASLATMA = 2
+
+        /** Görsel durum sinyalinden sonra yazı tiplerinin oturması için kısa bekleme. */
+        private const val CIZIM_SONRASI_MS = 250L
+
+        /** Görsel durum sinyali gelmezse yazdırmaya geçmeden önceki en uzun bekleme. */
+        private const val CIZIM_YEDEK_MS = 3_000L
+
         /** WebView'ın geçici boyutu (A4 oranı). Yazdırmada sayfa düzenini PrintAttributes belirler. */
         private const val GENISLIK = 1240
         private const val YUKSEKLIK = 1754
     }
 
+    /** WebView'ın bağlı olduğu etkinlik kapandı; üretim baştan başlatılabilir. */
+    private class EtkinlikKapandi : IOException("PDF hazırlanırken uygulama ekranı kapandı")
+
     /**
      * Temaya göre bir ya da iki PDF üretir ("ikisi birden" açık ve
-     * "-koyu" ekli koyu dosya). Dönüş: yazılan dosyalar.
+     * "-koyu" ekli koyu dosya). Dönüş: yazılan dosyalar. İkinci dosya hata
+     * verirse birincisi diskte kalır; ayrı sonuç için her temayı ayrı
+     * çağırın (DisaAktarici böyle yapar).
      */
     suspend fun uret(
         hedef: File,
@@ -84,11 +114,13 @@ class AndroidPdfUretici(
         val yazilan = mutableListOf<File>()
         val pay = 100 / ciktilar.size
         for ((i, cikti) in ciktilar.withIndex()) {
+            currentCoroutineContext().ensureActive()
             val (yol, tekTema) = cikti
             val taban = i * pay
             ilerleme(taban + pay / 10, DisaAktarmaAdimi.ISLENIYOR)
             val html = withContext(Dispatchers.Default) {
-                htmlUretici.uret(ad, aciklama, ogeler, tekTema, kapak, yaziTipleri, secenekler)
+                val b = coroutineContext
+                htmlUretici.uret(ad, aciklama, ogeler, tekTema, kapak, yaziTipleri, secenekler) { b.ensureActive() }
             }
             ilerleme(taban + pay / 4, DisaAktarmaAdimi.ISLENIYOR)
             val dosya = File(yol.toString())
@@ -101,29 +133,35 @@ class AndroidPdfUretici(
     }
 
     /**
-     * Hazır HTML'i [hedef] PDF dosyasına basar (atomik: önce geçici dosya).
+     * Hazır HTML'i [hedef] PDF dosyasına basar. PDF hedefle aynı klasörde
+     * bu denemeye özgü geçici dosyaya yazılır ve atomik olarak yerine
+     * konur; iptal edilen ya da yarıda kalan üretim önceki PDF'e dokunmaz.
      * [asama] tek PDF içinde yüzde verir: 50 yüklendi, 60 yazılıyor.
      */
     suspend fun htmldenPdf(html: String, hedef: File, asama: (Int) -> Unit = {}) {
         val calisma = File(baglam.cacheDir, "pdf-uretim").apply { mkdirs() }
-        val kaynak = File.createTempFile("belge", ".html", calisma)
-        val gecici = File(hedef.parentFile ?: calisma, ".${hedef.name}.yaziliyor")
+        var kaynak: File? = null
+        var gecici: File? = null
         try {
             withContext(Dispatchers.IO) {
-                kaynak.writeText(html, Charsets.UTF_8)
-                hedef.parentFile?.mkdirs()
+                kaynak = File.createTempFile("belge", ".html", calisma).also { it.writeText(html, Charsets.UTF_8) }
+                gecici = PdfYayimlama.geciciDosya(hedef)
             }
-            withContext(Dispatchers.Main) { bas(kaynak, gecici, asama) }
-            withContext(Dispatchers.IO) {
-                if (!gecici.exists() || gecici.length() == 0L) throw IOException("PDF boş yazıldı")
-                if (!gecici.renameTo(hedef)) {
-                    gecici.copyTo(hedef, overwrite = true)
-                    gecici.delete()
+            var yenidenBaslatma = 0
+            while (true) {
+                try {
+                    withContext(Dispatchers.Main) { bas(kaynak!!, gecici!!, asama) }
+                    break
+                } catch (e: EtkinlikKapandi) {
+                    // Güvenli nokta: geçici PDF kesilip baştan yazılır
+                    if (++yenidenBaslatma > EN_FAZLA_YENIDEN_BASLATMA) throw e
                 }
             }
+            currentCoroutineContext().ensureActive()
+            withContext(Dispatchers.IO) { PdfYayimlama.yayimla(gecici!!, hedef) }
         } finally {
-            kaynak.delete()
-            if (gecici.exists()) gecici.delete()
+            kaynak?.delete()
+            gecici?.let { if (it.exists()) it.delete() }
         }
     }
 
@@ -138,17 +176,22 @@ class AndroidPdfUretici(
     private suspend fun bas(kaynak: File, cikti: File, asama: (Int) -> Unit) = suspendCancellableCoroutine { devam ->
         val isleyici = Handler(Looper.getMainLooper())
         val iptal = CancellationSignal()
-        val izinliAdres = android.net.Uri.fromFile(kaynak).toString()
+        // Her üretimin adresi ayrıdır; kökende bundan başka belge sunulmaz
+        val belgeAdresi = BELGE_KOKENI + "pdf/" + kaynak.name
         val ust = icerikGorunumu()
         val gorunum = WebView(ust?.context ?: baglam)
         var bitti = false
         var yazmaBasladi = false
+        var cizimBekleniyor = false
         var tanimlayici: ParcelFileDescriptor? = null
+        var ayrilmaDinleyicisi: View.OnAttachStateChangeListener? = null
 
+        // Tek temizleme yolu: başarı, hata, iptal, zaman aşımı ve etkinlik kapanışı buradan geçer
         fun bitir(hata: Throwable?) {
             if (bitti) return
             bitti = true
             isleyici.removeCallbacksAndMessages(null)
+            ayrilmaDinleyicisi?.let { runCatching { gorunum.removeOnAttachStateChangeListener(it) } }
             if (hata != null) runCatching { iptal.cancel() }
             runCatching { tanimlayici?.close() }
             runCatching { gorunum.stopLoading() }
@@ -185,18 +228,28 @@ class AndroidPdfUretici(
                     // Geri çağrı ana iş parçacığında gelir; yine de güvenli olsun
                     isleyici.post { bitir(hata?.let { IOException(it) }) }
                 }
-            } catch (e: Exception) {
-                bitir(e)
+            } catch (t: Throwable) {
+                // LinkageError da buraya düşer; süreç çökmez, açıklayıcı hata döner
+                val ileti = if (t is LinkageError) PdfYazdirmaKoprusu.ERISILEMEZ_ILETI else t.message ?: "PDF yazdırılamadı"
+                bitir(IOException(ileti, t))
             }
         }
 
         fun sayfaHazir() {
-            if (bitti || yazmaBasladi) return
+            if (bitti || yazmaBasladi || cizimBekleniyor) return
+            cizimBekleniyor = true
             asama(50)
-            // Yazı tiplerinin ve düzenin oturması için kısa bekleme; çizim
-            // için görünümü geçersiz kıl (pencereye bağlı değilse elle yerleştir)
+            // Çizim için görünümü geçersiz kıl; yazdırma, belge ekrana
+            // çizildiğinde (görsel durum sinyali) ya da yedek süre dolunca başlar
             gorunum.invalidate()
-            isleyici.postDelayed({ yazdir() }, 400)
+            isleyici.postDelayed({ yazdir() }, CIZIM_YEDEK_MS)
+            runCatching {
+                gorunum.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) {
+                        if (!bitti && !yazmaBasladi) isleyici.postDelayed({ yazdir() }, CIZIM_SONRASI_MS)
+                    }
+                })
+            }
         }
 
         devam.invokeOnCancellation {
@@ -206,24 +259,33 @@ class AndroidPdfUretici(
 
         with(gorunum.settings) {
             javaScriptEnabled = false
-            allowFileAccess = true // yalnız geçici HTML; diğer adresler aşağıda engellenir
+            allowFileAccess = false
             allowContentAccess = false
             blockNetworkLoads = true
+            safeBrowsingEnabled = false // yalnız yerel, uygulamanın ürettiği belge
             loadsImagesAutomatically = true
             offscreenPreRaster = true
         }
-        if (Build.VERSION.SDK_INT >= 26) {
-            // Görünmeyen WebView'ın çizici süreci dondurulmasın
-            gorunum.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
-        }
+        // Görünmeyen WebView'ın çizici süreci dondurulmasın
+        gorunum.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
         gorunum.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, istek: WebResourceRequest): WebResourceResponse? {
                 val adres = istek.url.toString()
-                if (adres == izinliAdres || adres.startsWith("data:")) return null
-                return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                if (adres.startsWith("data:")) return null
+                if (adres == belgeAdresi && istek.method.equals("GET", ignoreCase = true)) {
+                    val akis = runCatching { FileInputStream(kaynak) }.getOrNull()
+                    if (akis != null) {
+                        return WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), akis)
+                    }
+                }
+                return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, istek: WebResourceRequest): Boolean = true
+
+            override fun onReceivedError(view: WebView, istek: WebResourceRequest, hata: WebResourceError) {
+                if (istek.isForMainFrame) bitir(IOException("PDF için belge yüklenemedi: ${hata.description}"))
+            }
 
             override fun onPageFinished(view: WebView, url: String?) = sayfaHazir()
 
@@ -247,6 +309,13 @@ class AndroidPdfUretici(
             gorunum.translationX = -(GENISLIK + 100f)
             gorunum.translationY = -(YUKSEKLIK + 100f)
             ust.addView(gorunum, 0, ViewGroup.LayoutParams(GENISLIK, YUKSEKLIK))
+            // Etkinlik kapanınca pencere ayrılır: kapanan etkinliği tutmadan bitir, üst katman yeniden başlatır
+            val dinleyici = object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) = bitir(EtkinlikKapandi())
+            }
+            ayrilmaDinleyicisi = dinleyici
+            gorunum.addOnAttachStateChangeListener(dinleyici)
         } else {
             gorunum.measure(
                 View.MeasureSpec.makeMeasureSpec(GENISLIK, View.MeasureSpec.EXACTLY),
@@ -255,6 +324,6 @@ class AndroidPdfUretici(
             gorunum.layout(0, 0, GENISLIK, YUKSEKLIK)
         }
         zamanAsimi(YUKLEME_ZAMAN_ASIMI_MS, "PDF için sayfa yüklenemedi (zaman aşımı)")
-        gorunum.loadUrl(izinliAdres)
+        gorunum.loadUrl(belgeAdresi)
     }
 }

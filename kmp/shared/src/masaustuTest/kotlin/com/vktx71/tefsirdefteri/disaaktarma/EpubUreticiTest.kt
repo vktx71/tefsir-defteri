@@ -84,7 +84,8 @@ class EpubUreticiTest {
         val g = uret()
         val bolum = g.filter { it.ad.startsWith("EPUB/chapter_") }.map { it.veri.decodeToString() }
             .first { "Tefsir et-Taberi" in it }
-        assertTrue("<div lang=\"ar\" dir=\"rtl\"><h2>" in bolum, bolum)
+        // Başlık belgenin dilinde (div dışında), içerik Arapça kapta
+        assertTrue(Regex("</h2>\\s*<div lang=\"ar\" dir=\"rtl\">").containsMatchIn(bolum), bolum)
         assertTrue("الحمد لله" in bolum)
         assertTrue("style/default.css" in bolum)
         val css = g.metin("EPUB/style/default.css")

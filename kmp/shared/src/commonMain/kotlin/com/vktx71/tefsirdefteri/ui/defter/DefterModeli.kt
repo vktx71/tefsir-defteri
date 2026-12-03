@@ -8,6 +8,7 @@ import com.vktx71.tefsirdefteri.cekirdek.Defter
 import com.vktx71.tefsirdefteri.cekirdek.DefterDosyasi
 import com.vktx71.tefsirdefteri.cekirdek.DefterHatasi
 import com.vktx71.tefsirdefteri.cekirdek.Gruplama
+import com.vktx71.tefsirdefteri.cekirdek.IndirmeOzeti
 import com.vktx71.tefsirdefteri.cekirdek.OkumaDurumu
 import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekYoneticisi
@@ -29,6 +30,8 @@ import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeAyetiniDegistir
 import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeYokSaymayiDegistir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okio.Path
 
@@ -67,6 +70,20 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     /** Kayıt sırasında çıkan son hata; ekranda Snackbar ile gösterilir. */
     var kayitHatasi by mutableStateOf<String?>(null)
 
+    /**
+     * Başka yerde değişen defter yüzünden kaydedilemeyen son kullanıcı
+     * değişikliği. Defter yeniden okunduktan sonra [cakisaniYenidenUygula]
+     * ile güncel hale uygulanabilir; ekran Snackbar eylemiyle sunar.
+     */
+    var bekleyenDegisiklik by mutableStateOf<((Defter) -> Defter)?>(null)
+        private set
+
+    /** Kayıtlar sırayla: her dönüşüm diskte onaylanmış son sürüm üzerine uygulanır. */
+    private val kayitKilidi = Mutex()
+
+    /** Diskte onaylanmış son sürüm; ekrandaki iyimser görüntü bundan türer. */
+    private var onayli: DefterDosyasi? = null
+
     // --- Okuma sekmeleri ---
     var sekmeler by mutableStateOf<List<OkumaSekmesi>>(emptyList())
         private set
@@ -98,10 +115,14 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     val defter: Defter? get() = (durum as? EkranDurumu.Dolu)?.veri?.defter
     val klasor: Path? get() = yol.parent
 
-    suspend fun yukle() {
+    suspend fun yukle() = kayitKilidi.withLock { yukleIc() }
+
+    private suspend fun yukleIc() {
         durum = EkranDurumu.Yukleniyor
+        onayli = null
         durum = try {
-            val d = withContext(Dispatchers.IO) { k.depo.ac(yol) }
+            val d = k.defterAc(yol)
+            onayli = d
             agacGruplamasi = d.defter.gruplama
             // Son okuma durumu (sekmeler, etkin sekme, bölme, açık düğümler) geri gelir
             val o = OkumaDurumu.coz(d.defter.arayuzDurumu, d.defter)
@@ -118,23 +139,47 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         }
     }
 
-    /** Defteri değiştirip kaydeder; başka yerde değişmişse yeniden okur. */
-    suspend fun degistir(donustur: (Defter) -> Defter) {
-        val dosya = (durum as? EkranDurumu.Dolu)?.veri ?: return
+    /**
+     * Defteri değiştirip kaydeder. Kayıtlar sıralıdır ve dönüşüm her zaman
+     * diskte onaylanmış son sürüme uygulanır; aynı anda gelen iki işlem
+     * birbirinin değişikliğini silemez. Defter başka yerde değişmişse
+     * yeniden okunur ve kullanıcının değişikliği [bekleyenDegisiklik]
+     * olarak saklanır; hata olursa ekran onaylı sürüme döner.
+     */
+    suspend fun degistir(donustur: (Defter) -> Defter) = kayitKilidi.withLock { degistirIc(donustur) }
+
+    private suspend fun degistirIc(donustur: (Defter) -> Defter) {
+        val dosya = onayli ?: return
         val yeni = donustur(dosya.defter)
         if (yeni == dosya.defter) return
         durum = EkranDurumu.Dolu(dosya.copy(defter = yeni))
         try {
-            val kayitli = withContext(Dispatchers.IO) { k.depo.kaydet(dosya, yeni) }
+            val kayitli = k.defterKaydet(dosya, yeni)
+            onayli = kayitli
             durum = EkranDurumu.Dolu(kayitli)
             k.defterlerDegisti()
         } catch (e: DefterHatasi.Cakisma) {
             kayitHatasi = hataMetni(e)
-            yukle()
+            bekleyenDegisiklik = donustur
+            yukleIc()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            durum = EkranDurumu.Dolu(dosya)
+            throw e
         } catch (e: Exception) {
             kayitHatasi = hataMetni(e)
             durum = EkranDurumu.Dolu(dosya)
         }
+    }
+
+    /** Çakışma yüzünden kaydedilemeyen değişikliği yeniden okunan güncel deftere uygular. */
+    suspend fun cakisaniYenidenUygula() {
+        val d = bekleyenDegisiklik ?: return
+        bekleyenDegisiklik = null
+        degistir(d)
+    }
+
+    fun cakisaniBirak() {
+        bekleyenDegisiklik = null
     }
 
     // --- Okuma ---
@@ -310,27 +355,81 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         }
     }
 
-    suspend fun eksikleriIndir() {
-        val d = defter ?: return
-        indirme.indir(k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler))
+    suspend fun eksikleriIndir(): IndirmeOzeti? {
+        val d = defter ?: return null
+        val ozet = indirme.indir(k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler))
         eksikleriDenetle()
+        return ozet
     }
 
     /**
-     * Dışa aktarma; [onceIndir] açıksa eksik bölümler önce indirilir,
-     * ardından (indirme iptal edilmediyse) dışa aktarma başlar. İndirme
-     * sırasında defter değişmiş olabileceğinden güncel hali kullanılır.
+     * "Önce indir" sonrası indirilemeyen bölüm kaldıysa kullanıcıya sorulur:
+     * yeniden dene, eksiklerle üret ya da vazgeç. Değer hata alan bölüm sayısıdır.
+     */
+    var eksikliDisaAktarmaSorusu by mutableStateOf<Int?>(null)
+        private set
+    private var bekleyenIstek: DisaAktarmaIstegi? = null
+
+    /**
+     * Dışa aktarma; [onceIndir] açıksa eksik bölümler önce indirilir.
+     * İndirme iptal edilir ya da genel hata alırsa üretim başlamaz; bazı
+     * bölümler indirilemediyse kitap sessizce eksik üretilmez, önce
+     * kullanıcıya sorulur. İndirme sırasında defter değişmiş olabileceğinden
+     * güncel hali kullanılır. Önbellekte olmayan bölüm kaldıysa kitap
+     * üretilir ama sonuç kartında bu açıkça yazar.
      */
     suspend fun disaAktar(istek: DisaAktarmaIstegi, onceIndir: Boolean) {
         if (onceIndir) {
             disaAktarmaBekliyor = true
-            try {
+            val ozet = try {
                 eksikleriIndir()
             } finally {
                 disaAktarmaBekliyor = false
             }
-            if (indirme.durum !is IndirmeDurumu.Bitti) return
+            if (ozet == null || ozet.iptalEdildi) return
+            if (ozet.hataAlan > 0) {
+                bekleyenIstek = istek
+                eksikliDisaAktarmaSorusu = ozet.hataAlan
+                return
+            }
         }
+        uret(istek)
+    }
+
+    /** Sorudaki "Yeniden dene": hata alanlar yeniden indirilir, sonra aynı akış. */
+    suspend fun eksikliDisaAktarmayiYenidenDene() {
+        val istek = bekleyenIstek ?: return
+        eksikliDisaAktarmaSorusu = null
+        disaAktarmaBekliyor = true
+        val ozet = try {
+            indirme.yenidenDene().also { eksikleriDenetle() }
+        } finally {
+            disaAktarmaBekliyor = false
+        }
+        if (ozet == null || ozet.iptalEdildi) return
+        if (ozet.hataAlan > 0) {
+            eksikliDisaAktarmaSorusu = ozet.hataAlan
+            return
+        }
+        bekleyenIstek = null
+        uret(istek)
+    }
+
+    /** Sorudaki "Eksiklerle üret". */
+    suspend fun eksiklerleDisaAktar() {
+        val istek = bekleyenIstek ?: return
+        bekleyenIstek = null
+        eksikliDisaAktarmaSorusu = null
+        uret(istek)
+    }
+
+    fun eksikliDisaAktarmadanVazgec() {
+        bekleyenIstek = null
+        eksikliDisaAktarmaSorusu = null
+    }
+
+    /** Eksik bölüm kaldıysa kitap üretilir, sonuç kartı eksik sayısını açıkça yazar (bkz. uretVeOzetle). */
+    private fun uret(istek: DisaAktarmaIstegi) {
         val d = defter ?: return
         k.defteriDisaAktar(yol, d, istek.copy(gruplama = d.gruplama, kapak = d.kapak))
     }

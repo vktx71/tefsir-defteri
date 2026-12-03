@@ -16,7 +16,7 @@
     <string name="dugum_alt_sayisi">%1$d ayet</string>
     <string name="oku_etiketi">Oku</string>
     <string name="okunuyor">Okunuyor</string>
-    <string name="sag_panelde_ac">Sağ panelde aç</string>
+    <string name="sag_panelde_ac">Karşılaştırma panelinde aç</string>
     <string name="yok_say">Bu ayeti yok say</string>
     <string name="yok_saymayi_geri_al">Yok saymayı geri al</string>
     <string name="yok_sayildi">Yok sayıldı</string>
@@ -28,8 +28,8 @@
     <string name="sekmeyi_kapat_adli">%1$s sekmesini kapat</string>
     <string name="karsilastirmayi_ac">Yan yana karşılaştır</string>
     <string name="karsilastirmayi_kapat">Karşılaştırmayı kapat</string>
-    <string name="sol_panel">Sol panel</string>
-    <string name="sag_panel">Sağ panel</string>
+    <string name="sol_panel">Ana okuma paneli</string>
+    <string name="sag_panel">Karşılaştırma paneli</string>
     <string name="onceki_bolum">Önceki tefsir</string>
     <string name="sonraki_bolum">Sonraki tefsir</string>
     <string name="yazi_kucult">Yazıyı küçült</string>
@@ -96,4 +96,5 @@
     <string name="bolum_sirada">Sırada</string>
     <string name="bolum_hata">İndirme hatası</string>
     <string name="bolum_indirilmedi">İndirilmedi</string>
+    <string name="bolum_bicimlenemedi">Bu ayetin tefsir metni gösterilemedi</string>
 </resources>

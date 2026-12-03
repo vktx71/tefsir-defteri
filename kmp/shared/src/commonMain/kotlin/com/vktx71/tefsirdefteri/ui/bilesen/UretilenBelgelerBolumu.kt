@@ -53,6 +53,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.uretilen_belge_yok
 import com.vktx71.tefsirdefteri.kaynaklar.vazgec
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.ui.yerelTarihSaat
+import com.vktx71.tefsirdefteri.uygulama.DosyaIslemSonucu
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -100,11 +101,15 @@ fun UretilenBelgelerBolumu(
                 modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Assertive },
             )
         }
+        // Hata iletisini platform duyurur (TalkBack dahil); silinmiş dosya listeden de düşsün
+        fun sonuc(s: DosyaIslemSonucu) {
+            if (s == DosyaIslemSonucu.DOSYA_YOK) surum++
+        }
         for (b in belgeler) {
             BelgeSatiri(
                 b,
-                onAc = { k.platform.dosyayiAc(b.yol) },
-                onPaylas = { k.platform.paylas(listOf(b.yol)) },
+                onAc = { sonuc(k.platform.dosyayiAc(b.yol)) },
+                onPaylas = { sonuc(k.platform.paylas(listOf(b.yol))) },
                 onSil = { silinecek = b },
                 modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
             )

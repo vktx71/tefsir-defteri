@@ -1,16 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Katalogdaki bazı tefsir kaynakları (tefsirsitesi.com, islamilimleri.com)
-  yalnız düz http sunar ve kullanıcı da http adresli özel kaynak
-  ekleyebilir. Android 9+ şifresiz trafiği varsayılan olarak engellediği
-  için bu kaynaklar "CLEARTEXT communication not permitted" hatası alıyordu.
-  Hedef denetimi (yerel ağ, loopback, port, alan adı) uygulama içinde
-  AgKorumasi ile yapılır.
+  Şifresiz (http) trafik yalnız katalogda düz http sunan iki kaynağın
+  alan adlarına açıktır: tefsirsitesi.com ve islamilimleri.com (bkz.
+  composeResources/files/katalog/kaynaklar.json "url_pattern"). Öteki
+  bütün adreslerde Android şifresiz bağlantıyı reddeder; kullanıcının
+  eklediği http adresli kaynak "Şifresiz (http) bağlantıya izin
+  verilmedi" hatası alır.
+
+  Yeni bir kaynak yalnız http sunuyorsa buraya tam alan adıyla eklenir;
+  genel istisna açılmaz. Hedef denetimi (yerel ağ, loopback, port, alan
+  adı) ayrıca uygulama içinde AgKorumasi ile yapılır ve https'ten http'ye
+  yönlendirme GuvenliIstemci'de reddedilir.
+
+  Manifestteki android:usesCleartextTraffic, bu dosya tanımlı olduğu
+  için (API 24+) yok sayılır.
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">tefsirsitesi.com</domain>
+        <domain includeSubdomains="true">islamilimleri.com</domain>
+    </domain-config>
 </network-security-config>

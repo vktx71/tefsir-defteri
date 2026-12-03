@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- FileProvider ile paylaşılabilen klasörler: yalnız uygulamaya özel depolama -->
+<!--
+  FileProvider ile paylaşılabilen klasörler: yalnız uygulamanın çıktı
+  klasörleri (defterler ve Hızlı Belge çıktıları "Defterler" altındadır).
+  Hafıza kartındaki çıktılar sağlayıcıya doğrudan açılmaz; paylaşmadan
+  önce önbellekteki "paylasim" klasörüne kopyalanır. Paylaşılacak her
+  dosyanın kanonik yolu ayrıca AndroidPlatformHizmetleri'nde denetlenir.
+-->
 <paths>
-    <external-files-path name="dis" path="." />
-    <files-path name="ic" path="." />
-    <root-path name="kart" path="." />
+    <external-files-path name="dis-defterler" path="Defterler/" />
+    <files-path name="ic-defterler" path="Defterler/" />
+    <cache-path name="paylasim" path="paylasim/" />
 </paths>

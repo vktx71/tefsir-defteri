@@ -5,4 +5,8 @@
     <string name="bildirim_paylas">مشاركة</string>
     <string name="birlikte_ac">فتح باستخدام</string>
     <string name="paylas_secici">مشاركة</string>
+    <string name="dosya_yok">تعذّر العثور على الملف. ربما حُذف أو أُزيلت بطاقة الذاكرة.</string>
+    <string name="dosya_izin_yok">هذا الملف ليس في مجلد مخرجات التطبيق، فلا يمكن فتحه أو مشاركته.</string>
+    <string name="dosya_uygulama_yok">لم يُعثر على تطبيق يمكنه فتح هذا الملف أو مشاركته.</string>
+    <string name="dosya_hatasi">تعذّر فتح الملف أو مشاركته.</string>
 </resources>

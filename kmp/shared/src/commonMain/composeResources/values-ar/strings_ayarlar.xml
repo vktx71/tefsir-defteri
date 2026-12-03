@@ -32,6 +32,10 @@
     <string name="tasima_siliniyor">جارٍ حذف المجلد القديم</string>
     <string name="tasima_tamam">نُقلت الدفاتر</string>
     <string name="tasima_hata">تعذّر النقل: %1$s. بقيت الدفاتر في مكانها القديم.</string>
+    <string name="tasima_kaydediliyor">جارٍ حفظ الموقع الجديد</string>
+    <string name="tasima_temizlik_eksik">الدفاتر في الموقع الجديد، لكن تعذّر حذف %1$d ملف في الموقع القديم أو تغيّر أثناء النقل. لم تُحذف هذه الملفات.</string>
+    <string name="tasima_temizligi_yeniden_dene">إعادة تنظيف النسخة القديمة</string>
+    <string name="ayar_kaydedilemedi">تعذّر حفظ الإعدادات على القرص. يسري التغيير في هذه الجلسة، لكنه قد يضيع عند إعادة فتح التطبيق.</string>
     <string name="defter_klasoru">مجلد الدفاتر: %1$s</string>
     <string name="onbellek_boyutu">التفاسير المنزّلة: %1$s، عدد الملفات: %2$d</string>
     <string name="onbellegi_temizle">مسح ذاكرة التخزين المؤقت</string>

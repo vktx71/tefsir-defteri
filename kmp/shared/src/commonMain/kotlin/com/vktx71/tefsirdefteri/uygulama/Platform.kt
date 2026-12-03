@@ -52,23 +52,61 @@ interface PlatformHizmetleri {
     /** Uygulama ekranda mı; değilse dışa aktarma bitince bildirim gösterilir. */
     val onPlanda: Boolean
 
-    fun dosyayiAc(yol: Path): Boolean
-    fun paylas(yollar: List<Path>): Boolean
+    /**
+     * Dosyayı uygun uygulamayla açtırır. Yalnız uygulamanın çıktı
+     * klasörlerindeki dosyalar açılır. Başarısızlığı platform kullanıcıya
+     * ve ekran okuyucuya kendisi duyurur; dönen değer ekranın ek tepkisi
+     * (ör. listeyi yenileme) içindir.
+     */
+    fun dosyayiAc(yol: Path): DosyaIslemSonucu
+
+    /** Dosyaları paylaştırır; kurallar [dosyayiAc] ile aynıdır. */
+    fun paylas(yollar: List<Path>): DosyaIslemSonucu
 
     /** Üretim bitince Aç ve Paylaş düğmeli bildirim. */
     fun uretimBildirimi(baslik: String, metin: String, yollar: List<Path>)
 
-    /** Android 13 ve üstünde bildirim izni; gerekmiyorsa hemen döner. */
+    /**
+     * Android 13 ve üstünde bildirim izni. İsteği başlatır ve kullanıcının
+     * yanıtını beklemeden döner; aynı anda gelen istekler tek izin
+     * penceresinde birleşir. Gerekmiyorsa hemen döner.
+     */
     suspend fun bildirimIzniIste()
 
-    /** Galeriden görsel seçtirir; vazgeçilirse null. */
+    /**
+     * Galeriden görsel seçtirir; vazgeçilirse ya da başka bir seçici
+     * açıksa null. Görsel [com.vktx71.tefsirdefteri.kapak.KapakDosyasi.EN_BUYUK_BAYT]
+     * sınırını aşarsa [com.vktx71.tefsirdefteri.kapak.KapakBoyutHatasi] atar.
+     */
     suspend fun gorselSec(): ByteArray?
 
     /**
-     * Kullanıcıya depo seçtirir, [hedefKlasor] altına kopyalar ve kopyanın
-     * kökünü döndürür; vazgeçilirse null.
+     * Kullanıcıya depo seçtirir, sınırlı ve iptal edilebilir biçimde
+     * geçici alana kopyalar, künyeyi doğruladıktan sonra [hedefKlasor]
+     * olarak yayımlar ve onu döndürür; vazgeçilirse null. Hata ya da
+     * iptalde [hedefKlasor] oluşmaz, geçici alan silinir
+     * ([com.vktx71.tefsirdefteri.kaynak.DepoIceAktarici]).
      */
     suspend fun kaynakDeposuSec(tur: KaynakSecimTuru, hedefKlasor: Path): Path?
 
     fun diliUygula(dil: UygulamaDili)
+}
+
+/** Dosya açma ya da paylaşmanın sonucu. */
+enum class DosyaIslemSonucu {
+    TAMAM,
+
+    /** Dosya yok ya da artık okunamıyor (silinmiş, hafıza kartı çıkarılmış). */
+    DOSYA_YOK,
+
+    /** Dosya uygulamanın paylaşabileceği bir klasörde değil. */
+    IZIN_YOK,
+
+    /** Bu dosyayı açabilecek ya da paylaşabilecek uygulama yok. */
+    UYGULAMA_YOK,
+
+    HATA,
+    ;
+
+    val basarili: Boolean get() = this == TAMAM
 }

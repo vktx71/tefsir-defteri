@@ -12,6 +12,25 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
+ * Bölüm içeriğinin nereden geldiği. Kaynakta bulunmayan ayet gerçek bir
+ * sonuçtur; indirilmemiş ya da okunamamış içerik ise eksik kitap demektir
+ * ve çağıran kullanıcıya ayrıca bildirmelidir.
+ */
+enum class OgeDurumu {
+    /** Önbellekte içerik var. */
+    VAR,
+
+    /** Kaynak bu ayet için içerik sunmuyor (indirme "bulunamadı" kaydetti). */
+    KAYNAKTA_YOK,
+
+    /** Önbellekte hiç kayıt yok: indirilmemiş ya da indirme hata vermiş. */
+    INDIRILMEMIS,
+
+    /** Tefsir katalogda yok ya da önbellek okunurken hata oluştu. */
+    OKUNAMADI,
+}
+
+/**
  * Dışa aktarılacak tek bölüm: bir tefsirin bir ayeti ya da (ardışık
  * ayetlerde metin birebir aynıysa) bir ayet aralığı.
  */
@@ -24,18 +43,56 @@ data class DisaAktarmaOgesi(
     val tefsirAdi: String,
     val dil: String,
     val icerik: String,
+    val durum: OgeDurumu = if (icerik.isNotEmpty() && icerik.trim() != OnbellekYoneticisi.BULUNAMADI_ISARETI) {
+        OgeDurumu.VAR
+    } else {
+        OgeDurumu.KAYNAKTA_YOK
+    },
 ) {
     /** İçerik var ve "kaynakta yok" işaretçisi değil. */
-    val icerikVar: Boolean get() = icerik.isNotEmpty() && icerik.trim() != OnbellekYoneticisi.BULUNAMADI_ISARETI
+    val icerikVar: Boolean get() = durum == OgeDurumu.VAR && icerik.isNotEmpty() && icerik.trim() != OnbellekYoneticisi.BULUNAMADI_ISARETI
 }
 
-/** Çıktılardaki sabit metinler; arayüz dili değişince başka değerlerle verilir. */
+/**
+ * Üretilen bölümlerin durum sayıları. [eksik] ve [hatali] sıfır değilse
+ * kitap eksiktir; çağıran bunu başarı iletisinde açıkça göstermelidir.
+ */
+data class IcerikOzeti(
+    val toplam: Int,
+    val icerikli: Int,
+    val kaynaktaYok: Int,
+    /** İndirilmemiş bölümler (yeniden indirmeyle tamamlanabilir). */
+    val eksik: Int,
+    /** Okunamayan ya da katalogda bulunmayan bölümler. */
+    val hatali: Int,
+) {
+    val tam: Boolean get() = eksik == 0 && hatali == 0
+
+    companion object {
+        fun hesapla(ogeler: List<DisaAktarmaOgesi>): IcerikOzeti = IcerikOzeti(
+            toplam = ogeler.size,
+            icerikli = ogeler.count { it.durum == OgeDurumu.VAR },
+            kaynaktaYok = ogeler.count { it.durum == OgeDurumu.KAYNAKTA_YOK },
+            eksik = ogeler.count { it.durum == OgeDurumu.INDIRILMEMIS },
+            hatali = ogeler.count { it.durum == OgeDurumu.OKUNAMADI },
+        )
+    }
+}
+
+/**
+ * Çıktılardaki sabit metinler ve belgenin dili. [dil] çıktının kök
+ * lang/dir değeridir; metinler o dilde olmalıdır. Hazır çeviriler
+ * [dilIcin] ile alınır.
+ */
 data class DisaAktarmaMetinleri(
     val icerikYok: String = "Bu tefsirde ilgili ayet bulunmamaktadır.",
     val icindekiler: String = "İçindekiler",
     val kapak: String = "Kapak",
     val devam: String = "(devam)",
     val ayet: String = "Ayet",
+    /** İndirilmemiş ya da okunamamış bölümün yer tutucusu. */
+    val icerikEksik: String = "Bu bölümün içeriği indirilemedi ya da okunamadı.",
+    val dil: String = "tr",
 ) {
     /** "Ayet 5" ya da "Ayet 38-40". */
     fun ayetEtiketi(o: DisaAktarmaOgesi): String =
@@ -45,6 +102,38 @@ data class DisaAktarmaMetinleri(
     fun baslik(o: DisaAktarmaOgesi): String = "${o.sureAdi} - ${ayetEtiketi(o)} - ${o.tefsirAdi}"
 
     fun icerikYokHtml(): String = "<p>${com.vktx71.tefsirdefteri.html.Html.kacis(icerikYok)}</p>"
+
+    /** İçeriği olmayan bölümün gövdesi; eksik ve hatalı bölüm "kaynakta yok" diye gösterilmez. */
+    fun yerTutucuHtml(o: DisaAktarmaOgesi): String = when (o.durum) {
+        OgeDurumu.INDIRILMEMIS, OgeDurumu.OKUNAMADI ->
+            "<p>${com.vktx71.tefsirdefteri.html.Html.kacis(icerikEksik)}</p>"
+        else -> icerikYokHtml()
+    }
+
+    companion object {
+        /** Arayüz diline göre hazır metinler; bilinmeyen dil Türkçeye düşer. */
+        fun dilIcin(dil: String): DisaAktarmaMetinleri = when (DilBilgisi.kod(dil)) {
+            "en" -> DisaAktarmaMetinleri(
+                icerikYok = "This tafsir has no commentary for this verse.",
+                icindekiler = "Contents",
+                kapak = "Cover",
+                devam = "(continued)",
+                ayet = "Verse",
+                icerikEksik = "The content of this section could not be downloaded or read.",
+                dil = "en",
+            )
+            "ar" -> DisaAktarmaMetinleri(
+                icerikYok = "لا يوجد في هذا التفسير كلام على هذه الآية.",
+                icindekiler = "المحتويات",
+                kapak = "الغلاف",
+                devam = "(تابع)",
+                ayet = "الآية",
+                icerikEksik = "تعذر تنزيل محتوى هذا القسم أو قراءته.",
+                dil = "ar",
+            )
+            else -> DisaAktarmaMetinleri()
+        }
+    }
 }
 
 /** İlerleme adımı; arayüz kendi diliyle iletiye çevirir. */
@@ -96,7 +185,21 @@ object IcerikDuzenleyici {
     ): List<DisaAktarmaOgesi> {
         fun oge(tefsirKimligi: String, ayet: AyetRef): DisaAktarmaOgesi {
             val t = katalog.tefsir(tefsirKimligi)
-            val icerik = t?.let { runCatching { okuyucu.oku(it.kaynak, it.kaynakTefsirKimligi, ayet) }.getOrNull() }
+            // Bulunamayan (kaynakta yok), indirilmemiş ve okunamayan içerik ayrı tutulur
+            val (icerik, durum) = when {
+                t == null -> "" to OgeDurumu.OKUNAMADI
+                else -> runCatching { okuyucu.oku(t.kaynak, t.kaynakTefsirKimligi, ayet) }
+                    .fold(
+                        onSuccess = { m ->
+                            when {
+                                m == null -> "" to OgeDurumu.INDIRILMEMIS
+                                m.isEmpty() || m.trim() == OnbellekYoneticisi.BULUNAMADI_ISARETI -> m to OgeDurumu.KAYNAKTA_YOK
+                                else -> m to OgeDurumu.VAR
+                            }
+                        },
+                        onFailure = { "" to OgeDurumu.OKUNAMADI },
+                    )
+            }
             return DisaAktarmaOgesi(
                 sure = ayet.sure,
                 sureAdi = Sureler.bul(ayet.sure)?.let(sureAdi) ?: "",
@@ -104,7 +207,8 @@ object IcerikDuzenleyici {
                 tefsir = tefsirKimligi,
                 tefsirAdi = t?.ad ?: "",
                 dil = t?.dil ?: "",
-                icerik = icerik ?: "",
+                icerik = icerik,
+                durum = durum,
             )
         }
 
