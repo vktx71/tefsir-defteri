@@ -22,6 +22,7 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.compose.components.resources)
                 implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.jna)
             }
         }
         val jvmTest by getting {
@@ -67,7 +68,8 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
             packageName = "tefsir-defteri"
             packageVersion = uygulamaSurumu
-            description = "Kur'an tefsirlerini indirip okuma ve e-kitap olarak dışa aktarma"
+            // WiX (MSI/EXE) Windows-1252 kod sayfası kullanır; Türkçe "ı/ş" LGHT0311 hatası verir. Üst veri yalnız ASCII olmalı.
+            description = "Tefsir Defteri - Quran Tafsir Reader and E-Book Builder"
             vendor = "vktx71"
             copyright = "GPL-3.0-only"
             licenseFile.set(rootProject.file("../LICENSE"))

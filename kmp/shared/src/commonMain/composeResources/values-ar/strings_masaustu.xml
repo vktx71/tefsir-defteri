@@ -20,7 +20,7 @@
     <string name="ms_tam_ekran">ملء الشاشة</string>
     <string name="ms_defter_bilgisi">معلومات الدفتر وفحص الإحالات</string>
     <string name="ms_kisayollar">اختصارات لوحة المفاتيح</string>
-    <string name="ms_kisayol_listesi">F6 / Shift+F6: التنقل بين الشجرة ولوحات القراءة\nCtrl+Tab / Ctrl+Shift+Tab أو Ctrl+PageDown / Ctrl+PageUp: التنقل بين تبويبات اللوحة النشطة\nCtrl+W: إغلاق التبويب النشط\nCtrl+F: البحث في الشجرة\nCtrl+T: لوحة قراءة جديدة\nCtrl+Shift+W: إغلاق لوحة القراءة\nCtrl+E: تصدير\nCtrl+I: معلومات الدفتر\nCtrl+, : الإعدادات\nCtrl+N: دفتر جديد\nCtrl+B: إظهار الشجرة أو إخفاؤها\nAlt+يسار / Alt+يمين: القسم السابق أو التالي\nCtrl+زائد / Ctrl+ناقص: تكبير خط اللوحة النشطة أو تصغيره\nF11: ملء الشاشة\nF1: قائمة الاختصارات هذه\nCtrl+Q: الخروج\nEsc: إغلاق النافذة المفتوحة أو العودة إلى القراءة</string>
+    <string name="ms_kisayol_listesi">F6 / Shift+F6: التنقل بين الشجرة ولوحات القراءة\nCtrl+Tab / Ctrl+Shift+Tab أو Ctrl+PageDown / Ctrl+PageUp: التنقل بين تبويبات اللوحة النشطة\nCtrl+W: إغلاق التبويب النشط\nCtrl+F: في لوحة القراءة، البحث في النص (Enter أو F3 للتطابق التالي، Shift+Enter أو Shift+F3 للسابق، Esc للإغلاق)؛ وفي الشجرة، البحث في الشجرة\nCtrl+Shift+F: البحث في الشجرة\nCtrl+T: لوحة قراءة جديدة\nCtrl+Shift+W: إغلاق لوحة القراءة\nCtrl+E: تصدير\nCtrl+I: معلومات الدفتر\nCtrl+, : الإعدادات\nCtrl+N: دفتر جديد\nCtrl+B: إظهار الشجرة أو إخفاؤها\nAlt+يسار / Alt+يمين: القسم السابق أو التالي\nCtrl+زائد / Ctrl+ناقص: تكبير خط اللوحة النشطة أو تصغيره\nF11: ملء الشاشة\nF1: قائمة الاختصارات هذه\nCtrl+Q: الخروج\nEsc: إغلاق النافذة المفتوحة أو العودة إلى القراءة</string>
     <string name="ms_hakkinda">حول</string>
     <string name="ms_hakkinda_metni">دفتر التفسير %1$s، إصدار سطح المكتب (ويندوز ولينكس).</string>
     <string name="ms_kapat">إغلاق</string>
@@ -41,4 +41,11 @@
     <string name="ms_acik_sekmeler">التبويبات المفتوحة: %1$d</string>
     <string name="ms_sekme_sayaci">%1$d/%2$d</string>
     <string name="ms_diger_sekmeleri_kapat">إغلاق التبويبات الأخرى</string>
+    <string name="ms_metinde_ara">البحث في النص</string>
+    <string name="ms_metinde_ara_alani">البحث في هذا المقطع</string>
+    <string name="ms_sonraki_eslesme">التطابق التالي</string>
+    <string name="ms_onceki_eslesme">التطابق السابق</string>
+    <string name="ms_aramayi_kapat">إغلاق البحث</string>
+    <string name="ms_eslesme_yok">لا توجد نتائج</string>
+    <string name="ms_eslesme_sayaci">التطابق %1$d من %2$d</string>
 </resources>

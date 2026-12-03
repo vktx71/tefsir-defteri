@@ -20,7 +20,7 @@
     <string name="ms_tam_ekran">Tam ekran</string>
     <string name="ms_defter_bilgisi">Defter bilgisi ve yönlendirme taraması</string>
     <string name="ms_kisayollar">Klavye kısayolları</string>
-    <string name="ms_kisayol_listesi">F6 / Shift+F6: ağaç ve okuma panelleri arasında geçiş\nCtrl+Tab / Ctrl+Shift+Tab ya da Ctrl+PageDown / Ctrl+PageUp: etkin paneldeki sekmeler arasında geçiş\nCtrl+W: etkin sekmeyi kapat\nCtrl+F: ağaçta ara\nCtrl+T: yeni okuma paneli\nCtrl+Shift+W: okuma panelini kapat\nCtrl+E: dışa aktar\nCtrl+I: defter bilgisi\nCtrl+, : ayarlar\nCtrl+N: yeni defter\nCtrl+B: ağacı göster ya da gizle\nAlt+Sol / Alt+Sağ: önceki ya da sonraki bölüm\nCtrl+artı / Ctrl+eksi: etkin panelin yazısını büyüt ya da küçült\nF11: tam ekran\nF1: bu kısayol listesi\nCtrl+Q: çıkış\nEsc: açık pencereyi kapat ya da okumaya dön</string>
+    <string name="ms_kisayol_listesi">F6 / Shift+F6: ağaç ve okuma panelleri arasında geçiş\nCtrl+Tab / Ctrl+Shift+Tab ya da Ctrl+PageDown / Ctrl+PageUp: etkin paneldeki sekmeler arasında geçiş\nCtrl+W: etkin sekmeyi kapat\nCtrl+F: okuma panelindeyken metin içinde ara (Enter ya da F3 sonraki, Shift+Enter ya da Shift+F3 önceki eşleşme, Esc kapatır); ağaçtayken ağaçta ara\nCtrl+Shift+F: ağaçta ara\nCtrl+T: yeni okuma paneli\nCtrl+Shift+W: okuma panelini kapat\nCtrl+E: dışa aktar\nCtrl+I: defter bilgisi\nCtrl+, : ayarlar\nCtrl+N: yeni defter\nCtrl+B: ağacı göster ya da gizle\nAlt+Sol / Alt+Sağ: önceki ya da sonraki bölüm\nCtrl+artı / Ctrl+eksi: etkin panelin yazısını büyüt ya da küçült\nF11: tam ekran\nF1: bu kısayol listesi\nCtrl+Q: çıkış\nEsc: açık pencereyi kapat ya da okumaya dön</string>
     <string name="ms_hakkinda">Hakkında</string>
     <string name="ms_hakkinda_metni">Tefsir Defteri %1$s, masaüstü sürümü (Windows ve Linux).</string>
     <string name="ms_kapat">Kapat</string>
@@ -41,4 +41,11 @@
     <string name="ms_acik_sekmeler">Açık sekmeler: %1$d</string>
     <string name="ms_sekme_sayaci">%1$d/%2$d</string>
     <string name="ms_diger_sekmeleri_kapat">Diğer sekmeleri kapat</string>
+    <string name="ms_metinde_ara">Metinde ara</string>
+    <string name="ms_metinde_ara_alani">Bu bölümde ara</string>
+    <string name="ms_sonraki_eslesme">Sonraki eşleşme</string>
+    <string name="ms_onceki_eslesme">Önceki eşleşme</string>
+    <string name="ms_aramayi_kapat">Aramayı kapat</string>
+    <string name="ms_eslesme_yok">Eşleşme yok</string>
+    <string name="ms_eslesme_sayaci">%1$d / %2$d eşleşme</string>
 </resources>

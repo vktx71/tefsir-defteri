@@ -20,7 +20,7 @@
     <string name="ms_tam_ekran">Full screen</string>
     <string name="ms_defter_bilgisi">Notebook info and cross-reference scan</string>
     <string name="ms_kisayollar">Keyboard shortcuts</string>
-    <string name="ms_kisayol_listesi">F6 / Shift+F6: move between the tree and reading panels\nCtrl+Tab / Ctrl+Shift+Tab or Ctrl+PageDown / Ctrl+PageUp: switch tabs in the active panel\nCtrl+W: close the active tab\nCtrl+F: search the tree\nCtrl+T: new reading panel\nCtrl+Shift+W: close the reading panel\nCtrl+E: export\nCtrl+I: notebook info\nCtrl+, : settings\nCtrl+N: new notebook\nCtrl+B: show or hide the tree\nAlt+Left / Alt+Right: previous or next section\nCtrl+plus / Ctrl+minus: enlarge or reduce text in the active panel\nF11: full screen\nF1: this shortcut list\nCtrl+Q: quit\nEsc: close the open window or return to reading</string>
+    <string name="ms_kisayol_listesi">F6 / Shift+F6: move between the tree and reading panels\nCtrl+Tab / Ctrl+Shift+Tab or Ctrl+PageDown / Ctrl+PageUp: switch tabs in the active panel\nCtrl+W: close the active tab\nCtrl+F: in a reading panel, find in text (Enter or F3 next, Shift+Enter or Shift+F3 previous match, Esc closes); in the tree, search the tree\nCtrl+Shift+F: search the tree\nCtrl+T: new reading panel\nCtrl+Shift+W: close the reading panel\nCtrl+E: export\nCtrl+I: notebook info\nCtrl+, : settings\nCtrl+N: new notebook\nCtrl+B: show or hide the tree\nAlt+Left / Alt+Right: previous or next section\nCtrl+plus / Ctrl+minus: enlarge or reduce text in the active panel\nF11: full screen\nF1: this shortcut list\nCtrl+Q: quit\nEsc: close the open window or return to reading</string>
     <string name="ms_hakkinda">About</string>
     <string name="ms_hakkinda_metni">Tafsir Notebook %1$s, desktop edition (Windows and Linux).</string>
     <string name="ms_kapat">Close</string>
@@ -41,4 +41,11 @@
     <string name="ms_acik_sekmeler">Open tabs: %1$d</string>
     <string name="ms_sekme_sayaci">%1$d/%2$d</string>
     <string name="ms_diger_sekmeleri_kapat">Close other tabs</string>
+    <string name="ms_metinde_ara">Find in text</string>
+    <string name="ms_metinde_ara_alani">Find in this section</string>
+    <string name="ms_sonraki_eslesme">Next match</string>
+    <string name="ms_onceki_eslesme">Previous match</string>
+    <string name="ms_aramayi_kapat">Close search</string>
+    <string name="ms_eslesme_yok">No matches</string>
+    <string name="ms_eslesme_sayaci">Match %1$d of %2$d</string>
 </resources>

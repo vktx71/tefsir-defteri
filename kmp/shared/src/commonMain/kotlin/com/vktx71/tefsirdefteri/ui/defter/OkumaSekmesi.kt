@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -46,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -300,9 +302,21 @@ private fun OkumaPaneli(
 /** Okuma panelinin üst kontrollerine (başlık, araç düğmeleri) ayrılan en büyük yükseklik oranı. */
 private const val UST_KONTROL_EN_COK_ORANI = 0.4f
 
-/** Tefsir metni: yerli Compose metni; Arapça Amiri ile sağdan sola, diğerleri soldan sağa. Masaüstü panelleri de kullanır. */
+/**
+ * Tefsir metni: yerli Compose metni; Arapça Amiri ile sağdan sola, diğerleri soldan sağa. Masaüstü panelleri de kullanır.
+ * [arama] boş değilse eşleşmeler vurgulanır, [etkinEslesme] ayrıca belirginleşir ve görünür alana kaydırılır;
+ * eşleşme sayısı [onEslesmeSayisi] ile bildirilir.
+ */
 @Composable
-fun OkumaMetni(i: IcerikDurumu.Metin, koyu: Boolean, olcek: Float, tip: OkumaYaziTipi) {
+fun OkumaMetni(
+    i: IcerikDurumu.Metin,
+    koyu: Boolean,
+    olcek: Float,
+    tip: OkumaYaziTipi,
+    arama: String = "",
+    etkinEslesme: Int = 0,
+    onEslesmeSayisi: (Int) -> Unit = {},
+) {
     var bicim by remember(i, koyu) { mutableStateOf<BicimDurumu>(BicimDurumu.Hazirlaniyor) }
     var deneme by remember(i, koyu) { mutableStateOf(0) }
     LaunchedEffect(i, koyu, deneme) {
@@ -325,22 +339,40 @@ fun OkumaMetni(i: IcerikDurumu.Metin, koyu: Boolean, olcek: Float, tip: OkumaYaz
         is BicimDurumu.Hazir -> d.bloklar
     }
     val amiri = if (tip == OkumaYaziTipi.SISTEM) null else amiriAilesi()
+    val eslesmeler = remember(liste, arama) { MetinArayici.bul(liste.map(::blokMetni), arama) }
+    val guncelSayiBildirimi by rememberUpdatedState(onEslesmeSayisi)
+    LaunchedEffect(eslesmeler) { guncelSayiBildirimi(eslesmeler.size) }
+    val listeDurumu = rememberLazyListState()
+    val etkin = eslesmeler.getOrNull(etkinEslesme)
+    LaunchedEffect(etkin) {
+        // İlk öğe üst boşluktur; blok sırası bir kayar
+        if (etkin != null) listeDurumu.animateScrollToItem(etkin.blok + 1)
+    }
+    val vurgu = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
+    val etkinVurgu = SpanStyle(background = MaterialTheme.colorScheme.primary, color = MaterialTheme.colorScheme.onPrimary)
     val govde = okumaStili(olcek, tip)
     val baslik = okumaBaslikStili(olcek, tip)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         SelectionContainer {
             LazyColumn(
-                Modifier.fillMaxSize().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+                state = listeDurumu,
+                modifier = Modifier.fillMaxSize().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m),
             ) {
                 item { Spacer(Modifier.height(MaterialTheme.bosluk.s)) }
-                itemsIndexed(liste) { _, b ->
+                itemsIndexed(liste) { bi, b ->
                     val stil = (if (b.tur == BlokTuru.BASLIK) baslik else govde).copy(
                         textDirection = if (b.sagdanSola) TextDirection.Rtl else TextDirection.Ltr,
                         textAlign = TextAlign.Start,
                         fontFamily = if (b.sagdanSola && amiri != null) amiri else (if (b.tur == BlokTuru.BASLIK) baslik else govde).fontFamily,
                     )
-                    val metin = remember(b, amiri) { annotated(b, amiri) }
+                    val yalin = remember(b, amiri) { annotated(b, amiri) }
+                    val bloktakiler = eslesmeler.filter { it.blok == bi }
+                    val metin = if (bloktakiler.isEmpty()) yalin else remember(yalin, bloktakiler, etkin, vurgu, etkinVurgu) {
+                        AnnotatedString.Builder(yalin).apply {
+                            for (e in bloktakiler) addStyle(if (e == etkin) etkinVurgu else vurgu, e.bas, e.son)
+                        }.toAnnotatedString()
+                    }
                     // Blok kendi yönünde dizilir: arayüz dili ne olursa olsun Arapça
                     // metin sağdan, Türkçe metin soldan başlar; girinti de ona uyar.
                     CompositionLocalProvider(LocalLayoutDirection provides if (b.sagdanSola) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -366,6 +398,10 @@ private sealed interface BicimDurumu {
     class Hazir(val bloklar: List<OkumaBlogu>) : BicimDurumu
     class Hata(val ayrinti: String) : BicimDurumu
 }
+
+/** Bloğun düz metni; [annotated] ile birebir aynı karakter dizisidir (arama konumları buna göre). */
+private fun blokMetni(b: OkumaBlogu): String =
+    (if (b.tur == BlokTuru.LISTE) "• " else "") + b.parcalar.joinToString("") { it.metin }
 
 private fun annotated(b: OkumaBlogu, amiri: FontFamily?): AnnotatedString = buildAnnotatedString {
     if (b.tur == BlokTuru.LISTE) append("• ")

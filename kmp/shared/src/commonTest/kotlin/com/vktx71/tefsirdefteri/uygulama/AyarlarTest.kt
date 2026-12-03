@@ -33,6 +33,14 @@ class AyarlarTest {
         assertEquals(a, d.oku())
     }
 
+    @Test fun pencereDurumuKaliciVeBozukBoyutAtilir() {
+        val d = AyarDeposu(fs, yol)
+        val a = UygulamaAyarlari(pencere = PencereKaydi(x = -8, y = 40, genislik = 1100, yukseklik = 640, buyutulmus = true))
+        assertTrue(d.yaz(a))
+        assertEquals(a.pencere, d.oku().pencere)
+        assertEquals(null, UygulamaAyarlari(pencere = PencereKaydi(0, 0, 0, 500)).duzelt().pencere)
+    }
+
     @Test fun bozukDosyaVarsayilanaDuser() {
         fs.createDirectories(yol.parent!!)
         fs.write(yol) { writeUtf8("{bozuk") }

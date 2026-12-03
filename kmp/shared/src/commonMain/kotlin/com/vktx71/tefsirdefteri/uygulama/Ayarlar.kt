@@ -22,6 +22,20 @@ enum class DepolamaYeri { TELEFON, HAFIZA_KARTI }
 enum class UygulamaDili(val etiket: String) { TURKCE("tr"), INGILIZCE("en"), ARAPCA("ar") }
 
 /**
+ * Masaüstü penceresinin son serbest (büyütülmemiş) konumu ve boyutu, dp
+ * (AWT mantıksal piksel) olarak; [buyutulmus] son açılışta pencere büyütülmüş
+ * müydü. Geri yüklenirken o anki ekran sınırlarına uydurulur.
+ */
+@Serializable
+data class PencereKaydi(
+    val x: Int,
+    val y: Int,
+    val genislik: Int,
+    val yukseklik: Int,
+    val buyutulmus: Boolean = false,
+)
+
+/**
  * Kalıcı uygulama ayarları. Bilinmeyen ya da bozuk değer okunursa
  * varsayılana düşülür; dosya hiç okunamazsa ayarların tamamı varsayılandır.
  */
@@ -41,6 +55,8 @@ data class UygulamaAyarlari(
     val dil: UygulamaDili = UygulamaDili.TURKCE,
     /** Kullanıcının sabitlediği tefsir kimlikleri; seçicide listenin en üstünde, sabitleme sırasıyla. */
     val sabitTefsirler: List<String> = emptyList(),
+    /** Masaüstü pencere durumu; mobilde kullanılmaz. */
+    val pencere: PencereKaydi? = null,
 ) {
     companion object {
         const val EN_KUCUK_OLCEK = 0.8f
@@ -59,6 +75,7 @@ data class UygulamaAyarlari(
         okumaOlcegi = okumaOlcegi.takeIf { !it.isNaN() }?.coerceIn(EN_KUCUK_OLCEK, EN_BUYUK_OLCEK) ?: 1.15f,
         varsayilanBicimler = varsayilanBicimler.ifEmpty { setOf(DisaAktarmaBicimi.EPUB) },
         sabitTefsirler = sabitTefsirler.filter { it.isNotBlank() }.distinct(),
+        pencere = pencere?.takeIf { it.genislik > 0 && it.yukseklik > 0 },
     )
 
     /** Tefsir sabitlenmişse kaldırır, değilse sona ekler. */

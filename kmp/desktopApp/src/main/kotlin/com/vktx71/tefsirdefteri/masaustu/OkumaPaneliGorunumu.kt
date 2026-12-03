@@ -28,6 +28,28 @@ import com.vktx71.tefsirdefteri.ui.bilesen.sagTiklama
 import com.vktx71.tefsirdefteri.ui.tema.kapUstuMetinDugmesiRenkleri
 import com.vktx71.tefsirdefteri.ui.tema.kapUstuRengi
 import kotlinx.coroutines.CoroutineScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.vktx71.tefsirdefteri.kaynaklar.ms_aramayi_kapat
+import com.vktx71.tefsirdefteri.kaynaklar.ms_eslesme_sayaci
+import com.vktx71.tefsirdefteri.kaynaklar.ms_eslesme_yok
+import com.vktx71.tefsirdefteri.kaynaklar.ms_metinde_ara_alani
+import com.vktx71.tefsirdefteri.kaynaklar.ms_onceki_eslesme
+import com.vktx71.tefsirdefteri.kaynaklar.ms_sonraki_eslesme
+import com.vktx71.tefsirdefteri.ui.defter.MetinArayici
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -145,7 +167,23 @@ fun OkumaPaneliGorunumu(
     /** Panelden başlatılan indirme ekran kapsamında sürer; sekme kapanınca kesilmez. */
     isKapsami: CoroutineScope,
     modifier: Modifier = Modifier,
+    /** Ctrl+F sayacı: her artışta metin içi arama çubuğu açılır ve odak alır. */
+    aramaIstegi: Int = 0,
 ) {
+    var aramaAcik by remember { mutableStateOf(false) }
+    var sorgu by remember { mutableStateOf(TextFieldValue("")) }
+    var etkinEslesme by remember { mutableIntStateOf(0) }
+    var eslesmeSayisi by remember { mutableIntStateOf(0) }
+    // Panel yeniden kurulunca (Ayarlar'dan dönüş) eski istek aramayı kendiliğinden açmasın
+    var islenenIstek by remember { mutableIntStateOf(aramaIstegi) }
+    LaunchedEffect(aramaIstegi) {
+        if (aramaIstegi > islenenIstek) {
+            islenenIstek = aramaIstegi
+            aramaAcik = true
+            // Yeniden Ctrl+F: önceki sorgu seçili gelir, hemen üzerine yazılabilir
+            sorgu = sorgu.copy(selection = TextRange(0, sorgu.text.length))
+        }
+    }
     val panelAdi = stringResource(Res.string.ms_panel_adi, indeks + 1)
     val etkinMetni = stringResource(Res.string.ms_etkin_panel)
     Column(
@@ -181,7 +219,34 @@ fun OkumaPaneliGorunumu(
         }
         PanelAracCubugu(k, model, indeks, pd, s, komsuOnce, komsuSonra, tefsirAdi, sira, onDuzen)
         HorizontalDivider()
-        Box(Modifier.weight(1f).fillMaxWidth()) { PanelIcerigi(k, model, s, pd.olcek, isKapsami) }
+        // Sekme değişince arama ilk eşleşmeden başlar
+        LaunchedEffect(s) { etkinEslesme = 0; eslesmeSayisi = 0 }
+        if (aramaAcik) {
+            MetinAramaCubugu(
+                sorgu = sorgu,
+                onSorgu = { yeni -> if (yeni.text != sorgu.text) etkinEslesme = 0; sorgu = yeni },
+                etkin = etkinEslesme,
+                sayi = eslesmeSayisi,
+                istek = aramaIstegi,
+                onGit = { yon -> etkinEslesme = MetinArayici.komsu(etkinEslesme, eslesmeSayisi, yon) },
+                onKapat = {
+                    aramaAcik = false
+                    runCatching { odak.requestFocus() }
+                },
+            )
+            HorizontalDivider()
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            PanelIcerigi(
+                k, model, s, pd.olcek, isKapsami,
+                arama = if (aramaAcik) sorgu.text else "",
+                etkinEslesme = etkinEslesme,
+                onEslesmeSayisi = { n ->
+                    eslesmeSayisi = n
+                    if (etkinEslesme >= n) etkinEslesme = 0
+                },
+            )
+        }
     }
 }
 
@@ -206,6 +271,8 @@ private fun PanelBasligi(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
                 panelAdi,
+                maxLines = 1,
+                softWrap = false,
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.m).semantics {
                     heading()
@@ -259,7 +326,7 @@ private fun SekmeListesi(
             pd.sekmeler.forEachIndexed { j, s ->
                 val etiket = sekmeEtiketi(s, tefsirAdi(s.tefsir))
                 DropdownMenuItem(
-                    text = { Text(etiket) },
+                    text = { Text(etiket, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = LISTE_ETIKETI_EN_GENIS)) },
                     onClick = { acik = false; onDuzen { it.sekmeSec(indeks, j) } },
                     leadingIcon = if (j == pd.etkin) { { Icon(Icons.Outlined.Check, contentDescription = null) } } else null,
                     modifier = Modifier.semantics { selected = j == pd.etkin },
@@ -288,9 +355,12 @@ private fun SekmeCubugu(
     val yazi = LocalContentColor.current
     val secili = pd.etkin.coerceIn(0, pd.sekmeler.lastIndex)
     var menu by remember { mutableStateOf<Int?>(null) }
+    // Dar panelde etiket sabit 220 dp'ye uzanıp kenarda kesilmesin: çubuğun genişliğine göre üç noktayla kısalır
+    BoxWithConstraints(modifier) {
+    val etiketEnGenis = minOf(SEKME_ETIKETI_EN_GENIS, (maxWidth - SEKME_SABIT_PAYI).coerceAtLeast(SEKME_ETIKETI_EN_DAR))
     PrimaryScrollableTabRow(
         selectedTabIndex = secili,
-        modifier = modifier,
+        modifier = Modifier.fillMaxWidth(),
         edgePadding = MaterialTheme.bosluk.s,
         containerColor = Color.Transparent,
         contentColor = yazi,
@@ -327,7 +397,7 @@ private fun SekmeCubugu(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = MaterialTheme.bosluk.m)) {
                         Text(
                             etiket, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.widthIn(max = SEKME_ETIKETI_EN_GENIS),
+                            modifier = Modifier.widthIn(max = etiketEnGenis),
                         )
                         IpucluDugme(Icons.Outlined.Close, stringResource(Res.string.sekmeyi_kapat_adli, etiket), kapat)
                     }
@@ -354,10 +424,20 @@ private fun SekmeCubugu(
             }
         }
     }
+    }
 }
 
 /** Dar panelde tek sekme bütün çubuğu kaplamasın diye etiket genişliği sınırı. */
 private val SEKME_ETIKETI_EN_GENIS = 220.dp
+
+/** Dar panelde sekme etiketinin inebileceği en küçük genişlik. */
+private val SEKME_ETIKETI_EN_DAR = 48.dp
+
+/** Sekmede etiket dışındaki yer: kapatma düğmesi, iç boşluk ve çubuk kenar payları. */
+private val SEKME_SABIT_PAYI = 84.dp
+
+/** Açık sekmeler listesinde uzun adların kısaldığı genişlik. */
+private val LISTE_ETIKETI_EN_GENIS = 360.dp
 
 /** Farenin orta düğmesiyle tıklama (tarayıcılardaki gibi sekme kapatma). */
 private fun Modifier.ortaTiklama(onOrtaTik: () -> Unit): Modifier = pointerInput(onOrtaTik) {
@@ -439,7 +519,16 @@ private fun PanelAracCubugu(
 
 /** Etkin sekmenin içeriği; indirilmemişse panelden indirilebilir. */
 @Composable
-private fun PanelIcerigi(k: UygulamaKapsayici, model: DefterModeli, s: OkumaSekmesi, panelOlcegi: Float, isKapsami: CoroutineScope) {
+private fun PanelIcerigi(
+    k: UygulamaKapsayici,
+    model: DefterModeli,
+    s: OkumaSekmesi,
+    panelOlcegi: Float,
+    isKapsami: CoroutineScope,
+    arama: String,
+    etkinEslesme: Int,
+    onEslesmeSayisi: (Int) -> Unit,
+) {
     val kapsam = rememberCoroutineScope()
     val ayarlar = k.ayarlar
     val koyu = ayarlar.tema.koyuMu()
@@ -466,6 +555,66 @@ private fun PanelIcerigi(k: UygulamaKapsayici, model: DefterModeli, s: OkumaSekm
         }
         IcerikDurumu.KaynaktaYok -> BosGorunum(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.icerik_kaynakta_yok), "")
         is IcerikDurumu.Hata -> HataGorunumu(i.mesaj, { kapsam.launch { model.yukle() } })
-        is IcerikDurumu.Metin -> OkumaMetni(i, koyu, ayarlar.okumaOlcegi * panelOlcegi, ayarlar.okumaYaziTipi)
+        is IcerikDurumu.Metin -> OkumaMetni(i, koyu, ayarlar.okumaOlcegi * panelOlcegi, ayarlar.okumaYaziTipi, arama, etkinEslesme, onEslesmeSayisi)
+    }
+    // Metin yokken (indirilmemiş, hata) sayaç sıfırlanır
+    if (icerik !is IcerikDurumu.Metin) LaunchedEffect(Unit) { onEslesmeSayisi(0) }
+}
+
+/**
+ * Okuma panelinde metin içi arama: Enter ya da F3 sonraki, Shift+Enter ya da
+ * Shift+F3 önceki eşleşme, Esc kapatır ve odağı panele geri verir. Eşleşme
+ * sayacı ekran okuyucuya kibarca duyurulur.
+ */
+@Composable
+private fun MetinAramaCubugu(
+    sorgu: TextFieldValue,
+    onSorgu: (TextFieldValue) -> Unit,
+    etkin: Int,
+    sayi: Int,
+    istek: Int,
+    onGit: (Int) -> Unit,
+    onKapat: () -> Unit,
+) {
+    val alan = remember { FocusRequester() }
+    LaunchedEffect(istek) { runCatching { alan.requestFocus() } }
+    val sayac = when {
+        sorgu.text.isBlank() -> ""
+        sayi == 0 -> stringResource(Res.string.ms_eslesme_yok)
+        else -> stringResource(Res.string.ms_eslesme_sayaci, etkin + 1, sayi)
+    }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.s, vertical = MaterialTheme.bosluk.xs),
+        ) {
+            OutlinedTextField(
+                value = sorgu,
+                onValueChange = onSorgu,
+                singleLine = true,
+                placeholder = { Text(stringResource(Res.string.ms_metinde_ara_alani), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(alan)
+                    .onPreviewKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (e.key) {
+                            Key.Enter, Key.NumPadEnter, Key.F3 -> { onGit(if (e.isShiftPressed) -1 else 1); true }
+                            Key.Escape -> { onKapat(); true }
+                            else -> false
+                        }
+                    },
+            )
+            Text(
+                sayac,
+                maxLines = 1,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.s).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            IpucluDugme(Icons.Outlined.KeyboardArrowUp, stringResource(Res.string.ms_onceki_eslesme), { onGit(-1) }, etkin = sayi > 1)
+            IpucluDugme(Icons.Outlined.KeyboardArrowDown, stringResource(Res.string.ms_sonraki_eslesme), { onGit(1) }, etkin = sayi > 1)
+            IpucluDugme(Icons.Outlined.Close, stringResource(Res.string.ms_aramayi_kapat), onKapat)
+        }
     }
 }

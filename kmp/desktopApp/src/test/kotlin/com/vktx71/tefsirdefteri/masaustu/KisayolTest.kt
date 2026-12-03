@@ -16,7 +16,8 @@ class KisayolTest {
         assertEquals(Komut.SONRAKI_BOLGE, coz(Key.F6))
         assertEquals(Komut.ONCEKI_BOLGE, coz(Key.F6, shift = true))
         assertEquals(Komut.SEKMEYI_KAPAT, coz(Key.W, ctrl = true))
-        assertEquals(Komut.ARA, coz(Key.F, ctrl = true))
+        assertEquals(Komut.METINDE_ARA, coz(Key.F, ctrl = true))
+        assertEquals(Komut.ARA, coz(Key.F, ctrl = true, shift = true))
         assertEquals(Komut.SONRAKI_SEKME, coz(Key.Tab, ctrl = true))
         assertEquals(Komut.ONCEKI_SEKME, coz(Key.Tab, ctrl = true, shift = true))
     }

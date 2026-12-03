@@ -11,6 +11,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.WindowState
+import com.vktx71.tefsirdefteri.kaynaklar.ms_metinde_ara
+import com.vktx71.tefsirdefteri.ui.tema.koyuMu
+import com.vktx71.tefsirdefteri.ui.tema.markaSemasi
+import com.vktx71.tefsirdefteri.uygulama.PencereKaydi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -21,6 +31,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
@@ -99,8 +110,24 @@ fun main(args: Array<String>) {
     val k = UygulamaKapsayici(FileSystem.SYSTEM, platform)
     Locale.setDefault(Locale.forLanguageTag(k.ayarlar.dil.etiket))
     k.hazirla()
+    // Kayıtlı boyut ve konum o anki ekranlara uydurulur; kayıt yoksa ekranın %90'ını aşmadan ortalanır
+    val ilkYerlesim = PencereYerlesimi.hesapla(PencereYerlesimi.ekranAlanlari(), k.ayarlar.pencere)
     application {
-        val pencereDurumu = rememberWindowState(size = DpSize(1280.dp, 820.dp))
+        val pencereDurumu = rememberWindowState(
+            placement = if (ilkYerlesim.buyutulmus) WindowPlacement.Maximized else WindowPlacement.Floating,
+            position = WindowPosition(ilkYerlesim.x.dp, ilkYerlesim.y.dp),
+            size = DpSize(ilkYerlesim.genislik.dp, ilkYerlesim.yukseklik.dp),
+        )
+        val pencereKaydi = remember { PencereKaydedici(ilkYerlesim.copy(buyutulmus = false)) }
+        // Boyut, konum ya da büyütme değişince kısa bir duraksamadan sonra ayarlara yazılır
+        LaunchedEffect(pencereDurumu) {
+            snapshotFlow { Triple(pencereDurumu.placement, pencereDurumu.position, pencereDurumu.size) }.collectLatest {
+                delay(PENCERE_KAYDI_GECIKMESI)
+                pencereKaydi.guncel(pencereDurumu)?.let { yeni ->
+                    if (yeni != k.ayarlar.pencere) k.ayarlariDegistir(k.ayarlar.copy(pencere = yeni))
+                }
+            }
+        }
         val yonlendirici = remember { KomutYonlendirici() }
         var oncekiYerlesim by remember { mutableStateOf(WindowPlacement.Floating) }
         val kapanisKapsami = rememberCoroutineScope()
@@ -110,7 +137,13 @@ fun main(args: Array<String>) {
             if (!kapaniyor) {
                 kapaniyor = true
                 kapanisKapsami.launch {
-                    withTimeoutOrNull(KAPANIS_KAYDI_SURESI) { runCatching { yonlendirici.kapanisKaydi() } }
+                    withTimeoutOrNull(KAPANIS_KAYDI_SURESI) {
+                        runCatching { yonlendirici.kapanisKaydi() }
+                        // Son pencere durumu çıkmadan diske yazılır (gecikmeli kayıt beklenmez)
+                        pencereKaydi.guncel(pencereDurumu)?.let { yeni ->
+                            if (yeni != k.ayarlar.pencere) runCatching { k.ayarlariKaydet(k.ayarlar.copy(pencere = yeni)) }
+                        }
+                    }
                     exitApplication()
                 }
             }
@@ -145,9 +178,53 @@ fun main(args: Array<String>) {
             // Dil değişince menü de yeniden kurulur
             key(k.ayarlar.dil) {
                 Menuler(yonlendirici)
+                // Menü dil değişince yeniden kurulduğu için renkler de onunla uygulanır
+                PencereTemasi(k)
                 MasaustuKoku(k, yonlendirici, acilacak)
             }
         }
+    }
+}
+
+/** Pencere durumunun ayarlara yazılmasında beklenen duraksama (ms). */
+private const val PENCERE_KAYDI_GECIKMESI = 600L
+
+/**
+ * Pencerenin kaydedilecek durumu. Büyütülmüşken ekranı kaplayan boyut değil,
+ * son serbest boyut ve konum saklanır; böylece büyütme kaldırılınca pencere
+ * eski yerine döner. Tam ekranda kayıt değişmez.
+ */
+internal class PencereKaydedici(private var sonSerbest: PencereKaydi) {
+    fun guncel(d: WindowState): PencereKaydi? = when (d.placement) {
+        WindowPlacement.Floating -> {
+            val p = d.position
+            if (p is WindowPosition.Absolute && d.size.isSpecified) {
+                sonSerbest = PencereKaydi(
+                    p.x.value.toInt(), p.y.value.toInt(),
+                    d.size.width.value.toInt(), d.size.height.value.toInt(),
+                )
+            }
+            sonSerbest
+        }
+        WindowPlacement.Maximized -> sonSerbest.copy(buyutulmus = true)
+        WindowPlacement.Fullscreen -> null
+    }
+}
+
+/** Koyu temada Windows başlık çubuğu ve Swing menü çubuğu da koyulaşır. */
+@Composable
+private fun FrameWindowScope.PencereTemasi(k: UygulamaKapsayici) {
+    val koyu = k.ayarlar.tema.koyuMu()
+    val renkler = markaSemasi(koyu, k.ayarlar.yuksekKontrast)
+    DisposableEffect(window, koyu, renkler) {
+        MenuRenkleri.uygula(window, renkler)
+        WindowsBasligi.uygula(window, koyu)
+        // Pencere henüz ekranda değilse yerel tutamağı yoktur; açılınca yeniden denenir
+        val dinleyici = object : WindowAdapter() {
+            override fun windowOpened(e: WindowEvent?) { WindowsBasligi.uygula(window, koyu) }
+        }
+        window.addWindowListener(dinleyici)
+        onDispose { window.removeWindowListener(dinleyici) }
     }
 }
 
@@ -155,6 +232,12 @@ fun main(args: Array<String>) {
 @Composable
 private fun FrameWindowScope.PencereBaglantilari(platform: MasaustuPlatformHizmetleri) {
     DisposableEffect(window) {
+        // Küçük ekranda en küçük boyut çalışma alanını aşmasın
+        val alan = PencereYerlesimi.ekranAlanlari().firstOrNull()
+        window.minimumSize = java.awt.Dimension(
+            minOf(PencereYerlesimi.EN_KUCUK_GENISLIK, alan?.genislik ?: PencereYerlesimi.EN_KUCUK_GENISLIK),
+            minOf(PencereYerlesimi.EN_KUCUK_YUKSEKLIK, alan?.yukseklik ?: PencereYerlesimi.EN_KUCUK_YUKSEKLIK),
+        )
         val secici = DosyaSecici { window }
         platform.dosyaSecici = { baslik, uzantilar, klasor -> secici.sec(baslik, uzantilar, klasor) }
         val dinleyici = object : WindowAdapter() {
@@ -218,6 +301,7 @@ private fun FrameWindowScope.Menuler(y: KomutYonlendirici) {
             Item(ad(Res.string.onceki_bolum, Komut.ONCEKI_BOLUM), enabled = d, onClick = { y.calistir(Komut.ONCEKI_BOLUM) })
             Item(ad(Res.string.sonraki_bolum, Komut.SONRAKI_BOLUM), enabled = d, onClick = { y.calistir(Komut.SONRAKI_BOLUM) })
             Separator()
+            Item(ad(Res.string.ms_metinde_ara, Komut.METINDE_ARA), enabled = d, onClick = { y.calistir(Komut.METINDE_ARA) })
             Item(ad(Res.string.ms_agacta_ara_kisayol, Komut.ARA), enabled = d, onClick = { y.calistir(Komut.ARA) })
             Item(ad(Res.string.ms_agaci_goster_gizle, Komut.AGACI_AC_KAPA), enabled = d, onClick = { y.calistir(Komut.AGACI_AC_KAPA) })
             // Seçili yerleşim menüde işaretli görünür

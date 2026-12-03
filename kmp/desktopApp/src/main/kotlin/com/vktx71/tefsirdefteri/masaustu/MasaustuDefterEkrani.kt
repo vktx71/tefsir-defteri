@@ -139,6 +139,8 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
     /** -1 ağaç, 0.. panel; F6 bu sırayla dolaşır. */
     var odak by oturum::odak
     var aramaIstegi by remember { mutableStateOf(0) }
+    /** Panel kimliğine göre metin içi arama (Ctrl+F) istek sayacı. */
+    val metinAramaIstekleri = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     var odakIstegi by remember { mutableStateOf<Int?>(null) }
     val agacOdagi = remember { FocusRequester() }
     val aramaOdagi = remember { FocusRequester() }
@@ -216,6 +218,13 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
         odakIstegi = b
     }
 
+    fun agactaAra() {
+        gorunum = DefterGorunumu.OKUMA
+        agacAcik = true
+        odak = -1
+        aramaIstegi++
+    }
+
     /** Görünmeyen okuma alanını değiştiren komutlar; okuma dışındaki görünümde önce okumaya dönülür. */
     fun okumadaMi(): Boolean {
         if (gorunum == DefterGorunumu.OKUMA) return true
@@ -247,11 +256,18 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
                 if (okumadaMi()) { duzen = duzen.panelKapat(); bolgeyeGit(duzen.etkinPanel) }
                 true
             }
-            Komut.ARA -> {
-                gorunum = DefterGorunumu.OKUMA
-                agacAcik = true
-                odak = -1
-                aramaIstegi++
+            Komut.ARA -> { agactaAra(); true }
+            Komut.METINDE_ARA -> {
+                // Okuma panelinde (ağaç odakta değilken) ve panelde açık bölüm varken metin içinde arar;
+                // yoksa eskisi gibi ağaçta arar
+                val pd = duzen.paneller.getOrNull(duzen.etkinPanel)
+                val agactaMi = odak < 0 && agacAcik
+                if (gorunum == DefterGorunumu.OKUMA && !agactaMi && pd?.etkinSekme != null) {
+                    metinAramaIstekleri[pd.kimlik] = (metinAramaIstekleri[pd.kimlik] ?: 0) + 1
+                    odak = duzen.etkinPanel
+                } else {
+                    agactaAra()
+                }
                 true
             }
             Komut.AGACI_AC_KAPA -> {
@@ -381,6 +397,7 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
                         DefterGorunumu.OKUMA -> OkumaAlani(
                             k, model, duzen, sira, tefsirAdi,
                             odakIcin = ::panelOdagi,
+                            aramaIstegi = { metinAramaIstekleri[it] ?: 0 },
                             odakBolgesi = odak,
                             onDuzen = { donustur -> duzen = donustur(duzen) },
                             onPanelOdaklandi = { i -> odak = i; if (duzen.etkinPanel != i) duzen = duzen.panelSec(i) },
@@ -404,6 +421,7 @@ private fun OkumaAlani(
     sira: List<com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi>,
     tefsirAdi: (String) -> String,
     odakIcin: (String) -> FocusRequester,
+    aramaIstegi: (String) -> Int,
     odakBolgesi: Int,
     onDuzen: ((PanelDuzeni) -> PanelDuzeni) -> Unit,
     onPanelOdaklandi: (Int) -> Unit,
@@ -425,6 +443,7 @@ private fun OkumaAlani(
             onOdaklandi = { onPanelOdaklandi(i) },
             isKapsami = isKapsami,
             modifier = m,
+            aramaIstegi = aramaIstegi(pd.kimlik),
         )
     }
     if (duzen.yon == PanelYonu.YATAY) {

@@ -1,0 +1,10 @@
+# Satır sonu kuralları. Tefsir Defteri proje dosyaları (.tdp) ve testlerdeki
+# örnekler her platformda LF kalır; Windows'ta CRLF'ye çevrilirse bayt bayt
+# karşılaştırma testleri düşer.
+*.tdp text eol=lf
+
+# Windows betikleri CRLF, kabuk betikleri LF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+gradlew text eol=lf
+*.sh text eol=lf

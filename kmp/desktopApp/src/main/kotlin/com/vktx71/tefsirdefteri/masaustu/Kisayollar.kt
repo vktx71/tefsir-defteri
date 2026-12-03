@@ -7,7 +7,7 @@ enum class Komut {
     SONRAKI_BOLGE, ONCEKI_BOLGE,
     SEKMEYI_KAPAT, SONRAKI_SEKME, ONCEKI_SEKME,
     PANEL_EKLE, PANELI_KAPAT,
-    ARA, AGACI_AC_KAPA,
+    ARA, METINDE_ARA, AGACI_AC_KAPA,
     ONCEKI_BOLUM, SONRAKI_BOLUM,
     YAZI_BUYUT, YAZI_KUCULT,
     DISA_AKTAR, DEFTER_BILGISI, AYARLAR,
@@ -41,7 +41,8 @@ object Kisayollar {
             Key.PageDown -> if (shift) null else Komut.SONRAKI_SEKME
             Key.PageUp -> if (shift) null else Komut.ONCEKI_SEKME
             Key.W -> if (shift) Komut.PANELI_KAPAT else Komut.SEKMEYI_KAPAT
-            Key.F -> if (shift) null else Komut.ARA
+            // Ctrl+F okuma panelinde metin içi arama (panel boşsa ya da ağaçtaysa ağaç araması); Ctrl+Shift+F her zaman ağaç
+            Key.F -> if (shift) Komut.ARA else Komut.METINDE_ARA
             Key.T -> if (shift) null else Komut.PANEL_EKLE
             Key.E -> if (shift) null else Komut.DISA_AKTAR
             Key.I -> if (shift) null else Komut.DEFTER_BILGISI
@@ -65,7 +66,8 @@ object Kisayollar {
         Komut.ONCEKI_SEKME -> "Ctrl+Shift+Tab"
         Komut.PANEL_EKLE -> "Ctrl+T"
         Komut.PANELI_KAPAT -> "Ctrl+Shift+W"
-        Komut.ARA -> "Ctrl+F"
+        Komut.ARA -> "Ctrl+Shift+F"
+        Komut.METINDE_ARA -> "Ctrl+F"
         Komut.AGACI_AC_KAPA -> "Ctrl+B"
         Komut.ONCEKI_BOLUM -> "Alt+←"
         Komut.SONRAKI_BOLUM -> "Alt+→"

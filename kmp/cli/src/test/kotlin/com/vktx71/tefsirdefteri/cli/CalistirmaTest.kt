@@ -185,7 +185,8 @@ class CalistirmaTest {
         icerikleriKoy()
         val html = basarili("export", "--project", tdp.toString(), "--format", "html", "--no-embed-font")
         val htmlYol = html.lineSequence().first { it.startsWith("Dışa aktarıldı: ") }.removePrefix("Dışa aktarıldı: ")
-        assertTrue(htmlYol.endsWith(".html") && htmlYol.contains("/exports/"), htmlYol)
+        // Windows'ta yol ayracı ters bölü; denetim ayraçtan bağımsız olsun
+        assertTrue(htmlYol.endsWith(".html") && htmlYol.replace('\\', '/').contains("/exports/"), htmlYol)
         val htmlMetni = File(htmlYol).readText()
         assertTrue("Beydavi metni 2" in htmlMetni && "Celaleyn metni 3" in htmlMetni)
 

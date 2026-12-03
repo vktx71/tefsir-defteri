@@ -21,8 +21,14 @@ class MasaustuUyumTest {
         return checkNotNull(d) { "config/sureler.json bulunamadı" }
     }
 
+    /**
+     * Örnek dosya LF ile saklanır (.gitattributes: *.tdp text eol=lf). Windows'ta git ayarı yine de
+     * CRLF'ye çevirirse test satır sonuna takılmasın diye okuma sırasında LF'ye indirgenir;
+     * masaüstü uygulaması da DefterJson da her platformda LF yazar.
+     */
     private fun ornekMetin(): String =
         checkNotNull(javaClass.getResource("/masaustu-ornek.tdp")).readText(Charsets.UTF_8)
+            .replace("\r\n", "\n")
 
     @Test fun sureTablosuMasaustuyleAyni() {
         val dizi = Json.parseToJsonElement(File(depoKoku(), "config/sureler.json").readText()).jsonArray
@@ -56,7 +62,9 @@ class MasaustuUyumTest {
 
     @Test fun yazilanDosyaMasaustuCiktisiylaBaytBaytAyni() {
         val metin = ornekMetin()
-        assertEquals(metin, DefterJson.yaz(DefterJson.coz(metin).defter))
+        val yazilan = DefterJson.yaz(DefterJson.coz(metin).defter)
+        assertFalse('\r' in yazilan, "DefterJson.yaz platformdan bağımsız LF yazmalı")
+        assertEquals(metin, yazilan)
     }
 
     @Test fun gercekDosyaSistemindeDepo() {
