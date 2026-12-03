@@ -230,7 +230,7 @@ private fun OkumaPaneli(
 
     // Bölüm arka planda inerken açıldıysa inmesi bittiği anda metin kendiliğinden yenilenir
     val bolumDurumu = model.bolumDurumu(s)
-    val icerik by produceState<IcerikDurumu>(IcerikDurumu.Yukleniyor, s, indirmeBitti, bolumDurumu) {
+    val icerik by produceState<IcerikDurumu>(IcerikDurumu.Yukleniyor, s, indirmeBitti, bolumDurumu, model.icerikSurumu) {
         value = IcerikDurumu.Yukleniyor
         value = model.icerikOku(s)
     }

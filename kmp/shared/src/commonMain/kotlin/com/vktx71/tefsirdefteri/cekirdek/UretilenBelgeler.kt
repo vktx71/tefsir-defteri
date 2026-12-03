@@ -2,6 +2,7 @@ package com.vktx71.tefsirdefteri.cekirdek
 
 import okio.FileSystem
 import okio.Path
+import kotlin.time.Instant
 
 /** Çıktı klasöründe bulunan üretilmiş bir belge. */
 data class UretilenBelge(
@@ -34,6 +35,28 @@ object UretilenBelgeler {
         }.getOrDefault(emptyList())
             .sortedWith(compareByDescending<UretilenBelge> { it.zaman }.thenBy { it.yol.name.lowercase() })
     }
+
+    /** Aynı üretimde yazılmış sayılan belgeler arasındaki en uzun süre. */
+    const val URETIM_PENCERESI_MS: Long = 10 * 60 * 1000L
+
+    /**
+     * Defter son üretimden beri değişmediyse son üretimin belgeleri
+     * (biçim sırasıyla); defter sonradan değiştiyse, belge yoksa ya da
+     * değişiklik zamanı bilinmiyorsa boş liste. [defterDegisme] defterin
+     * son içerik değişikliği (epoch ms). Son üretim, en yeni belgeden en
+     * çok [URETIM_PENCERESI_MS] önce yazılmış belgelerdir.
+     */
+    fun guncelBelgeler(belgeler: List<UretilenBelge>, defterDegisme: Long?): List<UretilenBelge> {
+        if (defterDegisme == null || defterDegisme <= 0L) return emptyList()
+        val enYeni = belgeler.maxOfOrNull { it.zaman } ?: return emptyList()
+        if (enYeni < defterDegisme) return emptyList()
+        return belgeler.filter { it.zaman >= defterDegisme && it.zaman >= enYeni - URETIM_PENCERESI_MS }
+            .sortedWith(compareBy<UretilenBelge> { it.bicim.ordinal }.thenBy { it.yol.name.lowercase() })
+    }
+
+    /** Defterdeki ISO 8601 zamanı ("updated_at") epoch ms'ye çevirir; çözülemezse null. */
+    fun zamanCoz(iso: String): Long? =
+        iso.trim().takeIf { it.isNotEmpty() }?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() }
 
     /** Belgeyi siler; [kok] altında boşalan klasörü de kaldırır. */
     fun sil(fs: FileSystem, belge: Path, kok: Path): Boolean = runCatching {

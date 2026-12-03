@@ -10,6 +10,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Close
+import com.vktx71.tefsirdefteri.kaynaklar.iptal
+import com.vktx71.tefsirdefteri.kaynaklar.indirme_iptal_ediliyor
+import com.vktx71.tefsirdefteri.kaynaklar.indiriliyor_sayac
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -56,8 +60,13 @@ fun EksikIndirmeUyarisi(model: DefterModeli, onIndir: () -> Unit, modifier: Modi
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
         ) {
             if (durum is IndirmeDurumu.Suruyor) {
+                val iptalEdiliyor = model.indirme.iptalIstendi
                 Text(
-                    stringResource(Res.string.eksikler_indiriliyor, durum.biten, durum.toplam),
+                    when {
+                        iptalEdiliyor -> stringResource(Res.string.indirme_iptal_ediliyor)
+                        model.yenidenIndiriliyor -> stringResource(Res.string.indiriliyor_sayac, durum.biten, durum.toplam)
+                        else -> stringResource(Res.string.eksikler_indiriliyor, durum.biten, durum.toplam)
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -66,6 +75,14 @@ fun EksikIndirmeUyarisi(model: DefterModeli, onIndir: () -> Unit, modifier: Modi
                     progress = { if (durum.toplam > 0) durum.biten.toFloat() / durum.toplam else 0f },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // İptal edilince o ana kadar inenler önbellekte kalır
+                TextButton(
+                    onClick = model::indirmeyiIptalEt,
+                    enabled = !iptalEdiliyor,
+                                    ) {
+                    Icon(Icons.Outlined.Close, contentDescription = null)
+                    Text(stringResource(Res.string.iptal), Modifier.padding(start = MaterialTheme.bosluk.s))
+                }
             } else {
                 Text(
                     stringResource(Res.string.eksik_bolum_uyarisi, eksik, toplam),

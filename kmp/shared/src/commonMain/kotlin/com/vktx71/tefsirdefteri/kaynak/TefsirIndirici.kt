@@ -79,6 +79,35 @@ class TefsirIndirici(
         private val json = Json { ignoreUnknownKeys = true }
         private val DIYANET_BAG = Regex("""/tefsir/([^/]+)/(\d+)/(\d+)(?:-(\d+))?-ayet-tefsiri""")
 
+        /**
+         * Ayetin kaynaktaki okunur sayfası (masaüstü _get_source_url);
+         * tarayıcıda açılır. Yalnız http ve https adresleri döner; yerel
+         * kaynakta, adresi tanımsız ya da kurulamayan kaynakta null.
+         */
+        fun kaynakSayfasi(kaynak: KaynakTanimi, tefsir: String, sure: Int, ayet: Int): String? {
+            val adres = runCatching {
+                when (kaynak.tur) {
+                    KaynakTuru.YEREL -> null
+                    KaynakTuru.DIYANET -> "https://kuran.diyanet.gov.tr/tefsir/sure/$sure"
+                    KaynakTuru.SAYFA -> kaynak.sureAdresIstisnalari[sure.toString()] ?: run {
+                        val sablon = kaynak.adresSablonu?.takeIf { it.isNotBlank() } ?: return@run null
+                        val slug = Sureler.bul(sure)?.let { sureSlug(it.masaustuAdi) }.orEmpty()
+                        if (slug.isEmpty()) null else Sablon.doldur(sablon, mapOf("slug" to slug))
+                    }
+                    KaynakTuru.SURE -> kaynak.adresSablonu?.takeIf { it.isNotBlank() }
+                        ?.let { Sablon.doldur(it, mapOf("sure_no" to sure)) }
+                    KaynakTuru.BOLUMLU_JSON -> kaynak.sayfaAdresKalibi?.takeIf { it.isNotBlank() }
+                        ?.let { Sablon.doldur(it, mapOf("tefsir_no" to (kaynak.kitapAdlari[tefsir] ?: tefsir))) }
+                    KaynakTuru.HTML, KaynakTuru.JSON_API -> kaynak.adresKalibi?.takeIf { it.isNotBlank() }?.let {
+                        val no: Any = tefsir.trim().toIntOrNull() ?: tefsir
+                        Sablon.doldur(it, mapOf("tefsir_no" to no, "sure_no" to sure, "ayet_no" to ayet))
+                    }
+                }
+            }.getOrNull() ?: return null
+            val kucuk = adres.trim().lowercase()
+            return adres.trim().takeIf { kucuk.startsWith("https://") || kucuk.startsWith("http://") }
+        }
+
         /** tahavi.com adres biçimi: küçük harf, kesme işareti atılır, boşluk tire. */
         fun sureSlug(masaustuAdi: String): String =
             masaustuAdi.lowercase().replace("'", "").replace("’", "").replace(" ", "-")

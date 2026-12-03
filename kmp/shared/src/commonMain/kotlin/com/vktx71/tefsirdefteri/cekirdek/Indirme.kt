@@ -127,11 +127,20 @@ class IndirmeYoneticisi(
         is OnbellekIcerigi.Metin -> OnbellekHali.HAZIR
     }
 
+    /**
+     * [zorla] açıksa önbellekte olan öğeler de kaynaktan yeniden indirilir
+     * (masaüstündeki "Yeniden indir"). Eski kayıt yeni içerik başarıyla
+     * gelene kadar yerinde durur: hata ya da iptalde eski içerik kaybolmaz,
+     * başarıda atomik olarak yenisiyle değişir. Kaynak "tefsir yok" derse
+     * önbellekte gerçek metin varsa o korunur. İndiricisi olmayan (yerel)
+     * kaynaklar zorlanmaz, önbellekteki haliyle sayılır.
+     */
     suspend fun indir(
         ogeler: List<IndirmeOgesi>,
         ilerleme: (IndirmeIlerlemesi) -> Unit = {},
         ogeBitti: (IndirmeOgesi, OgeSonucu) -> Unit = { _, _ -> },
         iptalIstendi: () -> Boolean = { false },
+        zorla: Boolean = false,
     ): IndirmeOzeti {
         val tekil = ogeler.distinctBy { it.anahtar }
         val toplam = tekil.size
@@ -145,8 +154,17 @@ class IndirmeYoneticisi(
             ilerleme(IndirmeIlerlemesi(onbellekte, indirilen, bulunamayanlar.size, hataAlanlar.size, kalan, toplam, son))
 
         val eksikler = mutableListOf<IndirmeOgesi>()
+        // Zorla indirmede her öğenin başlangıçtaki yazılma damgası: sayfa
+        // tabanlı kaynak bir ayeti indirirken surenin öteki ayetlerini de
+        // yazar; damgası değişen öğe bu çalıştırmada tazelenmiş sayılır.
+        val ilkDamga = HashMap<OnbellekAnahtari, Long?>()
         for (oge in tekil) {
             currentCoroutineContext().ensureActive()
+            if (zorla && indiriciBul(oge.kaynak) != null) {
+                ilkDamga[oge.anahtar] = onbellek.damga(oge.anahtar)
+                eksikler += oge
+                continue
+            }
             when (onbellekHali(oge.anahtar)) {
                 OnbellekHali.EKSIK -> eksikler += oge
                 OnbellekHali.BULUNAMADI -> {
@@ -172,12 +190,20 @@ class IndirmeYoneticisi(
                             break
                         }
                         // Sayfa tabanlı kaynakta önceki indirme surenin tüm ayetlerini yazmış olabilir
-                        val hal = onbellekHali(oge.anahtar)
-                        val zatenVardi = hal != OnbellekHali.EKSIK
-                        val sonuc = when (hal) {
-                            OnbellekHali.EKSIK -> ortakTekOge(oge)
-                            OnbellekHali.BULUNAMADI -> OgeSonucu.Bulunamadi()
-                            OnbellekHali.HAZIR -> OgeSonucu.Indirildi
+                        val zatenVardi: Boolean
+                        val sonuc: OgeSonucu
+                        if (oge.anahtar in ilkDamga) {
+                            val simdi = onbellek.damga(oge.anahtar)
+                            zatenVardi = simdi != null && simdi != ilkDamga[oge.anahtar]
+                            sonuc = if (zatenVardi) OgeSonucu.Indirildi else ortakTekOge(oge, zorla = true)
+                        } else {
+                            val hal = onbellekHali(oge.anahtar)
+                            zatenVardi = hal != OnbellekHali.EKSIK
+                            sonuc = when (hal) {
+                                OnbellekHali.EKSIK -> ortakTekOge(oge)
+                                OnbellekHali.BULUNAMADI -> OgeSonucu.Bulunamadi()
+                                OnbellekHali.HAZIR -> OgeSonucu.Indirildi
+                            }
                         }
                         kilit.withLock {
                             when (sonuc) {
@@ -206,8 +232,9 @@ class IndirmeYoneticisi(
         onceki: IndirmeOzeti,
         ilerleme: (IndirmeIlerlemesi) -> Unit = {},
         ogeBitti: (IndirmeOgesi, OgeSonucu) -> Unit = { _, _ -> },
+        iptalIstendi: () -> Boolean = { false },
     ): IndirmeOzeti {
-        val yeni = indir(onceki.yenidenDenenecekler(), ilerleme, ogeBitti)
+        val yeni = indir(onceki.yenidenDenenecekler(), ilerleme, ogeBitti, iptalIstendi)
         return yeni.copy(
             onbellekte = onceki.onbellekte + yeni.onbellekte,
             indirilen = onceki.indirilen + yeni.indirilen,
@@ -220,7 +247,7 @@ class IndirmeYoneticisi(
      * yoksa indirmeyi kendisi yapar ve sonucu bekleyenlerle paylaşır.
      * Sahip iptal edilirse bekleyen kendi işi sürüyorsa indirmeyi devralır.
      */
-    private suspend fun ortakTekOge(oge: IndirmeOgesi): OgeSonucu {
+    private suspend fun ortakTekOge(oge: IndirmeOgesi, zorla: Boolean = false): OgeSonucu {
         while (true) {
             var sahip = false
             val is_ = surenlerKilidi.withLock {
@@ -239,7 +266,7 @@ class IndirmeYoneticisi(
                 }
             }
             try {
-                val sonuc = tekOge(oge)
+                val sonuc = tekOge(oge, zorla)
                 is_.complete(sonuc)
                 return sonuc
             } catch (e: Throwable) {
@@ -252,7 +279,7 @@ class IndirmeYoneticisi(
     }
 
     /** Tek öğe kendi hata sınırı içinde işlenir; beklenmeyen istisna hata sayılır. */
-    private suspend fun tekOge(oge: IndirmeOgesi): OgeSonucu {
+    private suspend fun tekOge(oge: IndirmeOgesi, zorla: Boolean = false): OgeSonucu {
         val indirici = indiriciBul(oge.kaynak)
             ?: return OgeSonucu.Hata(IndirmeSebebi.Diger("Kaynak tanımlı değil: ${oge.kaynak}"))
         val yanit = try {
@@ -273,7 +300,9 @@ class IndirmeYoneticisi(
                     }
                 }
                 IndiriciYaniti.Yok -> {
-                    onbellek.bulunamadiOlarakIsaretle(oge.anahtar)
+                    // Zorla indirmede elde gerçek metin varsa "yok" yanıtı onu silmez
+                    val metinVar = zorla && onbellek.oku(oge.anahtar) is OnbellekIcerigi.Metin
+                    if (!metinVar) onbellek.bulunamadiOlarakIsaretle(oge.anahtar)
                     OgeSonucu.Bulunamadi(IndirmeSebebi.KaynaktaYok)
                 }
                 is IndiriciYaniti.Hata -> OgeSonucu.Hata(yanit.sebep)

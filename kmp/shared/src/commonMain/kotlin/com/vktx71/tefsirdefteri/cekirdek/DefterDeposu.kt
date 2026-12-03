@@ -137,7 +137,12 @@ class DefterDeposu(
         if (dosya.saltOkunur) throw DefterHatasi.SaltOkunur(dosya.yol)
         if (!zorla && cakismaVarMi(dosya)) throw DefterHatasi.Cakisma(dosya.yol)
 
-        val yeni = defter.copy(guncellenme = saat())
+        // Yalnız okuma durumu (açık sekmeler, düğümler) değiştiyse içerik
+        // değişmiş sayılmaz; güncellenme zamanı "belgeler güncel mi"
+        // karşılaştırmasında kullanıldığından korunur.
+        val yalnizArayuz = dosya.defter.guncellenme.isNotBlank() &&
+            defter.copy(arayuzDurumu = ArayuzDurumu(), guncellenme = "") == dosya.defter.copy(arayuzDurumu = ArayuzDurumu(), guncellenme = "")
+        val yeni = defter.copy(guncellenme = if (yalnizArayuz) dosya.defter.guncellenme else saat())
         val metin = DefterJson.yaz(yeni)
         try {
             yedekAl(dosya.yol)

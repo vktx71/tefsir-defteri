@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Close
+import com.vktx71.tefsirdefteri.kaynaklar.iptal
+import com.vktx71.tefsirdefteri.kaynaklar.indirme_iptal_ediliyor
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -124,6 +127,17 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
     val suruyor: Boolean get() = durum is IndirmeDurumu.Suruyor
 
     /**
+     * Kullanıcı süren indirmeyi durdurmak istedi. Her kaynak elindeki
+     * öğeyi bitirip durur; o ana kadar inenler önbellekte kalır.
+     */
+    var iptalIstendi by mutableStateOf(false)
+        private set
+
+    fun iptalEt() {
+        if (suruyor) iptalIstendi = true
+    }
+
+    /**
      * Öğenin bu çalıştırmadaki durumu; çalıştırmanın bilmediği öğe için
      * null. Her kaynak kuyruğunu sırayla indirdiğinden kaynağın ilk
      * bekleyen öğesi indiriliyor, ötekiler sırada sayılır.
@@ -140,7 +154,19 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
     suspend fun indir(ogeler: List<IndirmeOgesi>): IndirmeOzeti? = sira.withLock {
         val tekil = ogeler.distinctBy { it.anahtar }
         sonIstek = tekil
-        calistir(tekil, tekil, onTara = true) { ilerle, bitti -> k.kaynaklar.indirmeYoneticisi.indir(tekil, ilerle, bitti) }
+        calistir(tekil, tekil, onTara = true) { ilerle, bitti -> k.kaynaklar.indirmeYoneticisi.indir(tekil, ilerle, bitti, { iptalIstendi }) }
+    }
+
+    /**
+     * Önbellekte olsalar da öğeleri kaynaktan yeniden indirir. Eski içerik
+     * yenisi başarıyla gelene kadar korunur (bkz. IndirmeYoneticisi.indir).
+     */
+    suspend fun yenidenIndir(ogeler: List<IndirmeOgesi>): IndirmeOzeti? = sira.withLock {
+        val tekil = ogeler.distinctBy { it.anahtar }
+        sonIstek = tekil
+        calistir(tekil, tekil, onTara = false) { ilerle, bitti ->
+            k.kaynaklar.indirmeYoneticisi.indir(tekil, ilerle, bitti, { iptalIstendi }, zorla = true)
+        }
     }
 
     /** Bitmiş çalıştırmada hata alanları, genel hatada son isteğin tamamını yeniden dener. */
@@ -151,7 +177,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
                     val tekrar = d.ozet.yenidenDenenecekler()
                     if (tekrar.isEmpty()) return d.ozet
                     return calistir(tekrar, d.ogeler, onTara = false) { ilerle, bitti ->
-                        k.kaynaklar.indirmeYoneticisi.yenidenDene(d.ozet, ilerle, bitti)
+                        k.kaynaklar.indirmeYoneticisi.yenidenDene(d.ozet, ilerle, bitti, { iptalIstendi })
                     }
                 }
                 is IndirmeDurumu.Hata, is IndirmeDurumu.IptalEdildi -> true
@@ -191,6 +217,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
         is_: suspend ((com.vktx71.tefsirdefteri.cekirdek.IndirmeIlerlemesi) -> Unit, (IndirmeOgesi, OgeSonucu) -> Unit) -> IndirmeOzeti,
     ): IndirmeOzeti? {
         val kimlik = ++calistirma
+        iptalIstendi = false
         var biten = 0
         val toplam = bekleyenAdaylari.size
         sifirlaKumeler()
@@ -216,6 +243,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
             null
         } finally {
             _bekleyenler.clear()
+            if (kimlik == calistirma) iptalIstendi = false
         }
     }
 
@@ -246,7 +274,14 @@ private fun IndirmeOgesi.etiket(): String = "${tefsirAdi ?: tefsir} — ${Defter
  * bir sütunun içine konur.
  */
 @Composable
-fun IndirmeDurumuGorunumu(durum: IndirmeDurumu, onYenidenDene: () -> Unit, modifier: Modifier = Modifier) {
+fun IndirmeDurumuGorunumu(
+    durum: IndirmeDurumu,
+    onYenidenDene: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Doluysa süren indirmede "İptal" düğmesi görünür; o ana kadar inenler korunur. */
+    onIptal: (() -> Unit)? = null,
+    iptalEdiliyor: Boolean = false,
+) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
         when (durum) {
             IndirmeDurumu.Bekliyor -> Text(
@@ -267,6 +302,17 @@ fun IndirmeDurumuGorunumu(durum: IndirmeDurumu, onYenidenDene: () -> Unit, modif
                     )
                     Text(metin, style = MaterialTheme.typography.bodyLarge)
                     durum.son?.let { Text(stringResource(Res.string.indirme_son_oge, it.etiket()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (iptalEdiliyor) Text(stringResource(Res.string.indirme_iptal_ediliyor), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (onIptal != null) {
+                    TextButton(
+                        onClick = onIptal,
+                        enabled = !iptalEdiliyor,
+                        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+                    ) {
+                        Icon(Icons.Outlined.Close, contentDescription = null)
+                        Text(stringResource(Res.string.iptal), Modifier.padding(start = MaterialTheme.bosluk.s))
+                    }
                 }
             }
             is IndirmeDurumu.Hata -> SatirIciHata(durum.mesaj, onYenidenDene)

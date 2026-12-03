@@ -1,5 +1,13 @@
 package com.vktx71.tefsirdefteri.ui.bilesen
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.heading
+import com.vktx71.tefsirdefteri.kaynaklar.guncel_belgeler_aciklama
+import com.vktx71.tefsirdefteri.kaynaklar.guncel_belgeler_basligi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -138,11 +146,11 @@ fun UretilenBelgelerBolumu(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BelgeSatiri(
+internal fun BelgeSatiri(
     b: UretilenBelge,
     onAc: () -> Unit,
     onPaylas: () -> Unit,
-    onSil: () -> Unit,
+    onSil: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val ad = b.yol.name
@@ -156,10 +164,10 @@ private fun BelgeSatiri(
             // Ad ve bilgi tek odakta okunur; düğmeler ayrıca TalkBack eylemi olarak da sunulur
             Column(
                 Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-                    customActions = listOf(
+                    customActions = listOfNotNull(
                         CustomAccessibilityAction(acEtiketi) { onAc(); true },
                         CustomAccessibilityAction(paylasEtiketi) { onPaylas(); true },
-                        CustomAccessibilityAction(silEtiketi) { onSil(); true },
+                        onSil?.let { sil -> CustomAccessibilityAction(silEtiketi) { sil(); true } },
                     )
                 },
             ) {
@@ -178,11 +186,51 @@ private fun BelgeSatiri(
                     Icon(Icons.Outlined.Share, contentDescription = null)
                     Text(stringResource(Res.string.paylas), Modifier.padding(start = MaterialTheme.bosluk.s))
                 }
-                TextButton(onClick = onSil, modifier = Modifier.semantics { contentDescription = silEtiketi }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null)
-                    Text(stringResource(Res.string.sil), Modifier.padding(start = MaterialTheme.bosluk.s))
+                if (onSil != null) {
+                    TextButton(onClick = onSil, modifier = Modifier.semantics { contentDescription = silEtiketi }) {
+                        Icon(Icons.Outlined.Delete, contentDescription = null)
+                        Text(stringResource(Res.string.sil), Modifier.padding(start = MaterialTheme.bosluk.s))
+                    }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Defter son üretimden beri değişmediyse Dışa Aktar ekranının üstünde
+ * duran "Güncel belgeler hazır" kartı: son üretimin belgeleri yeniden
+ * üretmeye gerek kalmadan doğrudan açılır ya da paylaşılır. Silme burada
+ * yoktur; aşağıdaki tam listede durur.
+ */
+@Composable
+fun GuncelBelgelerKarti(
+    belgeler: List<UretilenBelge>,
+    onAc: (UretilenBelge) -> Unit,
+    onPaylas: (UretilenBelge) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (belgeler.isEmpty()) return
+    Card(
+        modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(MaterialTheme.bosluk.l), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.TaskAlt, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(
+                    stringResource(Res.string.guncel_belgeler_basligi),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(start = MaterialTheme.bosluk.s).semantics { heading() },
+                )
+            }
+            Text(
+                stringResource(Res.string.guncel_belgeler_aciklama),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            for (b in belgeler) BelgeSatiri(b, onAc = { onAc(b) }, onPaylas = { onPaylas(b) }, onSil = null)
         }
     }
 }

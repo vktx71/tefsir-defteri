@@ -14,7 +14,10 @@ import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekYoneticisi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekAnahtari
 import com.vktx71.tefsirdefteri.ui.bilesen.BolumIndirmeDurumu
+import com.vktx71.tefsirdefteri.okuma.AgacEylemi
 import com.vktx71.tefsirdefteri.okuma.DefterAgaci
+import com.vktx71.tefsirdefteri.kaynak.TefsirIndirici
+import com.vktx71.tefsirdefteri.cekirdek.UretilenBelgeler
 import com.vktx71.tefsirdefteri.ui.bilesen.EkranDurumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeIsi
@@ -113,6 +116,9 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     private var bekleyenGenis = false
 
     val defter: Defter? get() = (durum as? EkranDurumu.Dolu)?.veri?.defter
+
+    /** Defterin son içerik değişikliği (epoch ms); okuma durumu kaydı bunu değiştirmez. */
+    val degismeZamani: Long? get() = defter?.guncellenme?.let(UretilenBelgeler::zamanCoz)
     val klasor: Path? get() = yol.parent
 
     suspend fun yukle() = kayitKilidi.withLock { yukleIc() }
@@ -260,6 +266,67 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     suspend fun yokSaymayiDegistir(s: OkumaSekmesi) = degistir { d ->
         if (d.yokSayildiMi(s.tefsir, s.ayet.sure, s.ayet.ayet)) d.yokSaymayiKaldir(s.tefsir, s.ayet.sure, listOf(s.ayet.ayet))
         else d.yokSay(s.tefsir, s.ayet.sure, listOf(s.ayet.ayet))
+    }
+
+    // --- Ağaç bağlam menüsü (masaüstü tree_view.py sağ tık menüsü) ---
+
+    /** Arka plandaki indirmeyi durdurur; o ana kadar inenler korunur. */
+    fun indirmeyiIptalEt() = indirme.iptalEt()
+
+    /**
+     * Bölümleri önbellekte olsalar da kaynaktan yeniden indirir. Eski
+     * içerik yenisi başarıyla gelene kadar silinmez; ardından eksikler
+     * yeniden sayılır ve açık okuma sekmeleri tazelenir.
+     */
+    suspend fun yenidenIndir(ayetler: List<AyetRef>, tefsirler: List<String>): IndirmeOzeti? {
+        val ozet = try {
+            yenidenIndiriliyor = true
+            indirme.yenidenIndir(k.kaynaklar.indirmeListesi(ayetler, tefsirler))
+        } finally {
+            yenidenIndiriliyor = false
+        }
+        eksikleriDenetle()
+        icerikSurumu++
+        return ozet
+    }
+
+    /** Süren indirme ağaçtan istenen yeniden indirme mi (çubuk metni için). */
+    var yenidenIndiriliyor by mutableStateOf(false)
+        private set
+
+    /** Okuma panelleri bu değer değişince içeriği yeniden okur (yeniden indirmeden sonra). */
+    var icerikSurumu by mutableStateOf(0)
+        private set
+
+    /** Bölümün kaynaktaki okunur sayfası; yerel ya da adresi tanımsız kaynakta null. */
+    fun kaynakAdresi(s: OkumaSekmesi): String? {
+        val t = k.kaynaklar.katalog.tefsir(s.tefsir) ?: return null
+        val kaynak = k.kaynaklar.katalog.kaynak(t.kaynak) ?: return null
+        return TefsirIndirici.kaynakSayfasi(kaynak, t.kaynakTefsirKimligi, s.ayet.sure, s.ayet.ayet)
+    }
+
+    /** Yok sayma eylemi: tek ayet ya da [AgacEylemi.YokSay.ayetler] null ise bütün sure. */
+    suspend fun yokSay(e: AgacEylemi.YokSay) = degistir { d ->
+        when {
+            e.geriAl -> d.yokSaymayiKaldir(e.tefsir, e.sure, e.ayetler)
+            e.ayetler == null -> d.sureyiYokSay(e.tefsir, e.sure)
+            else -> d.yokSay(e.tefsir, e.sure, e.ayetler)
+        }
+    }
+
+    /** Ayeti bu tefsir dışındaki bütün tefsirlerde yok sayar ya da hepsinde geri alır. */
+    suspend fun digerTefsirlerdeYokSay(e: AgacEylemi.DigerTefsirlerdeYokSay) = degistir { d ->
+        val a = e.sekme.ayet
+        d.tefsirler.filter { it != e.sekme.tefsir }.fold(d) { acc, t ->
+            if (e.geriAl) acc.yokSaymayiKaldir(t, a.sure, listOf(a.ayet)) else acc.yokSay(t, a.sure, listOf(a.ayet))
+        }
+    }
+
+    /** Ayetleri (ya da bir surenin bütün ayetlerini) defterden çıkarır; ilgili sekmeler kapanır. */
+    suspend fun ayetleriCikar(ayetler: List<AyetRef>) {
+        val kume = ayetler.toSet()
+        degistir { it.ayetCikar(kume) }
+        sekmeler.withIndex().filter { it.value.ayet in kume }.map { it.index }.sortedDescending().forEach(::sekmeKapat)
     }
 
     // --- Defter sekmesi ---

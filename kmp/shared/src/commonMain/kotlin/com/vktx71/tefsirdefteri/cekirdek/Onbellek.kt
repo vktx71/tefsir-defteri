@@ -79,6 +79,13 @@ class OnbellekYoneticisi(
 
     fun varMi(a: OnbellekAnahtari): Boolean = bul(a) != null
 
+    /**
+     * Kaydın son yazılma zamanı (epoch ms); kayıt yoksa null. Zorla
+     * yeniden indirmede bir sayfanın aynı çalıştırmada başka ayetleri de
+     * tazeleyip tazelemediğini anlamak için kullanılır.
+     */
+    fun damga(a: OnbellekAnahtari): Long? = bul(a)?.let { fs.metadataOrNull(it)?.lastModifiedAtMillis ?: 0L }
+
     fun oku(a: OnbellekAnahtari): OnbellekIcerigi {
         val dosya = bul(a) ?: return OnbellekIcerigi.Yok
         val metin = try {

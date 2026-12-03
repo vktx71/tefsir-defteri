@@ -1,5 +1,42 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
+import com.vktx71.tefsirdefteri.okuma.AgacEylemi
+import com.vktx71.tefsirdefteri.okuma.AyetOzeti
+import com.vktx71.tefsirdefteri.ui.bilesen.sagTiklama
+import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.compose.resources.getString
+import com.vktx71.tefsirdefteri.kaynaklar.agac_menu
+import com.vktx71.tefsirdefteri.kaynaklar.agac_yeni_sekmede_ac
+import com.vktx71.tefsirdefteri.kaynaklar.agac_yeniden_indir
+import com.vktx71.tefsirdefteri.kaynaklar.agac_kaynagi_ac
+import com.vktx71.tefsirdefteri.kaynaklar.agac_sureyi_yok_say
+import com.vktx71.tefsirdefteri.kaynaklar.agac_sure_yok_saymayi_geri_al
+import com.vktx71.tefsirdefteri.kaynaklar.agac_diger_tefsirlerde_yok_say
+import com.vktx71.tefsirdefteri.kaynaklar.agac_diger_tefsirlerde_geri_al
+import com.vktx71.tefsirdefteri.kaynaklar.agac_tefsirde_yok_say
+import com.vktx71.tefsirdefteri.kaynaklar.agac_tefsirde_geri_al
+import com.vktx71.tefsirdefteri.kaynaklar.agac_ayeti_cikar
+import com.vktx71.tefsirdefteri.kaynaklar.agac_sureyi_cikar
+import com.vktx71.tefsirdefteri.kaynaklar.agac_tefsiri_cikar
+import com.vktx71.tefsirdefteri.kaynaklar.cikar_onay_baslik
+import com.vktx71.tefsirdefteri.kaynaklar.cikar_onay_ayet
+import com.vktx71.tefsirdefteri.kaynaklar.cikar_onay_sure
+import com.vktx71.tefsirdefteri.kaynaklar.cikar_onay_tefsir
+import com.vktx71.tefsirdefteri.kaynaklar.cikar
+import com.vktx71.tefsirdefteri.kaynaklar.kaynak_acilamadi
+import com.vktx71.tefsirdefteri.kaynaklar.yeniden_indirme_tamam
+import com.vktx71.tefsirdefteri.kaynaklar.yeniden_indirme_hatali
+import com.vktx71.tefsirdefteri.kaynaklar.yeniden_indirme_iptal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.verticalScroll
@@ -120,9 +157,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.sag_panelde_ac
 import com.vktx71.tefsirdefteri.kaynaklar.sekme_defter
 import com.vktx71.tefsirdefteri.kaynaklar.sekme_disa_aktar
 import com.vktx71.tefsirdefteri.kaynaklar.sekme_okuma
-import com.vktx71.tefsirdefteri.kaynaklar.yok_say
 import com.vktx71.tefsirdefteri.kaynaklar.yok_sayildi
-import com.vktx71.tefsirdefteri.kaynaklar.yok_saymayi_geri_al
 import com.vktx71.tefsirdefteri.okuma.AgacSatiri
 import com.vktx71.tefsirdefteri.okuma.DefterAgaci
 import com.vktx71.tefsirdefteri.ui.GeriTusu
@@ -237,7 +272,10 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
         if (dar) kapsam.launch { cekmece.close() }
     }
     val agac: @Composable () -> Unit = {
-        AgacPaneli(k, model, onYaprak = yaprakSecildi, bolunmus = model.ikinciSekme != null)
+        AgacPaneli(
+            k, model, onYaprak = yaprakSecildi, bolunmus = model.ikinciSekme != null,
+            ekranKapsami = kapsam, bildir = { bildirim.showSnackbar(it) },
+        )
     }
 
     val altCubuk: @Composable () -> Unit = {
@@ -342,10 +380,45 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
 
 /** Sure, ayet ve tefsir ağacı: arama, gruplama ve düzleştirilmiş tembel liste. */
 @Composable
-fun AgacPaneli(k: UygulamaKapsayici, model: DefterModeli, onYaprak: (OkumaSekmesi, Boolean) -> Unit, bolunmus: Boolean) {
+fun AgacPaneli(
+    k: UygulamaKapsayici,
+    model: DefterModeli,
+    onYaprak: (OkumaSekmesi, Boolean) -> Unit,
+    bolunmus: Boolean,
+    /** Uzun süren işler (yeniden indirme) ekran kapsamında koşar; çekmece kapanınca yarıda kalmaz. */
+    ekranKapsami: CoroutineScope,
+    bildir: suspend (String) -> Unit,
+) {
     val defter = model.defter ?: return
     val kapsam = rememberCoroutineScope()
     val katalog = k.kaynaklar.katalog
+    val tefsirAdi: (String) -> String = { katalog.tefsir(it)?.ad ?: it }
+    val tarayici = LocalUriHandler.current
+    var onaylanacak by remember { mutableStateOf<AgacEylemi?>(null) }
+    val eylemiYap: (AgacEylemi) -> Unit = { e ->
+        when (e) {
+            is AgacEylemi.YeniSekmedeAc -> onYaprak(e.sekme, false)
+            is AgacEylemi.YenidenIndir -> ekranKapsami.launch {
+                val ozet = model.yenidenIndir(e.ayetler, e.tefsirler) ?: return@launch
+                val hazir = ozet.indirilen + ozet.onbellekte
+                bildir(
+                    when {
+                        ozet.iptalEdildi -> getString(Res.string.yeniden_indirme_iptal)
+                        ozet.hataAlan > 0 -> getString(Res.string.yeniden_indirme_hatali, hazir, ozet.hataAlan)
+                        else -> getString(Res.string.yeniden_indirme_tamam, hazir)
+                    },
+                )
+            }
+            is AgacEylemi.KaynagiAc -> {
+                val adres = model.kaynakAdresi(e.sekme)
+                val acildi = adres != null && runCatching { tarayici.openUri(adres) }.isSuccess
+                if (!acildi) ekranKapsami.launch { bildir(getString(Res.string.kaynak_acilamadi)) }
+            }
+            is AgacEylemi.YokSay -> kapsam.launch { model.yokSay(e) }
+            is AgacEylemi.DigerTefsirlerdeYokSay -> kapsam.launch { model.digerTefsirlerdeYokSay(e) }
+            is AgacEylemi.AyetleriCikar, is AgacEylemi.TefsiriCikar -> onaylanacak = e
+        }
+    }
     val satirlar = remember(defter, model.agacGruplamasi, model.acikDugumler, model.agacArama, k.katalogSurumu) {
         DefterAgaci.satirlar(defter, model.agacGruplamasi, model.acikDugumler, model.agacArama) { katalog.tefsir(it)?.ad ?: it }
     }
@@ -402,7 +475,96 @@ fun AgacPaneli(k: UygulamaKapsayici, model: DefterModeli, onYaprak: (OkumaSekmes
                     bolunmus = bolunmus,
                     onDugum = { model.acikDugumler = if (s.acik) model.acikDugumler - s.kimlik else model.acikDugumler + s.kimlik },
                     onYaprak = onYaprak,
-                    onYokSay = { sk -> kapsam.launch { model.yokSaymayiDegistir(sk) } },
+                    eylemler = DefterAgaci.eylemler(defter, model.agacGruplamasi, s) { model.kaynakAdresi(it) != null },
+                    tefsirAdi = tefsirAdi,
+                    onEylem = eylemiYap,
+                )
+            }
+        }
+    }
+    onaylanacak?.let { e ->
+        CikarmaOnayi(e, tefsirAdi, onVazgec = { onaylanacak = null }) {
+            onaylanacak = null
+            kapsam.launch {
+                when (e) {
+                    is AgacEylemi.AyetleriCikar -> model.ayetleriCikar(e.ayetler)
+                    is AgacEylemi.TefsiriCikar -> model.tefsirCikar(e.tefsir)
+                    else -> Unit
+                }
+            }
+        }
+    }
+}
+
+/** Defterden çıkarma onayı: ayet, sure ya da tefsir. */
+@Composable
+private fun CikarmaOnayi(e: AgacEylemi, tefsirAdi: (String) -> String, onVazgec: () -> Unit, onCikar: () -> Unit) {
+    val metin = when (e) {
+        is AgacEylemi.AyetleriCikar -> if (e.sure != null) {
+            stringResource(Res.string.cikar_onay_sure, DefterAgaci.sureAdi(e.sure), e.ayetler.size)
+        } else {
+            stringResource(Res.string.cikar_onay_ayet, AyetOzeti.ozetle(e.ayetler))
+        }
+        is AgacEylemi.TefsiriCikar -> stringResource(Res.string.cikar_onay_tefsir, tefsirAdi(e.tefsir))
+        else -> return
+    }
+    val baslik = stringResource(Res.string.cikar_onay_baslik)
+    AlertDialog(
+        onDismissRequest = onVazgec,
+        title = { Text(baslik) },
+        text = { Text(metin, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = onCikar) { Text(stringResource(Res.string.cikar)) } },
+        dismissButton = { TextButton(onClick = onVazgec) { Text(stringResource(Res.string.vazgec)) } },
+        modifier = Modifier.semantics { paneTitle = baslik },
+    )
+}
+
+/** Menüde ve TalkBack özel eyleminde görünen etiket. */
+@Composable
+private fun eylemEtiketi(e: AgacEylemi, tefsirAdi: (String) -> String): String = when (e) {
+    is AgacEylemi.YeniSekmedeAc -> stringResource(Res.string.agac_yeni_sekmede_ac)
+    is AgacEylemi.YenidenIndir -> stringResource(Res.string.agac_yeniden_indir)
+    is AgacEylemi.KaynagiAc -> stringResource(Res.string.agac_kaynagi_ac)
+    is AgacEylemi.YokSay -> when {
+        e.ayetler == null -> stringResource(if (e.geriAl) Res.string.agac_sure_yok_saymayi_geri_al else Res.string.agac_sureyi_yok_say)
+        // Ayet düğümünde her tefsir ayrı satırdır; tefsirin adı yazılır
+        else -> stringResource(if (e.geriAl) Res.string.agac_tefsirde_geri_al else Res.string.agac_tefsirde_yok_say, tefsirAdi(e.tefsir))
+    }
+    is AgacEylemi.DigerTefsirlerdeYokSay -> stringResource(if (e.geriAl) Res.string.agac_diger_tefsirlerde_geri_al else Res.string.agac_diger_tefsirlerde_yok_say)
+    is AgacEylemi.AyetleriCikar -> stringResource(if (e.sure != null) Res.string.agac_sureyi_cikar else Res.string.agac_ayeti_cikar)
+    is AgacEylemi.TefsiriCikar -> stringResource(Res.string.agac_tefsiri_cikar)
+}
+
+private fun eylemSimgesi(e: AgacEylemi): ImageVector = when (e) {
+    is AgacEylemi.YeniSekmedeAc -> Icons.AutoMirrored.Outlined.OpenInNew
+    is AgacEylemi.YenidenIndir -> Icons.Outlined.Refresh
+    is AgacEylemi.KaynagiAc -> Icons.Outlined.Language
+    is AgacEylemi.YokSay -> if (e.geriAl) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff
+    is AgacEylemi.DigerTefsirlerdeYokSay -> if (e.geriAl) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff
+    is AgacEylemi.AyetleriCikar, is AgacEylemi.TefsiriCikar -> Icons.Outlined.RemoveCircleOutline
+}
+
+/**
+ * Satırın üç nokta düğmesi ve açılır menüsü. Masaüstünde satıra sağ
+ * tıklamak da aynı menüyü açar; ekran okuyucu aynı eylemlere satırın
+ * özel eylemlerinden ulaşır.
+ */
+@Composable
+private fun AgacMenusu(
+    baslik: String,
+    menu: List<Pair<AgacEylemi, String>>,
+    acik: Boolean,
+    onAcik: (Boolean) -> Unit,
+    onEylem: (AgacEylemi) -> Unit,
+) {
+    Box {
+        IpucluDugme(Icons.Outlined.MoreVert, stringResource(Res.string.agac_menu, baslik), { onAcik(true) })
+        DropdownMenu(expanded = acik, onDismissRequest = { onAcik(false) }) {
+            for ((e, etiket) in menu) {
+                DropdownMenuItem(
+                    text = { Text(etiket) },
+                    onClick = { onAcik(false); onEylem(e) },
+                    leadingIcon = { Icon(eylemSimgesi(e), contentDescription = null) },
                 )
             }
         }
@@ -417,9 +579,15 @@ private fun AgacSatirGorunumu(
     bolunmus: Boolean,
     onDugum: () -> Unit,
     onYaprak: (OkumaSekmesi, Boolean) -> Unit,
-    onYokSay: (OkumaSekmesi) -> Unit,
+    eylemler: List<AgacEylemi>,
+    tefsirAdi: (String) -> String,
+    onEylem: (AgacEylemi) -> Unit,
 ) {
     val girinti = MaterialTheme.bosluk.girinti * s.derinlik
+    var menuAcik by remember { mutableStateOf(false) }
+    val menu = eylemler.map { it to eylemEtiketi(it, tefsirAdi) }
+    val ozelEylemler = menu.map { (e, etiket) -> CustomAccessibilityAction(etiket) { onEylem(e); true } }
+    val menuDugmesi: @Composable () -> Unit = { AgacMenusu(s.baslik, menu, menuAcik, { menuAcik = it }, onEylem) }
     val renkler = ListItemDefaults.colors(
         containerColor = if (etkin) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     )
@@ -430,15 +598,19 @@ private fun AgacSatirGorunumu(
             headlineContent = { Text(s.baslik) },
             supportingContent = if (!s.acik) { { Text(stringResource(Res.string.dugum_alt_sayisi, s.altSayisi)) } } else null,
             leadingContent = { Icon(if (s.acik) Icons.Outlined.ExpandMore else Icons.AutoMirrored.Outlined.ArrowRight, contentDescription = null) },
+            trailingContent = if (menu.isNotEmpty()) menuDugmesi else null,
             colors = renkler,
             modifier = Modifier
+                .sagTiklama { if (menu.isNotEmpty()) menuAcik = true }
                 .clickable(onClickLabel = stringResource(if (s.acik) Res.string.dali_kapat else Res.string.dali_ac), onClick = onDugum)
-                .semantics { stateDescription = durum }
+                .semantics {
+                    stateDescription = durum
+                    if (ozelEylemler.isNotEmpty()) customActions = ozelEylemler
+                }
                 .padding(start = girinti),
         )
     } else {
         val okuEtiketi = stringResource(Res.string.oku_etiketi)
-        val yokSayEtiketi = stringResource(if (s.yokSayildi) Res.string.yok_saymayi_geri_al else Res.string.yok_say)
         val sagEtiketi = stringResource(Res.string.sag_panelde_ac)
         val indirmeMetni = indirmeDurumu?.let { bolumDurumuMetni(it) }
         // Hazır olmayan bölümün durumu görünür alt satırda da yazılır
@@ -452,23 +624,23 @@ private fun AgacSatirGorunumu(
         ListItem(
             headlineContent = { Text(s.baslik, color = if (s.yokSayildi) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface) },
             supportingContent = if (altSatir.isNotEmpty()) { { Text(altSatir) } } else null,
-            trailingContent = if (s.yokSayildi || indirmeUyarisi != null) {
-                {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        indirmeDurumu?.let { BolumDurumuSimgesi(it) }
-                        if (s.yokSayildi) Icon(Icons.Outlined.VisibilityOff, contentDescription = null)
-                    }
+            trailingContent = {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    if (indirmeUyarisi != null) indirmeDurumu?.let { BolumDurumuSimgesi(it) }
+                    if (s.yokSayildi) Icon(Icons.Outlined.VisibilityOff, contentDescription = null)
+                    if (menu.isNotEmpty()) menuDugmesi()
                 }
-            } else null,
+            },
             colors = renkler,
             modifier = Modifier
+                .sagTiklama { if (menu.isNotEmpty()) menuAcik = true }
                 .clickable(onClickLabel = okuEtiketi) { onYaprak(sekme, false) }
                 .semantics {
                     selected = etkin
                     if (durum.isNotEmpty()) stateDescription = durum
                     customActions = buildList {
-                        add(CustomAccessibilityAction(yokSayEtiketi) { onYokSay(sekme); true })
                         if (bolunmus) add(CustomAccessibilityAction(sagEtiketi) { onYaprak(sekme, true); true })
+                        addAll(ozelEylemler)
                     }
                 }
                 .padding(start = girinti),

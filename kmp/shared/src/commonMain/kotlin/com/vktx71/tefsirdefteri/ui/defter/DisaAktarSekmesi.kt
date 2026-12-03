@@ -1,5 +1,8 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
+import com.vktx71.tefsirdefteri.cekirdek.UretilenBelge
+import com.vktx71.tefsirdefteri.cekirdek.UretilenBelgeler
+import com.vktx71.tefsirdefteri.ui.bilesen.GuncelBelgelerKarti
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -104,6 +107,11 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
             }
         }
     }
+    val ciktiKlasoru = klasor / DefterDeposu.DISA_AKTARMA_KLASORU
+    val degisme = model.degismeZamani
+    val guncelBelgeler by produceState(emptyList<UretilenBelge>(), ciktiKlasoru, degisme, uretim) {
+        value = withContext(Dispatchers.IO) { UretilenBelgeler.guncelBelgeler(UretilenBelgeler.listele(k.fs, ciktiKlasoru), degisme) }
+    }
     // Seçim ekran kapsamında koşar: sekme değişince yarıda kalmasın
     val kapakSec: () -> Unit = {
         ekranKapsami.launch {
@@ -117,6 +125,15 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
             Modifier.verticalScroll(rememberScrollState()).padding(vertical = MaterialTheme.bosluk.s),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
         ) {
+            // Defter son üretimden beri değişmediyse en son belgeler en üstte, yeniden üretmeden açılır
+            if (uretim !is UretimDurumu.Suruyor && guncelBelgeler.isNotEmpty()) {
+                GuncelBelgelerKarti(
+                    guncelBelgeler,
+                    onAc = { k.platform.dosyayiAc(it.yol) },
+                    onPaylas = { k.platform.paylas(listOf(it.yol)) },
+                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+                )
+            }
             // Kalan sayı canlıdır; indirme sürerken kart yerine aşağıdaki canlı ilerleme görünür
             val toplam = sayilar?.second ?: 0
             val eksik = model.eksikBolumSayisi
@@ -141,7 +158,10 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
                         modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                IndirmeDurumuGorunumu(model.indirme.durum, { kapsam.launch { model.yenidenDene() } })
+                IndirmeDurumuGorunumu(
+                    model.indirme.durum, { kapsam.launch { model.yenidenDene() } },
+                    onIptal = model::indirmeyiIptalEt, iptalEdiliyor = model.indirme.iptalIstendi,
+                )
             }
             DisaAktarmaSecenekleri(
                 bicimler, { bicimler = it },
