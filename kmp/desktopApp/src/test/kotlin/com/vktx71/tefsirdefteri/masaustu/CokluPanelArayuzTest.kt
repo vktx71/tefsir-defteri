@@ -8,9 +8,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.ComposeUiTest
 import com.vktx71.tefsirdefteri.cekirdek.ArayuzDurumu
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
 import com.vktx71.tefsirdefteri.cekirdek.DefterDeposu
+import com.vktx71.tefsirdefteri.cekirdek.DefterDosyasi
 import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekAnahtari
 import com.vktx71.tefsirdefteri.cekirdek.Panel
@@ -27,6 +29,8 @@ import javax.imageio.ImageIO
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 
@@ -46,7 +50,10 @@ class CokluPanelArayuzTest {
     private fun SemanticsNodeInteractionsProvider.metinVar(metin: String, altMetin: Boolean = true) =
         onAllNodesWithText(metin, substring = altMetin).fetchSemanticsNodes().isNotEmpty()
 
-    @Test fun cokPanelCokSekme() = runDesktopComposeUiTest(1500, 950) {
+    /** Deneme defteri: iki tefsir, üç ayet, iki panel; içerikler önbellekte. */
+    private class Kurulum(val kap: UygulamaKapsayici, val dosya: DefterDosyasi, val a: String, val b: String, val acik: Set<String>)
+
+    private fun ComposeUiTest.kur(): Kurulum {
         val fs = FileSystem.SYSTEM
         val k = kok.toOkioPath()
         val platform = MasaustuPlatformHizmetleri("test", MasaustuKlasorleri(k / "ayar", k / "onbellek", k / "veri"))
@@ -88,6 +95,18 @@ class CokluPanelArayuzTest {
             ),
         )
 
+        return Kurulum(kap, dosya, a, b, acik)
+    }
+
+    @Test fun cokPanelCokSekme() = runDesktopComposeUiTest(1500, 950) {
+        val kurulum = kur()
+        val kap = kurulum.kap
+        val dosya = kurulum.dosya
+        val a = kurulum.a
+        val b = kurulum.b
+        val acik = kurulum.acik
+        val fs = FileSystem.SYSTEM
+        fun s(ay: Int, t: String, etkin: Boolean = false) = OkumaSekmesi(AyetRef(1, ay), t, etkin)
         val y = KomutYonlendirici()
         setContent { MasaustuKoku(kap, y, dosya.yol) }
         try {
@@ -143,6 +162,41 @@ class CokluPanelArayuzTest {
         waitUntil(timeoutMillis = 10_000) { metinVar("ICERIK-1-$a") }
         } catch (e: Throwable) {
             ekranGoruntusu("hata")
+            throw e
+        }
+    }
+
+    @Test fun ayarlaraGidipDonmekDefterDurumunuKorurVeGizliGorunumdeSekmeKapanmaz() = runDesktopComposeUiTest(1500, 950) {
+        val kurulum = kur()
+        val y = KomutYonlendirici()
+        setContent { MasaustuKoku(kurulum.kap, y, kurulum.dosya.yol) }
+        try {
+            waitUntil(timeoutMillis = 30_000) { metinVar("Panel 1 etkin") }
+            waitUntil(timeoutMillis = 30_000) { metinVar("ICERIK-1-${kurulum.a}") }
+
+            // Dışa Aktar görünümündeyken Ctrl+W görünmeyen sekmeyi kapatmaz, okumaya döner
+            runOnIdle { y.calistir(Komut.DISA_AKTAR) }
+            waitUntil(timeoutMillis = 10_000) { !metinVar("ICERIK-1-${kurulum.a}") }
+            runOnIdle { y.calistir(Komut.SEKMEYI_KAPAT) }
+            waitUntil(timeoutMillis = 10_000) { metinVar("ICERIK-1-${kurulum.a}") }
+            assertTrue(metinVar("1/2"), "panel 1'in iki sekmesi yerinde")
+
+            // Dışa Aktar açıkken Ayarlar'a gidip Esc ile dönmek görünümü sıfırlamaz
+            runOnIdle { y.calistir(Komut.DISA_AKTAR) }
+            waitUntil(timeoutMillis = 10_000) { !metinVar("ICERIK-1-${kurulum.a}") }
+            runOnIdle { y.calistir(Komut.AYARLAR) }
+            waitUntil(timeoutMillis = 10_000) { metinVar("Yüksek kontrast") }
+            // Android'e özgü depolama seçimi masaüstünde yok; başlık bir kez yazar
+            assertFalse(metinVar("Hafıza kartı"))
+            assertFalse(metinVar("Telefon hafızası"))
+            assertEquals(1, onAllNodesWithText("Ayarlar", substring = false).fetchSemanticsNodes().size)
+            runOnIdle { y.calistir(Komut.GERI) }
+            waitUntil(timeoutMillis = 10_000) { !metinVar("Yüksek kontrast") }
+            assertFalse(metinVar("ICERIK-1-${kurulum.a}"), "Dışa Aktar görünümünde kalınmalı")
+            runOnIdle { y.calistir(Komut.GERI) }
+            waitUntil(timeoutMillis = 10_000) { metinVar("ICERIK-1-${kurulum.a}") }
+        } catch (e: Throwable) {
+            ekranGoruntusu("ayarlar-donus-hata")
             throw e
         }
     }

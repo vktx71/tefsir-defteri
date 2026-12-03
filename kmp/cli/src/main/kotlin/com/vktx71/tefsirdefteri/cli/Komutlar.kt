@@ -78,8 +78,26 @@ class Komutlar(
 
     // --- Yardımcılar ---
 
-    private fun yaz(s: String = "") = cikti.yaz(s)
-    private fun jsonYaz(e: JsonElement) = yaz(json.encodeToString(JsonElement.serializer(), e))
+    /**
+     * JSON çıktısı istenen komutta bilgi iletileri standart hataya gider;
+     * standart çıktıda yalnız ayrıştırılabilir JSON kalır.
+     */
+    private var jsonKipi = false
+
+    private fun yaz(s: String = "") = if (jsonKipi) cikti.hata(s) else cikti.yaz(s)
+    private fun jsonYaz(e: JsonElement) = cikti.yaz(json.encodeToString(JsonElement.serializer(), e))
+
+    /**
+     * İndirme özetinde hata kaldıysa kullanıcıya bildirir ve
+     * [INDIRME_HATASI_KODU] döner; yoksa 0. İndirme yapan bütün komutlar
+     * (new, add-ayahs, add-tafsirs, download, crossref --apply, cache)
+     * çıkış kodunu buradan alır.
+     */
+    private fun indirmeCikisKodu(ozet: IndirmeOzeti?): Int {
+        if (ozet == null || ozet.hataAlanlar.isEmpty()) return 0
+        cikti.hata("HATA: ${ozet.hataAlanlar.size} öge indirilemedi.")
+        return INDIRME_HATASI_KODU
+    }
 
     private val Defter.sira: List<String> get() = tefsirSirasi.ifEmpty { tefsirler }
 
@@ -244,8 +262,8 @@ class Komutlar(
         yaz("  Ayet sayısı: ${dosya.defter.ayetler.size}, tefsir sayısı: ${dosya.defter.tefsirler.size}")
         yaz("  Gruplama: ${a.gerekli("--grouping")} bazlı")
         if (kapakArg != "auto" && kapakArg != "yok") dosya = ozelKapak(depo, dosya, kapakArg)
-        if (!a.bayrak("--no-download")) indir(dosya.defter.ayetler, dosya.defter.sira, sessiz = true)
-        return 0
+        if (a.bayrak("--no-download")) return 0
+        return indirmeCikisKodu(indir(dosya.defter.ayetler, dosya.defter.sira, sessiz = true))
     }
 
     // --- recent ---
@@ -485,7 +503,7 @@ class Komutlar(
                 val ayetler = ayetleriCoz(a.gerekli("--ayahs"))
                 kaydet(d.ayetEkle(ayetler))
                 yaz("${ayetler.size} ayet eklendi.")
-                if (!a.bayrak("--no-download")) indir(ayetler, d.sira, sessiz = true)
+                if (!a.bayrak("--no-download")) return indirmeCikisKodu(indir(ayetler, d.sira, sessiz = true))
             }
             "remove-ayahs" -> {
                 val ayetler = ayetleriCoz(a.gerekli("--ayahs"))
@@ -501,7 +519,7 @@ class Komutlar(
                 val ids = tefsirKimlikleri(a.deger("--tafsirs"))
                 val yeni = kaydet(d.tefsirEkle(ids)).defter
                 yaz("Eklendi: ${ids.joinToString(", ")}")
-                if (!a.bayrak("--no-download")) indir(yeni.ayetler, ids, sessiz = true)
+                if (!a.bayrak("--no-download")) return indirmeCikisKodu(indir(yeni.ayetler, ids, sessiz = true))
             }
             "remove-tafsirs" -> {
                 val ids = a.gerekli("--tafsirs").split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -530,13 +548,7 @@ class Komutlar(
                 val eylem = if (a.yol[1] == "ignore") "listeleme dışı bırakıldı" else "tekrar listelenecek"
                 yaz("${ayetler.size} ayet $tefsir için $eylem.")
             }
-            "download" -> {
-                val ozet = indir(d.ayetler, d.sira)
-                if (ozet != null && ozet.hataAlanlar.isNotEmpty()) {
-                    cikti.hata("HATA: ${ozet.hataAlanlar.size} öge indirilemedi.")
-                    return INDIRME_HATASI_KODU
-                }
-            }
+            "download" -> return indirmeCikisKodu(indir(d.ayetler, d.sira))
             "delete" -> return projeyiSil(depo, dosya, a.bayrak("--yes"))
         }
         return 0
@@ -716,6 +728,7 @@ class Komutlar(
     private fun yonlendirme(a: Argumanlar): Int {
         val (depo, dosya) = defterAc(a.gerekli("--project"))
         val jsonMu = a.bayrak("--json")
+        jsonKipi = jsonMu
         val yokSay = a.degerler("--ignore")
         val geriAl = a.degerler("--unignore")
 
@@ -790,8 +803,16 @@ class Komutlar(
         }
         depo.kaydet(dosya, sonuc.defter)
         yaz("${sonuc.eklenenAyetler.size} referans ayeti eklendi (yalnızca referans veren tefsirlerde listelenir).")
-        if (!a.bayrak("--no-download")) indir(sonuc.eklenenAyetler, sonuc.defter.sira, sessiz = true)
-        return 0
+        if (a.bayrak("--no-download")) return 0
+        // Eklenen ayet yalnız atıf veren tefsirlerde listelenir; ötekiler için indirmek boşa iş olur.
+        var kod = 0
+        val tefsireGore = sonuc.eklenenAyetler.groupBy { sonuc.verenTefsirler[it].orEmpty() }
+        for ((verenler, ayetler) in tefsireGore) {
+            val tefsirler = sonuc.defter.sira.filter { it in verenler }
+            if (tefsirler.isEmpty()) continue
+            kod = maxOf(kod, indirmeCikisKodu(indir(ayetler, tefsirler, sessiz = true)))
+        }
+        return kod
     }
 
     // --- export ---
@@ -824,6 +845,7 @@ class Komutlar(
             eksikIcerigeIzin = true,
         )
         val cikisArg = a.deger("--output")?.let(::dosyaYolu)
+        if (cikisArg != null) cikisHedefleriniDenetle(dosya, bicim, cikisHedefleri(cikisArg, bicim, tema))
         // --output verilirse önce yanındaki geçici klasöre üretilir, sonra istenen ada taşınır
         val cikisKlasoru = cikisArg?.let { (it.parent ?: it) / ".tefsir-defteri-${System.nanoTime()}" } ?: dosya.disaAktarmaKlasoru
         val aktarici = DisaAktarici(fs, ortam.kaynaklar, ortam.platform)
@@ -836,9 +858,12 @@ class Komutlar(
                 sonuc.yazilanlar
             } else {
                 fs.createDirectories(cikisArg.parent ?: cikisArg)
+                val hedefler = cikisHedefleri(cikisArg, bicim, tema)
                 val koyuAd = PdfTema.koyuYol(cikisKlasoru / "x.pdf").name.removePrefix("x")
                 sonuc.yazilanlar.map { uretilen ->
-                    val hedef = if (bicim == DisaAktarmaBicimi.PDF && uretilen.name.endsWith(koyuAd)) PdfTema.koyuYol(cikisArg) else cikisArg
+                    // "İkisi" seçildiğinde koyu PDF verilen adın "-koyu" ekli kardeşine gider;
+                    // tek tema seçildiğinde kullanıcının verdiği ad olduğu gibi kullanılır.
+                    val hedef = if (hedefler.size > 1 && uretilen.name.endsWith(koyuAd)) hedefler[1] else hedefler[0]
                     if (fs.exists(hedef)) fs.delete(hedef)
                     fs.atomicMove(uretilen, hedef)
                     hedef
@@ -855,6 +880,39 @@ class Komutlar(
             if (cikisArg != null) runCatching { fs.deleteRecursively(cikisKlasoru) }
         }
         return 0
+    }
+
+    /** --output ile istenen hedef dosyalar: "ikisi" temasında ikinci öge koyu PDF'tir. */
+    private fun cikisHedefleri(cikis: Path, bicim: DisaAktarmaBicimi, tema: PdfTema): List<Path> =
+        if (bicim == DisaAktarmaBicimi.PDF && tema == PdfTema.IKISI) listOf(cikis, PdfTema.koyuYol(cikis)) else listOf(cikis)
+
+    /**
+     * Dışa aktarma hedefi yalnız yeni bir yol ya da var olan sıradan bir
+     * dosya olabilir. Klasörün, defterin kendi dosyasının ve defter
+     * klasöründeki başka türden dosyaların (yedek, kapak, ayar) üzerine
+     * asla yazılmaz; defter klasöründe yalnız aynı biçimde önceki bir
+     * çıktının yerine yazılabilir.
+     */
+    private fun cikisHedefleriniDenetle(dosya: DefterDosyasi, bicim: DisaAktarmaBicimi, hedefler: List<Path>) {
+        fun gercek(p: Path): File = runCatching { p.toFile().canonicalFile }.getOrElse { p.toFile().absoluteFile }
+        val defterKlasoru = gercek(dosya.klasor)
+        val defterDosyasi = gercek(dosya.yol)
+        val disaAktarma = gercek(dosya.disaAktarmaKlasoru)
+        for (hedef in hedefler) {
+            val g = gercek(hedef)
+            if (g == defterDosyasi) {
+                throw CliHatasi("Çıktı yolu defterin kendi dosyası olamaz: $hedef")
+            }
+            val meta = fs.metadataOrNull(hedef) ?: continue
+            if (meta.isDirectory) {
+                throw CliHatasi("Çıktı yolu bir klasör; dosya adı verin (örnek: $hedef/kitap.epub)")
+            }
+            if (!meta.isRegularFile) throw CliHatasi("Çıktı yolu sıradan bir dosya değil: $hedef")
+            val oncekiCikti = g.extension.equals(bicim.jsonDegeri, ignoreCase = true)
+            if (g.startsWith(defterKlasoru) && !g.startsWith(disaAktarma) && !oncekiCikti) {
+                throw CliHatasi("Defter klasöründeki var olan bir dosyanın üzerine yazılamaz: $hedef")
+            }
+        }
     }
 
     // --- cache ---
@@ -903,11 +961,8 @@ class Komutlar(
             val sureler = if (a.bayrak("--all")) (1..114).toList() else sureListesi(sureArg!!)
             val tefsirler = tefsirKimlikleri(a.deger("--tafsirs"))
             val ayetler = sureler.flatMap { Sureler.bul(it)!!.ayetler() }
-            val ozet = indir(ayetler, tefsirler)
-            if (ozet != null && ozet.hataAlanlar.isNotEmpty()) {
-                cikti.hata("HATA: ${ozet.hataAlanlar.size} öge indirilemedi.")
-                return INDIRME_HATASI_KODU
-            }
+            val kod = indirmeCikisKodu(indir(ayetler, tefsirler))
+            if (kod != 0) return kod
         } else if (a.verildiMi("--tafsirs")) {
             throw CliHatasi("İndirmek için --surahs ya da --all da verin.")
         }

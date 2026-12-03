@@ -46,6 +46,12 @@ interface PlatformHizmetleri {
     /** Şu an kullanılabilen depolama kökleri; hafıza kartı takılı değilse listede yoktur. */
     fun depolamaKokleri(): Map<DepolamaYeri, Path>
 
+    /**
+     * Kullanıcı depolama yeri (hafıza kartı ya da telefon hafızası)
+     * seçebilir mi. Yalnız Android'de anlamlıdır; masaüstünde tek kök vardır.
+     */
+    val depolamaYeriSecilebilir: Boolean get() = true
+
     val pdfBasici: PdfBasici?
     val kapakUretici: KapakUretici?
 

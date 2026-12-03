@@ -6,6 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -65,6 +69,9 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+/** Çıkışta bekleyen kayıtlar için en uzun bekleme. */
+private val KAPANIS_KAYDI_SURESI = 5.seconds
+
 /** Paketle gelen sürüm dosyası; geliştirmede bulunamazsa "geliştirme". */
 internal fun uygulamaSurumu(): String =
     Thread.currentThread().contextClassLoader?.getResourceAsStream("tefsir-defteri-surum.txt")
@@ -96,9 +103,20 @@ fun main(args: Array<String>) {
         val pencereDurumu = rememberWindowState(size = DpSize(1280.dp, 820.dp))
         val yonlendirici = remember { KomutYonlendirici() }
         var oncekiYerlesim by remember { mutableStateOf(WindowPlacement.Floating) }
+        val kapanisKapsami = rememberCoroutineScope()
+        var kapaniyor by remember { mutableStateOf(false) }
+        // Çıkışta okuma düzeni gecikmeyi beklemeden yazılır; disk takılırsa çıkış en çok birkaç saniye bekler
+        yonlendirici.cikisYap = {
+            if (!kapaniyor) {
+                kapaniyor = true
+                kapanisKapsami.launch {
+                    withTimeoutOrNull(KAPANIS_KAYDI_SURESI) { runCatching { yonlendirici.kapanisKaydi() } }
+                    exitApplication()
+                }
+            }
+        }
         yonlendirici.kok = { komut ->
             when (komut) {
-                Komut.CIKIS -> { exitApplication(); true }
                 Komut.TAM_EKRAN -> {
                     if (pencereDurumu.placement == WindowPlacement.Fullscreen) {
                         pencereDurumu.placement = oncekiYerlesim
@@ -112,7 +130,7 @@ fun main(args: Array<String>) {
             }
         }
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = yonlendirici::cikisIste,
             state = pencereDurumu,
             title = yonlendirici.baslik,
             icon = painterResource("tefsir-defteri.png"),
@@ -202,8 +220,9 @@ private fun FrameWindowScope.Menuler(y: KomutYonlendirici) {
             Separator()
             Item(ad(Res.string.ms_agacta_ara_kisayol, Komut.ARA), enabled = d, onClick = { y.calistir(Komut.ARA) })
             Item(ad(Res.string.ms_agaci_goster_gizle, Komut.AGACI_AC_KAPA), enabled = d, onClick = { y.calistir(Komut.AGACI_AC_KAPA) })
-            Item(stringResource(Res.string.ms_yan_yana), enabled = d, onClick = { y.yanYana(true) })
-            Item(stringResource(Res.string.ms_alt_alta), enabled = d, onClick = { y.yanYana(false) })
+            // Seçili yerleşim menüde işaretli görünür
+            RadioButtonItem(stringResource(Res.string.ms_yan_yana), selected = d && y.yanYanaMi, enabled = d, onClick = { y.yanYana(true) })
+            RadioButtonItem(stringResource(Res.string.ms_alt_alta), selected = d && !y.yanYanaMi, enabled = d, onClick = { y.yanYana(false) })
             Item(ad(Res.string.yazi_buyut, Komut.YAZI_BUYUT), enabled = d, onClick = { y.calistir(Komut.YAZI_BUYUT) })
             Item(ad(Res.string.yazi_kucult, Komut.YAZI_KUCULT), enabled = d, onClick = { y.calistir(Komut.YAZI_KUCULT) })
             Separator()

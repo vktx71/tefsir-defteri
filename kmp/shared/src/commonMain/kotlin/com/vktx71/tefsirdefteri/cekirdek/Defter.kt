@@ -189,9 +189,20 @@ enum class PanelYonu(val jsonDegeri: String) {
 
 data class OkumaSekmesi(val ayet: AyetRef, val tefsir: String, val etkin: Boolean = false)
 
-data class Panel(val kimlik: String, val yon: PanelYonu = PanelYonu.YATAY, val sekmeler: List<OkumaSekmesi> = emptyList())
+data class Panel(
+    val kimlik: String,
+    val yon: PanelYonu = PanelYonu.YATAY,
+    val sekmeler: List<OkumaSekmesi> = emptyList(),
+    /** Panelin kendi yazı ölçeği (yalnız KMP masaüstü yazar; Python yok sayar). */
+    val olcek: Float = 1f,
+)
 
-data class ArayuzDurumu(val paneller: List<Panel> = emptyList(), val acikDugumler: List<String> = emptyList())
+data class ArayuzDurumu(
+    val paneller: List<Panel> = emptyList(),
+    val acikDugumler: List<String> = emptyList(),
+    /** Etkin panelin sırası (yalnız KMP masaüstü yazar; Python yok sayar). */
+    val etkinPanel: Int = 0,
+)
 
 enum class DisaAktarmaBicimi(val jsonDegeri: String) {
     EPUB("epub"), PDF("pdf"), HTML("html");

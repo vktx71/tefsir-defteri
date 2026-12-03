@@ -1,10 +1,12 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
+import com.vktx71.tefsirdefteri.ui.tema.kapUstuRengi
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -16,6 +18,7 @@ import com.vktx71.tefsirdefteri.ui.bilesen.sagTiklama
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.getString
 import com.vktx71.tefsirdefteri.kaynaklar.agac_menu
+import com.vktx71.tefsirdefteri.kaynaklar.agac_yeni_panelde_ac
 import com.vktx71.tefsirdefteri.kaynaklar.agac_yeni_sekmede_ac
 import com.vktx71.tefsirdefteri.kaynaklar.agac_yeniden_indir
 import com.vktx71.tefsirdefteri.kaynaklar.agac_kaynagi_ac
@@ -391,6 +394,8 @@ fun AgacPaneli(
     bildir: suspend (String) -> Unit,
     /** Masaüstünde Ctrl+F arama kutusuna buradan odaklanır. */
     aramaOdagi: androidx.compose.ui.focus.FocusRequester? = null,
+    /** Masaüstü: yaprak menüsünde "Yeni panelde aç" (onYaprak ikinci değeri true ile çağrılır). */
+    yeniPanelEylemi: Boolean = false,
 ) {
     val defter = model.defter ?: return
     val kapsam = rememberCoroutineScope()
@@ -401,6 +406,7 @@ fun AgacPaneli(
     val eylemiYap: (AgacEylemi) -> Unit = { e ->
         when (e) {
             is AgacEylemi.YeniSekmedeAc -> onYaprak(e.sekme, false)
+            is AgacEylemi.YeniPaneldeAc -> onYaprak(e.sekme, true)
             is AgacEylemi.YenidenIndir -> ekranKapsami.launch {
                 val ozet = model.yenidenIndir(e.ayetler, e.tefsirler) ?: return@launch
                 val hazir = ozet.indirilen + ozet.onbellekte
@@ -479,7 +485,10 @@ fun AgacPaneli(
                     bolunmus = bolunmus,
                     onDugum = { model.acikDugumler = if (s.acik) model.acikDugumler - s.kimlik else model.acikDugumler + s.kimlik },
                     onYaprak = onYaprak,
-                    eylemler = DefterAgaci.eylemler(defter, model.agacGruplamasi, s) { model.kaynakAdresi(it) != null },
+                    eylemler = DefterAgaci.eylemler(defter, model.agacGruplamasi, s) { model.kaynakAdresi(it) != null }.let { l ->
+                        val sekme = s.sekme
+                        if (yeniPanelEylemi && sekme != null) l.toMutableList().apply { add(1, AgacEylemi.YeniPaneldeAc(sekme)) } else l
+                    },
                     tefsirAdi = tefsirAdi,
                     onEylem = eylemiYap,
                 )
@@ -527,6 +536,7 @@ private fun CikarmaOnayi(e: AgacEylemi, tefsirAdi: (String) -> String, onVazgec:
 @Composable
 private fun eylemEtiketi(e: AgacEylemi, tefsirAdi: (String) -> String): String = when (e) {
     is AgacEylemi.YeniSekmedeAc -> stringResource(Res.string.agac_yeni_sekmede_ac)
+    is AgacEylemi.YeniPaneldeAc -> stringResource(Res.string.agac_yeni_panelde_ac)
     is AgacEylemi.YenidenIndir -> stringResource(Res.string.agac_yeniden_indir)
     is AgacEylemi.KaynagiAc -> stringResource(Res.string.agac_kaynagi_ac)
     is AgacEylemi.YokSay -> when {
@@ -541,6 +551,7 @@ private fun eylemEtiketi(e: AgacEylemi, tefsirAdi: (String) -> String): String =
 
 private fun eylemSimgesi(e: AgacEylemi): ImageVector = when (e) {
     is AgacEylemi.YeniSekmedeAc -> Icons.AutoMirrored.Outlined.OpenInNew
+    is AgacEylemi.YeniPaneldeAc -> Icons.Outlined.ViewColumn
     is AgacEylemi.YenidenIndir -> Icons.Outlined.Refresh
     is AgacEylemi.KaynagiAc -> Icons.Outlined.Language
     is AgacEylemi.YokSay -> if (e.geriAl) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff
@@ -592,8 +603,15 @@ private fun AgacSatirGorunumu(
     val menu = eylemler.map { it to eylemEtiketi(it, tefsirAdi) }
     val ozelEylemler = menu.map { (e, etiket) -> CustomAccessibilityAction(etiket) { onEylem(e); true } }
     val menuDugmesi: @Composable () -> Unit = { AgacMenusu(s.baslik, menu, menuAcik, { menuAcik = it }, onEylem) }
+    // Seçili satırın bütün yazı ve simgeleri kabın kendi rengini alır (yüksek kontrastta da okunur)
+    val zemin = if (etkin) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    val yazi = MaterialTheme.colorScheme.kapUstuRengi(zemin)
     val renkler = ListItemDefaults.colors(
-        containerColor = if (etkin) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = zemin,
+        headlineColor = yazi,
+        supportingColor = if (etkin) yazi else MaterialTheme.colorScheme.onSurfaceVariant,
+        leadingIconColor = yazi,
+        trailingIconColor = yazi,
     )
     val sekme = s.sekme
     if (sekme == null) {
@@ -626,7 +644,7 @@ private fun AgacSatirGorunumu(
         }.joinToString(", ")
         val altSatir = listOfNotNull(indirmeUyarisi, if (s.yokSayildi) stringResource(Res.string.yok_sayildi) else null).joinToString(" · ")
         ListItem(
-            headlineContent = { Text(s.baslik, color = if (s.yokSayildi) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface) },
+            headlineContent = { Text(s.baslik, color = if (s.yokSayildi && !etkin) MaterialTheme.colorScheme.onSurfaceVariant else yazi) },
             supportingContent = if (altSatir.isNotEmpty()) { { Text(altSatir) } } else null,
             trailingContent = {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

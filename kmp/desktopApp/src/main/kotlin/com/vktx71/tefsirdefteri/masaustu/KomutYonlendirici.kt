@@ -6,14 +6,19 @@ import androidx.compose.runtime.setValue
 
 /**
  * Menü ve klavye komutlarını o an ekrandaki işleyiciye iletir. Önce
- * açık ekran (defter), sonra gezinme, en son pencere komutları denenir;
- * işleyen ilk katman komutu tüketir.
+ * pencerenin kendi iletişim kutuları (kısayollar, hakkında, çıkış onayı),
+ * sonra açık ekran (defter), sonra gezinme, en son pencere komutları
+ * denenir; işleyen ilk katman komutu tüketir.
  */
 class KomutYonlendirici {
     var baslik by mutableStateOf("Tefsir Defteri")
     var defterAcik by mutableStateOf(false)
     var hakkindaAcik by mutableStateOf(false)
     var kisayollarAcik by mutableStateOf(false)
+    var cikisOnayiAcik by mutableStateOf(false)
+
+    /** Etkin defterin panel yerleşimi yan yana mı (menüdeki seçili durum). */
+    var yanYanaMi by mutableStateOf(true)
 
     /** Açık ekranın işleyicisi (defter çalışma ekranı). */
     var ekran: ((Komut) -> Boolean)? = null
@@ -21,23 +26,58 @@ class KomutYonlendirici {
     /** Gezinme kökünün işleyicisi (yeni defter, ayarlar, geri). */
     var gezinme: (Komut) -> Boolean = { false }
 
-    /** Pencere işleyicisi (tam ekran, çıkış). */
+    /** Pencere işleyicisi (tam ekran). */
     var kok: (Komut) -> Boolean = { false }
 
     /** Panel yerleşimi: yan yana (true) ya da alt alta. */
     var yerlesimIslevi: ((Boolean) -> Unit)? = null
 
+    /** Süren uzun iş (indirme, dışa aktarma) var mı; çıkışta onay için. */
+    var surenIsVar: () -> Boolean = { false }
+
+    /**
+     * Çıkmadan önce bekleyen kayıtları (okuma düzeni, açık düğümler)
+     * gecikmeyi beklemeden diske yazar. Açık defterler bağlar.
+     */
+    var kapanisKaydi: suspend () -> Unit = {}
+
+    /** Kayıttan sonra uygulamayı kapatır (pencere bağlar). */
+    var cikisYap: () -> Unit = {}
+
+    /** Pencerenin üstünde kendi iletişim kutularımızdan biri açık mı. */
+    val pencereAcik: Boolean get() = kisayollarAcik || hakkindaAcik || cikisOnayiAcik
+
     fun yanYana(yatay: Boolean) {
         yerlesimIslevi?.invoke(yatay)
     }
 
+    /** Ctrl+Q ve pencere kapatma: iş sürüyorsa önce onay sorulur. */
+    fun cikisIste() {
+        if (surenIsVar()) cikisOnayiAcik = true else cikisYap()
+    }
+
+    fun cikisiOnayla() {
+        cikisOnayiAcik = false
+        cikisYap()
+    }
+
     fun calistir(komut: Komut): Boolean {
+        // İletişim kutusu açıkken Esc yalnız onu kapatır; arkadaki ekrana
+        // komut gitmez (görünmeyen panel ya da sekme değişmesin)
+        if (pencereAcik) {
+            return when (komut) {
+                Komut.GERI -> { kisayollarAcik = false; hakkindaAcik = false; cikisOnayiAcik = false; true }
+                Komut.CIKIS -> { cikisIste(); true }
+                Komut.TAM_EKRAN -> kok(komut)
+                else -> true
+            }
+        }
         if (ekran?.invoke(komut) == true) return true
         if (gezinme(komut)) return true
         if (kok(komut)) return true
         return when (komut) {
             Komut.KISAYOLLAR -> { kisayollarAcik = true; true }
-            Komut.GERI -> if (kisayollarAcik || hakkindaAcik) { kisayollarAcik = false; hakkindaAcik = false; true } else false
+            Komut.CIKIS -> { cikisIste(); true }
             else -> false
         }
     }

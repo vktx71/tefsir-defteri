@@ -3,6 +3,7 @@ package com.vktx71.tefsirdefteri.okuma
 import com.vktx71.tefsirdefteri.cekirdek.ArayuzDurumu
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
 import com.vktx71.tefsirdefteri.cekirdek.Defter
+import com.vktx71.tefsirdefteri.cekirdek.DefterJson
 import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
 import com.vktx71.tefsirdefteri.cekirdek.Panel
 import com.vktx71.tefsirdefteri.cekirdek.PanelYonu
@@ -123,6 +124,39 @@ class PanelDuzeniTest {
         assertEquals(d.paneller.map { it.sekmeler }, geri.paneller.map { it.sekmeler })
         assertEquals(listOf(0, 0), geri.paneller.map { it.etkin })
         assertEquals(PanelYonu.DIKEY, geri.yon)
+    }
+
+    @Test fun yeniPaneldeAcmaVeSinirdaKomsuPanel() {
+        var d = PanelDuzeni().sekmeAc(s(1)).yeniPaneldeAc(s(1))
+        assertEquals(2, d.paneller.size)
+        assertEquals(1, d.etkinPanel)
+        assertEquals(listOf(s(1)), d.paneller[1].sekmeler)
+        while (d.panelEklenebilir) d = d.panelEkle()
+        d = d.panelSec(0).yeniPaneldeAc(s(2))
+        assertEquals(PanelDuzeni.EN_COK_PANEL, d.paneller.size)
+        assertEquals(1, d.etkinPanel)
+        assertEquals(s(2), d.aktif.etkinSekme)
+    }
+
+    @Test fun digerSekmeleriKapat() {
+        val d = PanelDuzeni().sekmeAc(s(1)).sekmeAc(s(2)).sekmeAc(s(3)).digerSekmeleriKapat(0, 1)
+        assertEquals(listOf(s(2)), d.aktif.sekmeler)
+        assertEquals(0, d.aktif.etkin)
+    }
+
+    @Test fun etkinPanelVeOlcekDefterDosyasindaSaklanir() {
+        val d = PanelDuzeni().sekmeAc(s(1)).panelEkle().sekmeAc(s(2)).olcekDegistir(1, 1).olcekDegistir(1, 1)
+        assertEquals(1, d.etkinPanel)
+        val defter = Defter(ad = "D", ayetler = listOf(AyetRef(1, 1), AyetRef(1, 2)), tefsirler = listOf("A"))
+            .copy(arayuzDurumu = d.arayuzDurumuna(emptyList()))
+        val metin = DefterJson.yaz(defter)
+        val geri = PanelDuzeni.coz(DefterJson.coz(metin).defter.arayuzDurumu)
+        assertEquals(1, geri.etkinPanel)
+        assertEquals(listOf(1f, 1.2f), geri.paneller.map { it.olcek })
+
+        // Varsayılan değerler Python biçimine yeni alan eklemez
+        val sade = DefterJson.yaz(defter.copy(arayuzDurumu = PanelDuzeni().sekmeAc(s(1)).arayuzDurumuna(emptyList())))
+        assertFalse("active_panel" in sade || "font_scale" in sade, sade)
     }
 
     @Test fun cozmeDefterdeOlmayanSekmeleriVeTekrarlariAtar() {

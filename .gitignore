@@ -27,6 +27,7 @@ Thumbs.db
 packaging/build/
 packaging/dist/
 packaging/flatpak/.derleme/
+kmp/packaging/flatpak/.derleme/
 packaging/flatpak/.durum/
 packaging/flatpak/.depo/
 packaging/flatpak/.depo-yayin/

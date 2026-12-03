@@ -23,9 +23,12 @@ finish-args:
   - --device=dri
   # Tefsir içeriği kaynak sitelerden indirilir
   - --share=network
-  # Kapak görseli ve yerel kaynak deposu seçimi (Swing seçicisi portal
-  # kullanmaz; yalnız bu klasörler okunur)
-  - --filesystem=xdg-documents:ro
+  # Defterler ve dışa aktarılan PDF, EPUB ve HTML belgeleri Belgeler/Tefsir
+  # Defteri klasöründe durur (başlatıcı); kullanıcı onları dosya
+  # yöneticisinden bulup e-kitap okuyucusuna ya da telefona aktarabilir.
+  # Kapak görseli ve yerel kaynak deposu seçimi de bu klasörlerden yapılır
+  # (Swing seçicisi portal kullanmaz).
+  - --filesystem=xdg-documents
   - --filesystem=xdg-download:ro
   - --filesystem=xdg-pictures:ro
   # Ekran okuyucu (AT-SPI)
@@ -42,6 +45,7 @@ modules:
       - install -Dm755 tefsir-defteri-kmp.sh /app/bin/tefsir-defteri-kmp
       - install -Dm644 io.github.vktx71.TefsirDefteri.Kmp.desktop /app/share/applications/io.github.vktx71.TefsirDefteri.Kmp.desktop
       - install -Dm644 io.github.vktx71.TefsirDefteri.Kmp.metainfo.xml /app/share/metainfo/io.github.vktx71.TefsirDefteri.Kmp.metainfo.xml
+      - install -Dm644 io.github.vktx71.TefsirDefteri.Kmp.mime.xml /app/share/mime/packages/io.github.vktx71.TefsirDefteri.Kmp.xml
       - install -Dm644 io.github.vktx71.TefsirDefteri.svg /app/share/icons/hicolor/scalable/apps/io.github.vktx71.TefsirDefteri.Kmp.svg
     sources:
       # Gradle çıktısı; Flathub'a gönderilirken bu kaynak, sürüm
@@ -54,5 +58,7 @@ modules:
         path: io.github.vktx71.TefsirDefteri.Kmp.desktop
       - type: file
         path: io.github.vktx71.TefsirDefteri.Kmp.metainfo.xml
+      - type: file
+        path: io.github.vktx71.TefsirDefteri.Kmp.mime.xml
       - type: file
         path: ../../../resources/io.github.vktx71.TefsirDefteri.svg

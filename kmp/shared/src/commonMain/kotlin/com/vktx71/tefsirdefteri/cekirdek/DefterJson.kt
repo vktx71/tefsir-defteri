@@ -44,6 +44,8 @@ object DefterJson {
     const val EN_COK_PANEL = 8
     const val EN_COK_SEKME = 100
     const val EN_COK_ACIK_DUGUM = 2000
+    const val EN_KUCUK_PANEL_OLCEGI = 0.6f
+    const val EN_BUYUK_PANEL_OLCEGI = 2.0f
 
     @OptIn(ExperimentalSerializationApi::class)
     private val yazici = Json {
@@ -166,12 +168,15 @@ object DefterJson {
                 kimlik = temizMetin(hp.metin("id"), 32).ifEmpty { "panel-${paneller.size + 1}" },
                 yon = PanelYonu.jsondan(hp.metin("orientation")) ?: PanelYonu.YATAY,
                 sekmeler = sekmeler,
+                olcek = (hp["font_scale"] as? JsonPrimitive)?.content?.toFloatOrNull()
+                    ?.takeIf { it.isFinite() }?.coerceIn(EN_KUCUK_PANEL_OLCEGI, EN_BUYUK_PANEL_OLCEGI) ?: 1f,
             )
         }
         val dugumler = (kok["expanded_nodes"] as? JsonArray).orEmpty().take(EN_COK_ACIK_DUGUM)
             .mapNotNull { temizMetin(it.metinVeyaNull(), 128).ifEmpty { null } }
             .distinct()
-        return ArayuzDurumu(paneller, dugumler)
+        val etkin = kok.tamSayi("active_panel")?.takeIf { it in paneller.indices } ?: 0
+        return ArayuzDurumu(paneller, dugumler, etkin)
     }
 
     private fun disaAktarmaOku(e: JsonElement?): DisaAktarmaAyarlari {
@@ -233,6 +238,8 @@ object DefterJson {
                     add(buildJsonObject {
                         put("id", p.kimlik)
                         put("orientation", p.yon.jsonDegeri)
+                        // Python'un bilmediği alanlar yalnız varsayılandan farklıysa yazılır
+                        if (p.olcek != 1f) put("font_scale", p.olcek)
                         put("tabs", buildJsonArray {
                             p.sekmeler.forEach { s ->
                                 add(buildJsonObject {
@@ -247,6 +254,7 @@ object DefterJson {
                 }
             })
             put("expanded_nodes", JsonArray(d.arayuzDurumu.acikDugumler.map(::JsonPrimitive)))
+            if (d.arayuzDurumu.etkinPanel > 0) put("active_panel", d.arayuzDurumu.etkinPanel)
         })
         put("export_settings", buildJsonObject {
             val x = d.disaAktarma

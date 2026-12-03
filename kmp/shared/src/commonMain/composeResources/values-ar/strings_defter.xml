@@ -123,4 +123,5 @@
     <string name="indirme_iptal_ediliyor">جارٍ الإلغاء، في انتظار انتهاء الآية الحالية</string>
     <string name="guncel_belgeler_basligi">مستندات محدَّثة جاهزة</string>
     <string name="guncel_belgeler_aciklama">لم يتغير الدفتر منذ آخر تصدير؛ هذه المستندات محدَّثة.</string>
+    <string name="agac_yeni_panelde_ac">فتح في لوحة جديدة</string>
 </resources>

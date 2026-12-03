@@ -70,6 +70,26 @@ class TefsirIndiriciTest {
         assertEquals("<p>Ayetü'l-kürsî şerhi; değerli</p>", metin(indir("001", "001", 2, 255)))
     }
 
+    @Test fun cercevesizTefsirSitesiSayfasiDogrudanOkunur() = runTest {
+        // Site bazı tefsirlerde metni iframe olmadan doğrudan sayfaya basar
+        ag.metin("http://www.tefsirsitesi.com/Veri/Tefsir/T002/Turkce/112/001.htm",
+            "<html><head><title>001 / 112 - İhlâs Sûresi - (Celâleyn Tefsîri - Türkçe)</title></head>" +
+                "<body><p>İhlâs suresi şerhi; değerli</p></body></html>", "windows-1254")
+        val m = metin(indir("001", "002", 112, 1))
+        assertTrue("İhlâs suresi şerhi; değerli" in m, m)
+        // Başlığı başka ayeti gösteren çerçevesiz sayfa kayık sayılır, saklanmaz
+        ag.metin("http://www.tefsirsitesi.com/Veri/Tefsir/T002/Turkce/112/002.htm",
+            "<html><head><title>001 / 112 - İhlâs Sûresi</title></head><body><p>x</p></body></html>", "windows-1254")
+        assertIs<IndiriciYaniti.Hata>(indir("001", "002", 112, 2))
+    }
+
+    @Test fun yanlisAdliCerceveSaklanmaz() = runTest {
+        // Çerçeve var ama aranan ad değil: sarmalayıcı sayfa tefsir sayılmaz
+        ag.metin("http://www.tefsirsitesi.com/Veri/Tefsir/T001/Turkce/001/002.htm",
+            """<html><body><iframe name="Ust" src="/ust.htm"></iframe></body></html>""")
+        assertIs<IndiriciYaniti.Hata>(indir("001", "001", 1, 2))
+    }
+
     @Test fun iframeIndirilemezseHataVeYenidenDeneme() = runTest {
         ag.metin("http://www.tefsirsitesi.com/Veri/Tefsir/T001/Turkce/001/001.htm", """<iframe name="SolTefsir" src="/ic.htm"></iframe>""")
         ag.durum("http://www.tefsirsitesi.com/ic.htm", 500)

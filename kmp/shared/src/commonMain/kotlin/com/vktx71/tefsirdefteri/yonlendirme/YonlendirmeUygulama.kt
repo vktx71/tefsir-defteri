@@ -50,6 +50,8 @@ data class YonlendirmeUygulamaSonucu(
     val atlananSupheliler: List<BulunanYonlendirme>,
     /** Zaten görünür olduğu için dokunulmayan seçili atıflar. */
     val zatenGorunenler: List<BulunanYonlendirme>,
+    /** Eklenen her hedef ayet için atıf veren tefsirler; indirme yalnız bunlar için yapılır. */
+    val verenTefsirler: Map<AyetRef, Set<String>> = emptyMap(),
 )
 
 /**
@@ -100,7 +102,7 @@ fun Defter.yonlendirmeleriUygula(
             }
         }
     }
-    return YonlendirmeUygulamaSonucu(d, gruplar.keys.toList(), atlanan, zaten)
+    return YonlendirmeUygulamaSonucu(d, gruplar.keys.toList(), atlanan, zaten, gruplar)
 }
 
 /** Atfı yok say ya da geri al (arayüzdeki "Yok say" düğmesi). */

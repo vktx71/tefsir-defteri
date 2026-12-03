@@ -28,6 +28,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +51,10 @@ import com.vktx71.tefsirdefteri.kaynaklar.ms_kisayol_listesi
 import com.vktx71.tefsirdefteri.kaynaklar.ms_kisayollar
 import com.vktx71.tefsirdefteri.kaynaklar.sekme_ayarlar
 import com.vktx71.tefsirdefteri.kaynaklar.yeni_defter
+import com.vktx71.tefsirdefteri.kaynaklar.ms_cikis_onay_baslik
+import com.vktx71.tefsirdefteri.kaynaklar.ms_cikis_onay_metni
+import com.vktx71.tefsirdefteri.kaynaklar.ms_yine_de_cik
+import com.vktx71.tefsirdefteri.kaynaklar.vazgec
 import com.vktx71.tefsirdefteri.ui.DilSaglayici
 import com.vktx71.tefsirdefteri.ui.GirisSekmesi
 import com.vktx71.tefsirdefteri.ui.bilesen.HataGorunumu
@@ -113,6 +122,27 @@ private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefte
     var yigin by remember {
         mutableStateOf(listOfNotNull(MasaustuRota.Giris(), ilkDefter?.let { MasaustuRota.Defter(it) }))
     }
+    // Defter oturumları yığınla yaşar; üstüne Ayarlar ya da sihirbaz açılınca işler sürer
+    val oturumlar = remember(k) { DefterOturumlari { DefterOturumu(k, it) } }
+    val kapanisKapsami = rememberCoroutineScope()
+    LaunchedEffect(yigin) {
+        for (o in oturumlar.ayikla(yigin)) {
+            // Kapanan defterin son düzeni yazılır, sonra işleri durur
+            kapanisKapsami.launch {
+                runCatching { o.kaydet() }
+                o.kapat()
+            }
+        }
+    }
+    DisposableEffect(oturumlar) {
+        y.surenIsVar = { oturumlar.isVar(k) }
+        y.kapanisKaydi = { oturumlar.hepsiniKaydet() }
+        onDispose {
+            y.surenIsVar = { false }
+            y.kapanisKaydi = {}
+            oturumlar.ayikla(emptyList()).forEach { it.kapat() }
+        }
+    }
     val ust = yigin.last()
     SideEffect {
         y.defterAcik = ust is MasaustuRota.Defter
@@ -141,8 +171,11 @@ private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefte
             onKapat = geri,
             onDefterAc = { yol, indir -> yigin = Gezinme.sihirbazdanDeftere(yigin, yol, indir) },
         )
-        is MasaustuRota.Defter -> MasaustuDefterRotasi(k, y, ust.yol, ust.eksikleriIndir, onKapat = geri)
-        MasaustuRota.Ayarlar -> AyarlarEkrani(k, onGeri = geri)
+        // Anahtar defter yoludur: iki defter arasında geçişte ekran durumu karışmaz
+        is MasaustuRota.Defter -> key(ust.yol) {
+            MasaustuDefterRotasi(k, y, oturumlar.al(ust.yol), ust.eksikleriIndir, onKapat = geri)
+        }
+        MasaustuRota.Ayarlar -> AyarlarSekmesi(k, onGeri = geri)
     }
 }
 
@@ -194,20 +227,6 @@ private fun KarsilamaEkrani(
     }
 }
 
-/** Defter açıkken de erişilen ayarlar; Esc ya da geri düğmesiyle dönülür. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AyarlarEkrani(k: UygulamaKapsayici, onGeri: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.sekme_ayarlar), Modifier.semantics { heading() }) },
-                navigationIcon = { IpucluDugme(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.defterlere_don), onGeri) },
-            )
-        },
-    ) { ic -> Box(Modifier.padding(ic).fillMaxSize()) { AyarlarSekmesi(k) } }
-}
-
 @Composable
 private fun YardimPencereleri(k: UygulamaKapsayici, y: KomutYonlendirici) {
     if (y.kisayollarAcik) {
@@ -231,6 +250,16 @@ private fun YardimPencereleri(k: UygulamaKapsayici, y: KomutYonlendirici) {
             title = { Text(stringResource(Res.string.ms_hakkinda)) },
             text = { Text(stringResource(Res.string.ms_hakkinda_metni, k.platform.surum)) },
             confirmButton = { TextButton(onClick = { y.hakkindaAcik = false }) { Text(stringResource(Res.string.ms_kapat)) } },
+        )
+    }
+    if (y.cikisOnayiAcik) {
+        // İndirme ya da dışa aktarma sürerken çıkış: iş yarıda kalır, inenler önbellekte durur
+        AlertDialog(
+            onDismissRequest = { y.cikisOnayiAcik = false },
+            title = { Text(stringResource(Res.string.ms_cikis_onay_baslik)) },
+            text = { Text(stringResource(Res.string.ms_cikis_onay_metni), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = y::cikisiOnayla) { Text(stringResource(Res.string.ms_yine_de_cik)) } },
+            dismissButton = { TextButton(onClick = { y.cikisOnayiAcik = false }) { Text(stringResource(Res.string.vazgec)) } },
         )
     }
 }

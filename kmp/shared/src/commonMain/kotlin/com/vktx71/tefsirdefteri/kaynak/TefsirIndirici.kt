@@ -296,8 +296,13 @@ class TefsirIndirici(
                 if (icerik == OnbellekYoneticisi.BULUNAMADI_ISARETI) return IndiriciYaniti.Yok
             } else {
                 icerik = cozumle(bayt, kaynak)
+                // Tefsir Sitesi'nin bazı sayfaları metni çerçevesiz, doğrudan
+                // basar. Böyle sayfa yalnız başlığı istenen ayeti ve sureyi
+                // gösteriyorsa ("001 / 112 - İhlâs Sûresi") tefsir sayılır;
+                // bakım ya da arıza sayfası saklanmaz.
                 if (icerik.isNotEmpty() && kaynak.iframeGerekli) {
-                    icerik = iframeIcerigi(icerik, kaynak, ham.adres)
+                    icerik = if (cerceveVarMi(icerik)) iframeIcerigi(icerik, kaynak, ham.adres)
+                    else icerik.takeIf { cercevesizSayfaAyetinMi(it, sure, ayet) }
                 } else if (icerik.isNotEmpty()) {
                     if (bulunamadiIsaretiVar(kaynak, icerik)) return IndiriciYaniti.Yok
                     val secici = kaynak.icerikSecici
@@ -319,11 +324,20 @@ class TefsirIndirici(
         return IndiriciYaniti.Hata(sebep)
     }
 
+    /** Çerçevesiz sayfanın başlığı "ayet / sure" numarasıyla istenen bölümü gösteriyor mu. */
+    private fun cercevesizSayfaAyetinMi(html: String, sure: Int, ayet: Int): Boolean {
+        val baslik = Html.ayristir(html).selectFirst("title")?.text().orEmpty()
+        return Regex("(?<!\\d)0*$ayet\\s*/\\s*0*$sure(?!\\d)").containsMatchIn(baslik)
+    }
+
+    /** Sayfada herhangi bir iframe var mı (çerçeveli sarmalayıcı sayfa mı). */
+    private fun cerceveVarMi(html: String): Boolean = Html.ayristir(html).select("iframe").isNotEmpty()
+
     /**
      * iframe içeriğini kaynağın kendi alan adından çeker. Göreli adres,
      * sayfanın yönlendirmelerden sonraki nihai adresine ([sayfaAdresi])
-     * göre çözülür (belgede <base href> varsa ona göre). Kaynak çerçeve
-     * gerektirdiği halde beklenen çerçeve yoksa ya da indirilemezse null
+     * göre çözülür (belgede <base href> varsa ona göre). Sayfada çerçeve
+     * olduğu halde beklenen çerçeve yoksa ya da indirilemezse null
      * döner: sarmalayıcı ya da arıza sayfası tefsir olarak saklanmaz,
      * ayrıştırma hatası sayılır.
      */

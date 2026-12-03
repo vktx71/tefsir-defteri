@@ -39,6 +39,8 @@ data class AgacSatiri(
  */
 sealed interface AgacEylemi {
     data class YeniSekmedeAc(val sekme: OkumaSekmesi) : AgacEylemi
+    /** Masaüstü: bölümü yeni bir okuma panelinde açar. */
+    data class YeniPaneldeAc(val sekme: OkumaSekmesi) : AgacEylemi
     /** Verilen ayetlerin verilen tefsirlerdeki bölümlerini kaynaktan yeniden indirir. */
     data class YenidenIndir(val ayetler: List<AyetRef>, val tefsirler: List<String>) : AgacEylemi
     data class KaynagiAc(val sekme: OkumaSekmesi) : AgacEylemi

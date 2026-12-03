@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FolderZip
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.vktx71.tefsirdefteri.kaynak.KaynakTanimi
 import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.geri
 import com.vktx71.tefsirdefteri.kaynaklar.*
 import com.vktx71.tefsirdefteri.ui.bilesen.AnahtarSatiri
 import com.vktx71.tefsirdefteri.ui.bilesen.BolumBasligi
@@ -171,7 +173,11 @@ class AyarlarModeli(private val k: UygulamaKapsayici) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AyarlarSekmesi(k: UygulamaKapsayici) {
+fun AyarlarSekmesi(
+    k: UygulamaKapsayici,
+    /** Verilirse üst çubukta geri düğmesi çıkar (masaüstünde defterden açılan ayarlar). */
+    onGeri: (() -> Unit)? = null,
+) {
     val model = remember(k) { AyarlarModeli(k) }
     val kapsam = rememberCoroutineScope()
     val a = k.ayarlar
@@ -187,7 +193,14 @@ fun AyarlarSekmesi(k: UygulamaKapsayici) {
     val onbellek by produceState<Pair<Long, Int>?>(null, model.yenileme) { value = model.onbellekBilgisi() }
     val kokler = k.platform.depolamaKokleri()
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(Res.string.sekme_ayarlar), modifier = Modifier.semantics { heading() }) }) }) { ic ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.sekme_ayarlar), modifier = Modifier.semantics { heading() }) },
+                navigationIcon = { if (onGeri != null) IpucluDugme(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.geri), onGeri) },
+            )
+        },
+    ) { ic ->
         IcerikSutunu(Modifier.padding(ic)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = MaterialTheme.bosluk.xxl)) {
                 if (k.ayarKayitHatasi) {
@@ -259,7 +272,8 @@ fun AyarlarSekmesi(k: UygulamaKapsayici) {
                 BolumBasligi(stringResource(Res.string.depolama_basligi))
                 val etkin = k.etkinDepolama
                 val tasimaSuruyor = k.tasima is TasimaDurumu.Suruyor
-                Column(Modifier.selectableGroup()) {
+                // Hafıza kartı ve telefon hafızası seçimi yalnız Android'de vardır
+                if (k.platform.depolamaYeriSecilebilir) Column(Modifier.selectableGroup()) {
                     SecimSatiri(
                         stringResource(Res.string.depolama_kart), etkin == DepolamaYeri.HAFIZA_KARTI,
                         { if (etkin != DepolamaYeri.HAFIZA_KARTI && DepolamaYeri.HAFIZA_KARTI in kokler && !tasimaSuruyor) tasinacak = DepolamaYeri.HAFIZA_KARTI },
@@ -270,7 +284,7 @@ fun AyarlarSekmesi(k: UygulamaKapsayici) {
                         { if (etkin != DepolamaYeri.TELEFON && !tasimaSuruyor) tasinacak = DepolamaYeri.TELEFON },
                     )
                 }
-                if (k.secilenDepolamaYok) {
+                if (k.platform.depolamaYeriSecilebilir && k.secilenDepolamaYok) {
                     Text(stringResource(Res.string.depolama_secili_yok), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
                 }
                 TasimaGorunumu(k.tasima, onTemizligiYenidenDene = k::tasimaTemizliginiYenidenDene)

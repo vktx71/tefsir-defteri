@@ -39,8 +39,8 @@ data class PanelDuzeni(
 
     companion object {
         const val EN_COK_PANEL = 4
-        const val EN_KUCUK_OLCEK = 0.6f
-        const val EN_BUYUK_OLCEK = 2.0f
+        const val EN_KUCUK_OLCEK = DefterJson.EN_KUCUK_PANEL_OLCEGI
+        const val EN_BUYUK_OLCEK = DefterJson.EN_BUYUK_PANEL_OLCEGI
         const val OLCEK_ADIMI = 0.1f
 
         private fun ayni(a: OkumaSekmesi, b: OkumaSekmesi) = a.ayet == b.ayet && a.tefsir == b.tefsir
@@ -56,10 +56,11 @@ data class PanelDuzeni(
                 val liste = mutableListOf<OkumaSekmesi>()
                 for (s in p.sekmeler) if (gecerli(s) && liste.none { ayni(it, s) }) liste += s
                 val etkin = liste.indexOfFirst { it.etkin }.coerceAtLeast(0)
-                OkumaPaneliDurumu(p.kimlik.ifBlank { "panel-${i + 1}" }, liste.map { it.copy(etkin = false) }, etkin)
+                val olcek = p.olcek.takeIf { it.isFinite() }?.coerceIn(EN_KUCUK_OLCEK, EN_BUYUK_OLCEK) ?: 1f
+                OkumaPaneliDurumu(p.kimlik.ifBlank { "panel-${i + 1}" }, liste.map { it.copy(etkin = false) }, etkin, olcek)
             }
             if (paneller.isEmpty()) return PanelDuzeni()
-            return PanelDuzeni(benzersizKimlikler(paneller), 0, a.paneller.first().yon)
+            return PanelDuzeni(benzersizKimlikler(paneller), a.etkinPanel.coerceIn(0, paneller.lastIndex), a.paneller.first().yon)
         }
 
         private fun benzersizKimlikler(p: List<OkumaPaneliDurumu>): List<OkumaPaneliDurumu> {
@@ -136,6 +137,22 @@ data class PanelDuzeni(
         }.copy(etkinPanel = p)
     }
 
+    /**
+     * Bölümü yeni bir panelde açar (ağaç ve sekme menüsündeki "Yeni panelde
+     * aç"). Panel sınırına gelindiyse etkin panelin yanındaki panelde açılır.
+     */
+    fun yeniPaneldeAc(s: OkumaSekmesi): PanelDuzeni = when {
+        panelEklenebilir -> panelEkle().sekmeAc(s)
+        paneller.size > 1 -> sekmeAc(s, (etkinPanel + 1).mod(paneller.size))
+        else -> sekmeAc(s)
+    }
+
+    /** Paneldeki verilen sekme dışındakileri kapatır (sekme menüsü). */
+    fun digerSekmeleriKapat(panel: Int, i: Int): PanelDuzeni {
+        val s = paneller.getOrNull(panel)?.sekmeler?.getOrNull(i) ?: return this
+        return panelDegistir(panel) { it.copy(sekmeler = listOf(s), etkin = 0) }.copy(etkinPanel = panel)
+    }
+
     fun sekmeSec(panel: Int, i: Int): PanelDuzeni {
         val pd = paneller.getOrNull(panel) ?: return this
         if (i !in pd.sekmeler.indices) return this
@@ -207,8 +224,9 @@ data class PanelDuzeni(
     /** Saklanacak arayüz durumu; açık ağaç düğümleri ayrıca verilir. */
     fun arayuzDurumuna(acikDugumler: List<String>): ArayuzDurumu = ArayuzDurumu(
         paneller = paneller.map { pd ->
-            Panel(pd.kimlik, yon, pd.sekmeler.take(DefterJson.EN_COK_SEKME).mapIndexed { i, s -> s.copy(etkin = i == pd.etkin) })
+            Panel(pd.kimlik, yon, pd.sekmeler.take(DefterJson.EN_COK_SEKME).mapIndexed { i, s -> s.copy(etkin = i == pd.etkin) }, pd.olcek)
         },
         acikDugumler = acikDugumler.distinct().take(DefterJson.EN_COK_ACIK_DUGUM),
+        etkinPanel = etkinPanel.coerceIn(0, paneller.lastIndex),
     )
 }

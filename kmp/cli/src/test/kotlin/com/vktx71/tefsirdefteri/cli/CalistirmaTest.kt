@@ -265,6 +265,77 @@ class CalistirmaTest {
         assertEquals(1, cli("crossref", "--project", tdp.toString(), "--apply", "--only", "99").kod)
     }
 
+    @Test fun disaAktarmaDefterinKendiDosyasininUzerineYazmaz() {
+        val tdp = fatihaOlustur()
+        icerikleriKoy()
+        val once = File(tdp.toString()).readText()
+
+        val kendisi = cli("export", "--project", tdp.toString(), "--format", "html", "--output", tdp.toString())
+        assertEquals(1, kendisi.kod, kendisi.cikis)
+        assertTrue("defterin kendi dosyası" in kendisi.hata, kendisi.hata)
+        assertEquals(once, File(tdp.toString()).readText())
+        assertEquals("Fatiha Defteri", defter(tdp).ad)
+
+        // Boş klasör de dosyaya çevrilmez
+        val klasor = File(kok, "bos-klasor").apply { mkdirs() }
+        val dizin = cli("export", "--project", tdp.toString(), "--format", "html", "--output", klasor.path)
+        assertEquals(1, dizin.kod)
+        assertTrue("klasör" in dizin.hata, dizin.hata)
+        assertTrue(klasor.isDirectory)
+
+        // Defter klasöründeki başka türden dosyaya da yazılmaz; geçici klasör kalmaz
+        val yanDosya = File(File(tdp.toString()).parentFile, "kapak.png").apply { writeText("resim") }
+        val oncekiListe = File(tdp.toString()).parentFile.list()!!.toSet()
+        assertEquals(1, cli("export", "--project", tdp.toString(), "--format", "html", "--output", yanDosya.path).kod)
+        assertEquals("resim", yanDosya.readText())
+        assertEquals(oncekiListe, File(tdp.toString()).parentFile.list()!!.toSet())
+    }
+
+    @Test fun tekKoyuTemadaVerilenAdKorunur() {
+        val tdp = fatihaOlustur()
+        icerikleriKoy()
+        val hedef = File(kok, "pdf/d.pdf")
+        val s = basarili("export", "--project", tdp.toString(), "--format", "pdf", "--pdf-theme", "dark", "--output", hedef.path)
+        assertTrue("Dışa aktarıldı: ${hedef.path}" in s, s)
+        assertEquals(listOf("d.pdf"), hedef.parentFile.list()!!.toList())
+    }
+
+    @Test fun indirmeHatasindaButunKomutlarAyniKoduDoner() {
+        // Ağ kapalı: DNS çözücü her adı reddeder, her öge hata alır
+        val yeni = cli("new", "--name", "Ag Yok", "--ayahs", "1:1", "--tafsirs", "006-001")
+        assertEquals(INDIRME_HATASI_KODU, yeni.kod, yeni.cikis)
+        assertTrue("öge indirilemedi" in yeni.hata, yeni.hata)
+        val tdp = DefterDeposu(fs, defterKoku).listele().single().toString()
+
+        val tefsirEkle = cli("project", "add-tafsirs", "--project", tdp, "--tafsirs", "009-001")
+        assertEquals(INDIRME_HATASI_KODU, tefsirEkle.kod, tefsirEkle.cikis)
+        val ayetEkle = cli("project", "add-ayahs", "--project", tdp, "--ayahs", "1:2")
+        assertEquals(INDIRME_HATASI_KODU, ayetEkle.kod, ayetEkle.cikis)
+        val indir = cli("project", "download", "--project", tdp)
+        assertEquals(INDIRME_HATASI_KODU, indir.kod, indir.cikis)
+
+        // İndirme istenmezse başarı
+        assertEquals(0, cli("project", "add-ayahs", "--project", tdp, "--ayahs", "1:3", "--no-download").kod)
+    }
+
+    @Test fun yonlendirmeUygulamaJsonGecerliVeYalnizVerenTefsirIndirilir() {
+        val tdp = fatihaOlustur()
+        val depo = DefterDeposu(fs, defterKoku)
+        val dosya = depo.ac(tdp)
+        depo.kaydet(dosya, dosya.defter.yonlendirmeKelimesiAyarla("001", "bkz:"))
+        icerikleriKoy()
+        onbellegeKoy("001", "001", AyetRef(1, 1), "<p>Bu ayet için bkz: 5</p>")
+
+        val s = cli("crossref", "--project", tdp.toString(), "--apply", "--json")
+        // Standart çıktı tek başına ayrıştırılabilir JSON
+        val dizi = Json.parseToJsonElement(s.cikis).jsonArray
+        assertEquals(5, dizi.single().jsonObject["ref_ayah"]!!.jsonPrimitive.int)
+        assertTrue("1 referans ayeti eklendi" in s.hata, s.hata)
+        // Yalnız atıf veren 001-001 için tek öge denenir (001-002 listelemez)
+        assertTrue("1 ayet tefsiri kontrol ediliyor" in s.hata, s.hata)
+        assertEquals(INDIRME_HATASI_KODU, s.kod)
+    }
+
     @Test fun projeSilme() {
         val tdp = fatihaOlustur()
         assertTrue("İptal edildi." in cli("project", "delete", "--project", tdp.toString(), girdi = "h").cikis)

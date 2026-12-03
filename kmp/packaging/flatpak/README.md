@@ -26,7 +26,12 @@ tipi). WeasyPrint, Pango ya da tarayıcı gerekmez.
 
 ## Yerelde kurulum
 
-Gereken: `flatpak`, `flatpak-builder` ve JDK 21 (Gradle için).
+Gereken: `flatpak`, `flatpak-builder` ve JDK 21 (Gradle için). Flathub
+deposu kullanıcı düzeyinde ekli değilse `kur.sh` onu ekler
+(`flatpak remote-add --user --if-not-exists flathub
+https://dl.flathub.org/repo/flathub.flatpakrepo`); çalışma ortamı ve SDK
+oradan indirilir. Betik paketlemeden önce dağıtımı denetler: ana sınıf
+jar'larda ve `jdk.localedata` Java çalışma ortamında yoksa durur.
 
 ```
 cd kmp
@@ -34,17 +39,29 @@ cd kmp
 flatpak run io.github.vktx71.TefsirDefteri.Kmp
 ```
 
-Ayarlar, önbellek ve defterler sandbox içinde
-`~/.var/app/io.github.vktx71.TefsirDefteri.Kmp/` altında durur.
+Ayarlar ve önbellek sandbox içinde
+`~/.var/app/io.github.vktx71.TefsirDefteri.Kmp/` altında durur. Defterler
+ve dışa aktarılan belgeler kullanıcının Belgeler klasöründe,
+`Belgeler/Tefsir Defteri/Defterler/<defter>/exports/` altındadır; EPUB ya
+da PDF dosyası dosya yöneticisinden bulunup e-kitap okuyucusuna veya
+telefona aktarılabilir. Önceki bir kurulumda sandbox içinde defter varsa
+yerleri değiştirilmez.
 
 ## İzinler
 
 - X11 ve DRI: Compose Desktop AWT ile çizer, Wayland'da Xwayland
   üzerinden çalışır.
 - Ağ: tefsir içeriği kaynak sitelerden indirilir.
-- Belgeler, İndirilenler ve Resimler klasörleri salt okunur: kapak
-  görseli ve yerel kaynak deposu seçimi için. Swing dosya seçicisi
-  portal kullanmadığından seçici yalnız bu klasörleri görür.
+- Belgeler klasörü okunur ve yazılır: defterler ve dışa aktarılan
+  belgeler burada durur.
+- İndirilenler ve Resimler klasörleri salt okunur: kapak görseli ve yerel
+  kaynak deposu seçimi için. Swing dosya seçicisi portal kullanmadığından
+  seçici yalnız bu klasörleri ve Belgeler'i görür.
+- Ekran okuyucu (AT-SPI) veriyolu: izin verilir, ancak Compose
+  Multiplatform masaüstü erişilebilirliği bugün yalnız Windows (Java
+  Access Bridge) ve macOS'ta çalışır; Linux'ta Orca uygulamanın
+  etiketlerini göremeyebilir. Bu, gerçek masaüstünde Orca ile ayrıca
+  denenmelidir.
 - Üretilen PDF, EPUB ve HTML dosyaları `xdg-open` üzerinden (Flatpak
   bunu portala yönlendirir) varsayılan uygulamayla açılır.
 

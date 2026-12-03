@@ -1,5 +1,8 @@
 package com.vktx71.tefsirdefteri.ui.bilesen
 
+import androidx.compose.material3.LocalContentColor
+import com.vktx71.tefsirdefteri.ui.tema.kapUstuCerceveliDugmeRenkleri
+import com.vktx71.tefsirdefteri.ui.tema.kapUstuMetinDugmesiRenkleri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -69,19 +72,21 @@ fun UretimDurumKarti(
                     LinearProgressIndicator(
                         progress = { durum.oran },
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = yuzdeMetni },
+                        color = LocalContentColor.current,
                     )
                     Text(yuzdeMetni, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onIptal) { Text(stringResource(Res.string.iptal)) }
+                    TextButton(onClick = onIptal, colors = kapUstuMetinDugmesiRenkleri()) { Text(stringResource(Res.string.iptal)) }
                 }
                 is UretimDurumu.Bitti -> {
                     Text(stringResource(Res.string.uretim_bitti), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     // Eksik ya da hatalı kısım varsa kitap başarı gibi sunulmaz
                     for (u in durum.uyarilar) {
-                        Text(u, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        // Kabın kendi yazı rengi: error rengi kap üstünde yüksek kontrastta okunmuyordu
+                        Text(u, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                     for (d in durum.dosyalar) {
                         val acEtiketi = stringResource(Res.string.dosyayi_ac, d.name)
-                        OutlinedButton(onClick = { onAc(d) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = acEtiketi }) {
+                        OutlinedButton(onClick = { onAc(d) }, colors = kapUstuCerceveliDugmeRenkleri(), modifier = Modifier.fillMaxWidth().semantics { contentDescription = acEtiketi }) {
                             Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
                             Text(d.name, modifier = Modifier.padding(start = MaterialTheme.bosluk.s))
                         }
@@ -91,13 +96,13 @@ fun UretimDurumKarti(
                             Icon(Icons.Outlined.Share, contentDescription = null)
                             Text(stringResource(Res.string.paylas), modifier = Modifier.padding(start = MaterialTheme.bosluk.s))
                         }
-                        TextButton(onClick = onKapat) { Text(stringResource(Res.string.kapat)) }
+                        TextButton(onClick = onKapat, colors = kapUstuMetinDugmesiRenkleri()) { Text(stringResource(Res.string.kapat)) }
                     }
                 }
                 is UretimDurumu.Hata -> {
                     Text(stringResource(Res.string.uretim_hata), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     Text(durum.mesaj, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onKapat) { Text(stringResource(Res.string.kapat)) }
+                    TextButton(onClick = onKapat, colors = kapUstuMetinDugmesiRenkleri()) { Text(stringResource(Res.string.kapat)) }
                 }
             }
         }

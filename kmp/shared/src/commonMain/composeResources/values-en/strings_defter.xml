@@ -123,4 +123,5 @@
     <string name="indirme_iptal_ediliyor">Cancelling, waiting for the current verse to finish</string>
     <string name="guncel_belgeler_basligi">Up-to-date documents ready</string>
     <string name="guncel_belgeler_aciklama">The notebook hasn\'t changed since the last export; these documents are up to date.</string>
+    <string name="agac_yeni_panelde_ac">Open in new panel</string>
 </resources>

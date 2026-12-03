@@ -123,4 +123,5 @@
     <string name="indirme_iptal_ediliyor">İptal ediliyor, süren ayetin bitmesi bekleniyor</string>
     <string name="guncel_belgeler_basligi">Güncel belgeler hazır</string>
     <string name="guncel_belgeler_aciklama">Defter son üretimden beri değişmedi; bu belgeler günceldir.</string>
+    <string name="agac_yeni_panelde_ac">Yeni panelde aç</string>
 </resources>

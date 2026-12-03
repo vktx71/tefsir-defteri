@@ -49,3 +49,4 @@ Uzun iş: `kahya-arkaplan <ad> bash <betik>`. Uzman commit atamayabilir
   tamam; fiyat, yaş anketi, ekran görüntüleri, İngilizce sayfa, runFullTrust gerekçesi kaldı.
   Bekleyen: Android (yeni bağlam), ağaç kısayolu (düşünülecek), Urduca 006-011/006-013 hizasız.
 - 2 Aralık: GitHub'daki kullanıcı belgeleri (docs/) şu an Türkçe, ancak kolaylıkla çok dilli hale getirilebilir yapıda olmalı; Android belgeleri yazılıp belgeler düzenlenirken bu çok dillilik konusuna da bakılacak.
+- 3 Aralık (kalıcı dal kuralı, kullanıcı kararı): `main` dalı yalnız herkese açık, test edilmiş, yayına hazır sürümler içindir. Bütün geliştirmeler `gelistirme` dalında yapılır ve test için `origin/gelistirme` dalına gönderilir; her şey yolundaysa en son `main` dalına aktarılır.

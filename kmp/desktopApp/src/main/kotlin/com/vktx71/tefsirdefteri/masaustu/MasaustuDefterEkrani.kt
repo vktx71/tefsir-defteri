@@ -97,10 +97,13 @@ import org.jetbrains.compose.resources.stringResource
 enum class DefterGorunumu { OKUMA, DISA_AKTAR, DEFTER }
 
 @Composable
-fun MasaustuDefterRotasi(k: UygulamaKapsayici, y: KomutYonlendirici, yol: Path, eksikleriIndir: Boolean, onKapat: () -> Unit) {
-    val model = remember(yol) { DefterModeli(k, yol) }
-    val kapsam = rememberCoroutineScope()
-    LaunchedEffect(yol) {
+fun MasaustuDefterRotasi(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: DefterOturumu, eksikleriIndir: Boolean, onKapat: () -> Unit) {
+    val model = oturum.model
+    val kapsam = oturum.kapsam
+    LaunchedEffect(oturum) {
+        // Ayarlar'dan dönünce yeniden yüklenmez; model ve işler oturumda sürer
+        if (oturum.yuklendi) return@LaunchedEffect
+        oturum.yuklendi = true
         model.yukle()
         if (eksikleriIndir && model.defter != null) kapsam.launch { model.eksikleriIndir() }
     }
@@ -110,7 +113,7 @@ fun MasaustuDefterRotasi(k: UygulamaKapsayici, y: KomutYonlendirici, yol: Path, 
             IpucluDugme(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.defterlere_don), onKapat)
             HataGorunumu(d.mesaj, { kapsam.launch { model.yukle() } })
         }
-        is EkranDurumu.Dolu -> MasaustuDefterEkrani(k, y, model, onKapat)
+        is EkranDurumu.Dolu -> MasaustuDefterEkrani(k, y, oturum, onKapat)
     }
 }
 
@@ -123,15 +126,18 @@ fun MasaustuDefterRotasi(k: UygulamaKapsayici, y: KomutYonlendirici, yol: Path, 
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, model: DefterModeli, onKapat: () -> Unit) {
+fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: DefterOturumu, onKapat: () -> Unit) {
+    val model = oturum.model
     val defter = model.defter ?: return
-    val kapsam = rememberCoroutineScope()
+    // Uzun işler oturum kapsamında: Ayarlar'a gidip dönmek onları kesmez
+    val kapsam = oturum.kapsam
     val bildirim = remember { SnackbarHostState() }
-    var duzen by remember(model) { mutableStateOf(PanelDuzeni.coz(defter.arayuzDurumu, defter)) }
-    var gorunum by remember { mutableStateOf(DefterGorunumu.OKUMA) }
-    var agacAcik by remember { mutableStateOf(true) }
+    // Ekran yeniden kurulunca (Ayarlar'dan dönüş) düzen ve görünüm oturumdan sürer
+    var duzen by remember(oturum) { mutableStateOf(oturum.duzen ?: PanelDuzeni.coz(defter.arayuzDurumu, defter)) }
+    var gorunum by oturum::gorunum
+    var agacAcik by oturum::agacAcik
     /** -1 ağaç, 0.. panel; F6 bu sırayla dolaşır. */
-    var odak by remember { mutableStateOf(0) }
+    var odak by oturum::odak
     var aramaIstegi by remember { mutableStateOf(0) }
     var odakIstegi by remember { mutableStateOf<Int?>(null) }
     val agacOdagi = remember { FocusRequester() }
@@ -142,16 +148,23 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, model: Deft
     val tefsirAdi: (String) -> String = { k.kaynaklar.katalog.tefsir(it)?.ad ?: it }
 
     SideEffect {
+        // Gövde düzeni okuduğu için her düzen değişikliğinde çalışır
+        oturum.duzen = duzen
+        y.yanYanaMi = duzen.yon == PanelYonu.YATAY
         y.baslik = "${defter.ad} · Tefsir Defteri"
         // Ağaç etkin panelin etkin sekmesini vurgular
         model.etkinPaneliYansit(duzen.aktif.sekmeler, duzen.aktif.etkin)
     }
     // Ayet ya da tefsir çıkarılınca o bölümlerin sekmeleri kapanır
     LaunchedEffect(defter) { duzen = duzen.deftereUyarla(defter) }
-    // Okuma düzeni defterle saklanır (Python ile aynı biçim); sık değişiklikte bir kez yazılır
+    // Okuma düzeni defterle saklanır (Python ile aynı biçim); sık değişiklikte bir kez yazılır.
+    // Çıkışta ve ekrandan ayrılırken bu gecikme beklenmez (DefterOturumu.kaydet).
     LaunchedEffect(duzen, model.acikDugumler) {
         delay(800)
-        model.arayuzDurumunuKaydet(duzen.arayuzDurumuna(model.acikDugumler.toList()))
+        oturum.kaydet()
+    }
+    DisposableEffect(oturum) {
+        onDispose { kapsam.launch { oturum.kaydet() } }
     }
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
     LaunchedEffect(defter.ayetler, defter.tefsirler, indirmeBitti) { model.eksikleriDenetle() }
@@ -203,7 +216,19 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, model: Deft
         odakIstegi = b
     }
 
+    /** Görünmeyen okuma alanını değiştiren komutlar; okuma dışındaki görünümde önce okumaya dönülür. */
+    fun okumadaMi(): Boolean {
+        if (gorunum == DefterGorunumu.OKUMA) return true
+        gorunum = DefterGorunumu.OKUMA
+        return false
+    }
+
     val islev by rememberUpdatedState<(Komut) -> Boolean> { komut ->
+        // Eksik bölüm sorusu açıkken Esc onu kapatır; öteki komutlar arkadaki ekrana gitmez
+        if (model.eksikliDisaAktarmaSorusu != null) {
+            if (komut == Komut.GERI) model.eksikliDisaAktarmadanVazgec()
+            return@rememberUpdatedState komut != Komut.CIKIS && komut != Komut.TAM_EKRAN
+        }
         when (komut) {
             Komut.SONRAKI_BOLGE, Komut.ONCEKI_BOLGE -> {
                 val yon = if (komut == Komut.SONRAKI_BOLGE) 1 else -1
@@ -211,14 +236,17 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, model: Deft
                 bolgeyeGit(OdakBolgeleri.sonraki(simdiki, duzen.paneller.size, agacAcik, yon))
                 true
             }
-            Komut.SEKMEYI_KAPAT -> { duzen = duzen.etkinSekmeyiKapat(); true }
-            Komut.SONRAKI_SEKME -> { duzen = duzen.sonrakiSekme(1); true }
-            Komut.ONCEKI_SEKME -> { duzen = duzen.sonrakiSekme(-1); true }
+            Komut.SEKMEYI_KAPAT -> { if (okumadaMi()) duzen = duzen.etkinSekmeyiKapat(); true }
+            Komut.SONRAKI_SEKME -> { if (okumadaMi()) duzen = duzen.sonrakiSekme(1); true }
+            Komut.ONCEKI_SEKME -> { if (okumadaMi()) duzen = duzen.sonrakiSekme(-1); true }
             Komut.PANEL_EKLE -> {
                 if (duzen.panelEklenebilir) { duzen = duzen.panelEkle(); bolgeyeGit(duzen.etkinPanel) }
                 true
             }
-            Komut.PANELI_KAPAT -> { duzen = duzen.panelKapat(); bolgeyeGit(duzen.etkinPanel); true }
+            Komut.PANELI_KAPAT -> {
+                if (okumadaMi()) { duzen = duzen.panelKapat(); bolgeyeGit(duzen.etkinPanel) }
+                true
+            }
             Komut.ARA -> {
                 gorunum = DefterGorunumu.OKUMA
                 agacAcik = true
@@ -231,10 +259,10 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, model: Deft
                 if (!agacAcik && odak < 0) bolgeyeGit(duzen.etkinPanel)
                 true
             }
-            Komut.ONCEKI_BOLUM -> { duzen = duzen.komsuyaGec(duzen.etkinPanel, sira, -1); true }
-            Komut.SONRAKI_BOLUM -> { duzen = duzen.komsuyaGec(duzen.etkinPanel, sira, 1); true }
-            Komut.YAZI_BUYUT -> { duzen = duzen.olcekDegistir(duzen.etkinPanel, 1); true }
-            Komut.YAZI_KUCULT -> { duzen = duzen.olcekDegistir(duzen.etkinPanel, -1); true }
+            Komut.ONCEKI_BOLUM -> { if (okumadaMi()) duzen = duzen.komsuyaGec(duzen.etkinPanel, sira, -1); true }
+            Komut.SONRAKI_BOLUM -> { if (okumadaMi()) duzen = duzen.komsuyaGec(duzen.etkinPanel, sira, 1); true }
+            Komut.YAZI_BUYUT -> { if (okumadaMi()) duzen = duzen.olcekDegistir(duzen.etkinPanel, 1); true }
+            Komut.YAZI_KUCULT -> { if (okumadaMi()) duzen = duzen.olcekDegistir(duzen.etkinPanel, -1); true }
             Komut.DISA_AKTAR -> {
                 gorunum = if (gorunum == DefterGorunumu.DISA_AKTAR) DefterGorunumu.OKUMA else DefterGorunumu.DISA_AKTAR
                 true
@@ -333,11 +361,13 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, model: Deft
                         ) {
                             AgacPaneli(
                                 k, model,
-                                onYaprak = { s, _ ->
-                                    duzen = duzen.sekmeAc(s)
+                                onYaprak = { s, yeniPanel ->
+                                    duzen = if (yeniPanel) duzen.yeniPaneldeAc(s) else duzen.sekmeAc(s)
                                     gorunum = DefterGorunumu.OKUMA
+                                    if (yeniPanel) bolgeyeGit(duzen.etkinPanel)
                                 },
                                 bolunmus = false,
+                                yeniPanelEylemi = true,
                                 ekranKapsami = kapsam,
                                 bildir = { bildirim.showSnackbar(it) },
                                 aramaOdagi = aramaOdagi,
@@ -354,6 +384,7 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, model: Deft
                             odakBolgesi = odak,
                             onDuzen = { donustur -> duzen = donustur(duzen) },
                             onPanelOdaklandi = { i -> odak = i; if (duzen.etkinPanel != i) duzen = duzen.panelSec(i) },
+                            isKapsami = kapsam,
                         )
                         DefterGorunumu.DISA_AKTAR -> DisaAktarSekmesiRotasi(k, model, ekranKapsami = kapsam)
                         DefterGorunumu.DEFTER -> DefterBilgiSekmesiRotasi(k, model, ekranKapsami = kapsam)
@@ -376,6 +407,7 @@ private fun OkumaAlani(
     odakBolgesi: Int,
     onDuzen: ((PanelDuzeni) -> PanelDuzeni) -> Unit,
     onPanelOdaklandi: (Int) -> Unit,
+    isKapsami: kotlinx.coroutines.CoroutineScope,
 ) {
     val panel: @Composable (Int, Modifier) -> Unit = { i, m ->
         val pd = duzen.paneller[i]
@@ -391,6 +423,7 @@ private fun OkumaAlani(
             onDuzen = onDuzen,
             sira = sira,
             onOdaklandi = { onPanelOdaklandi(i) },
+            isKapsami = isKapsami,
             modifier = m,
         )
     }

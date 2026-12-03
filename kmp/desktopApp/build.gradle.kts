@@ -71,8 +71,9 @@ compose.desktop {
             vendor = "vktx71"
             copyright = "GPL-3.0-only"
             licenseFile.set(rootProject.file("../LICENSE"))
-            // jlink için gereken modüller (Swing, masaüstü bütünleşmesi, HTTP, XML)
-            modules("java.desktop", "java.naming", "java.net.http", "java.sql", "java.xml", "jdk.crypto.ec", "jdk.unsupported")
+            // jlink için gereken modüller (Swing, masaüstü bütünleşmesi, HTTP, XML).
+            // jdk.localedata: Türkçe ve Arapça tarih/sayı biçimleri; yoksa tarih "2026 Dec 3" diye kök yerele düşer.
+            modules("java.desktop", "java.naming", "java.net.http", "java.sql", "java.xml", "jdk.crypto.ec", "jdk.unsupported", "jdk.localedata")
 
             linux {
                 packageName = "tefsir-defteri"

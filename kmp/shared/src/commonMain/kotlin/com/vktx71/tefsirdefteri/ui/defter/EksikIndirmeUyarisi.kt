@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
+import com.vktx71.tefsirdefteri.ui.tema.kapUstuMetinDugmesiRenkleri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -74,12 +75,14 @@ fun EksikIndirmeUyarisi(model: DefterModeli, onIndir: () -> Unit, modifier: Modi
                 LinearProgressIndicator(
                     progress = { if (durum.toplam > 0) durum.biten.toFloat() / durum.toplam else 0f },
                     modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
                 // İptal edilince o ana kadar inenler önbellekte kalır
                 TextButton(
                     onClick = model::indirmeyiIptalEt,
                     enabled = !iptalEdiliyor,
-                                    ) {
+                    colors = kapUstuMetinDugmesiRenkleri(),
+                ) {
                     Icon(Icons.Outlined.Close, contentDescription = null)
                     Text(stringResource(Res.string.iptal), Modifier.padding(start = MaterialTheme.bosluk.s))
                 }
@@ -95,7 +98,7 @@ fun EksikIndirmeUyarisi(model: DefterModeli, onIndir: () -> Unit, modifier: Modi
                         Icon(Icons.Outlined.Download, contentDescription = null)
                         Text(stringResource(Res.string.eksikleri_indir), Modifier.padding(start = MaterialTheme.bosluk.s))
                     }
-                    TextButton(onClick = { model.eksikUyarisiKapatildi = true }) {
+                    TextButton(onClick = { model.eksikUyarisiKapatildi = true }, colors = kapUstuMetinDugmesiRenkleri()) {
                         Text(stringResource(Res.string.kapat))
                     }
                 }

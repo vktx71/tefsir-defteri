@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Defter dosyası (.tdp): dosya yöneticisinde "Birlikte aç" listesine girer -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-tefsir-defteri">
+    <sub-class-of type="application/json"/>
+    <comment>Tefsir Defteri notebook</comment>
+    <comment xml:lang="tr">Tefsir Defteri defteri</comment>
+    <glob pattern="*.tdp"/>
+  </mime-type>
+</mime-info>

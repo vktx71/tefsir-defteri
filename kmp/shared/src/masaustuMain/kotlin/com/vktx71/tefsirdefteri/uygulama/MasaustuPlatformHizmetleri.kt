@@ -29,9 +29,18 @@ data class MasaustuKlasorleri(val ayar: Path, val onbellek: Path, val veri: Path
          * Linux'ta XDG, Windows'ta APPDATA/LOCALAPPDATA. Python sürümünün
          * klasörlerinden ayrıdır; iki sürüm birbirinin dosyasını bozmaz.
          * TEFSIR_DEFTERI_KOK ortam değişkeni verilirse hepsi onun altına
-         * kurulur (taşınabilir kullanım ve testler).
+         * kurulur (taşınabilir kullanım ve testler). TEFSIR_DEFTERI_VERI
+         * yalnız defter kökünü değiştirir: Flatpak başlatıcısı defterleri
+         * ve dışa aktarılan belgeleri kullanıcının Belgeler klasörüne
+         * koymak için kullanır.
          */
-        fun bul(ortam: Map<String, String> = System.getenv(), ev: String = System.getProperty("user.home")): MasaustuKlasorleri {
+        fun bul(ortam: Map<String, String> = System.getenv(), ev: String = System.getProperty("user.home")): MasaustuKlasorleri =
+            temelKlasorler(ortam, ev).let { k ->
+                ortam["TEFSIR_DEFTERI_VERI"]?.takeIf { it.isNotBlank() }
+                    ?.let { k.copy(veri = File(it).absoluteFile.toOkioPath()) } ?: k
+            }
+
+        private fun temelKlasorler(ortam: Map<String, String>, ev: String): MasaustuKlasorleri {
             ortam["TEFSIR_DEFTERI_KOK"]?.takeIf { it.isNotBlank() }?.let { k ->
                 val kok = File(k).absoluteFile.toOkioPath()
                 return MasaustuKlasorleri(kok / "ayarlar", kok / "onbellek", kok / "veri")
@@ -73,6 +82,9 @@ open class MasaustuPlatformHizmetleri(
 
     /** Masaüstünde tek depolama yeri vardır. */
     override fun depolamaKokleri(): Map<DepolamaYeri, Path> = mapOf(DepolamaYeri.TELEFON to klasorler.veri)
+
+    /** Hafıza kartı ya da telefon hafızası seçimi masaüstünde yoktur. */
+    override val depolamaYeriSecilebilir: Boolean get() = false
 
     override val pdfBasici: PdfBasici = MasaustuPdfUretici().basici()
     override val kapakUretici: KapakUretici = KapakUretici(MasaustuKapakCizici(), MasaustuGorselIsleyici(), FileSystem.SYSTEM)

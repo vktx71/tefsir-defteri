@@ -97,7 +97,9 @@ eklenebilir. Yok sayılanlar `--include-ignored` verilmezse gizlenir.
 Çıktı varsayılan olarak defter klasöründeki `exports` klasörüne yazılır.
 `--pdf-theme light|dark|both` (Python adlarıyla `--pdf-tema acik|koyu|ikisi`)
 verilmezse uygulama ayarı geçerlidir; `both` iki dosya üretir, koyu olanın
-adına `-koyu` eklenir. `--no-toc`, `--no-cover`, `--no-embed-font` yalnız bu
+adına `-koyu` eklenir; tek koyu temada `--output` ile verilen ad olduğu gibi
+kullanılır. `--output` bir klasör, defterin kendi dosyası ya da defter
+klasöründeki başka türden bir dosya olamaz; bu durumda komut 1 ile durur. `--no-toc`, `--no-cover`, `--no-embed-font` yalnız bu
 çıktı için geçerlidir, deftere kaydedilmez. PDF harici araç gerektirmez.
 İndirilmemiş bölüm varsa kitap yine üretilir ve uyarı yazılır.
 

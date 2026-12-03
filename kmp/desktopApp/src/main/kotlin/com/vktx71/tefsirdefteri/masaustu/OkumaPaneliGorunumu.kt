@@ -1,5 +1,33 @@
 package com.vktx71.tefsirdefteri.masaustu
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ClearAll
+import androidx.compose.material.icons.outlined.ViewColumn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.vktx71.tefsirdefteri.kaynaklar.agac_yeni_panelde_ac
+import com.vktx71.tefsirdefteri.kaynaklar.ms_acik_sekmeler
+import com.vktx71.tefsirdefteri.kaynaklar.ms_diger_sekmeleri_kapat
+import com.vktx71.tefsirdefteri.kaynaklar.ms_sekme_sayaci
+import com.vktx71.tefsirdefteri.ui.bilesen.sagTiklama
+import com.vktx71.tefsirdefteri.ui.tema.kapUstuMetinDugmesiRenkleri
+import com.vktx71.tefsirdefteri.ui.tema.kapUstuRengi
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -114,6 +142,8 @@ fun OkumaPaneliGorunumu(
     sira: List<OkumaSekmesi>,
     onDuzen: ((PanelDuzeni) -> PanelDuzeni) -> Unit,
     onOdaklandi: () -> Unit,
+    /** Panelden başlatılan indirme ekran kapsamında sürer; sekme kapanınca kesilmez. */
+    isKapsami: CoroutineScope,
     modifier: Modifier = Modifier,
 ) {
     val panelAdi = stringResource(Res.string.ms_panel_adi, indeks + 1)
@@ -151,7 +181,7 @@ fun OkumaPaneliGorunumu(
         }
         PanelAracCubugu(k, model, indeks, pd, s, komsuOnce, komsuSonra, tefsirAdi, sira, onDuzen)
         HorizontalDivider()
-        Box(Modifier.weight(1f).fillMaxWidth()) { PanelIcerigi(k, model, s, pd.olcek) }
+        Box(Modifier.weight(1f).fillMaxWidth()) { PanelIcerigi(k, model, s, pd.olcek, isKapsami) }
     }
 }
 
@@ -171,7 +201,8 @@ private fun PanelBasligi(
         etkin -> MaterialTheme.colorScheme.secondaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainer
     }
-    Surface(color = renk) {
+    // Başlıktaki her yazı ve simge kabın kendi rengini alır (yüksek kontrastta da okunur)
+    Surface(color = renk, contentColor = MaterialTheme.colorScheme.kapUstuRengi(renk)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
                 panelAdi,
@@ -182,10 +213,13 @@ private fun PanelBasligi(
                 },
             )
             if (pd.sekmeler.isNotEmpty()) {
+                SekmeListesi(pd, indeks, tefsirAdi, onDuzen)
                 SekmeCubugu(pd, indeks, tefsirAdi, onDuzen, Modifier.weight(1f))
             } else {
                 Spacer(Modifier.weight(1f))
             }
+            // Sekme kapatma düğmesiyle karışmasın diye panel kapatma ayrı durur
+            VerticalDivider(Modifier.height(MaterialTheme.bosluk.xl).padding(horizontal = MaterialTheme.bosluk.xs))
             // Tek panel kapatılınca sekmeleri boşaltılır; panel her zaman en az birdir
             IpucluDugme(
                 Icons.Outlined.Close,
@@ -197,7 +231,49 @@ private fun PanelBasligi(
     }
 }
 
-/** Panelin kendi sekmeleri; her sekmede kapatma düğmesi ve erişilebilir kapatma eylemi. */
+/**
+ * Sekme sayacı ("2/5") ve bütün açık sekmelerin açılır listesi. Dar
+ * panelde sekme çubuğu tek sekme gösterse de kaç sekme olduğu ve
+ * hangisinde durulduğu görülür; gizli sekmeye listeden geçilir.
+ */
+@Composable
+private fun SekmeListesi(
+    pd: OkumaPaneliDurumu,
+    indeks: Int,
+    tefsirAdi: (String) -> String,
+    onDuzen: ((PanelDuzeni) -> PanelDuzeni) -> Unit,
+) {
+    var acik by remember { mutableStateOf(false) }
+    val sayac = stringResource(Res.string.ms_sekme_sayaci, pd.etkin + 1, pd.sekmeler.size)
+    val aciklama = stringResource(Res.string.ms_acik_sekmeler, pd.sekmeler.size)
+    Box {
+        TextButton(
+            onClick = { acik = true },
+            colors = kapUstuMetinDugmesiRenkleri(),
+            modifier = Modifier.semantics { contentDescription = "$aciklama, $sayac" },
+        ) {
+            Text(sayac, style = MaterialTheme.typography.labelLarge)
+            Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = acik, onDismissRequest = { acik = false }) {
+            pd.sekmeler.forEachIndexed { j, s ->
+                val etiket = sekmeEtiketi(s, tefsirAdi(s.tefsir))
+                DropdownMenuItem(
+                    text = { Text(etiket) },
+                    onClick = { acik = false; onDuzen { it.sekmeSec(indeks, j) } },
+                    leadingIcon = if (j == pd.etkin) { { Icon(Icons.Outlined.Check, contentDescription = null) } } else null,
+                    modifier = Modifier.semantics { selected = j == pd.etkin },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Panelin kendi sekmeleri; her sekmede kapatma düğmesi, sağ tık menüsü
+ * (kapat, diğerlerini kapat, yeni panelde aç), orta tıkla kapatma ve aynı
+ * eylemler ekran okuyucu için özel eylem olarak.
+ */
 @Composable
 private fun SekmeCubugu(
     pd: OkumaPaneliDurumu,
@@ -207,25 +283,90 @@ private fun SekmeCubugu(
     modifier: Modifier,
 ) {
     val kapatEtiketi = stringResource(Res.string.sekmeyi_kapat)
+    val digerleriEtiketi = stringResource(Res.string.ms_diger_sekmeleri_kapat)
+    val yeniPanelEtiketi = stringResource(Res.string.agac_yeni_panelde_ac)
+    val yazi = LocalContentColor.current
+    val secili = pd.etkin.coerceIn(0, pd.sekmeler.lastIndex)
+    var menu by remember { mutableStateOf<Int?>(null) }
     PrimaryScrollableTabRow(
-        selectedTabIndex = pd.etkin.coerceIn(0, pd.sekmeler.lastIndex),
+        selectedTabIndex = secili,
         modifier = modifier,
         edgePadding = MaterialTheme.bosluk.s,
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = Color.Transparent,
+        contentColor = yazi,
+        indicator = {
+            TabRowDefaults.PrimaryIndicator(
+                Modifier.tabIndicatorOffset(secili, matchContentSize = false),
+                width = Dp.Unspecified,
+                color = yazi,
+            )
+        },
     ) {
         pd.sekmeler.forEachIndexed { j, s ->
             val etiket = sekmeEtiketi(s, tefsirAdi(s.tefsir))
-            Tab(
-                selected = j == pd.etkin,
-                onClick = { onDuzen { it.sekmeSec(indeks, j) } },
-                modifier = Modifier.semantics {
-                    customActions = listOf(CustomAccessibilityAction(kapatEtiketi) { onDuzen { it.sekmeKapat(indeks, j) }; true })
-                },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = MaterialTheme.bosluk.m)) {
-                    Text(etiket, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-                    IpucluDugme(Icons.Outlined.Close, stringResource(Res.string.sekmeyi_kapat_adli, etiket), { onDuzen { it.sekmeKapat(indeks, j) } })
+            val kapat = { onDuzen { it.sekmeKapat(indeks, j) } }
+            val digerleri = { onDuzen { it.digerSekmeleriKapat(indeks, j) } }
+            val yeniPanel = { onDuzen { it.panelSec(indeks).yeniPaneldeAc(s) } }
+            Box {
+                Tab(
+                    selected = j == pd.etkin,
+                    onClick = { onDuzen { it.sekmeSec(indeks, j) } },
+                    selectedContentColor = yazi,
+                    unselectedContentColor = yazi,
+                    modifier = Modifier
+                        .sagTiklama { menu = j }
+                        .ortaTiklama(kapat)
+                        .semantics {
+                            customActions = buildList {
+                                add(CustomAccessibilityAction(kapatEtiketi) { kapat(); true })
+                                if (pd.sekmeler.size > 1) add(CustomAccessibilityAction(digerleriEtiketi) { digerleri(); true })
+                                add(CustomAccessibilityAction(yeniPanelEtiketi) { yeniPanel(); true })
+                            }
+                        },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = MaterialTheme.bosluk.m)) {
+                        Text(
+                            etiket, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.widthIn(max = SEKME_ETIKETI_EN_GENIS),
+                        )
+                        IpucluDugme(Icons.Outlined.Close, stringResource(Res.string.sekmeyi_kapat_adli, etiket), kapat)
+                    }
                 }
+                DropdownMenu(expanded = menu == j, onDismissRequest = { menu = null }) {
+                    DropdownMenuItem(
+                        text = { Text(kapatEtiketi) },
+                        onClick = { menu = null; kapat() },
+                        leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+                    )
+                    if (pd.sekmeler.size > 1) {
+                        DropdownMenuItem(
+                            text = { Text(digerleriEtiketi) },
+                            onClick = { menu = null; digerleri() },
+                            leadingIcon = { Icon(Icons.Outlined.ClearAll, contentDescription = null) },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(yeniPanelEtiketi) },
+                        onClick = { menu = null; yeniPanel() },
+                        leadingIcon = { Icon(Icons.Outlined.ViewColumn, contentDescription = null) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Dar panelde tek sekme bütün çubuğu kaplamasın diye etiket genişliği sınırı. */
+private val SEKME_ETIKETI_EN_GENIS = 220.dp
+
+/** Farenin orta düğmesiyle tıklama (tarayıcılardaki gibi sekme kapatma). */
+private fun Modifier.ortaTiklama(onOrtaTik: () -> Unit): Modifier = pointerInput(onOrtaTik) {
+    awaitPointerEventScope {
+        while (true) {
+            val olay = awaitPointerEvent()
+            if (olay.type == PointerEventType.Press && olay.buttons.isTertiaryPressed) {
+                olay.changes.forEach { it.consume() }
+                onOrtaTik()
             }
         }
     }
@@ -298,7 +439,7 @@ private fun PanelAracCubugu(
 
 /** Etkin sekmenin içeriği; indirilmemişse panelden indirilebilir. */
 @Composable
-private fun PanelIcerigi(k: UygulamaKapsayici, model: DefterModeli, s: OkumaSekmesi, panelOlcegi: Float) {
+private fun PanelIcerigi(k: UygulamaKapsayici, model: DefterModeli, s: OkumaSekmesi, panelOlcegi: Float, isKapsami: CoroutineScope) {
     val kapsam = rememberCoroutineScope()
     val ayarlar = k.ayarlar
     val koyu = ayarlar.tema.koyuMu()
@@ -320,7 +461,7 @@ private fun PanelIcerigi(k: UygulamaKapsayici, model: DefterModeli, s: OkumaSekm
                     (o.hataAlanlar + o.bulunamayanlar).firstOrNull { it.oge.ayet == s.ayet }?.let { sebepMetni(it.sebep) }
                 } ?: "",
                 eylemEtiketi = if (indiriyor) null else stringResource(Res.string.bolumu_indir),
-                eylem = if (indiriyor) null else { { kapsam.launch { model.bolumuIndir(s) } } },
+                eylem = if (indiriyor) null else { { isKapsami.launch { model.bolumuIndir(s) } } },
             )
         }
         IcerikDurumu.KaynaktaYok -> BosGorunum(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.icerik_kaynakta_yok), "")
