@@ -70,8 +70,9 @@ class MasaustuPdfUreticiTest {
             val anahat = pdf.documentCatalog.documentOutline
             assertTrue(anahat != null, "PDF yer imleri (/Outlines) yok")
             val adlar = anahat.children().map { it.title }
-            // İçindekiler + iki bölüm
-            assertEquals(3, adlar.size, adlar.toString())
+            // Kapak başlığı (h1) + içindekiler + iki bölüm
+            assertEquals(4, adlar.size, adlar.toString())
+            assertEquals("Deneme Defteri", adlar.first())
             assertTrue(adlar.any { "255" in it } && adlar.any { "256" in it }, adlar.toString())
             // Yer imi bölümün sayfasına gider
             assertTrue(anahat.children().all { it.findDestinationPage(pdf) != null })

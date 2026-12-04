@@ -284,7 +284,7 @@ class TefsirIndirici(
                 icerik = jsonIcerik(bayt, kaynak)
                 if (icerik != null) {
                     when (val h = jsonHizala(kaynak, tefsir, sure, ayet, bayt, icerik)) {
-                        Hiza.Kayik -> return IndiriciYaniti.Hata(IndirmeSebebi.Diger("Kaynaktaki metin ayetle hizalı değil"))
+                        Hiza.Kayik -> return IndiriciYaniti.Hata(IndirmeSebebi.Diger(HIZASIZ_ILETI))
                         is Hiza.Tekrar -> {
                             sebep = h.sebep
                             if (deneme < enCokDeneme - 1) delay(1.seconds)
@@ -790,8 +790,28 @@ class TefsirIndirici(
 }
 
 /** Kaynağın "bu ayette tefsir yok" işaretleri; 005 için yerleşik cümle her zaman vardır. */
+/** quran.com ayet gruplu yanıtta metin istenen ayetle hizalı değil (Python DL_REASON_MISALIGNED). */
+const val HIZASIZ_ILETI = "Kaynaktaki metin ayetle hizalı değil"
+
 object KaynakIsaretleri {
     const val ALTAFSIR_EKSIK_CUMLESI = "تفسير هذه الآية غير موجود"
+
+    /**
+     * Altafsir (005) için ayıklanmış tek ayet tefsiri bu boyutu aşıyorsa
+     * büyük olasılıkla sitenin bütün sayfası (menü, CSS, betik) içerik
+     * sanılmıştır (Python SUSPICIOUS_CONTENT_SIZE).
+     */
+    const val SUPHELI_ICERIK_BAYT = 40 * 1024
+
+    /**
+     * Kayıt gerçek tefsir metni değil mi: sitenin "tefsir yok" cümlesi
+     * geçiyor ya da Altafsir'de şüpheli büyüklükte (Python is_invalid_content).
+     */
+    fun gecersizMi(kaynak: KaynakTanimi, icerik: String): Boolean {
+        if (icerik.isEmpty() || icerik.trim() == OnbellekYoneticisi.BULUNAMADI_ISARETI) return false
+        if (isaretler(kaynak).any { it in icerik }) return true
+        return kaynak.kimlik == "005" && icerik.length * 3 > SUPHELI_ICERIK_BAYT && icerik.encodeToByteArray().size > SUPHELI_ICERIK_BAYT
+    }
 
     fun isaretler(kaynak: KaynakTanimi): List<String> =
         if (kaynak.bulunamadiIsaretleri.isNotEmpty()) kaynak.bulunamadiIsaretleri

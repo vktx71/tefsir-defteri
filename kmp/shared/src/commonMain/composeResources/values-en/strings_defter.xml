@@ -128,8 +128,8 @@
     <string name="tefsir_asagi">Move %1$s down</string>
     <string name="tefsir_sira_durumu">Position %1$d of %2$d</string>
     <string name="tam_yonlendirmeleri_yok_say">Ignore verses that only redirect (%1$d)</string>
-    <string name="tam_yonlendirme_aciklama">Verses whose content is only a pointer to another verse (for example "see verse 6" in verses explained together) are ignored at once in the tafsir that gives the reference. If the target verse is not shown in that tafsir, nothing is changed; apply the cross-reference first.</string>
-    <string name="tam_yonlendirme_sonuc">%1$d verses ignored, %2$d skipped (target verse not shown in that tafsir, or it is itself only a redirect).</string>
+    <string name="tam_yonlendirme_aciklama">Verses whose content is only a pointer to another verse (for example "see verse 6" in verses explained together) are ignored at once in the tafsir that gives the reference. If the target verse is not in the notebook, it is added first (listed only in that tafsir) and downloaded in the background.</string>
+    <string name="tam_yonlendirme_sonuc">%1$d verses ignored, %2$d skipped (the target verse is itself only a redirect).</string>
     <string name="tam_yonlendirme_isaret">This verse\'s content is only this redirect</string>
     <string name="yonlendirme_kelimeleri_goster">Show search words per source</string>
     <string name="yonlendirme_kelimeleri_gizle">Hide search words per source</string>

@@ -3,6 +3,7 @@ package com.vktx71.tefsirdefteri.ui.bilesen
 import androidx.compose.runtime.mutableStateListOf
 import com.vktx71.tefsirdefteri.cekirdek.BasarisizOge
 import com.vktx71.tefsirdefteri.cekirdek.IndirmeOgesi
+import com.vktx71.tefsirdefteri.cekirdek.IndirmeOzeti
 import com.vktx71.tefsirdefteri.cekirdek.OgeSonucu
 
 /** Kütüğün üç sekmesi; Python `DownloadLogTabs` sırasıyla. */
@@ -28,6 +29,17 @@ class IndirmeKutugu {
             is OgeSonucu.Bulunamadi -> _bulunamayanlar += BasarisizOge(oge, sonuc.sebep)
             is OgeSonucu.Hata -> _hatalar += BasarisizOge(oge, sonuc.sebep)
         }
+    }
+
+    /**
+     * İndirme bitince özetteki bulunamayan ve hata alan öğelerden kütükte
+     * olmayanları ekler: önbellekteki "kaynakta yok" işaretçileri öğe
+     * sonucu olarak bildirilmez ama listede görünmelidir.
+     */
+    fun ozettenTamamla(ozet: IndirmeOzeti) {
+        val bilinen = (_bulunamayanlar.map { it.oge.anahtar } + _hatalar.map { it.oge.anahtar }).toHashSet()
+        for (b in ozet.bulunamayanlar) if (bilinen.add(b.oge.anahtar)) _bulunamayanlar += b
+        for (b in ozet.hataAlanlar) if (bilinen.add(b.oge.anahtar)) _hatalar += b
     }
 
     fun sifirla() {

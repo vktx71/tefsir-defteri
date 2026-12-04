@@ -8,14 +8,12 @@ import com.vktx71.tefsirdefteri.uygulama.PdfBasici
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okio.Path
+import okio.Path.Companion.toPath
 import org.jsoup.Jsoup
 import org.jsoup.helper.W3CDom
 
@@ -28,7 +26,7 @@ import org.jsoup.helper.W3CDom
  *   bitişik biçimlerine çevrilir.
  * - Latin metin de Amiri ile basılır; PDF'in yerleşik yazı tipleri
  *   Türkçe harfleri (ğ, ş, ı) taşımaz.
- * - Koyu tema: ortak HTML'in sayfa tablosu her sayfada tekrar eder,
+ * - Koyu tema: sayfa zemini @page ile boyanır, bölümler normal akışta kalır;
  *   renkler ortak [KontrastKoruma] süzgecinden geçer.
  * - Güvenlik: yalnız `data:` adresleri yüklenir; içerikteki ağ ya da
  *   dosya adresleri hiç açılmaz.
@@ -36,7 +34,8 @@ import org.jsoup.helper.W3CDom
  *   yarıda kalan üretim önceki PDF'e dokunmaz.
  */
 class MasaustuPdfUretici(
-    private val htmlUretici: PdfHtmlUretici = PdfHtmlUretici(),
+    // OpenHTMLToPDF @page zeminini boyar; koyu temada sayfa tablosu gerekmez
+    private val htmlUretici: PdfHtmlUretici = PdfHtmlUretici(koyuSayfaTablosu = false),
 ) {
     /** [PdfBasici] olarak kullanım (platform hizmetleri bunu verir). */
     fun basici(): PdfBasici = PdfBasici { hedef, ad, aciklama, ogeler, tema, kapak, yaziTipleri, secenekler, ilerleme ->
@@ -129,8 +128,14 @@ class MasaustuPdfUretici(
          */
         internal fun yerImleriEkle(belge: org.jsoup.nodes.Document) {
             val basliklar = belge.select("div.section[id] > h2")
-            if (basliklar.isEmpty()) return
+            val kapak = belge.selectFirst("div.cover-page")
+            if (basliklar.isEmpty() && kapak?.selectFirst("h1") == null) return
             val kok = belge.head().appendElement("bookmarks")
+            // Kapak başlığı (Python WeasyPrint'in h1 yer imi)
+            kapak?.selectFirst("h1")?.let { h1 ->
+                if (kapak.id().isEmpty()) kapak.attr("id", PdfHtmlUretici.KAPAK_CAPASI)
+                kok.appendElement("bookmark").attr("name", h1.text()).attr("href", "#${kapak.id()}")
+            }
             belge.selectFirst("div.toc")?.let { toc ->
                 if (toc.id().isEmpty()) toc.attr("id", "icindekiler")
                 kok.appendElement("bookmark").attr("name", toc.selectFirst("h2")?.text().orEmpty()).attr("href", "#${toc.id()}")
@@ -154,6 +159,7 @@ class MasaustuPdfUretici(
                 append("\nbody { font-family: \"${YaziTipi.AILE}\", serif; }\n")
                 append(".cover-page .cover-image { max-height: 16cm; }\n")
                 if (koyu) {
+                    // Eski tablolu HTML verilirse de sayfa başlığı tekrar etsin
                     append("table.koyu-sayfa { -fs-table-paginate: paginate; }\n")
                     append("@page { background-color: ${KoyuPdfRenkleri.ZEMIN}; }\n")
                 }
@@ -168,16 +174,13 @@ class MasaustuPdfUretici(
             if (!klasor.isDirectory && !klasor.mkdirs() && !klasor.isDirectory) {
                 throw IOException("PDF klasörü oluşturulamadı: $klasor")
             }
+            CiktiYayimlama.eskiKalintilariTemizle(okio.FileSystem.SYSTEM, hedef.absolutePath.toPath())
             return File.createTempFile(".${hedef.name}.", ".yaziliyor", klasor)
         }
 
         private fun yayimla(gecici: File, hedef: File) {
             if (!gecici.isFile || gecici.length() == 0L) throw IOException("PDF boş yazıldı")
-            try {
-                Files.move(gecici.toPath(), hedef.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (e: AtomicMoveNotSupportedException) {
-                throw IOException("PDF hedef konumda güvenle değiştirilemiyor: ${hedef.name}", e)
-            }
+            CiktiYayimlama.yayimla(gecici.absolutePath.toPath(), hedef.absolutePath.toPath())
         }
     }
 }

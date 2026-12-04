@@ -25,14 +25,26 @@ object DosyaAdi {
         for (c in "ôòóõō") put(c, "o"); for (c in "ÔÒÓÕŌ") put(c, "O")
         put('ñ', "n"); put('Ñ', "N"); put('ḥ', "h"); put('Ḥ', "H"); put('ṣ', "s"); put('Ṣ', "S")
         put('ṭ', "t"); put('Ṭ', "T"); put('ẓ', "z"); put('Ẓ', "Z"); put('ḍ', "d"); put('Ḍ', "D")
+        // Çeviriyazı ve öteki Latin harfler (NFKD + ASCII karşılığı)
+        put('ḫ', "h"); put('Ḫ', "H"); put('ẖ', "h"); put('ḥ', "h"); put('ṯ', "t"); put('Ṯ', "T"); put('ḏ', "d"); put('Ḏ', "D")
+        put('ǧ', "g"); put('Ǧ', "G"); put('ġ', "g"); put('Ġ', "G"); put('š', "s"); put('Š', "S"); put('ś', "s"); put('Ś', "S")
+        put('č', "c"); put('Č', "C"); put('ć', "c"); put('Ć', "C"); put('ž', "z"); put('Ž', "Z"); put('ż', "z"); put('Ż', "Z")
+        put('ź', "z"); put('Ź', "Z"); put('ṛ', "r"); put('Ṛ', "R"); put('ṇ', "n"); put('Ṇ', "N"); put('ń', "n"); put('Ń', "N")
+        put('ṃ', "m"); put('Ṃ', "M"); put('ý', "y"); put('Ý', "Y"); put('ÿ', "y"); put('ȳ', "y"); put('Ȳ', "Y")
+        put('ē', "e"); put('ǝ', "e"); put('ı', "i")
     }
+
+    /** Birleşik (NFD) işaretler: taban harf kalır, işaret atılır (Python NFKD). */
+    private fun birlesikIsaretMi(ch: Char): Boolean =
+        ch in '\u0300'..'\u036F' || ch in '\u1AB0'..'\u1AFF' || ch in '\u1DC0'..'\u1DFF' || ch in '\u20D0'..'\u20FF' || ch in '\uFE20'..'\uFE2F'
+
 
     private val KESME = setOf('\'', '‘', '’', 'ʼ', 'ʿ', 'ʾ', '`', '´')
 
     fun guvenli(ad: String, yedek: String = "defter"): String {
         val sb = StringBuilder()
         for (ch in ad) {
-            if (ch in KESME) continue
+            if (ch in KESME || birlesikIsaretMi(ch)) continue
             val e = HARF_ESLEMESI[ch]
             when {
                 e != null -> sb.append(e)

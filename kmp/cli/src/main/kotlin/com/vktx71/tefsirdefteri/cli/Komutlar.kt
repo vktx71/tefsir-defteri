@@ -20,7 +20,10 @@ import com.vktx71.tefsirdefteri.cekirdek.SureYokSayma
 import com.vktx71.tefsirdefteri.cekirdek.Sureler
 import com.vktx71.tefsirdefteri.disaaktarma.PdfTema
 import com.vktx71.tefsirdefteri.kapak.KapakDosyasi
+import com.vktx71.tefsirdefteri.kapak.OtomatikKapak
+import com.vktx71.tefsirdefteri.kaynak.HIZASIZ_ILETI
 import com.vktx71.tefsirdefteri.kaynak.TefsirTanimi
+import com.vktx71.tefsirdefteri.uygulama.UygulamaAyarlari
 import com.vktx71.tefsirdefteri.uygulama.DisaAktarici
 import com.vktx71.tefsirdefteri.uygulama.DisaAktarmaIstegi
 import com.vktx71.tefsirdefteri.uygulama.KaynakSecimTuru
@@ -169,7 +172,18 @@ class Komutlar(
         return bulunan ?: throw CliHatasi("Proje dosyası bulunamadı: $arg")
     }
 
-    private fun depoIcin(tdp: Path): DefterDeposu = DefterDeposu(fs, tdp.parent?.parent ?: tdp)
+    /** Defteri son açılanlara (ve kök dışındaysa dış defterlere) yazar; ayar yazılamazsa uyarır. */
+    private fun defterKaydet(tdp: Path, disDefter: Boolean) {
+        runCatching {
+            val a = ortam.ayarlar()
+            val s = tdp.toString()
+            var yeni = a.defterAcildi(s, kotlin.time.Clock.System.now().toEpochMilliseconds())
+            if (disDefter) yeni = yeni.copy(disDefterler = (listOf(s) + (a.disDefterler - s)).take(UygulamaAyarlari.EN_COK_DIS_DEFTER))
+            ortam.ayarlariKaydet(yeni)
+        }.onFailure { cikti.hata("Uyarı: son projeler kaydedilemedi: ${it.message}") }
+    }
+
+    private fun depoIcin(tdp: Path): DefterDeposu = ortam.depo(tdp.parent?.parent ?: tdp)
 
     private fun defterAc(arg: String): Pair<DefterDeposu, DefterDosyasi> {
         val tdp = defterBul(arg)
@@ -265,9 +279,12 @@ class Komutlar(
             kapakTuru = kapakTuru,
         )
         yaz("Proje oluşturuldu: ${dosya.yol}")
+        // Python add_recent_project: özel yolda oluşturulan defter de recent ve --project <ad> ile bulunur
+        defterKaydet(dosya.yol, disDefter = a.deger("--path") != null)
         yaz("  Ayet sayısı: ${dosya.defter.ayetler.size}, tefsir sayısı: ${dosya.defter.tefsirler.size}")
         yaz("  Gruplama: ${a.gerekli("--grouping")} bazlı")
         if (kapakArg != "auto" && kapakArg != "yok") dosya = ozelKapak(depo, dosya, kapakArg)
+        if (kapakArg == "auto") otomatikKapakYaz(dosya)
         if (a.bayrak("--no-download")) return 0
         return indirmeCikisKodu(indir(dosya.defter.ayetler, dosya.defter.sira, sessiz = true))
     }
@@ -276,12 +293,19 @@ class Komutlar(
 
     private fun sonProjeler(a: Argumanlar): Int {
         val depo = ortam.depo()
-        val defterler = depo.listele().map { tdp -> tdp to runCatching { depo.ac(tdp).defter }.getOrNull() }
+        val ayarlar = ortam.ayarlar()
+        // Kök altındakiler ve özel yolda açılmış/oluşturulmuş dış defterler; son açılma sırasıyla (Python recent)
+        val dislar = ayarlar.disDefterler.map { it.toPath() }.filter { fs.metadataOrNull(it)?.isRegularFile == true }
+        val acilma = ayarlar.sonAcilmalar
+        val tumu = (depo.listele() + dislar).distinct()
+        val sirali = tumu.withIndex().sortedWith(compareBy({ -(acilma[it.value.toString()] ?: Long.MIN_VALUE / 2) }, { it.index })).map { it.value }
+        val defterler = sirali.map { tdp -> tdp to runCatching { depoIcin(tdp).ac(tdp).defter }.getOrNull() }
         if (a.bayrak("--json")) {
             jsonYaz(buildJsonArray {
                 for ((tdp, d) in defterler) add(buildJsonObject {
                     put("name", d?.ad ?: tdp.name)
                     put("path", tdp.toString())
+                    put("last_opened", acilma[tdp.toString()]?.let { kotlin.time.Instant.fromEpochMilliseconds(it).toString() })
                     put("updated", d?.guncellenme)
                     put("ayah_count", d?.ayetler?.size)
                     put("tafsir_count", d?.tefsirler?.size)
@@ -290,7 +314,7 @@ class Komutlar(
             return 0
         }
         if (defterler.isEmpty()) {
-            yaz("Proje yok: ${depo.kok}")
+            yaz("Son proje kaydı yok.")
             return 0
         }
         for ((tdp, d) in defterler) {
@@ -306,13 +330,21 @@ class Komutlar(
         val katalog = ortam.kaynaklar.katalog
         val sirali = katalog.kaynaklar.values.sortedBy { it.kimlik }
         if (a.bayrak("--json")) {
+            // Python sources --json: katalogdaki bütün alanlar (url_pattern, cross_ref_keyword, request_delay...)
+            val kayitlar = ortam.kaynaklar.yerelKaynaklar.kayitlar()
             jsonYaz(buildJsonObject {
                 for (k in sirali) putJsonObject(k.kimlik) {
+                    for ((alan, deger) in k.ham) put(alan, deger)
+                    put("id", k.kimlik)
                     put("name", k.ad)
                     put("language", k.dil)
+                    put("source_type", (k.ham["source_type"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: k.tur.jsonDegeri)
                     put("type", k.tur.jsonDegeri)
+                    put("cross_ref_keyword", k.yonlendirmeKelimesi)
+                    put("request_delay", buildJsonArray { add(JsonPrimitive(k.beklemeAraligi.first)); add(JsonPrimitive(k.beklemeAraligi.second)) })
                     put("enabled", k.etkin)
                     put("local", k.yerelMi)
+                    kayitlar[k.kimlik]?.let { put("base_path", it.toString()) }
                     k.hata?.let { put("error", it) }
                 }
             })
@@ -346,6 +378,7 @@ class Komutlar(
                     put("amel", t.amel)
                     put("language", t.dil)
                     put("complete", t.tam)
+                    if (t.not.isNotBlank()) put("note", t.not)
                     put("pinned", t.kimlik in sabitler)
                 }
             })
@@ -388,15 +421,22 @@ class Komutlar(
             "listele" -> {
                 val liste = k.yerelKaynaklariListele()
                 if (a.bayrak("--json")) {
-                    jsonYaz(buildJsonArray {
-                        for (t in liste) add(buildJsonObject {
+                    // Python kaynak listele --json: kimlik anahtarlı sözlük
+                    val kayitlar = k.yerelKaynaklar.kayitlar()
+                    jsonYaz(buildJsonObject {
+                        for (t in liste) putJsonObject(t.kimlik) {
                             put("id", t.kimlik)
                             put("name", t.ad)
                             put("language", t.dil)
-                            put("path", t.yerelKlasor)
-                            put("error", t.hata)
-                        })
+                            put("base_path", (kayitlar[t.kimlik]?.toString() ?: t.yerelKlasor).orEmpty())
+                            put("enabled", t.etkin && t.hata == null)
+                            put("error", t.hata.orEmpty())
+                            put("tefsirs", buildJsonArray {
+                                for (tid in k.katalog.tefsirler.values.filter { it.kaynak == t.kimlik }.map { it.kimlik }.sorted()) add(JsonPrimitive(tid))
+                            })
+                        }
                     })
+                    k.uyarilar.forEach { cikti.hata("Uyarı: $it") }
                     return 0
                 }
                 if (liste.isEmpty()) {
@@ -657,9 +697,20 @@ class Komutlar(
     // --- cover ---
 
     private fun kapakAyarla(depo: DefterDeposu, dosya: DefterDosyasi, arg: String): DefterDosyasi = when (arg) {
-        "auto" -> depo.kaydet(dosya, dosya.defter.copy(kapak = KapakAyari(KapakTuru.OTOMATIK))).also { yaz("Kapak: otomatik") }
+        "auto" -> depo.kaydet(dosya, dosya.defter.copy(kapak = KapakAyari(KapakTuru.OTOMATIK))).also {
+            yaz("Kapak: otomatik")
+            otomatikKapakYaz(it)
+        }
         "yok" -> depo.kaydet(dosya, dosya.defter.copy(kapak = KapakAyari(KapakTuru.YOK))).also { yaz("Kapak: yok") }
         else -> ozelKapak(depo, dosya, arg)
+    }
+
+    /** Otomatik kapağı defter klasörüne auto_cover.png olarak yazar (Python cover/new --cover auto). */
+    private fun otomatikKapakYaz(dosya: DefterDosyasi) {
+        val uretici = ortam.platform.kapakUretici ?: return
+        val png = runCatching { runBlocking { OtomatikKapak.png(uretici, fs, dosya.defter.ad, dosya.defter.aciklama, dosya.klasor) } }.getOrNull()
+        if (png != null && OtomatikKapak.kaydet(fs, dosya.klasor, png)) yaz("Otomatik kapak oluşturuldu: ${dosya.klasor / OtomatikKapak.DOSYA}")
+        else cikti.hata("Uyarı: otomatik kapak dosyası yazılamadı.")
     }
 
     /** Resmi doğrulayıp defter klasörüne benzersiz adla kopyalar ve deftere işler. */
@@ -714,7 +765,7 @@ class Komutlar(
         put("ref_ayah", r.hedefAyet)
         put("in_project", r.defterdeMi)
         put("suspicious", r.supheli)
-        put("suspicion_reason", r.supheSebebi?.kod)
+        put("suspicion_reason", r.supheSebebi?.kod.orEmpty())
         put("suspicion_note", r.supheSebebi?.let(::supheMetni).orEmpty())
         put("snippet", r.parca)
         put("context", r.baglam)
@@ -915,6 +966,7 @@ class Komutlar(
             kapak = if (kapaksiz) KapakAyari(KapakTuru.YOK) else d.kapak,
             belgeDili = ayarlar.dil.etiket,
             eksikIcerigeIzin = true,
+            tekrarlariBirlestir = !(a.bayrak("--birlestirme") || a.bayrak("--no-merge")),
         )
         val cikisArg = a.deger("--output")?.let(::dosyaYolu)
         if (cikisArg != null) cikisHedefleriniDenetle(dosya, bicim, cikisHedefleri(cikisArg, bicim, tema))
@@ -1030,6 +1082,12 @@ class Komutlar(
             if (kalan > 0) throw CliHatasi("Önbellekteki $kalan dosya silinemedi.")
             yaz("Önbellek temizlendi.")
         }
+        if (a.bayrak("--hiza-denetle")) return hizaDenetle(a)
+        if (a.bayrak("--temizle-hatali")) {
+            val n = k.araclar.hataliKayitlariTemizle("005")
+            yaz("Hatalı kayıt düzeltildi: $n")
+            return 0
+        }
         val sureArg = a.deger("--surahs")
         if (a.bayrak("--all") || sureArg != null) {
             islem = true
@@ -1046,8 +1104,30 @@ class Komutlar(
         } else if (a.verildiMi("--tafsirs")) {
             throw CliHatasi("İndirmek için --surahs ya da --all da verin.")
         }
-        if (!islem) throw CliHatasi("Bir işlem seçin: --info, --clear, --surahs ya da --all.")
+        if (!islem) throw CliHatasi("Bir işlem seçin: --info, --clear, --surahs, --all, --hiza-denetle ya da --temizle-hatali.")
         return 0
+    }
+
+    /** cache --hiza-denetle (Python audit_alignment): yalnız quran.com (006) kayıtları. */
+    private fun hizaDenetle(a: Argumanlar): Int {
+        val k = ortam.kaynaklar
+        val kaynak = "006"
+        val tefsirNolari = a.deger("--tafsirs")?.takeIf { it.isNotBlank() }?.let { arg ->
+            tefsirKimlikleri(arg).mapNotNull { k.katalog.tefsir(it) }.filter { it.kaynak == kaynak }.map { it.kaynakTefsirKimligi }.toSet()
+                .ifEmpty { throw CliHatasi("--hiza-denetle yalnız quran.com (006) tefsirleri içindir.") }
+        }
+        val s = runBlocking {
+            k.araclar.hizaDenetle(
+                kaynak, k.indirici,
+                hizasizMi = { it is IndirmeSebebi.Diger && it.ayrinti == HIZASIZ_ILETI },
+                tefsirler = tefsirNolari,
+                ilerleme = { sira, toplam, r -> yaz("  [$sira/$toplam] ${r.tefsir} ${r.sure}:${r.ayet}") },
+                bekle = { kotlinx.coroutines.delay(k.bekleme(kaynak)) },
+            )
+        }
+        yaz("Denetlenen: ${s.denetlenen}, değişmeyen: ${s.degismeyen}, düzeltilen: ${s.duzeltilen}, hizasız diye silinen: ${s.silinen}, hata: ${s.hata}")
+        for (r in s.silinenler) yaz("  hizasız: ${r.tefsir} ${r.sure}:${r.ayet}")
+        return if (s.hata > 0) INDIRME_HATASI_KODU else 0
     }
 
     // --- manual ---

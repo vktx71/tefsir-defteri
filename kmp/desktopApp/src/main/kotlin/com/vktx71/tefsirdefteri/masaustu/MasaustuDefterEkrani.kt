@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.vktx71.tefsirdefteri.cekirdek.PanelYonu
 import com.vktx71.tefsirdefteri.kaynaklar.Res
@@ -94,6 +95,7 @@ import com.vktx71.tefsirdefteri.ui.defter.DefterModeli
 import com.vktx71.tefsirdefteri.ui.defter.DisaAktarSekmesiRotasi
 import com.vktx71.tefsirdefteri.ui.defter.EksikIndirmeUyarisi
 import com.vktx71.tefsirdefteri.ui.defter.sekmeEtiketi
+import com.vktx71.tefsirdefteri.ui.defter.yonlendirmeDurumMetni
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import kotlinx.coroutines.delay
@@ -182,7 +184,7 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
     LaunchedEffect(defter.ayetler, defter.tefsirler, indirmeBitti) { model.eksikleriDenetle() }
     val indirmeSuruyor = model.indirme.suruyor
-    LaunchedEffect(indirmeSuruyor) { kapsam.launch { model.yonlendirmeTaramasiIste() } }
+    LaunchedEffect(indirmeSuruyor, model.kapsamSurumu) { kapsam.launch { model.yonlendirmeTaramasiIste() } }
 
     val yenidenUygulaEtiketi = stringResource(Res.string.degisikligi_yeniden_uygula)
     LaunchedEffect(model.kayitHatasi) {
@@ -321,6 +323,7 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
             }
             Komut.AYET_EKLE -> { model.ayetEklemeAcik = true; true }
             Komut.TEFSIR_EKLE -> { model.tefsirEklemeAcik = true; true }
+            Komut.TUMUNU_YENIDEN_INDIR -> { model.tumunuYenidenIndirSorusu = true; true }
             else -> false
         }
     }
@@ -389,15 +392,27 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
         snackbarHost = { SnackbarHost(bildirim) },
         bottomBar = {
             if (!okumaModu) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(
                     duyuru,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.weight(1f)
                         .padding(horizontal = MaterialTheme.bosluk.l, vertical = MaterialTheme.bosluk.xs)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
+                // Yönlendirme taraması durumu her zaman görünür; tıklayınca Defter görünümü açılır
+                val yonDurum = yonlendirmeDurumMetni(model)
+                val yonAciklama = stringResource(Res.string.yonlendirme_durum_dugmesi_aciklama)
+                androidx.compose.material3.TextButton(
+                    onClick = { gorunum = DefterGorunumu.DEFTER },
+                    modifier = Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        stateDescription = yonAciklama
+                    },
+                ) { Text(yonDurum, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
+                }
             }
         },
     ) { ic ->

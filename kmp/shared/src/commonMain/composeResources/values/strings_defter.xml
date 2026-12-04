@@ -128,8 +128,8 @@
     <string name="tefsir_asagi">%1$s tefsirini aşağı taşı</string>
     <string name="tefsir_sira_durumu">Sıra %1$d / %2$d</string>
     <string name="tam_yonlendirmeleri_yok_say">Yalnız yönlendirme olan ayetleri yok say (%1$d)</string>
-    <string name="tam_yonlendirme_aciklama">İçeriği yalnız başka bir ayete yönlendirmeden ibaret olan ayetler (örneğin birlikte tefsir edilen ayetlerde "6. ayete bakınız") atfı veren tefsirde tek seferde yok sayılır. Hedef ayet o tefsirde görünmüyorsa dokunulmaz; önce yönlendirmeyi uygulayın.</string>
-    <string name="tam_yonlendirme_sonuc">%1$d ayet yok sayıldı, %2$d ayet atlandı (hedef ayet o tefsirde yok ya da o da yalnız yönlendirme).</string>
+    <string name="tam_yonlendirme_aciklama">İçeriği yalnız başka bir ayete yönlendirmeden ibaret olan ayetler (örneğin birlikte tefsir edilen ayetlerde "6. ayete bakınız") atfı veren tefsirde tek seferde yok sayılır. Hedef ayet defterde yoksa önce eklenir (yalnız atfı veren tefsirde listelenir) ve arka planda indirilir.</string>
+    <string name="tam_yonlendirme_sonuc">%1$d ayet yok sayıldı, %2$d ayet atlandı (hedef ayet de yalnız yönlendirme).</string>
     <string name="tam_yonlendirme_isaret">Bu ayetin içeriği yalnız bu yönlendirmeden ibaret</string>
     <string name="yonlendirme_kelimeleri_goster">Kaynak başına arama kelimelerini göster</string>
     <string name="yonlendirme_kelimeleri_gizle">Kaynak başına arama kelimelerini gizle</string>

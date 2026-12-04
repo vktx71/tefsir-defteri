@@ -128,8 +128,8 @@
     <string name="tefsir_asagi">انقل %1$s إلى الأسفل</string>
     <string name="tefsir_sira_durumu">الترتيب %1$d من %2$d</string>
     <string name="tam_yonlendirmeleri_yok_say">تجاهل الآيات التي هي إحالة فقط (%1$d)</string>
-    <string name="tam_yonlendirme_aciklama">الآيات التي ليس في محتواها إلا إحالة إلى آية أخرى (مثل «انظر الآية 6» في الآيات المفسَّرة معًا) تُتجاهَل دفعة واحدة في التفسير الذي أحال. إن لم تكن الآية المحال إليها ظاهرة في ذلك التفسير فلا يُغيَّر شيء؛ طبّق الإحالة أولًا.</string>
-    <string name="tam_yonlendirme_sonuc">تُجوهلت %1$d آية، وتُركت %2$d (الآية المحال إليها غير ظاهرة في ذلك التفسير أو هي نفسها إحالة فقط).</string>
+    <string name="tam_yonlendirme_aciklama">الآيات التي ليس في محتواها إلا إحالة إلى آية أخرى (مثل «انظر الآية 6» في الآيات المفسَّرة معًا) تُتجاهَل دفعة واحدة في التفسير الذي أحال. إن لم تكن الآية المحال إليها في الدفتر أُضيفت أولًا (وتُدرج في ذلك التفسير وحده) ونُزّلت في الخلفية.</string>
+    <string name="tam_yonlendirme_sonuc">تُجوهلت %1$d آية، وتُركت %2$d (الآية المحال إليها هي نفسها إحالة فقط).</string>
     <string name="tam_yonlendirme_isaret">محتوى هذه الآية هذه الإحالة فقط</string>
     <string name="yonlendirme_kelimeleri_goster">إظهار كلمات البحث لكل مصدر</string>
     <string name="yonlendirme_kelimeleri_gizle">إخفاء كلمات البحث لكل مصدر</string>

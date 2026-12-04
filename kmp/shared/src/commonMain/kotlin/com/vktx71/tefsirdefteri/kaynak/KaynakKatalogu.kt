@@ -80,6 +80,8 @@ data class TefsirTanimi(
     val amel: String = "",
     val dil: String = "",
     val tam: Boolean = true,
+    /** Katalogdaki açıklama notu (Python "note"); yoksa boş. */
+    val not: String = "",
 ) {
     /** Mezhep bilgisi var mı; bilinmeyen ya da tartışmalı olanlarda iki alan da boştur. */
     val mezhepVar: Boolean get() = itikad.isNotBlank() || amel.isNotBlank()
@@ -183,6 +185,7 @@ data class KaynakKatalogu(
             amel = o.metin("amel") ?: "",
             dil = o.metin("language") ?: "",
             tam = o.mantik("complete") ?: true,
+            not = o.metin("note") ?: "",
         )
 
         private fun JsonObject.metin(a: String): String? = (this[a] as? JsonPrimitive)?.takeIf { it.isString || it.intOrNull != null }?.content

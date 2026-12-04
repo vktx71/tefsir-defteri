@@ -8,6 +8,7 @@ import com.vktx71.tefsirdefteri.cekirdek.IndirmeYoneticisi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekAnahtari
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekIcerigi
 import com.vktx71.tefsirdefteri.cekirdek.OnbellekYoneticisi
+import com.vktx71.tefsirdefteri.cekirdek.OnbellekAraclari
 import com.vktx71.tefsirdefteri.cekirdek.Sureler
 import com.vktx71.tefsirdefteri.kaynaklar.Res
 import kotlin.random.Random
@@ -47,9 +48,12 @@ class TefsirKaynaklari(
     val onbellek = OnbellekYoneticisi(
         fs = fs,
         kok = onbellekKoku,
-        gecersizIcerik = { kaynak, icerik -> katalog.kaynak(kaynak)?.let { k -> KaynakIsaretleri.isaretler(k).any { it in icerik } } == true },
+        gecersizIcerik = { kaynak, icerik -> katalog.kaynak(kaynak)?.let { k -> KaynakIsaretleri.gecersizMi(k, icerik) } == true },
         yerelDepo = KatalogYerelDepo(fs) { katalog.kaynaklar },
     )
+
+    /** Önbellek bakım araçları (hatalı kayıt temizliği, quran.com hiza denetimi). */
+    val araclar = OnbellekAraclari(fs, onbellek) { kaynak, icerik -> katalog.kaynak(kaynak)?.let { k -> KaynakIsaretleri.gecersizMi(k, icerik) } == true }
 
     val indirici = TefsirIndirici({ katalog }, onbellek, fs, GuvenliIstemci(httpIstemcisi, dnsCozucu))
 

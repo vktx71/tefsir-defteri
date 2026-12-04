@@ -231,6 +231,13 @@ class PdfHtmlUretici(
     /** null ise [PdfSecenekleri.dil] diline göre hazır metinler kullanılır. */
     private val sabitMetinler: DisaAktarmaMetinleri? = null,
     private val koyuRenkDuzelt: (String) -> String = KontrastKoruma::koyuPdfIcin,
+    /**
+     * Koyu temada sayfa zemini için tablo kullanılsın mı. Chromium
+     * (Android WebView) @page zeminini boyamadığı için true; @page
+     * zeminini boyayan basıcılarda (masaüstü OpenHTMLToPDF) false verilir
+     * ve bölümler normal blok akışında kalır (Python WeasyPrint gibi).
+     */
+    private val koyuSayfaTablosu: Boolean = true,
 ) {
     fun uret(
         ad: String,
@@ -245,16 +252,17 @@ class PdfHtmlUretici(
     ): String {
         require(tema != PdfTema.IKISI) { "Tek PDF tek temayla üretilir; PdfTema.ciktilar kullanın" }
         val boyut = secenekler.yaziBoyutu.takeIf { it in 6..72 } ?: 12
-        val koyu = tema == PdfTema.KOYU
+        val tablolu = tema == PdfTema.KOYU && koyuSayfaTablosu
         val metinler = sabitMetinler ?: DisaAktarmaMetinleri.dilIcin(secenekler.dil ?: "tr")
         val dil = DilBilgisi.kod(secenekler.dil ?: metinler.dil).ifEmpty { "tr" }
-        val parcalar = mutableListOf(baslik(ad, boyut, tema, yaziTipleri, dil) + if (koyu) KOYU_SAYFA_ACILIS else "")
+        // Her blok ve ardından sayfa sonu gelip gelmediği
+        val bloklar = mutableListOf<Pair<String, Boolean>>()
         if (secenekler.kapakDahil && kapak != null) {
-            parcalar += "\n<div class=\"cover-page\">\n    <img src=\"${kapak.veriAdresi()}\" class=\"cover-image\" alt=\"${kacis(metinler.kapak)}\"/>\n" +
-                "    <h1 dir=\"auto\">${kacis(ad)}</h1>\n    <p dir=\"auto\">${kacis(aciklama)}</p>\n</div>"
+            bloklar += ("\n<div class=\"cover-page\" id=\"$KAPAK_CAPASI\">\n    <img src=\"${kapak.veriAdresi()}\" class=\"cover-image\" alt=\"${kacis(metinler.kapak)}\"/>\n" +
+                "    <h1 dir=\"auto\">${kacis(ad)}</h1>\n    <p dir=\"auto\">${kacis(aciklama)}</p>\n</div>") to true
         } else {
             val acik = if (aciklama.isNotEmpty()) "<p dir=\"auto\">${kacis(aciklama)}</p>" else ""
-            parcalar += "<div class=\"cover-page\"><h1 dir=\"auto\">${kacis(ad)}</h1>$acik</div>"
+            bloklar += "<div class=\"cover-page\" id=\"$KAPAK_CAPASI\"><h1 dir=\"auto\">${kacis(ad)}</h1>$acik</div>" to true
         }
         val icindekiler = mutableListOf<Pair<String, String>>()
         for ((i, o) in ogeler.withIndex()) {
@@ -265,44 +273,86 @@ class PdfHtmlUretici(
             var icerik = bolumIcerigiHazirla(o, i, metinler)
             icerik = HtmlIsleyici.arapcayiSar(icerik)
             if (tema == PdfTema.KOYU) icerik = koyuRenkDuzelt(icerik)
-            parcalar += bolumKabi(capa, baslik, icerik, o.dil, dil)
+            bloklar += bolumKabi(capa, baslik, icerik, o.dil, dil) to false
         }
         if (secenekler.icindekilerDahil && icindekiler.isNotEmpty()) {
             val li = icindekiler.joinToString("") { (b, c) -> "<li><a href=\"#$c\">${kacis(b)}</a></li>\n" }
-            // 0: başlık, 1: kapak ya da başlık sayfası; içindekiler ondan sonra
-            parcalar.add(2, "\n<div class=\"toc\">\n    <h2>${kacis(metinler.icindekiler)}</h2>\n    <ul>\n$li    </ul>\n</div>")
+            // Kapak ya da başlık sayfasından sonra
+            bloklar.add(1, "\n<div class=\"toc\" id=\"$ICINDEKILER_CAPASI\">\n    <h2>${kacis(metinler.icindekiler)}</h2>\n    <ul>\n$li    </ul>\n</div>" to true)
         }
-        parcalar += (if (koyu) KOYU_SAYFA_KAPANIS else "") + "</body></html>"
-        return parcalar.joinToString("\n")
+        val bas = baslik(ad, boyut, tema, yaziTipleri, dil, tablolu)
+        val govde = if (tablolu) {
+            // Her blok ayrı satırdır: sayfa sonları satırlar arasında uygulanır,
+            // içerikteki tablolar tek dev hücreye sıkışmadan bölünür
+            KOYU_SAYFA_ACILIS + bloklar.joinToString("\n") { (b, son) ->
+                "<tr${if (son) " class=\"sayfa-sonu\"" else ""}><td class=\"koyu-icerik\">$b</td></tr>"
+            } + KOYU_SAYFA_KAPANIS
+        } else {
+            bloklar.joinToString("\n") { it.first }
+        }
+        return "$bas\n$govde\n</body></html>"
     }
 
-    private companion object {
-        const val KOYU_SAYFA_ACILIS = "<table class=\"koyu-sayfa\" role=\"presentation\">" +
+    /** Bu üreticinin [uret] ile yazdığı belgenin yer imleri: (başlık, çapa). */
+    fun yerImleri(ad: String, ogeler: List<DisaAktarmaOgesi>, secenekler: PdfSecenekleri = PdfSecenekleri()): List<Pair<String, String>> =
+        yerImleri(ad, ogeler, secenekler, sabitMetinler ?: DisaAktarmaMetinleri.dilIcin(secenekler.dil ?: "tr"))
+
+    companion object {
+        /** Kapak ya da başlık sayfasının çapası (PDF yer imi). */
+        const val KAPAK_CAPASI = "kapak"
+        /** İçindekiler bölümünün çapası (PDF yer imi). */
+        const val ICINDEKILER_CAPASI = "icindekiler"
+
+        private const val KOYU_SAYFA_ACILIS = "<table class=\"koyu-sayfa\" role=\"presentation\">" +
             "<thead><tr><td class=\"koyu-bosluk\"></td></tr></thead>" +
             "<tfoot><tr><td class=\"koyu-bosluk\"></td></tr></tfoot>" +
-            "<tbody><tr><td class=\"koyu-icerik\">"
-        const val KOYU_SAYFA_KAPANIS = "</td></tr></tbody></table>"
+            "<tbody>"
+        private const val KOYU_SAYFA_KAPANIS = "</tbody></table>"
+
+        /**
+         * PDF okuyucunun yan panelindeki yer imleri (Python WeasyPrint h1
+         * ve h2 yer imleri): kapak başlığı, içindekiler ve her bölüm.
+         * Dönüş: (başlık, çapa) sırası.
+         */
+        internal fun yerImleri(ad: String, ogeler: List<DisaAktarmaOgesi>, secenekler: PdfSecenekleri, metinler: DisaAktarmaMetinleri): List<Pair<String, String>> {
+            val sonuc = mutableListOf(ad to KAPAK_CAPASI)
+            if (secenekler.icindekilerDahil && ogeler.isNotEmpty()) sonuc += metinler.icindekiler to ICINDEKILER_CAPASI
+            ogeler.forEachIndexed { i, o -> sonuc += metinler.baslik(o) to "section_$i" }
+            return sonuc
+        }
     }
 
     /*
-     * Chromium (Android WebView) @page zeminini boyamaz; 2 cm sayfa
-     * boşluğu beyaz kalırdı. Koyu temada sayfa boşluğu sıfırlanır, kök
-     * zemin bütün sayfayı kaplar; boşluklar her sayfada tekrar eden tablo
-     * başlığı ve altlığıyla (thead/tfoot) ve hücre dolgusuyla verilir.
+     * Tablolu koyu tema: Chromium (Android WebView) @page zeminini
+     * boyamaz; 2 cm sayfa boşluğu beyaz kalırdı. Sayfa boşluğu sıfırlanır,
+     * kök zemin bütün sayfayı kaplar; boşluklar her sayfada tekrar eden
+     * tablo başlığı ve altlığıyla (thead/tfoot) ve hücre dolgusuyla
+     * verilir. Sayfa sonları hücre içinde değil satırlar arasında olur.
+     * Tablosuz koyu temada @page zemini boyanır, kenar boşluğu korunur.
      */
-    private fun koyuCss(): String = """
+    private fun koyuCss(tablolu: Boolean): String = (
+        if (tablolu) {
+            """
 @page { margin: 0; background: ${KoyuPdfRenkleri.ZEMIN}; }
-html, body { background: ${KoyuPdfRenkleri.ZEMIN}; color: ${KoyuPdfRenkleri.YAZI}; }
-html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 table.koyu-sayfa { width: 100%; border-collapse: collapse; border-spacing: 0; }
 td.koyu-bosluk { height: 2cm; padding: 0; }
 td.koyu-icerik { padding: 0 2cm; vertical-align: top; }
+tr.sayfa-sonu { break-after: page; page-break-after: always; }
+td.koyu-icerik > .cover-page, td.koyu-icerik > .toc { page-break-after: auto; break-after: auto; }
+"""
+        } else {
+            """
+@page { margin: 2cm; background-color: ${KoyuPdfRenkleri.ZEMIN}; }
+"""
+        }
+        ) + """html, body { background: ${KoyuPdfRenkleri.ZEMIN}; color: ${KoyuPdfRenkleri.YAZI}; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 h2 { border-bottom-color: ${KoyuPdfRenkleri.BASLIK_CIZGISI}; }
 a { color: ${KoyuPdfRenkleri.BAGLANTI}; }
 sup { color: ${KoyuPdfRenkleri.VURGU}; }
 """
 
-    private fun baslik(ad: String, boyut: Int, tema: PdfTema, yaziTipleri: List<YaziTipi>, dil: String): String {
+    private fun baslik(ad: String, boyut: Int, tema: PdfTema, yaziTipleri: List<YaziTipi>, dil: String, tablolu: Boolean): String {
         val fontlar = YaziTipi.fontFaceCss(yaziTipleri, YaziTipi::veriAdresi)
         return """<!DOCTYPE html>
 <html${kokOznitelikleri(dil)}>
@@ -366,7 +416,7 @@ h2 {
     font-size: 1.2em;
     line-height: 2;
 }
-${if (tema == PdfTema.KOYU) koyuCss() else ""}
+${if (tema == PdfTema.KOYU) koyuCss(tablolu) else ""}
 </style>
 </head>
 <body>"""

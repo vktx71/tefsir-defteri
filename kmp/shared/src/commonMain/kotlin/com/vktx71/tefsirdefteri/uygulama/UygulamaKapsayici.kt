@@ -68,6 +68,9 @@ class UygulamaKapsayici(
     val platform: PlatformHizmetleri,
     val kapsam: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
+    /** Bu oturumda kullanıcının seçtiği çıktı klasörleri (Hızlı Belge kayıt yeri); init içinde de okunur. */
+    private val oturumKlasorleri = mutableSetOf<Path>()
+
     companion object {
         const val DEFTER_KLASORU = "Defterler"
         const val HIZLI_BELGE_KLASORU = "Hizli-Belgeler"
@@ -360,7 +363,10 @@ class UygulamaKapsayici(
         KlasorTuru.ONBELLEK -> platform.onbellekKlasoru
     }
 
-    val depo: DefterDeposu get() = DefterDeposu(fs, defterKoku())
+    val depo: DefterDeposu get() = depoIcin(defterKoku())
+
+    /** [kok] altındaki defterler için depo; sahiplik kaydı ayar klasöründedir. */
+    fun depoIcin(kok: Path): DefterDeposu = DefterDeposu(fs, kok, sahiplikKaydi = platform.ayarKlasoru / DefterDeposu.SAHIPLIK_DOSYASI)
 
     val hizliBelgeKlasoru: Path get() = defterKoku() / HIZLI_BELGE_KLASORU
 
@@ -505,10 +511,23 @@ class UygulamaKapsayici(
         defterlerDegisti()
     }
 
+    /** Sihirbazda tam yönlendirmelerin yok sayılması istenen ve henüz uygulanmamış defterler. */
+    private val tamYonlendirmeBekleyenler = mutableSetOf<String>()
+
+    fun tamYonlendirmeBekle(tdp: Path) { tamYonlendirmeBekleyenler += tdp.toString() }
+    fun tamYonlendirmeBekliyorMu(tdp: Path): Boolean = tdp.toString() in tamYonlendirmeBekleyenler
+    fun tamYonlendirmeBeklemesiniKaldir(tdp: Path) { tamYonlendirmeBekleyenler -= tdp.toString() }
+
+    /** Kullanıcının seçtiği çıktı klasörünü açma ve paylaşma izinlerine ekler. */
+    fun ciktiKlasoruIzinle(klasor: Path) {
+        if (oturumKlasorleri.add(klasor)) izinleriGuncelle()
+    }
+
     /** Dosya açma ve paylaşma izinlerini seçilmiş klasör ve dış defterlerle günceller. */
     fun izinleriGuncelle() {
         val kokler = buildList {
             if (platform.klasorSecilebilir) add(defterKoku())
+            addAll(oturumKlasorleri)
             for (d in ayarlar.disDefterler) d.toPath().parent?.takeIf { it.segments.size >= 2 }?.let(::add)
         }.distinct()
         platform.ekIzinliKokleriAyarla(kokler)

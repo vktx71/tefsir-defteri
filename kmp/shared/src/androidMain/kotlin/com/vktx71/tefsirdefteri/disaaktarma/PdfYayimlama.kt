@@ -2,9 +2,7 @@ package com.vktx71.tefsirdefteri.disaaktarma
 
 import java.io.File
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
+import okio.Path.Companion.toPath
 
 /**
  * PDF dosyasının yayımlanması. Android'e bağımlı değildir; JVM'de
@@ -19,6 +17,7 @@ internal object PdfYayimlama {
         if (!klasor.isDirectory && !klasor.mkdirs() && !klasor.isDirectory) {
             throw IOException("PDF klasörü oluşturulamadı: $klasor")
         }
+        CiktiYayimlama.eskiKalintilariTemizle(okio.FileSystem.SYSTEM, hedef.absolutePath.toPath())
         return File.createTempFile(".${hedef.name}.", ".yaziliyor", klasor)
     }
 
@@ -28,10 +27,7 @@ internal object PdfYayimlama {
      */
     fun yayimla(gecici: File, hedef: File) {
         if (!gecici.isFile || gecici.length() == 0L) throw IOException("PDF boş yazıldı")
-        try {
-            Files.move(gecici.toPath(), hedef.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (e: AtomicMoveNotSupportedException) {
-            throw IOException("PDF hedef konumda güvenle değiştirilemiyor (atomik taşıma desteklenmiyor): ${hedef.name}", e)
-        }
+        // Kilitte yeniden dener; atomik taşıma yoksa aynı klasörde düz değiştirmeye düşer
+        CiktiYayimlama.yayimla(gecici.absolutePath.toPath(), hedef.absolutePath.toPath())
     }
 }

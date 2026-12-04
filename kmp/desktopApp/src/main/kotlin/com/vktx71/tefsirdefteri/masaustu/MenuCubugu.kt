@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.tumunu_yeniden_indir_menu
 import com.vktx71.tefsirdefteri.kaynaklar.ms_agaci_goster_gizle
 import com.vktx71.tefsirdefteri.kaynaklar.ms_agacta_ara_kisayol
 import com.vktx71.tefsirdefteri.kaynaklar.ms_alt_alta
@@ -157,6 +158,7 @@ internal fun MenuCubugu(y: KomutYonlendirici) {
                 UstMenu(3, Res.string.ms_menu_araclar, harfler[3], y) { kapat ->
                     MenuOgesi(Res.string.sekme_disa_aktar, Komut.DISA_AKTAR, y, kapat, etkin = d)
                     MenuOgesi(Res.string.ms_defter_bilgisi, Komut.DEFTER_BILGISI, y, kapat, etkin = d)
+                    MenuOgesi(Res.string.tumunu_yeniden_indir_menu, Komut.TUMUNU_YENIDEN_INDIR, y, kapat, etkin = d, kisayolGoster = false)
                     MenuOgesi(Res.string.sekme_ayarlar, Komut.AYARLAR, y, kapat)
                 }
                 UstMenu(4, Res.string.ms_menu_yardim, harfler[4], y) { kapat ->

@@ -6,6 +6,7 @@ import java.awt.Font
 import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.font.FontRenderContext
+import java.awt.font.TextLayout
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -38,9 +39,13 @@ class MasaustuKapakCizici : KapakCizici {
             g.font = font
             g.color = Color(KapakDuzeni.YAZI_RENGI, true)
             for (s in yerlesim.satirlar) {
-                val kutu = font.createGlyphVector(g.fontRenderContext, s.metin).visualBounds
+                if (s.metin.isEmpty()) continue
+                // TextLayout çift yönlü sıralamayı ve OpenType (GSUB/GPOS) şekillendirmeyi
+                // HarfBuzz ile yapar: Arapça harfler bitişir, harekeler yerine oturur
+                val duzen = TextLayout(s.metin, font, g.fontRenderContext)
+                val kutu = duzen.bounds
                 // Mürekkep kutusunun sol üstü (x, y) olacak biçimde taban çizgisi
-                g.drawString(s.metin, (s.x - kutu.x).toFloat(), (s.y - kutu.y).toFloat())
+                duzen.draw(g, (s.x - kutu.x).toFloat(), (s.y - kutu.y).toFloat())
             }
         } finally {
             g.dispose()
@@ -51,7 +56,8 @@ class MasaustuKapakCizici : KapakCizici {
     }
 
     private class AwtOlcer(private val taban: Font, private val frc: FontRenderContext) : YaziOlcer {
-        private fun kutu(metin: String, boyut: Int) = taban.deriveFont(boyut.toFloat()).createGlyphVector(frc, metin).visualBounds
+        private fun kutu(metin: String, boyut: Int): java.awt.geom.Rectangle2D =
+            if (metin.isEmpty()) java.awt.geom.Rectangle2D.Float() else TextLayout(metin, taban.deriveFont(boyut.toFloat()), frc).bounds
         override fun genislik(metin: String, boyut: Int): Float = kutu(metin, boyut).width.toFloat()
         override fun yukseklik(metin: String, boyut: Int): Float = kutu(metin, boyut).height.toFloat()
     }

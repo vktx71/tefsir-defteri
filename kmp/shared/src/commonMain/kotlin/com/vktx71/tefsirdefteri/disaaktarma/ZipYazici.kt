@@ -160,11 +160,14 @@ class ZipYazici internal constructor(
 fun FileSystem.atomikYaz(hedef: Path, yayimlamadanOnce: () -> Unit = {}, yaz: (BufferedSink) -> Unit) {
     val klasor = hedef.parent
     if (klasor != null) createDirectories(klasor)
+    CiktiYayimlama.eskiKalintilariTemizle(this, hedef)
     val gecici = benzersizGeciciYol(hedef)
     try {
         write(gecici, mustCreate = true) { yaz(this) }
         yayimlamadanOnce()
-        atomicMove(gecici, hedef)
+        // Sistem dosya sisteminde kilit için yeniden deneme ve atomik olmayan yedek;
+        // bellek içi (test) dosya sistemlerinde okio taşıması
+        if (this === sistemDosyaSistemi) CiktiYayimlama.yayimla(gecici, hedef) else atomicMove(gecici, hedef)
     } finally {
         if (exists(gecici)) delete(gecici)
     }

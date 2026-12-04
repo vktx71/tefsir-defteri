@@ -78,7 +78,7 @@ class CliOrtami(
     val onbellekKoku: Path
         get() = ayarlar().onbellekKlasoru?.toPath() ?: platform.onbellekKlasoru
 
-    fun depo(kok: Path = defterKoku): DefterDeposu = DefterDeposu(fs, kok)
+    fun depo(kok: Path = defterKoku): DefterDeposu = DefterDeposu(fs, kok, sahiplikKaydi = platform.ayarKlasoru / DefterDeposu.SAHIPLIK_DOSYASI)
 
     private val ayarDeposu = AyarDeposu(fs, platform.ayarKlasoru / AYAR_DOSYASI)
 

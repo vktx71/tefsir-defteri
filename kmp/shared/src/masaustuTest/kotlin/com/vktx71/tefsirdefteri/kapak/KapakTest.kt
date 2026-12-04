@@ -46,7 +46,7 @@ class KapakTest {
     }
 
     @Test fun kisaAdEnBuyukBoyutlaYazilir() {
-        assertEquals(72, KapakDuzeni.yerlestir(1000, 1500, "Kısa", "", sahteOlcer).boyut)
+        assertEquals(72, KapakDuzeni.yerlestir(1696, 2528, "Kısa", "", sahteOlcer).boyut)
     }
 
     @Test fun masaustuCizimiSablonBoyutundaPng() {

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tekrarlari_birlestir">دمج نص التفسير المتطابق للآيات المتتالية في قسم واحد</string>
+    <string name="tekrarlari_birlestir_aciklama">تفسّر التفاسير الكلاسيكية الآيات مجموعاتٍ، فيكرر المصدر النص نفسه لكل آية في المجموعة. عند التفعيل يُطبع النص مرة واحدة ويُظهر العنوان نطاق الآيات (مثال: الآية 38-40).</string>
+    <string name="uzerine_yazma_baslik">الملف موجود</string>
+    <string name="uzerine_yazma_sorusu">الملف موجود، هل تريد الكتابة فوقه؟\n%1$s</string>
+    <string name="uzerine_yaz">اكتب فوقه</string>
+    <string name="hc_cikti_kilitli">الملف %1$s مفتوح في برنامج آخر. أغلقه ثم أعد المحاولة.</string>
+    <string name="hc_disa_aktarma_disari">مجلد التصدير يشير إلى خارج مجلد الدفتر: %1$s</string>
+    <string name="hizli_belge_aciklama_alani">الوصف (يظهر على الغلاف وصفحة العنوان)</string>
+    <string name="hizli_belge_kayit_yeri">مكان الحفظ</string>
+    <string name="hizli_belge_kayit_yeri_sec">اختر المجلد الذي يُحفظ فيه المستند السريع</string>
+    <string name="hizli_belge_bulunamayan">لم يُعثر على %1$d من %2$d قسمًا في المصدر؛ لم يُنشأ المستند. راجع القائمة ويمكنك إنشاؤه مع الأقسام الناقصة.</string>
+    <string name="kutuk_daha_fazla">… و%1$d سطرًا آخر</string>
+    <string name="supheli_atif_sebepli">إحالة مشكوك فيها: %1$s</string>
+    <string name="suphe_dipnot">وردت في حاشية بين قوسين معقوفين مزدوجين</string>
+    <string name="suphe_kitap_adi">يسبق الرقمَ اسمُ كتاب بين علامتي تنصيص</string>
+    <string name="suphe_cilt_sayfa">يلي الرقمَ فاصلُ الجزء والصفحة</string>
+    <string name="baglami_goster">إظهار السياق</string>
+    <string name="baglami_gizle">إخفاء السياق</string>
+    <string name="yonlendirme_durum_dugmesi_aciklama">اضغط Enter أو المسافة لفتح قائمة الإحالات</string>
+    <string name="listelenmeyenler_basligi">غير المدرجة (%1$d)</string>
+    <string name="listelenmeyen_yok">لا توجد آيات أو سور متجاهَلة.</string>
+    <string name="listelenmeyenleri_goster">إظهار غير المدرجة (%1$d)</string>
+    <string name="listelenmeyenleri_gizle">إخفاء غير المدرجة</string>
+    <string name="listelenmeyenleri_geri_al">استعادة المحدد (%1$d)</string>
+    <string name="listelenmeyen_tum_sure">السورة كاملة</string>
+    <string name="tumunu_kaldir">إلغاء تحديد الكل</string>
+    <string name="tam_yonlendirmeleri_atla">استبعاد الأقسام التي تقتصر على الإحالة إلى آية أخرى</string>
+    <string name="tam_yonlendirmeleri_atla_aciklama">لا تُدرج في الكتاب الأقسامُ التي لا تتضمن إلا إحالة مثل «انظر الآية 6» في الآيات المفسَّرة معًا. إن لم تكن الآية المحال إليها في الكتاب للتفسير نفسه يُحتفظ بالقسم؛ ولا يتغير الدفتر.</string>
+    <string name="tam_yonlendirmeleri_atla_sihirbaz">بعد التنزيل وأول فحص للإحالات تُتجاهَل تلقائيًا في التفسير المحيل الآياتُ التي لا تتضمن إلا إحالة إلى آية أخرى، وتُضاف الآية المحال إليها إن لم تكن في الدفتر.</string>
+    <string name="tumunu_yeniden_indir_menu">إعادة تنزيل كل تفاسير آيات الدفتر…</string>
+    <string name="tumunu_yeniden_indir_baslik">إعادة تنزيل الكل</string>
+    <string name="tumunu_yeniden_indir_sorusu">هل تُعاد تنزيل نصوص %1$d آية في %2$d تفسيرًا من المصدر؟ الأقسام التي يفشل تنزيلها تبقى بنصها القديم.</string>
+    <string name="tumunu_yeniden_indir_evet">إعادة التنزيل</string>
+</resources>

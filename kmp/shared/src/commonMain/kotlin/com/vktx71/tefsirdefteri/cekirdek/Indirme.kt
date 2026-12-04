@@ -3,6 +3,8 @@ package com.vktx71.tefsirdefteri.cekirdek
 import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -131,9 +133,10 @@ class IndirmeYoneticisi(
      * [zorla] açıksa önbellekte olan öğeler de kaynaktan yeniden indirilir
      * (masaüstündeki "Yeniden indir"). Eski kayıt yeni içerik başarıyla
      * gelene kadar yerinde durur: hata ya da iptalde eski içerik kaybolmaz,
-     * başarıda atomik olarak yenisiyle değişir. Kaynak "tefsir yok" derse
-     * önbellekte gerçek metin varsa o korunur. İndiricisi olmayan (yerel)
-     * kaynaklar zorlanmaz, önbellekteki haliyle sayılır.
+     * başarıda atomik olarak yenisiyle değişir. Kaynak açıkça "tefsir yok"
+     * derse eski kayıt işaretçiyle değişir (bozuk eski HTML temizlenir).
+     * Yerel kaynaklar zorlanmaz: dosya depodan okunur, önbellekteki
+     * haliyle sayılır; depoda yoksa "kaynakta yok" olur.
      */
     suspend fun indir(
         ogeler: List<IndirmeOgesi>,
@@ -141,6 +144,12 @@ class IndirmeYoneticisi(
         ogeBitti: (IndirmeOgesi, OgeSonucu) -> Unit = { _, _ -> },
         iptalIstendi: () -> Boolean = { false },
         zorla: Boolean = false,
+        /**
+         * Tamamlanınca süren öğeler de hemen durdurulur (sayfalı kaynağın alt
+         * sayfa döngüsü, yeniden deneme beklemesi, HTTP akışı). Verilmezse
+         * iptal yalnız öğeler arasında [iptalIstendi] ile denetlenir.
+         */
+        iptalOlayi: kotlinx.coroutines.Deferred<Unit>? = null,
     ): IndirmeOzeti {
         val tekil = ogeler.distinctBy { it.anahtar }
         val toplam = tekil.size
@@ -160,7 +169,7 @@ class IndirmeYoneticisi(
         val ilkDamga = HashMap<OnbellekAnahtari, Long?>()
         for (oge in tekil) {
             currentCoroutineContext().ensureActive()
-            if (zorla && indiriciBul(oge.kaynak) != null) {
+            if (zorla && indiriciBul(oge.kaynak) != null && !onbellek.yerelKaynakMi(oge.kaynak)) {
                 ilkDamga[oge.anahtar] = onbellek.damga(oge.anahtar)
                 eksikler += oge
                 continue
@@ -182,8 +191,9 @@ class IndirmeYoneticisi(
 
         var iptal = false
         coroutineScope {
+            val isler = mutableListOf<Job>()
             for ((kaynak, kuyruk) in eksikler.groupBy { it.kaynak }) {
-                launch {
+                isler += launch {
                     for ((i, oge) in kuyruk.withIndex()) {
                         if (iptalIstendi()) {
                             iptal = true
@@ -223,6 +233,18 @@ class IndirmeYoneticisi(
                     }
                 }
             }
+            // İptal bekçisi: iptal istenince kaynak işleri öğenin ortasında da durur
+            // (sayfalı kaynağın alt sayfa döngüsü, yeniden deneme beklemesi, HTTP akışı).
+            // Yarıda kalan öğe önbelleğe yazılmaz; eski içerik atomik yazma sayesinde yerinde kalır.
+            val bekci = iptalOlayi?.let { olay ->
+                launch {
+                    olay.await()
+                    iptal = true
+                    isler.forEach { it.cancel() }
+                }
+            }
+            isler.joinAll()
+            bekci?.cancel()
         }
         return IndirmeOzeti(onbellekte, indirilen, bulunamayanlar.toList(), hataAlanlar.toList(), iptal)
     }
@@ -233,8 +255,9 @@ class IndirmeYoneticisi(
         ilerleme: (IndirmeIlerlemesi) -> Unit = {},
         ogeBitti: (IndirmeOgesi, OgeSonucu) -> Unit = { _, _ -> },
         iptalIstendi: () -> Boolean = { false },
+        iptalOlayi: kotlinx.coroutines.Deferred<Unit>? = null,
     ): IndirmeOzeti {
-        val yeni = indir(onceki.yenidenDenenecekler(), ilerleme, ogeBitti, iptalIstendi)
+        val yeni = indir(onceki.yenidenDenenecekler(), ilerleme, ogeBitti, iptalIstendi, iptalOlayi = iptalOlayi)
         return yeni.copy(
             onbellekte = onceki.onbellekte + yeni.onbellekte,
             indirilen = onceki.indirilen + yeni.indirilen,
@@ -300,9 +323,9 @@ class IndirmeYoneticisi(
                     }
                 }
                 IndiriciYaniti.Yok -> {
-                    // Zorla indirmede elde gerçek metin varsa "yok" yanıtı onu silmez
-                    val metinVar = zorla && onbellek.oku(oge.anahtar) is OnbellekIcerigi.Metin
-                    if (!metinVar) onbellek.bulunamadiOlarakIsaretle(oge.anahtar)
+                    // Kaynak açıkça "yok" dedi: zorla indirmede eski (çoğu zaman eski sürümden
+                    // kalma bozuk) HTML silinip yerine işaretçi yazılır (Python cache NOT_FOUND)
+                    onbellek.bulunamadiOlarakIsaretle(oge.anahtar)
                     OgeSonucu.Bulunamadi(IndirmeSebebi.KaynaktaYok)
                 }
                 is IndiriciYaniti.Hata -> OgeSonucu.Hata(yanit.sebep)

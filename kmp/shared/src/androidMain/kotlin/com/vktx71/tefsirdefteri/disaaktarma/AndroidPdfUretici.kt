@@ -124,7 +124,8 @@ class AndroidPdfUretici(
             }
             ilerleme(taban + pay / 4, DisaAktarmaAdimi.ISLENIYOR)
             val dosya = File(yol.toString())
-            htmldenPdf(html, dosya) { asama -> ilerleme(taban + pay * asama / 100, DisaAktarmaAdimi.ISLENIYOR) }
+            val imler = htmlUretici.yerImleri(ad, ogeler, secenekler)
+            htmldenPdf(html, dosya, imler) { asama -> ilerleme(taban + pay * asama / 100, DisaAktarmaAdimi.ISLENIYOR) }
             yazilan += dosya
             ilerleme(taban + pay, DisaAktarmaAdimi.ISLENIYOR)
         }
@@ -138,7 +139,7 @@ class AndroidPdfUretici(
      * konur; iptal edilen ya da yarıda kalan üretim önceki PDF'e dokunmaz.
      * [asama] tek PDF içinde yüzde verir: 50 yüklendi, 60 yazılıyor.
      */
-    suspend fun htmldenPdf(html: String, hedef: File, asama: (Int) -> Unit = {}) {
+    suspend fun htmldenPdf(html: String, hedef: File, yerImleri: List<Pair<String, String>> = emptyList(), asama: (Int) -> Unit = {}) {
         val calisma = File(baglam.cacheDir, "pdf-uretim").apply { mkdirs() }
         var kaynak: File? = null
         var gecici: File? = null
@@ -158,7 +159,15 @@ class AndroidPdfUretici(
                 }
             }
             currentCoroutineContext().ensureActive()
-            withContext(Dispatchers.IO) { PdfYayimlama.yayimla(gecici!!, hedef) }
+            withContext(Dispatchers.IO) {
+                // WebView yer imi yazmaz; kimlikli öğelerin adlandırılmış hedeflerine yer imi bağlanır
+                if (yerImleri.isNotEmpty()) {
+                    val g = gecici!!
+                    val (yeni, sayi) = PdfYerImleri.ekle(g.readBytes(), yerImleri)
+                    if (sayi > 0) g.writeBytes(yeni)
+                }
+                PdfYayimlama.yayimla(gecici!!, hedef)
+            }
         } finally {
             kaynak?.delete()
             gecici?.let { if (it.exists()) it.delete() }

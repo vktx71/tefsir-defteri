@@ -8,6 +8,7 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.IOException
 import okio.Path
+import okio.Path.Companion.toPath
 import kotlin.random.Random
 
 /** Diskte açık bir defter: yolu, içeriği ve çakışma denetimi için disk özeti. */
@@ -49,9 +50,17 @@ sealed class DefterHatasi(mesaj: String, neden: Throwable? = null) : Exception(m
 class DefterDeposu(
     private val fs: FileSystem,
     val kok: Path,
+    /**
+     * Bu kurulumun oluşturduğu defter klasörlerinin kaydı (Python
+     * owned_projects.json, ayar klasöründe). Silme kararı işaretçiye değil
+     * bu kayda bakar: kopyalanmış ya da elle yazılmış işaretçi klasörü
+     * sahiplenemez. null ise kayıt tutulmaz, yalnız içerik denetimi yapılır.
+     */
+    private val sahiplikKaydi: Path? = null,
     private val saat: () -> String = { Clock.System.now().toString() },
 ) {
     companion object {
+        const val SAHIPLIK_DOSYASI = "owned_projects.json"
         const val ISARETCI = ".tefsir-defteri-projesi"
         const val DISA_AKTARMA_KLASORU = "exports"
         private const val GECICI_EK = ".yaziliyor"
@@ -73,12 +82,14 @@ class DefterDeposu(
         val tdpAdi = "$klasorAdi.${DefterJson.UZANTI}"
         try {
             fs.createDirectories(klasor / DISA_AKTARMA_KLASORU)
+            val kimlik = Uuid.random().toHexString()
             val isaret = buildJsonObject {
                 put("tdp", tdpAdi)
-                put("id", Uuid.random().toHexString())
+                put("id", kimlik)
                 put("created_at", saat())
             }
             atomikYaz(klasor / ISARETCI, isaret.toString())
+            sahiplenildi(klasor, kimlik)
         } catch (e: IOException) {
             throw DefterHatasi.Yazilamadi(e)
         }
@@ -119,11 +130,13 @@ class DefterDeposu(
         val tdp = klasor / "$klasorAdi.${DefterJson.UZANTI}"
         try {
             fs.createDirectories(klasor / DISA_AKTARMA_KLASORU)
+            val kimlik = Uuid.random().toHexString()
             atomikYaz(klasor / ISARETCI, buildJsonObject {
                 put("tdp", tdp.name)
-                put("id", Uuid.random().toHexString())
+                put("id", kimlik)
                 put("created_at", saat())
             }.toString())
+            sahiplenildi(klasor, kimlik)
             atomikYaz(tdp, bayt.decodeToString())
         } catch (e: IOException) {
             throw DefterHatasi.Yazilamadi(e)
@@ -152,10 +165,12 @@ class DefterDeposu(
         val bayt = try {
             fs.read(tdp) { readByteString() }
         } catch (e: IOException) {
-            throw DefterHatasi.Okunamadi(e)
+            // Disk okuma hatası: sağlam yedek varsa ondan açılır (Python project.load)
+            val yedek = yedegiOku(tdp) ?: throw DefterHatasi.Okunamadi(e)
+            return DefterDosyasi(tdp, yedek.defter, yedek.saltOkunur, diskOzeti = null, yedektenAcildi = true)
         }
         val okunan = try {
-            DefterJson.coz(bayt.utf8())
+            DefterJson.coz(kesinUtf8(bayt))
         } catch (e: DefterBicimHatasi) {
             // Yarım kalmış yazma ya da bozuk dosya: son sağlam yedekten aç
             val yedek = yedegiOku(tdp) ?: throw DefterHatasi.Okunamadi(e)
@@ -214,12 +229,14 @@ class DefterDeposu(
     /**
      * Defter klasörü uygulamanın mı; öyleyse bütün klasör güvenle silinebilir.
      * Python'daki is_owned_project_dir karşılığı:
-     * - Kökün doğrudan altındaki klasörde işaretçi var ve işaretçinin
-     *   gösterdiği dosya bu defterse sahiplik kesindir.
-     * - Aksi halde (dış klasör, eski ya da ilgisiz işaretçi) klasör adı
-     *   defter adıyla aynı olmalı ve klasörde yalnız uygulamanın ürettiği
-     *   girdiler bulunmalıdır; yabancı tek bir dosya bile klasör silmeyi
-     *   engeller.
+     * - İşaretçinin kimliği sahiplik kaydında ([sahiplikKaydi]) bu klasörü
+     *   gösteriyorsa klasör bu kurulumundur (konumu ve adı ne olursa olsun).
+     *   Kayıt tutulmayan depoda kök altındaki işaretçili klasör sayılır.
+     * - Aksi halde (dış klasör, kopya ya da ilgisiz işaretçi) klasör adı
+     *   defter adıyla aynı olmalıdır.
+     * - Her durumda klasörde yalnız uygulamanın ürettiği girdiler
+     *   bulunmalıdır; kullanıcının koyduğu tek bir dosya bile klasör
+     *   silmeyi engeller, o zaman yalnız defter dosyası silinir.
      * Kök klasör ve kökün üstü hiçbir zaman sahiplenilmez.
      */
     fun klasorSahipliMi(tdp: Path): Boolean {
@@ -228,8 +245,25 @@ class DefterDeposu(
         if (klasor == kok || kok.toString().startsWith("$klasor/") || ust == klasor) return false
         if (fs.metadataOrNull(klasor / ISARETCI)?.symlinkTarget != null) return false
         val isaretli = isaretciTdp(klasor)
-        if (ust == kok && isaretli == tdp.name) return true
+        if (isaretli == tdp.name) {
+            val kimlik = isaretciKimligi(klasor)
+            if (sahiplikKaydi != null) {
+                // Güven kökü kayıttır: kimlik bu kurulumun kaydında bu klasörü göstermeli.
+                // Kayıtlı klasörde de kullanıcının sonradan koyduğu dosyalar korunur.
+                if (kimlik != null && kayitliKlasor(kimlik)?.let { it == gercekYol(klasor) } == true) {
+                    return icerikYalnizUygulamanin(klasor, tdp)
+                }
+            } else if (ust == kok) {
+                // Kayıt tutulmayan depo (testler): kök altındaki işaretçili klasör
+                return icerikYalnizUygulamanin(klasor, tdp)
+            }
+        }
         if (klasor.name != tdp.name.removeSuffix(".${DefterJson.UZANTI}")) return false
+        return icerikYalnizUygulamanin(klasor, tdp)
+    }
+
+    /** Klasörde yalnız uygulamanın ürettiği girdiler var mı; yabancı tek dosya bile silmeyi engeller. */
+    private fun icerikYalnizUygulamanin(klasor: Path, tdp: Path): Boolean {
         val izinli = setOf(tdp.name, tdp.name + DefterJson.YEDEK_EKI, ISARETCI, DISA_AKTARMA_KLASORU,
             "auto_cover.png", "custom_cover.png", "custom_cover.jpg", "custom_cover.jpeg")
         val girdiler = try { fs.list(klasor) } catch (_: IOException) { return false }
@@ -243,6 +277,53 @@ class DefterDeposu(
         runCatching { fs.read(klasor / ISARETCI) { readUtf8() } }.getOrNull()
             ?.let { Regex("\"tdp\"\\s*:\\s*\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
 
+    private fun isaretciKimligi(klasor: Path): String? =
+        runCatching { fs.read(klasor / ISARETCI) { readUtf8() } }.getOrNull()
+            ?.let { Regex("\"id\"\\s*:\\s*\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
+            ?.takeIf { it.isNotBlank() }
+
+    private fun gercekYol(klasor: Path): String = runCatching { fs.canonicalize(klasor) }.getOrDefault(klasor).toString()
+
+    /** Sahiplik kaydı: işaretçi kimliği -> klasörün gerçek yolu. Okunamazsa boş. */
+    private fun sahiplikKaydiniOku(): Map<String, String> {
+        val yol = sahiplikKaydi ?: return emptyMap()
+        val metin = runCatching { fs.read(yol) { readUtf8() } }.getOrNull() ?: return emptyMap()
+        return runCatching {
+            val kok = kotlinx.serialization.json.Json.parseToJsonElement(metin) as? kotlinx.serialization.json.JsonObject
+            val projeler = kok?.get("projects") as? kotlinx.serialization.json.JsonObject ?: return@runCatching emptyMap()
+            projeler.mapNotNull { (k, v) -> (v as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.let { k to it } }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun sahiplikKaydiniYaz(kayit: Map<String, String>) {
+        val yol = sahiplikKaydi ?: return
+        val json = buildJsonObject {
+            put("projects", buildJsonObject { for ((k, v) in kayit) put(k, v) })
+        }
+        // Kayıt tutulamazsa silme yine güvenli tarafta kalır (içerik denetimi)
+        runCatching {
+            yol.parent?.let { fs.createDirectories(it) }
+            atomikYaz(yol, json.toString())
+        }
+    }
+
+    private fun kayitliKlasor(kimlik: String): String? = sahiplikKaydiniOku()[kimlik]
+
+    /** Yeni klasörü kayda ekler; aynı klasörün eski kayıtları ve artık olmayan yollar temizlenir. */
+    private fun sahiplenildi(klasor: Path, kimlik: String) {
+        if (sahiplikKaydi == null) return
+        val gercek = gercekYol(klasor)
+        val kayit = sahiplikKaydiniOku().filter { (_, v) -> v != gercek && fs.metadataOrNull(v.toPath())?.isDirectory == true }
+        sahiplikKaydiniYaz(kayit + (kimlik to gercek))
+    }
+
+    private fun unutuldu(klasor: Path, gercek: String) {
+        if (sahiplikKaydi == null) return
+        val kayit = sahiplikKaydiniOku()
+        val kalan = kayit.filterValues { it != gercek }
+        if (kalan != kayit) sahiplikKaydiniYaz(kalan)
+    }
+
     /**
      * Defteri sil. Defter dosyası bozuk olsa da çalışır (içeriği okunmaz).
      * Klasör uygulamanınsa ([klasorSahipliMi]) bütün klasör, değilse
@@ -252,7 +333,10 @@ class DefterDeposu(
     fun sil(tdp: Path): SilmeSonucu? {
         if (fs.metadataOrNull(tdp)?.isRegularFile != true) return null
         if (klasorSahipliMi(tdp)) {
-            fs.deleteRecursively(tdp.parent!!)
+            val klasor = tdp.parent!!
+            val gercek = gercekYol(klasor)
+            fs.deleteRecursively(klasor)
+            unutuldu(klasor, gercek)
             return SilmeSonucu.KLASOR
         }
         fs.delete(tdp)
@@ -267,13 +351,24 @@ class DefterDeposu(
         return runCatching { DefterJson.coz(bayt.utf8()) }.getOrNull()
     }
 
+    /**
+     * Baytları UTF-8 olarak çözer; geçersiz bayt dizisi varsa (çözülen
+     * metin yeniden kodlanınca aynı baytları vermezse) bozuk sayılır ve
+     * [DefterBicimHatasi] fırlar; bozuk dosya sessizce U+FFFD'li açılmaz.
+     */
+    private fun kesinUtf8(bayt: okio.ByteString): String {
+        val metin = bayt.utf8()
+        if (metin.encodeUtf8() != bayt) throw DefterBicimHatasi("Defter dosyası geçerli UTF-8 değil")
+        return metin
+    }
+
     /** Boyut ve JSON denetiminden geçen ham içerik; geçmezse null. */
     private fun saglamBaytlar(yol: Path): okio.ByteString? {
         val meta = fs.metadataOrNull(yol) ?: return null
         if (!meta.isRegularFile || (meta.size ?: 0) > DefterJson.EN_BUYUK_DOSYA_BAYT) return null
         val bayt = try { fs.read(yol) { readByteString() } } catch (_: IOException) { return null }
         return try {
-            DefterJson.coz(bayt.utf8())
+            DefterJson.coz(kesinUtf8(bayt))
             bayt
         } catch (_: DefterBicimHatasi) {
             null

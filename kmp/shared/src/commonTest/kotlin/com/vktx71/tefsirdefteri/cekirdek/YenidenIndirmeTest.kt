@@ -53,16 +53,35 @@ class YenidenIndirmeTest {
         assertEquals("<p>b</p>", metin(b))
     }
 
-    @Test fun zorlaIndirmedeYokYanitiGercekMetniSilmez() = runTest {
+    @Test fun zorlaIndirmedeYokYanitiEskiBozukHtmliIsaretciyleDegistirir() = runTest {
+        // Eksik listesi Madde 63: kaynak açıkça "yok" derse eski (bozuk) HTML temizlenir (Python cache)
         val dolu = oge(1)
         val bos = oge(2)
-        onbellek.kaydet(dolu.anahtar, "<p>eski</p>")
+        onbellek.kaydet(dolu.anahtar, "<p>eski bozuk sayfa</p>")
         val y = IndirmeYoneticisi(onbellek, { Indirici { IndiriciYaniti.Yok } })
         val ozet = y.indir(listOf(dolu, bos), zorla = true)
         assertEquals(2, ozet.bulunamayan)
-        assertEquals("<p>eski</p>", metin(dolu))
-        // Önbellekte metni olmayan öğe için işaretçi yazılır
+        assertEquals(OnbellekIcerigi.Bulunamadi, onbellek.oku(dolu.anahtar))
         assertEquals(OnbellekIcerigi.Bulunamadi, onbellek.oku(bos.anahtar))
+    }
+
+    @Test fun zorlaIndirmeYerelKaynagiIndirmezDepodanSayar() = runTest {
+        // Yerel kaynak için yeniden indirme "Kaynakta Yok" demez; depodaki dosya sayılır
+        val kok = "/depo".toPath()
+        fs.createDirectories(kok / "t" / "001")
+        fs.write(kok / "t" / "001" / "001.html") { writeUtf8("<p>yerel</p>") }
+        val yerelDepo = object : YerelDepo {
+            override fun yerelMi(kaynak: String) = kaynak == "100"
+            override fun dosya(a: OnbellekAnahtari) = kok / "t" / "001" / "${a.ayet.ayet.toString().padStart(3, '0')}.html"
+            override fun coz(kaynak: String, bayt: ByteArray) = bayt.decodeToString()
+        }
+        val ob = OnbellekYoneticisi(fs, "/onbellek".toPath(), yerelDepo = yerelDepo)
+        var istek = 0
+        val y = IndirmeYoneticisi(ob, { Indirici { istek++; IndiriciYaniti.Yok } })
+        val ozet = y.indir(listOf(IndirmeOgesi("100", "t", AyetRef(1, 1))), zorla = true)
+        assertEquals(1, ozet.onbellekte)
+        assertEquals(0, ozet.bulunamayan)
+        assertEquals(0, istek)
     }
 
     @Test fun zorlaIndirmeIndiricisiOlmayanKaynagiOnbellektenSayar() = runTest {

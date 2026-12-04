@@ -1,6 +1,9 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
 import com.vktx71.tefsirdefteri.kaynaklar.*
+import com.vktx71.tefsirdefteri.yonlendirme.SupheSebebi
+import com.vktx71.tefsirdefteri.cekirdek.listelenmeyenler
+import com.vktx71.tefsirdefteri.ui.bilesen.IsaretSatiri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -243,6 +246,9 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
                     },
                 )
             }
+            item(key = "listelenmeyenler") {
+                ListelenmeyenlerBolumu(model, katalog, kapsam)
+            }
             item(key = "indirme") {
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
                 BolumBasligi(stringResource(Res.string.indirme_durumu_basligi))
@@ -265,6 +271,14 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
                 }
                 if (model.indirme.durum != IndirmeDurumu.Bekliyor) {
                     IndirmeDurumuGorunumu(model.indirme.durum, { kapsam.launch { model.yenidenDene() } })
+                }
+                // Bütün defteri kaynaktan yeniden indir (Python Araçlar menüsü); önce onay sorulur
+                if (defter.ayetler.isNotEmpty() && defter.tefsirler.isNotEmpty()) {
+                    TextButton(
+                        onClick = { model.tumunuYenidenIndirSorusu = true },
+                        enabled = !model.indirme.suruyor,
+                        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+                    ) { Text(stringResource(Res.string.tumunu_yeniden_indir_menu)) }
                 }
             }
             item(key = "yonlendirme-baslik") {
@@ -298,6 +312,22 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
 fun DefterOrtakPencereleri(k: UygulamaKapsayici, model: DefterModeli, ekranKapsami: kotlinx.coroutines.CoroutineScope) {
     val defter = model.defter ?: return
     val katalog = k.kaynaklar.katalog
+    if (model.tumunuYenidenIndirSorusu) {
+        val baslik = stringResource(Res.string.tumunu_yeniden_indir_baslik)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { model.tumunuYenidenIndirSorusu = false },
+            title = { Text(baslik) },
+            text = { Text(stringResource(Res.string.tumunu_yeniden_indir_sorusu, defter.ayetler.size, defter.tefsirler.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    model.tumunuYenidenIndirSorusu = false
+                    ekranKapsami.launch { model.tumunuYenidenIndir() }
+                }) { Text(stringResource(Res.string.tumunu_yeniden_indir_evet)) }
+            },
+            dismissButton = { TextButton(onClick = { model.tumunuYenidenIndirSorusu = false }) { Text(stringResource(Res.string.vazgec)) } },
+            modifier = Modifier.semantics { paneTitle = baslik },
+        )
+    }
     if (model.ayetEklemeAcik) {
         SecimDiyalogu(
             baslik = stringResource(Res.string.ayet_ekle),
@@ -507,7 +537,24 @@ private fun YonlendirmeSatiri(
         },
     )
     val durum = if (r.supheli && !yokSayildi) stringResource(Res.string.yonlendirme_durum_supheli, temel) else temel
-    val supheli = if (r.supheli) stringResource(Res.string.supheli_atif) else null
+    // Özel şüphe sebebi (Python crossref_dialog): dipnot, kitap adı ya da cilt/sayfa
+    val supheli = if (r.supheli) {
+        r.supheSebebi?.let { sebep ->
+            stringResource(
+                Res.string.supheli_atif_sebepli,
+                stringResource(
+                    when (sebep) {
+                        SupheSebebi.DIPNOT -> Res.string.suphe_dipnot
+                        SupheSebebi.KITAP_ADI -> Res.string.suphe_kitap_adi
+                        SupheSebebi.CILT_SAYFA -> Res.string.suphe_cilt_sayfa
+                    },
+                ),
+            )
+        } ?: stringResource(Res.string.supheli_atif)
+    } else {
+        null
+    }
+    var baglamAcik by rememberSaveable(r.kimlik) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s)
             .semantics(mergeDescendants = true) {
@@ -524,10 +571,28 @@ private fun YonlendirmeSatiri(
         if (r.tamYonlendirme && !r.supheli) {
             Text(stringResource(Res.string.tam_yonlendirme_isaret), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (r.parca.isNotBlank()) Text(r.parca, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (r.parca.isNotBlank() && !baglamAcik) Text(r.parca, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Geniş bağlam (iki yandan 300 karakter): atfın künye mi gerçek yönlendirme mi olduğu buradan anlaşılır
+        if (baglamAcik && r.baglam.isNotBlank()) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    r.baglam, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(MaterialTheme.bosluk.s).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
             FilledTonalButton(onClick = onAyetiDegistir) { Text(ayetEtiketi) }
             TextButton(onClick = onYokSay) { Text(yokSayEtiketi) }
+            if (r.baglam.isNotBlank()) {
+                TextButton(onClick = { baglamAcik = !baglamAcik }) {
+                    Text(stringResource(if (baglamAcik) Res.string.baglami_gizle else Res.string.baglami_goster))
+                }
+            }
         }
     }
 }
@@ -557,5 +622,56 @@ private fun <T> SecimDiyalogu(
                 },
             ) { ic -> Box(Modifier.padding(ic).fillMaxSize()) { secici(secim) { secim = it } } }
         }
+    }
+}
+
+/**
+ * Listelenmeyenler (Python ayah_manager_dialog): yok sayılmış bütün
+ * ayetler ve tam sure yok saymaları tefsir adlarıyla tek listede;
+ * Tümünü Seç, Tümünü Kaldır ve seçilenleri Geri Al.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ListelenmeyenlerBolumu(model: DefterModeli, katalog: com.vktx71.tefsirdefteri.kaynak.KaynakKatalogu, kapsam: kotlinx.coroutines.CoroutineScope) {
+    val d = model.defter ?: return
+    val liste = remember(d.yokSayilanlar, d.tefsirSirasi) { d.listelenmeyenler() }
+    var acik by rememberSaveable { mutableStateOf(false) }
+    var secili by remember(liste) { mutableStateOf(emptySet<String>()) }
+    HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
+    BolumBasligi(stringResource(Res.string.listelenmeyenler_basligi, liste.size))
+    if (liste.isEmpty()) {
+        Text(
+            stringResource(Res.string.listelenmeyen_yok),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+        )
+        return
+    }
+    TextButton(onClick = { acik = !acik }, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari)) {
+        Text(stringResource(if (acik) Res.string.listelenmeyenleri_gizle else Res.string.listelenmeyenleri_goster, liste.size))
+    }
+    if (!acik) return
+    FlowRow(Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari), horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+        TextButton(onClick = { secili = liste.map { it.anahtar }.toSet() }, enabled = secili.size < liste.size) { Text(stringResource(Res.string.tumunu_sec)) }
+        TextButton(onClick = { secili = emptySet() }, enabled = secili.isNotEmpty()) { Text(stringResource(Res.string.tumunu_kaldir)) }
+        FilledTonalButton(
+            onClick = {
+                val secilenler = liste.filter { it.anahtar in secili }
+                secili = emptySet()
+                kapsam.launch { model.listelenmeyenleriGeriAl(secilenler) }
+            },
+            enabled = secili.isNotEmpty(),
+        ) { Text(stringResource(Res.string.listelenmeyenleri_geri_al, secili.size)) }
+    }
+    val tumSure = stringResource(Res.string.listelenmeyen_tum_sure)
+    for (o in liste) {
+        val yer = if (o.ayet == null) "${DefterAgaci.sureAdi(o.sure)} ($tumSure)" else "${DefterAgaci.sureAdi(o.sure)} ${o.ayet}"
+        IsaretSatiri(
+            yer,
+            o.anahtar in secili,
+            { s -> secili = if (s) secili + o.anahtar else secili - o.anahtar },
+            aciklama = o.tefsirler.joinToString(", ") { katalog.tefsir(it)?.ad ?: it },
+        )
     }
 }

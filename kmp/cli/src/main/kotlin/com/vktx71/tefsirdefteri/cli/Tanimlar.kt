@@ -152,6 +152,11 @@ object Tanimlar {
                 secimler = listOf("light", "dark", "both"),
             ),
             Secenek("--pdf-tema", "--pdf-theme ile aynı, Python sürümündeki adlarla", secimler = listOf("acik", "koyu", "ikisi")),
+            Secenek(
+                "--birlestirme", "Ardışık ayetlerde birebir aynı tefsir metnini tek bölümde birleştirme; her ayet için ayrı bölüm üret",
+                degerAlir = false,
+            ),
+            Secenek("--no-merge", "--birlestirme ile aynı", degerAlir = false),
         ),
     )
 
@@ -163,6 +168,16 @@ object Tanimlar {
             Secenek("--all", "Bütün sureleri indir; --tafsirs verilmezse katalogdaki bütün tefsirler", degerAlir = false),
             Secenek("--info", "Önbellek bilgisini göster", degerAlir = false),
             Secenek("--clear", "Önbelleği temizle", degerAlir = false),
+            Secenek(
+                "--hiza-denetle",
+                "Önbellekteki quran.com (006) kayıtlarının ayet hizasını denetle: kayık metni düzelt, hizasızı sil (--tafsirs ile daraltılabilir)",
+                degerAlir = false,
+            ),
+            Secenek(
+                "--temizle-hatali",
+                "Altafsir (005) önbelleğindeki hatalı kayıtları (\"tefsir yok\" sayfası, 40 KB üstü tam sayfa) kalıcı olarak \"tefsir yok\" işaretine çevir",
+                degerAlir = false,
+            ),
         ),
     )
 

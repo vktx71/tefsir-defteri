@@ -257,7 +257,7 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
     // indirme bitince; indirme sürerken istek bekletilir. Tarama ekran
     // kapsamında koşar ki sekme değişince yarıda kalmasın.
     val indirmeSuruyor = model.indirme.suruyor
-    LaunchedEffect(indirmeSuruyor) { kapsam.launch { model.yonlendirmeTaramasiIste() } }
+    LaunchedEffect(indirmeSuruyor, model.kapsamSurumu) { kapsam.launch { model.yonlendirmeTaramasiIste() } }
 
     // Okuma durumu (sekmeler, etkin sekme, bölme, açık düğümler) defterle
     // saklanır; sık değişiklikte diske bir kez yazılsın diye gecikmeli.
@@ -878,13 +878,24 @@ fun sekmeEtiketi(s: OkumaSekmesi, tefsirAdi: String): String = "${DefterAgaci.su
 @Composable
 private fun YonlendirmeRozeti(model: DefterModeli, simge: @Composable () -> Unit) {
     val n = model.cozulmemisYonlendirme
-    val durum = when (model.yonlendirme) {
-        is YonlendirmeDurumu.Suruyor -> stringResource(Res.string.yonlendirme_sayaci_taraniyor, n)
-        YonlendirmeDurumu.IndirmeBekleniyor -> stringResource(Res.string.yonlendirme_sayaci_bekliyor, n)
-        else -> stringResource(Res.string.yonlendirme_sayaci, n)
-    }
+    val durum = yonlendirmeDurumMetni(model)
     val gorunur = n > 0 || model.yonlendirme is YonlendirmeDurumu.Suruyor || model.yonlendirme == YonlendirmeDurumu.IndirmeBekleniyor
     Box(Modifier.semantics { if (gorunur) stateDescription = durum }) {
         BadgedBox(badge = { if (n > 0) Badge { Text(n.toString()) } }) { simge() }
+    }
+}
+
+/**
+ * Yönlendirme taramasının durum metni (Python crossref_status_button):
+ * çözülmemiş sayı, tarama sürüyorsa "taranıyor", indirme bekleniyorsa
+ * "indirme bitince taranacak". Sıfır da yazılır.
+ */
+@Composable
+fun yonlendirmeDurumMetni(model: DefterModeli): String {
+    val n = model.cozulmemisYonlendirme
+    return when (model.yonlendirme) {
+        is YonlendirmeDurumu.Suruyor -> stringResource(Res.string.yonlendirme_sayaci_taraniyor, n)
+        YonlendirmeDurumu.IndirmeBekleniyor -> stringResource(Res.string.yonlendirme_sayaci_bekliyor, n)
+        else -> stringResource(Res.string.yonlendirme_sayaci, n)
     }
 }

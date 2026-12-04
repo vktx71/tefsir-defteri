@@ -16,8 +16,19 @@ import kotlinx.io.IOException
 import kotlinx.io.readByteArray
 
 /** Ktor tabanlı gerçek istemci; motoru platform verir ([platformHttpIstemcisi]). */
-class KtorHttpIstemcisi(private val istemci: HttpClient = platformHttpIstemcisi()) : HttpIstemcisi {
+class KtorHttpIstemcisi(
+    private val istemci: HttpClient = platformHttpIstemcisi(),
+    /**
+     * Kaynak tanımı "verify_ssl": false dediğinde kullanılan, sertifika
+     * doğrulaması kapalı istemci (Python net_guard verify=False). Yalnız
+     * gerektiğinde kurulur; ağ hedefi denetimleri bunda da aynıdır.
+     */
+    dogrulamasiz: () -> HttpClient = { platformHttpIstemcisi(sslDogrula = false) },
+) : HttpIstemcisi {
+    private val dogrulamasizIstemci by lazy(dogrulamasiz)
+
     override suspend fun getir(adres: String, enCokBayt: Long, sslDogrula: Boolean): HttpYaniti {
+        val istemci = if (sslDogrula) istemci else dogrulamasizIstemci
         try {
             return istemci.prepareGet(adres) {
                 header(HttpHeaders.UserAgent, KULLANICI_ARACISI)
@@ -66,5 +77,5 @@ class KtorHttpIstemcisi(private val istemci: HttpClient = platformHttpIstemcisi(
     }
 }
 
-/** Platformun HTTP motoruyla (OkHttp) kurulmuş istemci. */
-expect fun platformHttpIstemcisi(): HttpClient
+/** Platformun HTTP motoruyla (OkHttp) kurulmuş istemci; [sslDogrula] false ise sertifika doğrulanmaz. */
+expect fun platformHttpIstemcisi(sslDogrula: Boolean = true): HttpClient

@@ -64,6 +64,8 @@ object YerelMetinler {
         Kalip(Regex("^Defter daha yeni bir sürümle yazılmış, salt okunur\$"), Res.string.hc_defter_salt_okunur),
         Kalip(Regex("^Defter kaydedilemedi\$"), Res.string.hc_defter_kaydedilemedi),
         Kalip(Regex("^Kaynaklar henüz hazır değil\$"), Res.string.hc_kaynaklar_hazir_degil),
+        Kalip(Regex("^(.+) başka bir programda açık\\. Kapatıp yeniden deneyin\\.\$"), Res.string.hc_cikti_kilitli),
+        Kalip(Regex("^Dışa aktarma dizini proje klasörünün dışını gösteriyor: (.+)\$"), Res.string.hc_disa_aktarma_disari),
     )
 
     /** Yüklü dil ve kalıpların o dildeki metni; Türkçede boştur (ileti olduğu gibi kalır). */

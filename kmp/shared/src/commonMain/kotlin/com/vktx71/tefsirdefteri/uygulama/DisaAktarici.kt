@@ -1,6 +1,7 @@
 package com.vktx71.tefsirdefteri.uygulama
 
 import com.vktx71.tefsirdefteri.cekirdek.Defter
+import com.vktx71.tefsirdefteri.cekirdek.DefterDeposu
 import com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi
 import com.vktx71.tefsirdefteri.cekirdek.DosyaAdi
 import com.vktx71.tefsirdefteri.cekirdek.Gruplama
@@ -19,7 +20,10 @@ import com.vktx71.tefsirdefteri.disaaktarma.PdfSecenekleri
 import com.vktx71.tefsirdefteri.disaaktarma.PdfTema
 import com.vktx71.tefsirdefteri.kapak.KapakDosyasi
 import com.vktx71.tefsirdefteri.kapak.KapakKaynagi
+import com.vktx71.tefsirdefteri.kapak.OtomatikKapak
 import com.vktx71.tefsirdefteri.kaynak.TefsirKaynaklari
+import com.vktx71.tefsirdefteri.yonlendirme.YonlendirmeTaramasi
+import com.vktx71.tefsirdefteri.yonlendirme.tamYonlendirmeleriYokSay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -44,6 +48,21 @@ data class DisaAktarmaIstegi(
      * üretilir; eksikler [DisaAktarmaSonucu.icerik] içinde bildirilir.
      */
     val eksikIcerigeIzin: Boolean = true,
+    /**
+     * Gruplu ayetlerde ardışık özdeş tefsir metni tek bölümde birleştirilir
+     * (Python merge_repeats). false ise her ayet ayrı bölüm olur.
+     */
+    val tekrarlariBirlestir: Boolean = true,
+    /** Çıktı dosyalarının uzantısız adı; null ise defter adından ([ciktiAdi]). */
+    val dosyaAdi: String? = null,
+    /**
+     * İçeriği yalnız başka bir ayete yönlendirmeden ibaret bölümler
+     * ("6. ayete bakınız") çıktıya alınmaz. Yalnız hedefi aynı tefsirde
+     * çıktıda olanlar atlanır; defter dosyası değişmez.
+     */
+    val tamYonlendirmeleriAtla: Boolean = false,
+    /** Uygulama genelindeki kaynak başına yönlendirme kelimeleri (tarama için). */
+    val yonlendirmeKelimeleri: Map<String, String> = emptyMap(),
 )
 
 /** Tek bir çıktı dosyasının sonucu; [hata] null ise dosya yazıldı. */
@@ -89,6 +108,59 @@ class DisaAktarmaHatasi(val sonuc: DisaAktarmaSonucu) : Exception(
 class EksikIcerikHatasi(val ozet: IcerikOzeti) :
     Exception("${ozet.eksik} bölüm indirilmemiş, ${ozet.hatali} bölüm okunamadı")
 
+/** Defterin exports klasörü sembolik bağ ya da defter klasörünün dışını gösteriyor. */
+class DisaAktarmaKlasoruHatasi(val klasor: Path) :
+    Exception("Dışa aktarma dizini proje klasörünün dışını gösteriyor: $klasor")
+
+/**
+ * Python project_exports_dir: exports sembolik bağsa ya da çözülmüş yolu
+ * defter klasörünün dışındaysa yazılmaz; dışarıdan alınan bir defter
+ * klasörü kullanıcının başka dosyalarını değiştiremez.
+ */
+fun disaAktarmaKlasorunuDenetle(fs: FileSystem, defterKlasoru: Path) {
+    val exports = defterKlasoru / DefterDeposu.DISA_AKTARMA_KLASORU
+    val m = fs.metadataOrNull(exports) ?: return
+    if (m.symlinkTarget != null) throw DisaAktarmaKlasoruHatasi(exports)
+    val kok = runCatching { fs.canonicalize(defterKlasoru) }.getOrNull() ?: return
+    val gercek = runCatching { fs.canonicalize(exports) }.getOrNull() ?: return
+    if (gercek.parent != kok) throw DisaAktarmaKlasoruHatasi(exports)
+}
+
+/**
+ * Çıktı dosyasının adı (uzantısız). Ad Latin harflere çevrilemiyorsa
+ * (Arapça adlı defter) defter klasörünün adı, o da olmazsa "defter"
+ * kullanılır (Python safe_output_path fallback).
+ */
+fun ciktiAdi(defter: Defter, defterKlasoru: Path?): String {
+    val yedek = defterKlasoru?.name?.let { DosyaAdi.guvenli(it, "defter") } ?: "defter"
+    return DosyaAdi.guvenli(defter.ad, yedek)
+}
+
+/** [istek] ile yazılacak dosyaların yolları (PDF'te temaya göre bir ya da iki). */
+fun disaAktarmaHedefleri(defter: Defter, cikisKlasoru: Path, defterKlasoru: Path?, istek: DisaAktarmaIstegi): List<Path> {
+    val ad = istek.dosyaAdi ?: ciktiAdi(defter, defterKlasoru)
+    return DisaAktarmaBicimi.entries.filter { it in istek.bicimler }.flatMap { b ->
+        when (b) {
+            DisaAktarmaBicimi.EPUB -> listOf(cikisKlasoru / "$ad.epub")
+            DisaAktarmaBicimi.HTML -> listOf(cikisKlasoru / "$ad.html")
+            DisaAktarmaBicimi.PDF -> PdfTema.ciktilar(cikisKlasoru / "$ad.pdf", istek.pdfTema).map { it.first }
+        }
+    }
+}
+
+/**
+ * [klasor] içinde hiçbir çıktısı var olan bir dosyanın üzerine yazmayan
+ * dosya adı: "ad", "ad-1", "ad-2"… (Python unique_output_path).
+ */
+fun cakismayanDosyaAdi(fs: FileSystem, defter: Defter, klasor: Path, istek: DisaAktarmaIstegi): String {
+    val taban = ciktiAdi(defter, null)
+    for (n in 0..999) {
+        val aday = if (n == 0) taban else "$taban-$n"
+        if (disaAktarmaHedefleri(defter, klasor, null, istek.copy(dosyaAdi = aday)).none { fs.exists(it) }) return aday
+    }
+    return "$taban-${kotlin.random.Random.nextLong().toULong().toString(16).take(8)}"
+}
+
 /**
  * Defteri seçilen biçimlerde dosyaya yazar. İçerik yalnız önbellekten
  * okunur; indirme bu sınıfın işi değildir.
@@ -132,16 +204,25 @@ class DisaAktarici(
         require(istek.bicimler.isNotEmpty()) { "En az bir biçim seçilmeli" }
         val baglam = coroutineContext
         val iptalDenetimi: () -> Unit = { baglam.ensureActive() }
-        val d = defter.copy(gruplama = istek.gruplama)
-        val ogeler = IcerikDuzenleyici.duzenle(d, kaynaklar.katalog, kaynaklar.icerikOkuyucu())
+        var d = defter.copy(gruplama = istek.gruplama)
+        if (istek.tamYonlendirmeleriAtla) {
+            // Önbellekteki içerik taranır; yalnız yönlendirme olan bölümler bu çıktı için yok sayılır
+            val atiflar = YonlendirmeTaramasi(kaynaklar.icerikOkuyucu(), kaynaklar.katalog, istek.yonlendirmeKelimeleri).tara(d)
+            d = d.tamYonlendirmeleriYokSay(atiflar).defter
+            iptalDenetimi()
+        }
+        val ogeler = IcerikDuzenleyici.duzenle(d, kaynaklar.katalog, kaynaklar.icerikOkuyucu(), istek.tekrarlariBirlestir)
         val ozet = IcerikOzeti.hesapla(ogeler)
         if (!istek.eksikIcerigeIzin && !ozet.tam) throw EksikIcerikHatasi(ozet)
         val metinler = DisaAktarmaMetinleri.dilIcin(istek.belgeDili)
         val yaziTipleri = DisaAktarmaKaynaklari.yaziTipleri()
         val kapak = kapakHazirla(defter, istek.kapak, defterKlasoru)
         iptalDenetimi()
+        if (defterKlasoru != null && cikisKlasoru == defterKlasoru / DefterDeposu.DISA_AKTARMA_KLASORU) {
+            disaAktarmaKlasorunuDenetle(fs, defterKlasoru)
+        }
         fs.createDirectories(cikisKlasoru)
-        val ad = DosyaAdi.guvenli(defter.ad)
+        val ad = istek.dosyaAdi ?: ciktiAdi(defter, defterKlasoru)
         val sirali = DisaAktarmaBicimi.entries.filter { it in istek.bicimler }
         val sonuclar = mutableListOf<DosyaSonucu>()
 
@@ -225,9 +306,9 @@ class DisaAktarici(
                 KapakTuru.OZEL -> {
                     // Ad, konum ve boyut denetlenir; raster doğrulamasını geçmeyen bayt çıktıya girmez
                     val bayt = klasor?.let { KapakDosyasi.oku(fs, it, ayar.ozelDosya) }
-                    bayt?.let { uretici.hazirla(KapakKaynagi.Bayt(it)) } ?: otomatik(defter)
+                    bayt?.let { uretici.hazirla(KapakKaynagi.Bayt(it)) } ?: otomatik(defter, klasor)
                 }
-                KapakTuru.OTOMATIK -> otomatik(defter)
+                KapakTuru.OTOMATIK -> otomatik(defter, klasor)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -236,12 +317,14 @@ class DisaAktarici(
         }
     }
 
-    private suspend fun otomatik(defter: Defter): KapakGorseli? {
+    /**
+     * Otomatik kapak: defter klasöründe font.ttf varsa onunla çizilir ve
+     * klasöre auto_cover.png olarak da yazılır (Python uyumu).
+     */
+    private suspend fun otomatik(defter: Defter, klasor: Path?): KapakGorseli? {
         val uretici = platform?.kapakUretici ?: return null
-        return uretici.hazirla(
-            KapakKaynagi.Otomatik(defter.ad, defter.aciklama),
-            DisaAktarmaKaynaklari.kapakSablonu(),
-            DisaAktarmaKaynaklari.kapakYaziTipi(),
-        )
+        val png = OtomatikKapak.png(uretici, fs, defter.ad, defter.aciklama, klasor)
+        if (klasor != null) OtomatikKapak.kaydet(fs, klasor, png)
+        return uretici.hazirla(KapakKaynagi.Bayt(png))
     }
 }

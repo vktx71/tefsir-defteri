@@ -15,6 +15,7 @@ enum class Komut {
     TAM_EKRAN, KISAYOLLAR, GERI,
     KAYDET, AYET_EKLE, TEFSIR_EKLE,
     SONRAKI_ESLESME, ONCEKI_ESLESME,
+    TUMUNU_YENIDEN_INDIR,
 }
 
 /**
@@ -91,7 +92,7 @@ object Kisayollar {
         Komut.KAYDET -> "Ctrl+S"
         Komut.SONRAKI_ESLESME -> "F3"
         Komut.ONCEKI_ESLESME -> "Shift+F3"
-        Komut.DEFTERI_KAPAT, Komut.AYET_EKLE, Komut.TEFSIR_EKLE -> null
+        Komut.DEFTERI_KAPAT, Komut.AYET_EKLE, Komut.TEFSIR_EKLE, Komut.TUMUNU_YENIDEN_INDIR -> null
     }
 
     /** Alt+harf menü erişim tuşu için harf; harf tuşu değilse null. */

@@ -120,6 +120,9 @@ class SihirbazModeli(private val k: UygulamaKapsayici) : TaslakModeli {
     /** Gruplama (Python "Tefsir Bazlı / Ayet Bazlı"); Ayarlar'daki varsayılanla başlar. */
     var gruplama by mutableStateOf(k.ayarlar.varsayilanGruplama)
 
+    /** İndirme ve ilk taramadan sonra yalnız yönlendirme olan ayetler kendiliğinden yok sayılsın mı. */
+    var tamYonlendirmeleriYokSay by mutableStateOf(false)
+
     /** Kapak türü (Otomatik / Elle Yükle / Kapak Yok). */
     var kapakTuru by mutableStateOf(com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK)
 
@@ -166,6 +169,7 @@ class SihirbazModeli(private val k: UygulamaKapsayici) : TaslakModeli {
     override fun taslak(): List<String> = listOf(
         adim.toString(), ad, aciklama, ayetlerMetni(ayetler), listeMetni(tefsirler),
         ozelKlasor.orEmpty(), gruplama.name, if (kapakTuru == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL) com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK.name else kapakTuru.name,
+        tamYonlendirmeleriYokSay.toString(),
     )
 
     override fun geriYukle(taslak: List<String>) {
@@ -179,6 +183,7 @@ class SihirbazModeli(private val k: UygulamaKapsayici) : TaslakModeli {
         taslak.getOrNull(5)?.takeIf { it.isNotBlank() }?.let { ozelKlasor = it }
         taslak.getOrNull(6)?.let { g -> com.vktx71.tefsirdefteri.cekirdek.Gruplama.entries.firstOrNull { it.name == g }?.let { gruplama = it } }
         taslak.getOrNull(7)?.let { t -> com.vktx71.tefsirdefteri.cekirdek.KapakTuru.entries.firstOrNull { it.name == t }?.let { kapakTuru = it } }
+        tamYonlendirmeleriYokSay = taslak.getOrNull(8) == "true"
     }
 
     fun ileriGecebilir(): Boolean = when (adim) {
@@ -203,7 +208,7 @@ class SihirbazModeli(private val k: UygulamaKapsayici) : TaslakModeli {
             val tur = if (kapakTuru == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL && kapak == null) com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK else kapakTuru
             val dosya = k.depolamada {
                 // Özel klasör seçildiyse defter onun altında açılır ve dış defter olarak listelenir
-                val depo = ozelKlasor?.let { com.vktx71.tefsirdefteri.cekirdek.DefterDeposu(k.fs, it.toPath()) } ?: k.depo
+                val depo = ozelKlasor?.let { k.depoIcin(it.toPath()) } ?: k.depo
                 val d = depo.olustur(ad.trim(), aciklama.trim(), ayetler, tefsirler, gruplama,
                     if (tur == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL) com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK else tur)
                 if (tur == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL && kapak != null) {
@@ -217,6 +222,7 @@ class SihirbazModeli(private val k: UygulamaKapsayici) : TaslakModeli {
                 } else d
             }
             if (ozelKlasor != null) k.disDefterEkle(dosya.yol)
+            if (tamYonlendirmeleriYokSay) k.tamYonlendirmeBekle(dosya.yol)
             k.defterlerDegisti()
             dosya.yol
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -389,6 +395,10 @@ private fun BilgiAdimi(model: SihirbazModeli) {
                     aciklama = stringResource(Res.string.gruplama_ayete_gore_aciklama),
                 )
             }
+            com.vktx71.tefsirdefteri.ui.bilesen.IsaretSatiri(
+                stringResource(Res.string.tam_yonlendirmeleri_atla), model.tamYonlendirmeleriYokSay, { model.tamYonlendirmeleriYokSay = it },
+                aciklama = stringResource(Res.string.tam_yonlendirmeleri_atla_sihirbaz),
+            )
             // Kapak ve canlı önizleme
             val cokBuyuk = stringResource(Res.string.kapak_cok_buyuk_kisa)
             val gecersiz = stringResource(Res.string.kapak_gecersiz_kisa)

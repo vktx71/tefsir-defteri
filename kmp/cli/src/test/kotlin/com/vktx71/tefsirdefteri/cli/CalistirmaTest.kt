@@ -367,7 +367,7 @@ class CalistirmaTest {
         assertTrue(fs.exists(tdp))
         assertTrue("Proje silindi" in cli("project", "delete", "--project", tdp.toString(), girdi = "e").cikis)
         assertFalse(fs.exists(tdp.parent!!))
-        assertTrue("Proje yok" in basarili("recent"))
+        assertTrue("Son proje kaydı yok" in basarili("recent"))
     }
 
     @Test fun bozukDefterSilinebilirDisKlasordekiYabanciDosyaKalir() {

@@ -145,8 +145,14 @@ class IndirmeIsi(private val k: UygulamaKapsayici) : DurdurulabilirIndirme {
     var iptalIstendi by mutableStateOf(false)
         private set
 
+    /** Süren çalıştırmanın iptal olayı; iptal edilince öğe ortasındaki işler de durur. */
+    private var iptalOlayi = kotlinx.coroutines.CompletableDeferred<Unit>()
+
     override fun iptalEt() {
-        if (suruyor) iptalIstendi = true
+        if (suruyor) {
+            iptalIstendi = true
+            iptalOlayi.complete(Unit)
+        }
     }
 
     /**
@@ -166,7 +172,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) : DurdurulabilirIndirme {
     suspend fun indir(ogeler: List<IndirmeOgesi>): IndirmeOzeti? = sira.withLock {
         val tekil = ogeler.distinctBy { it.anahtar }
         sonIstek = tekil
-        calistir(tekil, tekil, onTara = true) { ilerle, bitti -> k.kaynaklar.indirmeYoneticisi.indir(tekil, ilerle, bitti, { iptalIstendi }) }
+        calistir(tekil, tekil, onTara = true) { ilerle, bitti -> k.kaynaklar.indirmeYoneticisi.indir(tekil, ilerle, bitti, { iptalIstendi }, iptalOlayi = iptalOlayi) }
     }
 
     /**
@@ -177,7 +183,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) : DurdurulabilirIndirme {
         val tekil = ogeler.distinctBy { it.anahtar }
         sonIstek = tekil
         calistir(tekil, tekil, onTara = false) { ilerle, bitti ->
-            k.kaynaklar.indirmeYoneticisi.indir(tekil, ilerle, bitti, { iptalIstendi }, zorla = true)
+            k.kaynaklar.indirmeYoneticisi.indir(tekil, ilerle, bitti, { iptalIstendi }, zorla = true, iptalOlayi = iptalOlayi)
         }
     }
 
@@ -189,7 +195,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) : DurdurulabilirIndirme {
                     val tekrar = d.ozet.yenidenDenenecekler()
                     if (tekrar.isEmpty()) return d.ozet
                     return calistir(tekrar, d.ogeler, onTara = false) { ilerle, bitti ->
-                        k.kaynaklar.indirmeYoneticisi.yenidenDene(d.ozet, ilerle, bitti, { iptalIstendi })
+                        k.kaynaklar.indirmeYoneticisi.yenidenDene(d.ozet, ilerle, bitti, { iptalIstendi }, iptalOlayi)
                     }
                 }
                 is IndirmeDurumu.Hata, is IndirmeDurumu.IptalEdildi -> true
@@ -247,6 +253,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) : DurdurulabilirIndirme {
     ): IndirmeOzeti? {
         val kimlik = ++calistirma
         iptalIstendi = false
+        iptalOlayi = kotlinx.coroutines.CompletableDeferred()
         var biten = 0
         val toplam = bekleyenAdaylari.size
         sifirlaKumeler()

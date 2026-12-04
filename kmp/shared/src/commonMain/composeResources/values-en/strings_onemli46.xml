@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tekrarlari_birlestir">Merge identical commentary of consecutive verses into one section</string>
+    <string name="tekrarlari_birlestir_aciklama">Classical commentaries explain verses in groups; the source repeats the same text for every verse of the group. When on, the text is printed once and the heading shows the verse range (e.g. Verse 38-40).</string>
+    <string name="uzerine_yazma_baslik">File exists</string>
+    <string name="uzerine_yazma_sorusu">The file already exists. Overwrite it?\n%1$s</string>
+    <string name="uzerine_yaz">Overwrite</string>
+    <string name="hc_cikti_kilitli">%1$s is open in another program. Close it and try again.</string>
+    <string name="hc_disa_aktarma_disari">The export folder points outside the notebook folder: %1$s</string>
+    <string name="hizli_belge_aciklama_alani">Description (shown on the cover and title page)</string>
+    <string name="hizli_belge_kayit_yeri">Save location</string>
+    <string name="hizli_belge_kayit_yeri_sec">Choose the folder to save the quick document in</string>
+    <string name="hizli_belge_bulunamayan">%1$d of %2$d sections were not found in the source; the document was not created. Review the list and create it with the missing sections if you wish.</string>
+    <string name="kutuk_daha_fazla">… and %1$d more</string>
+    <string name="supheli_atif_sebepli">Suspicious reference: %1$s</string>
+    <string name="suphe_dipnot">it appears in a footnote inside double square brackets</string>
+    <string name="suphe_kitap_adi">a book title in quotes comes before the number</string>
+    <string name="suphe_cilt_sayfa">a volume/page separator follows the number</string>
+    <string name="baglami_goster">Show context</string>
+    <string name="baglami_gizle">Hide context</string>
+    <string name="yonlendirme_durum_dugmesi_aciklama">Press Enter or Space to open the cross-reference list</string>
+    <string name="listelenmeyenler_basligi">Not listed (%1$d)</string>
+    <string name="listelenmeyen_yok">No verses or surahs are ignored.</string>
+    <string name="listelenmeyenleri_goster">Show not listed (%1$d)</string>
+    <string name="listelenmeyenleri_gizle">Hide not listed</string>
+    <string name="listelenmeyenleri_geri_al">Restore selected (%1$d)</string>
+    <string name="listelenmeyen_tum_sure">whole surah</string>
+    <string name="tumunu_kaldir">Clear all</string>
+    <string name="tam_yonlendirmeleri_atla">Leave out sections that only point to another verse</string>
+    <string name="tam_yonlendirmeleri_atla_aciklama">Sections that only say something like "see verse 6" in verses explained together are left out of the book. If the target verse is not in the book for the same tafsir, the section is kept; the notebook is not changed.</string>
+    <string name="tam_yonlendirmeleri_atla_sihirbaz">After the download and the first cross-reference scan, verses that only point to another verse are ignored automatically in the referring tafsir; a missing target verse is added.</string>
+    <string name="tumunu_yeniden_indir_menu">Re-download all verse commentaries in the notebook…</string>
+    <string name="tumunu_yeniden_indir_baslik">Re-download all</string>
+    <string name="tumunu_yeniden_indir_sorusu">Download the commentaries of %1$d verses in %2$d tafsirs again from the source? Sections that fail keep their old text.</string>
+    <string name="tumunu_yeniden_indir_evet">Re-download</string>
+</resources>

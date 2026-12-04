@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tekrarlari_birlestir">Ardışık ayetlerde aynı tefsir metnini tek bölümde birleştir</string>
+    <string name="tekrarlari_birlestir_aciklama">Klasik tefsirler ayetleri gruplayarak yorumlar; kaynak aynı metni gruptaki her ayet için verir. Açıkken bu metin bir kez basılır ve başlık ayet aralığını gösterir (örnek: Ayet 38-40).</string>
+    <string name="uzerine_yazma_baslik">Dosya var</string>
+    <string name="uzerine_yazma_sorusu">Dosya var, üzerine yazılsın mı?\n%1$s</string>
+    <string name="uzerine_yaz">Üzerine yaz</string>
+    <string name="hc_cikti_kilitli">%1$s başka bir programda açık. Kapatıp yeniden deneyin.</string>
+    <string name="hc_disa_aktarma_disari">Dışa aktarma dizini proje klasörünün dışını gösteriyor: %1$s</string>
+    <string name="hizli_belge_aciklama_alani">Açıklama (kapakta ve başlık sayfasında görünür)</string>
+    <string name="hizli_belge_kayit_yeri">Kayıt yeri</string>
+    <string name="hizli_belge_kayit_yeri_sec">Hızlı Belge\'nin kaydedileceği klasörü seçin</string>
+    <string name="hizli_belge_bulunamayan">%1$d / %2$d bölüm kaynakta bulunamadı; belge üretilmedi. Listeyi inceleyip eksiklerle üretebilirsiniz.</string>
+    <string name="kutuk_daha_fazla">… ve %1$d satır daha</string>
+    <string name="supheli_atif_sebepli">Şüpheli atıf: %1$s</string>
+    <string name="suphe_dipnot">köşeli çift parantez içindeki dipnotta geçiyor</string>
+    <string name="suphe_kitap_adi">sayıdan önce tırnak içinde kitap adı var</string>
+    <string name="suphe_cilt_sayfa">sayıdan sonra cilt bölü sayfa ayracı var</string>
+    <string name="baglami_goster">Bağlamı göster</string>
+    <string name="baglami_gizle">Bağlamı gizle</string>
+    <string name="yonlendirme_durum_dugmesi_aciklama">Yönlendirme listesini açmak için Enter ya da Boşluk tuşuna basın</string>
+    <string name="listelenmeyenler_basligi">Listelenmeyenler (%1$d)</string>
+    <string name="listelenmeyen_yok">Yok sayılmış ayet ya da sure yok.</string>
+    <string name="listelenmeyenleri_goster">Listelenmeyenleri göster (%1$d)</string>
+    <string name="listelenmeyenleri_gizle">Listelenmeyenleri gizle</string>
+    <string name="listelenmeyenleri_geri_al">Seçilenleri geri al (%1$d)</string>
+    <string name="listelenmeyen_tum_sure">tüm sure</string>
+    <string name="tumunu_kaldir">Tümünü kaldır</string>
+    <string name="tam_yonlendirmeleri_atla">Yalnız başka ayete yönlendiren bölümleri çıkarma</string>
+    <string name="tam_yonlendirmeleri_atla_aciklama">Birlikte tefsir edilen ayetlerde yalnız "6. ayete bakınız" gibi bir yönlendirmeden ibaret bölümler kitaba alınmaz. Hedef ayet aynı tefsirde kitapta değilse bölüm korunur; defter değişmez.</string>
+    <string name="tam_yonlendirmeleri_atla_sihirbaz">İndirme ve ilk yönlendirme taramasından sonra yalnız başka ayete yönlendiren ayetler atfı veren tefsirde kendiliğinden yok sayılır; hedef ayet defterde yoksa eklenir.</string>
+    <string name="tumunu_yeniden_indir_menu">Projedeki tüm ayet tefsirlerini yeniden indir…</string>
+    <string name="tumunu_yeniden_indir_baslik">Tümünü yeniden indir</string>
+    <string name="tumunu_yeniden_indir_sorusu">%1$d ayetin %2$d tefsirdeki metinleri kaynaktan yeniden indirilsin mi? Yenisi inmeyen bölümler eski haliyle kalır.</string>
+    <string name="tumunu_yeniden_indir_evet">Yeniden indir</string>
+</resources>

@@ -168,7 +168,9 @@ class EpubUretici(
         for (b in bolumler) append("    <item href=\"${b.dosya}\" id=\"${b.kimlik}\" media-type=\"application/xhtml+xml\"/>\n")
         append("    <item href=\"toc.ncx\" id=\"ncx\" media-type=\"application/x-dtbncx+xml\"/>\n")
         append("    <item href=\"nav.xhtml\" id=\"nav\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\n")
-        append("  </manifest>\n  <spine toc=\"ncx\">\n")
+        // Sağdan sola belge dilinde okuyucu sayfaları sağdan sola çevirir (EPUB 3 page-progression-direction)
+        val sayfaYonu = if (DilBilgisi.sagdanSolaMi(dil)) " page-progression-direction=\"rtl\"" else ""
+        append("  </manifest>\n  <spine toc=\"ncx\"$sayfaYonu>\n")
         if (kapakVar) append("    <itemref idref=\"cover_page\"/>\n")
         append("    <itemref idref=\"title_page\"/>\n")
         if (s.icindekilerDahil) append("    <itemref idref=\"nav\"/>\n")
@@ -188,7 +190,7 @@ class EpubUretici(
     private fun ncx(ad: String, icindekiler: List<Bolum>): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
         append("<ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\" version=\"2005-1\">\n<head>\n")
-        append("<meta content=\"${kacis(kimlikAdi(ad))}\" name=\"dtb:uid\"/>\n<meta content=\"0\" name=\"dtb:depth\"/>\n")
+        append("<meta content=\"${kacis(kimlikAdi(ad))}\" name=\"dtb:uid\"/>\n<meta content=\"${if (icindekiler.isEmpty()) 0 else 1}\" name=\"dtb:depth\"/>\n")
         append("<meta content=\"0\" name=\"dtb:totalPageCount\"/>\n<meta content=\"0\" name=\"dtb:maxPageNumber\"/>\n</head>\n")
         append("<docTitle><text>${kacis(ad)}</text></docTitle>\n<navMap>\n")
         for ((i, b) in icindekiler.withIndex()) {

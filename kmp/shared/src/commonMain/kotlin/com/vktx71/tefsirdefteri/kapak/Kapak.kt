@@ -27,6 +27,21 @@ object KapakDuzeni {
     const val ROI_ALT = 0.68
     const val EN_BUYUK_BOYUT = 72
     const val EN_KUCUK_BOYUT = 16
+
+    /**
+     * 72..16 sınırları Python'un 1696 piksel genişliğindeki şablonu
+     * içindir; daha küçük şablonda (uygulamadaki 1073 piksel) sınırlar
+     * genişlikle orantılı küçülür, yazı çerçeveye göre aynı oranda kalır.
+     */
+    const val PYTHON_SABLON_GENISLIGI = 1696
+
+    /** [genislik] piksellik şablonda yazı boyutu sınırları (en büyük, en küçük). */
+    fun boyutSinirlari(genislik: Int): Pair<Int, Int> {
+        val oran = genislik.toDouble() / PYTHON_SABLON_GENISLIGI
+        val enBuyuk = kotlin.math.round(EN_BUYUK_BOYUT * oran).toInt().coerceIn(12, EN_BUYUK_BOYUT * 4)
+        val enKucuk = kotlin.math.round(EN_KUCUK_BOYUT * oran).toInt().coerceIn(8, enBuyuk)
+        return enBuyuk to enKucuk
+    }
     const val SATIR_ARALIGI = 4
 
     /** Yazı rengi: koyu sepya (62, 39, 35). */
@@ -48,9 +63,10 @@ object KapakDuzeni {
         val enYuksek = alt - ust
         val metin = metin(ad, aciklama)
 
-        var boyut = EN_KUCUK_BOYUT
+        val (enBuyukBoyut, enKucukBoyut) = boyutSinirlari(genislik)
+        var boyut = enKucukBoyut
         var satirlar: List<String>? = null
-        for (b in EN_BUYUK_BOYUT downTo EN_KUCUK_BOYUT) {
+        for (b in enBuyukBoyut downTo enKucukBoyut) {
             val sarili = satirlaraBol(metin, maxOf(10, enGenis / (b / 2))).ifEmpty { listOf(metin) }
             var toplam = 0f
             var sigdi = true

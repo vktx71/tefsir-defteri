@@ -138,7 +138,7 @@ class PdfHtmlUreticiTest {
         val html = u.uret("Defter", "Açıklama", Ornek.ogeler(), PdfTema.ACIK)
         assertEquals(0, cagri)
         assertFalse(KoyuPdfRenkleri.ZEMIN in html)
-        assertTrue("""<div class="cover-page"><h1 dir="auto">Defter</h1><p dir="auto">Açıklama</p></div>""" in html)
+        assertTrue("""<div class="cover-page" id="kapak"><h1 dir="auto">Defter</h1><p dir="auto">Açıklama</p></div>""" in html)
         assertTrue("font-size: 12pt" in html)
     }
 
@@ -152,7 +152,7 @@ class PdfHtmlUreticiTest {
         assertTrue("font-size: 12pt" in html) // geçersiz boyut 12'ye düşer
         // Sayfa boşlukları da koyu olsun: @page boşluğu sıfır, boşluk her sayfada tekrar eden tabloyla
         assertTrue("@page { margin: 0;" in html && "<table class=\"koyu-sayfa\"" in html)
-        assertTrue(html.trimEnd().endsWith("</td></tr></tbody></table></body></html>"))
+        assertTrue(html.trimEnd().endsWith("</td></tr></tbody></table>\n</body></html>"))
         val acik = u.uret("Defter", "", Ornek.ogeler(), PdfTema.ACIK)
         assertTrue("koyu-sayfa" !in acik)
     }
@@ -162,8 +162,8 @@ class PdfHtmlUreticiTest {
         val html = PdfHtmlUretici().uret("D", "a", Ornek.ogeler(), PdfTema.ACIK, kapak)
         assertTrue("""<span lang="ar" dir="rtl">الحمد</span>""" in html)
         assertTrue("data:image/jpeg;base64,CQk=" in html)
-        val kapakYeri = html.indexOf("cover-page\">")
-        val toc = html.indexOf("<div class=\"toc\">")
+        val kapakYeri = html.indexOf("cover-page\" id=\"kapak\">")
+        val toc = html.indexOf("<div class=\"toc\"")
         assertTrue(kapakYeri in 0 until toc)
         assertTrue(toc < html.indexOf("id=\"section_0\""))
     }

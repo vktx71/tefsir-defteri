@@ -22,7 +22,7 @@ actual suspend fun adresleriCoz(ad: String): List<ByteArray>? = withContext(Disp
     }
 }
 
-actual fun platformHttpIstemcisi(): HttpClient = guvenliHttpIstemcisi()
+actual fun platformHttpIstemcisi(sslDogrula: Boolean): HttpClient = guvenliHttpIstemcisi(sslDogrula = sslDogrula)
 
 /**
  * Hedef denetimini bağlantının kendisine bağlayan OkHttp istemcisi:
@@ -36,7 +36,7 @@ actual fun platformHttpIstemcisi(): HttpClient = guvenliHttpIstemcisi()
  *   bilerek yok sayılır.
  * - Yönlendirmeler izlenmez; [GuvenliIstemci] her adımı elle denetler.
  */
-internal fun guvenliHttpIstemcisi(dns: Dns = GuvenliDns()): HttpClient = HttpClient(OkHttp) {
+internal fun guvenliHttpIstemcisi(dns: Dns = GuvenliDns(), sslDogrula: Boolean = true): HttpClient = HttpClient(OkHttp) {
     engine {
         config {
             followRedirects(false)
@@ -44,9 +44,26 @@ internal fun guvenliHttpIstemcisi(dns: Dns = GuvenliDns()): HttpClient = HttpCli
             proxy(Proxy.NO_PROXY)
             dns(dns)
             addNetworkInterceptor(BaglantiHedefiDenetimi)
+            if (!sslDogrula) dogrulamasizTls()
         }
     }
 }.ortakAyarlar()
+
+/**
+ * Sertifika ve ana bilgisayar adı doğrulamasını kapatır; yalnız kaynak
+ * tanımında "verify_ssl": false olan kaynaklar için (Python verify=False).
+ * Adres ve bağlantı hedefi denetimleri yine uygulanır.
+ */
+private fun okhttp3.OkHttpClient.Builder.dogrulamasizTls() {
+    val guvenen = object : javax.net.ssl.X509TrustManager {
+        override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>?, authType: String?) {}
+        override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>?, authType: String?) {}
+        override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
+    }
+    val baglam = javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf(guvenen), java.security.SecureRandom()) }
+    sslSocketFactory(baglam.socketFactory, guvenen)
+    hostnameVerifier { _, _ -> true }
+}
 
 /** Sistem DNS'inin denetimli sarmalayıcısı; sonuçlardan biri bile yerelse bağlantı kurulmaz. */
 internal class GuvenliDns(private val taban: Dns = Dns.SYSTEM) : Dns {

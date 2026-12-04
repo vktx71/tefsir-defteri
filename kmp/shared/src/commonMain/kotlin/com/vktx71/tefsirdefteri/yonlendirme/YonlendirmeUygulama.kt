@@ -128,6 +128,13 @@ data class TamYonlendirmeSonucu(
      * kendisi de yalnız yönlendirme (zincir; içerik kaybolurdu).
      */
     val atlananlar: List<BulunanYonlendirme>,
+    /**
+     * Hedefi defterde olmadığı için eklenen ayetler (yalnız atfı veren
+     * tefsirde listelenir); içerikleri indirilmelidir.
+     */
+    val eklenenHedefler: List<AyetRef> = emptyList(),
+    /** Eklenen her hedef için atfı veren tefsirler. */
+    val verenTefsirler: Map<AyetRef, Set<String>> = emptyMap(),
 )
 
 /**
@@ -138,14 +145,23 @@ data class TamYonlendirmeSonucu(
  * olarak girmez.
  *
  * Yalnız hedef ayeti o tefsirde görünenler yok sayılır; böylece hiçbir
- * içerik kaybolmaz. Yok sayılmış atıflar ([Defter.yokSayilanYonlendirmeler])
+ * içerik kaybolmaz. [hedefleriEkle] açıksa görünmeyen hedef önce
+ * eklenir (yalnız atfı veren tefsirde listelenir), yok sayma tek adımda
+ * yapılır; eklenen hedefler sonuçta döner, içerikleri indirilmelidir. Yok sayılmış atıflar ([Defter.yokSayilanYonlendirmeler])
  * ve zaten yok sayılmış ayetler atlanır.
  */
-fun Defter.tamYonlendirmeleriYokSay(atiflar: List<BulunanYonlendirme>): TamYonlendirmeSonucu {
-    val adaylar = atiflar
-        .filter { it.tamYonlendirme && !it.supheli && !yonlendirmeYokSayildiMi(it.kimlik) }
-        .filter { it.kaynakAyet in ayetler && !yokSayildiMi(it.tefsir, it.sure, it.ayet) }
-        .distinctBy { Triple(it.tefsir, it.sure, it.ayet) }
+fun Defter.tamYonlendirmeleriYokSay(atiflar: List<BulunanYonlendirme>, hedefleriEkle: Boolean = false): TamYonlendirmeSonucu {
+    if (hedefleriEkle) {
+        // Hedef önkoşulu tek adımda: defterde olmayan hedef ayet önce eklenir
+        // (yalnız atfı veren tefsirde listelenir), sonra kaynak ayet yok sayılır
+        val eksikHedefli = tamYonlendirmeAdaylari(atiflar).filterNot { yonlendirmeGorunurMu(it) }
+        if (eksikHedefli.isNotEmpty()) {
+            val uygulama = yonlendirmeleriUygula(atiflar, secilenler = eksikHedefli)
+            val ic = uygulama.defter.tamYonlendirmeleriYokSay(atiflar, hedefleriEkle = false)
+            return ic.copy(eklenenHedefler = uygulama.eklenenAyetler, verenTefsirler = uygulama.verenTefsirler)
+        }
+    }
+    val adaylar = tamYonlendirmeAdaylari(atiflar)
     val tamlar = adaylar.map { Triple(it.tefsir, it.sure, it.ayet) }.toSet()
     val yapilacak = mutableListOf<BulunanYonlendirme>()
     val atlanan = mutableListOf<BulunanYonlendirme>()
@@ -157,3 +173,9 @@ fun Defter.tamYonlendirmeleriYokSay(atiflar: List<BulunanYonlendirme>): TamYonle
     for (r in yapilacak) d = d.yokSay(r.tefsir, r.sure, listOf(r.ayet))
     return TamYonlendirmeSonucu(d, yapilacak, atlanan)
 }
+
+/** Yok sayılmaya aday tam yönlendirmeler: şüphesiz, atfı ve ayeti yok sayılmamış. */
+private fun Defter.tamYonlendirmeAdaylari(atiflar: List<BulunanYonlendirme>): List<BulunanYonlendirme> = atiflar
+    .filter { it.tamYonlendirme && !it.supheli && !yonlendirmeYokSayildiMi(it.kimlik) }
+    .filter { it.kaynakAyet in ayetler && !yokSayildiMi(it.tefsir, it.sure, it.ayet) }
+    .distinctBy { Triple(it.tefsir, it.sure, it.ayet) }

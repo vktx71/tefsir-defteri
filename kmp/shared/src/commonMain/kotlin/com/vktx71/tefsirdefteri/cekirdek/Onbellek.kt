@@ -52,6 +52,9 @@ class OnbellekYoneticisi(
     private val yerelDepo: YerelDepo? = null,
     private val gecersizIcerik: (kaynak: String, icerik: String) -> Boolean = { _, _ -> false },
 ) {
+    /** Kaynak kullanıcının yerel deposu mu (indirilmez, dosyadan okunur). */
+    fun yerelKaynakMi(kaynak: String): Boolean = yerelMi(kaynak)
+
     private fun yerelMi(kaynak: String) = yerelDepo?.yerelMi(kaynak) == true
 
     companion object {

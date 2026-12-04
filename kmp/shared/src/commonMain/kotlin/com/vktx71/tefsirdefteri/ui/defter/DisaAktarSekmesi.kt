@@ -35,11 +35,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.paneTitle
 import com.vktx71.tefsirdefteri.cekirdek.KapakAyari
 import com.vktx71.tefsirdefteri.cekirdek.KapakTuru
 import com.vktx71.tefsirdefteri.kapak.KapakBoyutHatasi
 import com.vktx71.tefsirdefteri.kapak.KapakDosyasi
 import com.vktx71.tefsirdefteri.kapak.KapakKaynagi
+import com.vktx71.tefsirdefteri.kapak.OtomatikKapak
 import com.vktx71.tefsirdefteri.kaynaklar.kapak_cok_buyuk
 import com.vktx71.tefsirdefteri.kaynaklar.kapak_gecersiz
 import com.vktx71.tefsirdefteri.kaynaklar.Res
@@ -65,10 +67,20 @@ import com.vktx71.tefsirdefteri.ui.bilesen.IcerikSutunu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumuGorunumu
 import com.vktx71.tefsirdefteri.ui.bilesen.SecimSatiri
+import com.vktx71.tefsirdefteri.ui.bilesen.IsaretSatiri
+import com.vktx71.tefsirdefteri.kaynaklar.tekrarlari_birlestir
+import com.vktx71.tefsirdefteri.kaynaklar.tam_yonlendirmeleri_atla
+import com.vktx71.tefsirdefteri.kaynaklar.tam_yonlendirmeleri_atla_aciklama
+import com.vktx71.tefsirdefteri.kaynaklar.tekrarlari_birlestir_aciklama
 import com.vktx71.tefsirdefteri.ui.bilesen.UretimDurumKarti
 import com.vktx71.tefsirdefteri.ui.defterUretimAnahtari
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.DisaAktarmaIstegi
+import com.vktx71.tefsirdefteri.uygulama.disaAktarmaHedefleri
+import com.vktx71.tefsirdefteri.kaynaklar.uzerine_yaz
+import com.vktx71.tefsirdefteri.kaynaklar.uzerine_yazma_baslik
+import com.vktx71.tefsirdefteri.kaynaklar.uzerine_yazma_sorusu
+import com.vktx71.tefsirdefteri.kaynaklar.vazgec
 import com.vktx71.tefsirdefteri.uygulama.UretimDurumu
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import com.vktx71.tefsirdefteri.cekirdek.DefterDeposu
@@ -90,13 +102,23 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
     val kapsam = rememberCoroutineScope()
     var bicimler by remember { mutableStateOf(k.ayarlar.varsayilanBicimler) }
     var pdfTema by remember { mutableStateOf(k.ayarlar.pdfTema) }
+    var birlestir by remember { mutableStateOf(true) }
+    var tamYonlendirmeAtla by remember { mutableStateOf(false) }
     var gorselHatasi by remember { mutableStateOf<KapakSecimHatasi?>(null) }
     val anahtar = defterUretimAnahtari(model.yol)
     val uretim = k.uretimler[anahtar]
     val sayilar = model.eksikSayilari
     var eksikOnayi by remember { mutableStateOf<DisaAktarmaIstegi?>(null) }
-    val kapakResmi by produceState<ImageBitmap?>(null, defter.kapak, defter.guncellenme) {
+    var uzerineYazmaOnayi by remember { mutableStateOf<Pair<DisaAktarmaIstegi, List<okio.Path>>?>(null) }
+    val kapakResmi by produceState<ImageBitmap?>(null, defter.kapak, defter.guncellenme, defter.ad, defter.aciklama) {
         value = withContext(Dispatchers.IO) {
+            // Otomatik kapağın canlı önizlemesi: dışa aktarmada basılacak görselin aynısı
+            if (defter.kapak.tur == KapakTuru.OTOMATIK) {
+                val uretici = k.platform.kapakUretici ?: return@withContext null
+                return@withContext runCatching {
+                    OtomatikKapak.png(uretici, k.fs, defter.ad, defter.aciklama, klasor).decodeToImageBitmap()
+                }.getOrNull()
+            }
             defter.kapak.ozelDosya?.takeIf { defter.kapak.tur == KapakTuru.OZEL }?.let { ad ->
                 // Yalnız defter klasöründeki geçerli kapak, boyut sınırıyla ve doğrulanarak okunur
                 runCatching {
@@ -169,6 +191,14 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
                 defter.gruplama, { g -> kapsam.launch { model.gruplamaDegistir(g) } },
                 pdfTema, { pdfTema = it },
             )
+            IsaretSatiri(
+                stringResource(Res.string.tekrarlari_birlestir), birlestir, { birlestir = it },
+                aciklama = stringResource(Res.string.tekrarlari_birlestir_aciklama),
+            )
+            IsaretSatiri(
+                stringResource(Res.string.tam_yonlendirmeleri_atla), tamYonlendirmeAtla, { tamYonlendirmeAtla = it },
+                aciklama = stringResource(Res.string.tam_yonlendirmeleri_atla_aciklama),
+            )
             BicimAyarlari(bicimler, defter.disaAktarma) { yeni -> kapsam.launch { model.degistir { it.copy(disaAktarma = yeni) } } }
             BolumBasligi(stringResource(Res.string.kapak_basligi))
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
@@ -225,9 +255,18 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
             )
             Button(
                 onClick = {
-                    val istek = DisaAktarmaIstegi(bicimler, defter.gruplama, pdfTema, defter.kapak)
-                    if (model.eksikBolumSayisi > 0) eksikOnayi = istek
-                    else ekranKapsami.launch { model.disaAktar(istek, onceIndir = false) }
+                    val istek = DisaAktarmaIstegi(
+                        bicimler, defter.gruplama, pdfTema, defter.kapak, tekrarlariBirlestir = birlestir,
+                        tamYonlendirmeleriAtla = tamYonlendirmeAtla, yonlendirmeKelimeleri = k.ayarlar.yonlendirmeKelimeleri,
+                    )
+                    ekranKapsami.launch {
+                        // Var olan çıktıların üzerine sormadan yazılmaz (Python export_dialog)
+                        val varOlan = withContext(Dispatchers.IO) {
+                            runCatching { disaAktarmaHedefleri(defter, ciktiKlasoru, klasor, istek).filter { k.fs.exists(it) } }.getOrDefault(emptyList())
+                        }
+                        if (varOlan.isNotEmpty()) uzerineYazmaOnayi = istek to varOlan
+                        else uretimeGec(model, istek, ekranKapsami) { eksikOnayi = it }
+                    }
                 },
                 enabled = uretim !is UretimDurumu.Suruyor && !model.indirme.suruyor,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
@@ -254,6 +293,41 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
         }
     }
     EksikOnayiGoster(model, eksikOnayi, ekranKapsami) { eksikOnayi = null }
+    uzerineYazmaOnayi?.let { (istek, yollar) ->
+        UzerineYazmaDiyalogu(
+            yollar.map { it.toString() },
+            onYaz = {
+                uzerineYazmaOnayi = null
+                uretimeGec(model, istek, ekranKapsami) { eksikOnayi = it }
+            },
+            onVazgec = { uzerineYazmaOnayi = null },
+        )
+    }
+}
+
+/** Eksik bölüm varsa önce onay sorulur, yoksa üretim başlar. */
+private fun uretimeGec(model: DefterModeli, istek: DisaAktarmaIstegi, ekranKapsami: CoroutineScope, eksikSor: (DisaAktarmaIstegi) -> Unit) {
+    if (model.eksikBolumSayisi > 0) eksikSor(istek)
+    else ekranKapsami.launch { model.disaAktar(istek, onceIndir = false) }
+}
+
+/** "Dosya var, üzerine yazılsın mı?" sorusu; varsayılan seçim vazgeçmektir. */
+@Composable
+fun UzerineYazmaDiyalogu(yollar: List<String>, onYaz: () -> Unit, onVazgec: () -> Unit) {
+    val baslik = stringResource(Res.string.uzerine_yazma_baslik)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onVazgec,
+        title = { Text(baslik) },
+        text = {
+            Text(
+                stringResource(Res.string.uzerine_yazma_sorusu, yollar.joinToString("\n")),
+                Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onYaz) { Text(stringResource(Res.string.uzerine_yaz)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onVazgec) { Text(stringResource(Res.string.vazgec)) } },
+        modifier = Modifier.semantics { paneTitle = baslik },
+    )
 }
 
 @Composable

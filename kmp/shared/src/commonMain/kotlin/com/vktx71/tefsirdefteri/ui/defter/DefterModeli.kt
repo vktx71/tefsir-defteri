@@ -2,8 +2,11 @@ package com.vktx71.tefsirdefteri.ui.defter
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
+import com.vktx71.tefsirdefteri.cekirdek.ListelenmeyenOge
+import com.vktx71.tefsirdefteri.cekirdek.listelenmeyenleriGeriAl
 import com.vktx71.tefsirdefteri.cekirdek.Defter
 import com.vktx71.tefsirdefteri.cekirdek.DefterDosyasi
 import com.vktx71.tefsirdefteri.cekirdek.DefterHatasi
@@ -353,6 +356,20 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     var yenidenIndiriliyor by mutableStateOf(false)
         private set
 
+    /** "Projedeki tüm ayet tefsirlerini yeniden indir" onay sorusu açık mı (masaüstü Araçlar menüsü). */
+    var tumunuYenidenIndirSorusu by mutableStateOf(false)
+
+    /**
+     * Defterdeki bütün ayet ve tefsirleri kaynaktan yeniden indirir
+     * (Python _redownload_all_project). Eski metin yenisi gelene kadar
+     * korunur; inmeyenler eskisiyle kalır (Python stash/restore).
+     */
+    suspend fun tumunuYenidenIndir(): IndirmeOzeti? {
+        val d = defter ?: return null
+        if (d.ayetler.isEmpty() || d.tefsirler.isEmpty()) return null
+        return yenidenIndir(d.ayetler, d.tefsirler)
+    }
+
     /** Okuma panelleri bu değer değişince içeriği yeniden okur (yeniden indirmeden sonra). */
     var icerikSurumu by mutableStateOf(0)
         private set
@@ -386,7 +403,25 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         val kume = ayetler.toSet()
         degistir { it.ayetCikar(kume) }
         sekmeler.withIndex().filter { it.value.ayet in kume }.map { it.index }.sortedDescending().forEach(::sekmeKapat)
+        kapsamDaraldi()
     }
+
+    /**
+     * Ayet, sure ya da tefsir çıkarılınca artık deftere ait olmayan
+     * atıflar listeden hemen düşer; ekran [kapsamSurumu] değişince
+     * taramayı (geniş tarama seçimine uyarak) yeniler.
+     */
+    private fun kapsamDaraldi() {
+        val d = defter ?: return
+        val ayetler = d.ayetler.toHashSet()
+        val tefsirler = d.tefsirler.toHashSet()
+        yonlendirmeSonuclari = yonlendirmeSonuclari?.filter { it.tefsir in tefsirler && AyetRef(it.sure, it.ayet) in ayetler }
+        kapsamSurumu++
+    }
+
+    /** Defterin kapsamı (ayet ya da tefsir) her daraldığında artar; ekranlar bununla yeniden tarama ister. */
+    var kapsamSurumu by mutableIntStateOf(0)
+        private set
 
     // --- Defter sekmesi ---
 
@@ -484,15 +519,30 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     }
 
     suspend fun ayetEkle(yeni: List<AyetRef>) = degistir { it.ayetEkle(yeni) }
+
+    /**
+     * Listelenmeyenler ekranında seçilenlerin yok saymasını geri alır;
+     * yeniden listelenen bölümlerin eksikleri arka planda iner.
+     */
+    suspend fun listelenmeyenleriGeriAl(ogeler: Collection<ListelenmeyenOge>) {
+        if (ogeler.isEmpty()) return
+        degistir { it.listelenmeyenleriGeriAl(ogeler) }
+        val d = defter ?: return
+        val ayetler = d.ayetler.filter { a -> ogeler.any { it.sure == a.sure && (it.ayet == null || it.ayet == a.ayet) } }
+        val tefsirler = ogeler.flatMap { it.tefsirler }.distinct().filter { it in d.tefsirler }
+        if (ayetler.isNotEmpty() && tefsirler.isNotEmpty()) otomatikIndir(ayetler, tefsirler)
+    }
     suspend fun ayetCikar(a: AyetRef) {
         degistir { it.ayetCikar(listOf(a)) }
         sekmeler.withIndex().filter { it.value.ayet == a }.map { it.index }.sortedDescending().forEach(::sekmeKapat)
+        kapsamDaraldi()
     }
 
     suspend fun tefsirEkle(yeni: List<String>) = degistir { it.tefsirEkle(yeni) }
     suspend fun tefsirCikar(t: String) {
         degistir { it.tefsirCikar(listOf(t)) }
         sekmeler.withIndex().filter { it.value.tefsir == t }.map { it.index }.sortedDescending().forEach(::sekmeKapat)
+        kapsamDaraldi()
     }
 
     /**
@@ -713,7 +763,9 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
      */
     suspend fun yonlendirmeTaramasiIste(genis: Boolean = false) {
         if (defter == null) return
-        if (genis) bekleyenGenis = true
+        // Arka plan tetikleri (indirme bitti, kapsam değişti) kullanıcının geniş tarama seçimine uyar;
+        // aksi halde elle yapılan geniş taramanın sonuçları dar taramayla ezilirdi
+        if (genis || genisTarama) bekleyenGenis = true
         if (indirme.suruyor) {
             taramaBekliyor = true
             if (!taramaSuruyor) yonlendirme = YonlendirmeDurumu.IndirmeBekleniyor
@@ -736,6 +788,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
             taramaSuruyor = false
             if (yonlendirme is YonlendirmeDurumu.Suruyor) yonlendirme = YonlendirmeDurumu.Bosta
         }
+        if (yonlendirme == YonlendirmeDurumu.Bosta) bekleyenTamYonlendirmeleriUygula()
     }
 
     /** Elle tarama (Defter sekmesindeki düğme); genişletilmiş tarama seçimine uyar. */
@@ -809,8 +862,26 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         if (yonlendirmeSonuclari == null) yonlendirmeTaramasiIste(genis = genisTarama)
         val sonuclar = yonlendirmeSonuclari ?: return null
         var sonuc: TamYonlendirmeSonucu? = null
-        degistir { d -> d.tamYonlendirmeleriYokSay(sonuclar).also { sonuc = it }.defter }
+        // Hedef ayet defterde değilse önce eklenir: iki aşamalı elle işlem gerekmez
+        degistir { d -> d.tamYonlendirmeleriYokSay(sonuclar, hedefleriEkle = true).also { sonuc = it }.defter }
+        sonuc?.let { s ->
+            // Eklenen hedefler yalnız atfı veren tefsirde okunur; eksikse arka planda iner
+            for ((tefsirler, ayetler) in s.eklenenHedefler.groupBy { s.verenTefsirler[it].orEmpty().sorted() }) {
+                if (tefsirler.isNotEmpty()) otomatikIndir(ayetler, tefsirler)
+            }
+        }
         return sonuc
+    }
+
+    /**
+     * Sihirbazda "yalnız yönlendirme olan ayetleri yok say" seçildiyse ilk
+     * tam taramadan sonra bir kez kendiliğinden uygulanır.
+     */
+    private suspend fun bekleyenTamYonlendirmeleriUygula() {
+        if (indirme.suruyor || eksikBolumSayisi > 0 || !k.tamYonlendirmeBekliyorMu(yol)) return
+        if (yonlendirmeSonuclari == null) return
+        k.tamYonlendirmeBeklemesiniKaldir(yol)
+        if (tamYonlendirmeSayisi > 0) tamYonlendirmeleriYokSay()
     }
 
     /** Tefsiri okuma ve çıktı sırasında bir yukarı (-1) ya da aşağı (+1) taşır. */
