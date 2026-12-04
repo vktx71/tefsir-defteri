@@ -155,16 +155,27 @@ class DefterTasiyici(private val fs: FileSystem, private val gunlukYolu: Path) {
      * Günlük yoksa null döner. Kök erişilemiyorsa (hafıza kartı çıkarılmış)
      * günlük durur ve bir sonraki açılışta yeniden denenir.
      */
-    suspend fun yarimKalaniTamamla(mevcutYer: DepolamaYeri?, ayariKaydet: suspend (DepolamaYeri) -> Boolean): TasimaSonucu? {
+    suspend fun yarimKalaniTamamla(mevcutYer: DepolamaYeri?, ayariKaydet: suspend (DepolamaYeri) -> Boolean): TasimaSonucu? =
+        yarimKalaniTamamla({ mevcutYer == it.yeniYer }, { ayariKaydet(it.yeniYer) })
+
+    /**
+     * Genel biçim: [ayarYeniMi] ayarın günlükteki hedefi gösterip
+     * göstermediğini, [ayariUygula] hedefi kalıcı yazmayı söyler. Masaüstü
+     * klasör taşıması bunu hedef yoluyla kullanır.
+     */
+    suspend fun yarimKalaniTamamla(
+        ayarYeniMi: (TasimaGunlugu) -> Boolean,
+        ayariUygula: suspend (TasimaGunlugu) -> Boolean,
+    ): TasimaSonucu? {
         val gunluk = bekleyenGunluk() ?: run {
             // Okunamayan günlük: ayar değişmediyse kaynak sağlam; günlüğü bırakmak taşımayı kilitler
             if (fs.exists(gunlukYolu)) runCatching { fs.delete(gunlukYolu) }
             return null
         }
-        val ayarYeni = mevcutYer == gunluk.yeniYer
+        val ayarYeni = ayarYeniMi(gunluk)
         return when {
             gunluk.asama == GunlukAsamasi.AYAR_KAYDEDILDI || (gunluk.asama == GunlukAsamasi.YERLESTIRILIYOR && ayarYeni) -> {
-                if (!ayarYeni && !ayariKaydet(gunluk.yeniYer)) return null
+                if (!ayarYeni && !ayariUygula(gunluk)) return null
                 val g = gunluk.copy(asama = GunlukAsamasi.AYAR_KAYDEDILDI)
                 runCatching { gunluguYaz(g) }
                 eskiyiTemizle(g)

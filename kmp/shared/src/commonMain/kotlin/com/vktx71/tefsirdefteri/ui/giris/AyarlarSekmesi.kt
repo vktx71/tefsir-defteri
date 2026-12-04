@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -57,6 +58,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.vktx71.tefsirdefteri.kaynak.KaynakTanimi
 import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.klasor_sec
+import com.vktx71.tefsirdefteri.kaynaklar.klasor_defter
+import com.vktx71.tefsirdefteri.kaynaklar.klasor_onbellek
+import com.vktx71.tefsirdefteri.kaynaklar.klasor_degistir_baslik
+import com.vktx71.tefsirdefteri.kaynaklar.klasor_degistir_metni
+import com.vktx71.tefsirdefteri.kaynaklar.klasor_yalniz_degistir
+import com.vktx71.tefsirdefteri.kaynaklar.klasor_degistir_etiketi
+import com.vktx71.tefsirdefteri.kaynaklar.klasor_varsayilana_don
+import com.vktx71.tefsirdefteri.kaynaklar.klasor_degistir
 import com.vktx71.tefsirdefteri.kaynaklar.geri
 import com.vktx71.tefsirdefteri.kaynaklar.*
 import com.vktx71.tefsirdefteri.ui.bilesen.AnahtarSatiri
@@ -190,7 +200,9 @@ fun AyarlarSekmesi(
     var onbellekOnayi by remember { mutableStateOf(false) }
     var silinecekKaynak by remember { mutableStateOf<KaynakTanimi?>(null) }
     var kaynaklarAcik by rememberSaveable { mutableStateOf(false) }
-    val onbellek by produceState<Pair<Long, Int>?>(null, model.yenileme) { value = model.onbellekBilgisi() }
+    val onbellek by produceState<Pair<Long, Int>?>(null, model.yenileme, k.katalogSurumu) { value = model.onbellekBilgisi() }
+    // Masaüstü klasör değişikliği onayı: tür ve seçilen yol (null: varsayılana dön)
+    var klasorDegisimi by remember { mutableStateOf<Pair<UygulamaKapsayici.KlasorTuru, okio.Path?>?>(null) }
     val kokler = k.platform.depolamaKokleri()
 
     Scaffold(
@@ -288,11 +300,23 @@ fun AyarlarSekmesi(
                     Text(stringResource(Res.string.depolama_secili_yok), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
                 }
                 TasimaGorunumu(k.tasima, onTemizligiYenidenDene = k::tasimaTemizliginiYenidenDene)
-                Text(
-                    stringResource(Res.string.defter_klasoru, k.defterKoku().toString()),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
-                )
+                if (k.platform.klasorSecilebilir) {
+                    // Masaüstü: defter ve önbellek klasörü seçilir, içerik güvenle taşınır
+                    val klasorSecBasligi = stringResource(Res.string.klasor_sec)
+                    for (tur in UygulamaKapsayici.KlasorTuru.entries) {
+                        KlasorSatiri(
+                            k, tur, etkin = !tasimaSuruyor,
+                            onSec = { kapsam.launch { k.platform.klasorSec(klasorSecBasligi)?.let { klasorDegisimi = tur to it } } },
+                            onVarsayilan = { klasorDegisimi = tur to null },
+                        )
+                    }
+                } else {
+                    Text(
+                        stringResource(Res.string.defter_klasoru, k.defterKoku().toString()),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
+                    )
+                }
                 onbellek?.let { (boyut, sayi) ->
                     Text(
                         stringResource(Res.string.onbellek_boyutu, boyutMetni(boyut), sayi),
@@ -349,6 +373,26 @@ fun AyarlarSekmesi(
             dismissButton = { TextButton(onClick = { tasinacak = null }) { Text(stringResource(Res.string.vazgec)) } },
         )
     }
+    klasorDegisimi?.let { (tur, yol) ->
+        val hedef = yol ?: k.varsayilanKlasor(tur)
+        val turAdi = stringResource(if (tur == UygulamaKapsayici.KlasorTuru.DEFTER) Res.string.klasor_defter else Res.string.klasor_onbellek)
+        AlertDialog(
+            onDismissRequest = { klasorDegisimi = null },
+            title = { Text(stringResource(Res.string.klasor_degistir_baslik, turAdi)) },
+            text = { Text(stringResource(Res.string.klasor_degistir_metni, hedef.toString()), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = { klasorDegisimi = null; k.klasoruDegistir(tur, yol, tasi = true) }) { Text(stringResource(Res.string.tasi)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { klasorDegisimi = null; k.klasoruDegistir(tur, yol, tasi = false) }) {
+                        Text(stringResource(Res.string.klasor_yalniz_degistir))
+                    }
+                    TextButton(onClick = { klasorDegisimi = null }) { Text(stringResource(Res.string.vazgec)) }
+                }
+            },
+        )
+    }
     if (onbellekOnayi) {
         AlertDialog(
             onDismissRequest = { onbellekOnayi = false },
@@ -366,6 +410,35 @@ fun AyarlarSekmesi(
             confirmButton = { TextButton(onClick = { silinecekKaynak = null; kapsam.launch { model.kaynakSil(kt.kimlik) } }) { Text(stringResource(Res.string.sil)) } },
             dismissButton = { TextButton(onClick = { silinecekKaynak = null }) { Text(stringResource(Res.string.vazgec)) } },
         )
+    }
+}
+
+/** Masaüstü klasör satırı: şu anki yol, "Değiştir" ve (seçilmişse) "Varsayılana dön". */
+@Composable
+private fun KlasorSatiri(
+    k: UygulamaKapsayici,
+    tur: UygulamaKapsayici.KlasorTuru,
+    etkin: Boolean,
+    onSec: () -> Unit,
+    onVarsayilan: () -> Unit,
+) {
+    val ad = stringResource(if (tur == UygulamaKapsayici.KlasorTuru.DEFTER) Res.string.klasor_defter else Res.string.klasor_onbellek)
+    val yol = k.klasorYolu(tur).toString()
+    val degistir = stringResource(Res.string.klasor_degistir_etiketi, ad)
+    val varsayilan = stringResource(Res.string.klasor_varsayilana_don)
+    val secilmis = k.secilmisKlasor(tur) != null
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs),
+    ) {
+        Text(ad, style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
+        Text(yol, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+            OutlinedButton(onClick = onSec, enabled = etkin, modifier = Modifier.semantics { contentDescription = degistir }) {
+                Text(stringResource(Res.string.klasor_degistir))
+            }
+            if (secilmis) TextButton(onClick = onVarsayilan, enabled = etkin) { Text(varsayilan) }
+        }
     }
 }
 

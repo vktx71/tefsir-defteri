@@ -10,9 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
@@ -50,11 +55,25 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
 import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.tefsir_yukari
+import com.vktx71.tefsirdefteri.kaynaklar.tefsir_asagi
+import com.vktx71.tefsirdefteri.kaynaklar.tefsir_sira_durumu
+import com.vktx71.tefsirdefteri.kaynaklar.tam_yonlendirmeleri_yok_say
+import com.vktx71.tefsirdefteri.kaynaklar.tam_yonlendirme_aciklama
+import com.vktx71.tefsirdefteri.kaynaklar.tam_yonlendirme_sonuc
+import com.vktx71.tefsirdefteri.kaynaklar.tam_yonlendirme_isaret
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_kelimeleri_gizle
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_kelimeleri_goster
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_kelimesi_etiketi
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_kelimesi_varsayilan_yok
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_kelimesi_varsayilan
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_kelimesi_varsayilana_don
 import com.vktx71.tefsirdefteri.kaynaklar.ayet_ekle
 import com.vktx71.tefsirdefteri.kaynaklar.ayetleri_gizle
 import com.vktx71.tefsirdefteri.kaynaklar.ayetleri_goster
@@ -192,17 +211,35 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
                     Text(stringResource(Res.string.tefsir_ekle), Modifier.padding(start = MaterialTheme.bosluk.s))
                 }
             }
-            items(defter.tefsirSirasi.ifEmpty { defter.tefsirler }, key = { "t-$it" }) { t ->
+            val tefsirSirasi = defter.tefsirSirasi.ifEmpty { defter.tefsirler }
+            itemsIndexed(tefsirSirasi, key = { _, t -> "t-$t" }) { i, t ->
                 val tanim = katalog.tefsir(t)
                 val ad_ = tanim?.ad ?: t
                 val cikar = stringResource(Res.string.tefsiri_cikar, ad_)
+                val yukari = stringResource(Res.string.tefsir_yukari, ad_)
+                val asagi = stringResource(Res.string.tefsir_asagi, ad_)
+                val sira = stringResource(Res.string.tefsir_sira_durumu, i + 1, tefsirSirasi.size)
                 ListItem(
                     headlineContent = { Text(ad_) },
                     supportingContent = tanim?.let { { Text(tefsirAciklamasi(it, katalog)) } },
-                    trailingContent = { IpucluDugme(Icons.Outlined.Delete, cikar, { kapsam.launch { model.tefsirCikar(t) } }) },
+                    trailingContent = {
+                        Row {
+                            // Okuma ve çıktı sırası (Python tafsir_order); ekran okuyucuda özel eylem olarak da var
+                            if (tefsirSirasi.size > 1) {
+                                IpucluDugme(Icons.Outlined.ArrowUpward, yukari, { kapsam.launch { model.tefsirSirasiniTasi(t, -1) } }, etkin = i > 0)
+                                IpucluDugme(Icons.Outlined.ArrowDownward, asagi, { kapsam.launch { model.tefsirSirasiniTasi(t, 1) } }, etkin = i < tefsirSirasi.lastIndex)
+                            }
+                            IpucluDugme(Icons.Outlined.Delete, cikar, { kapsam.launch { model.tefsirCikar(t) } })
+                        }
+                    },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.semantics(mergeDescendants = true) {
-                        customActions = listOf(CustomAccessibilityAction(cikar) { kapsam.launch { model.tefsirCikar(t) }; true })
+                        stateDescription = sira
+                        customActions = buildList {
+                            if (i > 0) add(CustomAccessibilityAction(yukari) { kapsam.launch { model.tefsirSirasiniTasi(t, -1) }; true })
+                            if (i < tefsirSirasi.lastIndex) add(CustomAccessibilityAction(asagi) { kapsam.launch { model.tefsirSirasiniTasi(t, 1) }; true })
+                            add(CustomAccessibilityAction(cikar) { kapsam.launch { model.tefsirCikar(t) }; true })
+                        }
                     },
                 )
             }
@@ -234,6 +271,8 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
                 BolumBasligi(stringResource(Res.string.yonlendirme_basligi))
                 YonlendirmeUstu(model, onTara = { ekranKapsami.launch { model.yonlendirmeTara() } })
+                TamYonlendirmeBolumu(model, ekranKapsami)
+                YonlendirmeKelimeleri(model, kapsam)
             }
             items(model.gorunenYonlendirmeler(), key = { "y-${it.kimlik}" }) { r ->
                 YonlendirmeSatiri(
@@ -330,6 +369,89 @@ private fun YonlendirmeUstu(model: DefterModeli, onTara: () -> Unit) {
     }
 }
 
+/**
+ * Yalnız yönlendirmeden ibaret ayetleri toplu yok sayma: toplu tefsir
+ * edilen ayetlerde ilk ayetlerin "6. ayete bakınız" gibi boş bölümleri
+ * okumada ve çıktıda yer kaplamasın.
+ */
+@Composable
+private fun TamYonlendirmeBolumu(model: DefterModeli, ekranKapsami: kotlinx.coroutines.CoroutineScope) {
+    if (model.yonlendirme is YonlendirmeDurumu.Suruyor) return
+    var sonuc by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val sayi = model.tamYonlendirmeSayisi
+    Column(
+        Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs),
+    ) {
+        FilledTonalButton(
+            onClick = { ekranKapsami.launch { model.tamYonlendirmeleriYokSay()?.let { sonuc = it.yokSayilanlar.size to it.atlananlar.size } } },
+            enabled = model.yonlendirmeSonuclari == null || sayi > 0,
+        ) {
+            Icon(Icons.Outlined.VisibilityOff, contentDescription = null)
+            Text(stringResource(Res.string.tam_yonlendirmeleri_yok_say, sayi), Modifier.padding(start = MaterialTheme.bosluk.s))
+        }
+        Text(
+            stringResource(Res.string.tam_yonlendirme_aciklama),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        sonuc?.let { (y, a) ->
+            Text(
+                stringResource(Res.string.tam_yonlendirme_sonuc, y, a),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+/**
+ * Kaynak başına yönlendirme arama kelimeleri (Python crossref_keywords):
+ * bu deftere özgüdür, virgülle ayrılır; boş bırakılan kaynak taranmaz.
+ */
+@Composable
+private fun YonlendirmeKelimeleri(model: DefterModeli, kapsam: kotlinx.coroutines.CoroutineScope) {
+    val d = model.defter ?: return
+    var acik by rememberSaveable { mutableStateOf(false) }
+    val kelimeler = remember(d.yonlendirmeKelimeleri, d.tefsirSirasi, d.tefsirler) { model.kaynakKelimeleri() }
+    if (kelimeler.isEmpty()) return
+    Column(Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+        TextButton(onClick = { acik = !acik }) {
+            Text(stringResource(if (acik) Res.string.yonlendirme_kelimeleri_gizle else Res.string.yonlendirme_kelimeleri_goster))
+        }
+        if (!acik) return@Column
+        for ((kaynak, kk) in kelimeler) {
+            var metin by remember(kaynak, kk.kelime) { mutableStateOf(kk.kelime) }
+            val ozel = kaynak in d.yonlendirmeKelimeleri
+            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs)) {
+                OutlinedTextField(
+                    metin, { metin = it },
+                    label = { Text(stringResource(Res.string.yonlendirme_kelimesi_etiketi, kk.ad)) },
+                    supportingText = {
+                        Text(
+                            if (kk.varsayilan.isBlank()) stringResource(Res.string.yonlendirme_kelimesi_varsayilan_yok)
+                            else stringResource(Res.string.yonlendirme_kelimesi_varsayilan, kk.varsayilan),
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                    OutlinedButton(
+                        onClick = { kapsam.launch { model.yonlendirmeKelimesiAyarla(kaynak, metin) } },
+                        enabled = metin.trim() != kk.kelime,
+                    ) { Text(stringResource(Res.string.kaydet)) }
+                    if (ozel) {
+                        TextButton(onClick = { kapsam.launch { model.yonlendirmeKelimesiAyarla(kaynak, null) } }) {
+                            Text(stringResource(Res.string.yonlendirme_kelimesi_varsayilana_don))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun YonlendirmeSatiri(
@@ -367,6 +489,9 @@ private fun YonlendirmeSatiri(
         Text(baslik, style = MaterialTheme.typography.titleSmall)
         Text(durum, style = MaterialTheme.typography.bodyMedium, color = if (r.supheli && !yokSayildi) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
         supheli?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary) }
+        if (r.tamYonlendirme && !r.supheli) {
+            Text(stringResource(Res.string.tam_yonlendirme_isaret), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (r.parca.isNotBlank()) Text(r.parca, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
             FilledTonalButton(onClick = onAyetiDegistir) { Text(ayetEtiketi) }

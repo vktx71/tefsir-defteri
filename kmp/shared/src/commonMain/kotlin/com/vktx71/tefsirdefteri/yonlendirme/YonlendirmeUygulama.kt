@@ -116,3 +116,44 @@ fun Defter.yokSayilmayanYonlendirmeler(atiflar: List<BulunanYonlendirme>): List<
 /** Defterde ayet olarak bulunmayan ve yok sayılmamış atıf sayısı. */
 fun Defter.cozulmemisYonlendirmeSayisi(atiflar: List<BulunanYonlendirme>): Int =
     cozulmemisYonlendirmeSayisi(atiflar.map { it.yonlendirme() })
+
+/** "Yalnız yönlendirmeden ibaret ayetleri yok say" işleminin sonucu. */
+data class TamYonlendirmeSonucu(
+    val defter: Defter,
+    /** Atıf veren tefsirde yok sayılan (tefsir, ayet) atıfları; ayet başına bir kayıt. */
+    val yokSayilanlar: List<BulunanYonlendirme>,
+    /**
+     * Yalnız yönlendirme olduğu halde yok sayılmayanlar: hedef ayet bu
+     * tefsirde görünmüyor (önce yönlendirme uygulanmalı) ya da hedefin
+     * kendisi de yalnız yönlendirme (zincir; içerik kaybolurdu).
+     */
+    val atlananlar: List<BulunanYonlendirme>,
+)
+
+/**
+ * İçeriği yalnız başka bir ayete yönlendirmeden ibaret olan ayetleri
+ * ([BulunanYonlendirme.tamYonlendirme]) atfı veren tefsirde tek seferde
+ * yok sayar. Örnek: 1-6. ayetler birlikte tefsir edilmiş, ilk beşi
+ * yalnız "6. ayete bakınız" diyorsa bu beş bölüm çıktıya boş sayfa
+ * olarak girmez.
+ *
+ * Yalnız hedef ayeti o tefsirde görünenler yok sayılır; böylece hiçbir
+ * içerik kaybolmaz. Yok sayılmış atıflar ([Defter.yokSayilanYonlendirmeler])
+ * ve zaten yok sayılmış ayetler atlanır.
+ */
+fun Defter.tamYonlendirmeleriYokSay(atiflar: List<BulunanYonlendirme>): TamYonlendirmeSonucu {
+    val adaylar = atiflar
+        .filter { it.tamYonlendirme && !it.supheli && !yonlendirmeYokSayildiMi(it.kimlik) }
+        .filter { it.kaynakAyet in ayetler && !yokSayildiMi(it.tefsir, it.sure, it.ayet) }
+        .distinctBy { Triple(it.tefsir, it.sure, it.ayet) }
+    val tamlar = adaylar.map { Triple(it.tefsir, it.sure, it.ayet) }.toSet()
+    val yapilacak = mutableListOf<BulunanYonlendirme>()
+    val atlanan = mutableListOf<BulunanYonlendirme>()
+    for (r in adaylar) {
+        val zincir = Triple(r.tefsir, r.sure, r.hedefAyet) in tamlar
+        if (yonlendirmeGorunurMu(r) && !zincir) yapilacak += r else atlanan += r
+    }
+    var d = this
+    for (r in yapilacak) d = d.yokSay(r.tefsir, r.sure, listOf(r.ayet))
+    return TamYonlendirmeSonucu(d, yapilacak, atlanan)
+}

@@ -11,7 +11,7 @@ enum class Komut {
     ONCEKI_BOLUM, SONRAKI_BOLUM,
     YAZI_BUYUT, YAZI_KUCULT,
     DISA_AKTAR, DEFTER_BILGISI, AYARLAR,
-    YENI_DEFTER, DEFTERI_KAPAT, CIKIS,
+    YENI_DEFTER, DEFTER_AC, DEFTERI_KAPAT, CIKIS,
     TAM_EKRAN, KISAYOLLAR, GERI,
 }
 
@@ -48,6 +48,7 @@ object Kisayollar {
             Key.I -> if (shift) null else Komut.DEFTER_BILGISI
             Key.Comma -> if (shift) null else Komut.AYARLAR
             Key.N -> if (shift) null else Komut.YENI_DEFTER
+            Key.O -> if (shift) null else Komut.DEFTER_AC
             Key.B -> if (shift) null else Komut.AGACI_AC_KAPA
             Key.Q -> if (shift) null else Komut.CIKIS
             // Ctrl++ çoğu klavyede Ctrl+= ya da Ctrl+Shift+= olarak gelir
@@ -77,6 +78,7 @@ object Kisayollar {
         Komut.DEFTER_BILGISI -> "Ctrl+I"
         Komut.AYARLAR -> "Ctrl+,"
         Komut.YENI_DEFTER -> "Ctrl+N"
+        Komut.DEFTER_AC -> "Ctrl+O"
         Komut.CIKIS -> "Ctrl+Q"
         Komut.TAM_EKRAN -> "F11"
         Komut.KISAYOLLAR -> "F1"

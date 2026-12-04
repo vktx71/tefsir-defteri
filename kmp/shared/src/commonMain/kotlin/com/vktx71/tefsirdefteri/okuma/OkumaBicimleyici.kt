@@ -3,6 +3,7 @@ package com.vktx71.tefsirdefteri.okuma
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.Node
 import com.fleeksoft.ksoup.nodes.TextNode
+import com.vktx71.tefsirdefteri.disaaktarma.ArapcaCeviriYazi
 import com.vktx71.tefsirdefteri.disaaktarma.DilBilgisi
 import com.vktx71.tefsirdefteri.disaaktarma.HtmlIsleyici
 import com.vktx71.tefsirdefteri.html.Html
@@ -66,8 +67,15 @@ object OkumaBicimleyici {
         val renk: Int? = null,
     )
 
-    fun donustur(html: String, dil: String?, koyu: Boolean): List<OkumaBlogu> {
+    /**
+     * @param ceviriYazi Latin harfli metindeki Arapça ibarelerin ardına
+     * parantez içinde okunuşu eklenir (Python okuma paneli gibi); Türkçe
+     * ekran okuyucu ve sesli okuma Arapça ibareyi böylece seslendirebilir.
+     * Çoğunluğu Arapça olan metne dokunulmaz ([ArapcaCeviriYazi.cevir]).
+     */
+    fun donustur(html: String, dil: String?, koyu: Boolean, ceviriYazi: Boolean = true): List<OkumaBlogu> {
         var temiz = HtmlIsleyici.goruntulemeIcinTemizle(html)
+        if (ceviriYazi) temiz = ArapcaCeviriYazi.cevir(temiz)
         if (koyu) temiz = KontrastKoruma.okumaIcin(temiz)
         val govde = Html.ayristir(temiz).body()
         val dilRtl = DilBilgisi.sagdanSolaMi(dil)

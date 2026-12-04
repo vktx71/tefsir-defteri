@@ -20,4 +20,7 @@
     <string name="hizli_uret">تنزيل وإنشاء</string>
     <string name="yeni_hizli_belge">مستند سريع جديد</string>
     <string name="hizli_belge_ad_onerisi">إذا تُرك فارغًا فالاسم: %1$s</string>
+    <string name="dis_defter_ac">فتح دفتر</string>
+    <string name="dis_defter_konumu">الموقع: %1$s</string>
+    <string name="listeden_kaldir">إزالة من القائمة</string>
 </resources>

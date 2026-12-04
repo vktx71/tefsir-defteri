@@ -34,6 +34,45 @@ class YonlendirmeTaramasiTest {
         return IcerikOkuyucu { k, t, a -> m["$k/$t/${a.sure}:${a.ayet}"] }
     }
 
+    @Test fun yalnizYonlendirmeOlanAyetlerTamIsaretlenirVeTopluYokSayilir() {
+        // 1-6 birlikte tefsir edilmiş: 1-5 yalnız "bkz: 6", 6 asıl metin; 7 hem metin hem atıf
+        val uzun = "Bu ayetlerde Allah kullarına rahmetini ve hidayetini anlatır. ".repeat(6)
+        val kayitlar = (1..5).map { "001/001/2:$it" to "<p>Bu ayetin tefsiri için bkz: 6</p>" } +
+            listOf("001/001/2:6" to "<p>$uzun</p>", "001/001/2:7" to "<p>$uzun bkz: 6</p>")
+        val tarama = YonlendirmeTaramasi(okuyucu(*kayitlar.toTypedArray()), katalog)
+        val defter = Defter().ayetEkle((1..7).map { AyetRef(2, it) }).tefsirEkle(listOf("001-001", "001-002"))
+        val r = tarama.tara(defter)
+        assertEquals((1..5).toList(), r.filter { it.tamYonlendirme }.map { it.ayet })
+        assertFalse(r.single { it.ayet == 7 }.tamYonlendirme)
+
+        val sonuc = defter.tamYonlendirmeleriYokSay(r)
+        assertEquals(5, sonuc.yokSayilanlar.size)
+        assertTrue((1..5).all { sonuc.defter.yokSayildiMi("001-001", 2, it) })
+        // Hedef ve uzun içerikli ayet ile öteki tefsir etkilenmez
+        assertFalse(sonuc.defter.yokSayildiMi("001-001", 2, 6))
+        assertFalse(sonuc.defter.yokSayildiMi("001-001", 2, 7))
+        assertFalse(sonuc.defter.yokSayildiMi("001-002", 2, 1))
+        // İkinci çalıştırma bir şey yapmaz
+        assertTrue(sonuc.defter.tamYonlendirmeleriYokSay(r).yokSayilanlar.isEmpty())
+    }
+
+    @Test fun hedefiDefterdeOlmayanYaDaSupheliTamYonlendirmeYokSayilmaz() {
+        val tarama = YonlendirmeTaramasi(okuyucu(
+            "001/001/2:1" to "<p>bkz: 9</p>",
+            "001/001/2:2" to "<p>bkz: \"Kitap\" 9</p>",
+            "001/001/2:3" to "<p>bkz: 4 ve bkz: 5</p>",
+        ), katalog)
+        val defter = Defter().ayetEkle((1..5).map { AyetRef(2, it) }).tefsirEkle(listOf("001-001"))
+        val r = tarama.tara(defter)
+        assertTrue(r.single { it.ayet == 1 }.tamYonlendirme)
+        assertFalse(r.single { it.ayet == 2 }.tamYonlendirme, "şüpheli atıf")
+        assertTrue(r.filter { it.ayet == 3 }.none { it.tamYonlendirme }, "iki ayrı hedef")
+        val sonuc = defter.tamYonlendirmeleriYokSay(r)
+        assertTrue(sonuc.yokSayilanlar.isEmpty())
+        assertEquals(listOf(1), sonuc.atlananlar.map { it.ayet })
+        assertEquals(defter, sonuc.defter)
+    }
+
     @Test fun turkceAtiflarVeAraKelime() {
         val r = YonlendirmeTaramasi.atiflariBul("Bu ayet için bkz: 5 ve ayrıca bkz. Ayet: 7", "bkz:")
         assertEquals(listOf(5, 7), r.map { it.hedefAyet })

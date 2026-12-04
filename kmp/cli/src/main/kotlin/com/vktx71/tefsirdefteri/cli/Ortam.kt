@@ -12,6 +12,7 @@ import java.io.PrintStream
 import kotlinx.coroutines.runBlocking
 import okio.FileSystem
 import okio.Path
+import okio.Path.Companion.toPath
 
 /** Komutların yazdığı yer; testlerde belleğe yönlendirilir. */
 interface Cikti {
@@ -61,13 +62,21 @@ class CliOrtami(
 
     val kaynaklar: TefsirKaynaklari by lazy {
         kaynaklarKur?.invoke(this) ?: runBlocking {
-            TefsirKaynaklari(fs, platform.onbellekKlasoru, platform.ayarKlasoru, paketliKatalog())
+            TefsirKaynaklari(fs, onbellekKoku, platform.ayarKlasoru, paketliKatalog())
         }
     }
 
-    /** Varsayılan defter kökü: arayüzdeki "Defterler" klasörü. */
+    /**
+     * Varsayılan defter kökü: arayüzdeki "Defterler" klasörü; Ayarlar'da
+     * başka bir defter klasörü seçildiyse o.
+     */
     val defterKoku: Path
-        get() = platform.depolamaKokleri().getValue(DepolamaYeri.TELEFON) / UygulamaKapsayici.DEFTER_KLASORU
+        get() = ayarlar().defterKlasoru?.toPath()
+            ?: (platform.depolamaKokleri().getValue(DepolamaYeri.TELEFON) / UygulamaKapsayici.DEFTER_KLASORU)
+
+    /** Önbellek: Ayarlar'da seçilen klasör, yoksa platformun varsayılanı. */
+    val onbellekKoku: Path
+        get() = ayarlar().onbellekKlasoru?.toPath() ?: platform.onbellekKlasoru
 
     fun depo(kok: Path = defterKoku): DefterDeposu = DefterDeposu(fs, kok)
 

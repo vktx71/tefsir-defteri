@@ -118,6 +118,17 @@ object Tanimlar {
             Secenek("--include-ignored", "Yok sayılmış referansları da listele", degerAlir = false),
             Secenek("--ignore", "Referansı yok say (taramadaki kimlik)", tekrarlanabilir = true, metavar = "REF_ID"),
             Secenek("--unignore", "Referansın yok sayılmasını geri al", tekrarlanabilir = true, metavar = "REF_ID"),
+            Secenek(
+                "--ignore-redirect-only",
+                "İçeriği yalnız başka bir ayete yönlendirmeden ibaret ayetleri (\"6. ayete bakınız\" gibi) atfı veren tefsirde toplu yok say",
+                degerAlir = false,
+            ),
+            Secenek(
+                "--keyword",
+                "Bu defterde kaynağın arama kelimeleri: KAYNAK=kelime1,kelime2 (boş bırakılırsa kaynak taranmaz)",
+                tekrarlanabilir = true, metavar = "KAYNAK=KELIME",
+            ),
+            Secenek("--reset-keyword", "Kaynağın arama kelimesini varsayılana döndür", tekrarlanabilir = true, metavar = "KAYNAK"),
         ),
     )
 
@@ -132,7 +143,7 @@ object Tanimlar {
             PROJE,
             Secenek("--format", "Çıktı biçimi", zorunlu = true, secimler = listOf("epub", "pdf", "html")),
             Secenek("--output", "Çıktı dosya yolu (varsayılan: defter klasöründeki exports)"),
-            Secenek("--no-toc", "İçindekiler ekleme (PDF ve HTML)", degerAlir = false),
+            Secenek("--no-toc", "İçindekiler ekleme (EPUB, PDF ve HTML)", degerAlir = false),
             Secenek("--no-cover", "Kapak ekleme", degerAlir = false),
             Secenek("--no-embed-font", "HTML'ye Amiri yazı tipini gömme", degerAlir = false),
             Secenek(
@@ -148,7 +159,7 @@ object Tanimlar {
         listOf(
             Secenek("--tafsirs", "İndirilecek tefsirler (virgüllü; boşsa sabit liste)"),
             Secenek("--surahs", "İndirilecek sureler: \"1,2,5-7\""),
-            Secenek("--all", "Bütün sureleri indir", degerAlir = false),
+            Secenek("--all", "Bütün sureleri indir; --tafsirs verilmezse katalogdaki bütün tefsirler", degerAlir = false),
             Secenek("--info", "Önbellek bilgisini göster", degerAlir = false),
             Secenek("--clear", "Önbelleği temizle", degerAlir = false),
         ),

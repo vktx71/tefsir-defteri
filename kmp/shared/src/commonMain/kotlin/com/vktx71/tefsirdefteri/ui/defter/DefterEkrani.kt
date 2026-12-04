@@ -454,14 +454,14 @@ fun AgacPaneli(
         if (buyukYaziMi()) {
             // Büyük yazıda iki parçalı düğme dar panele sığmaz; seçenekler alt alta
             Column(Modifier.selectableGroup()) {
-                for ((g, ad) in secenekler) SecimSatiri(stringResource(ad), model.agacGruplamasi == g, { model.agacGruplamasi = g })
+                for ((g, ad) in secenekler) SecimSatiri(stringResource(ad), model.agacGruplamasi == g, { kapsam.launch { model.gruplamaDegistir(g) } })
             }
         } else {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(MaterialTheme.bosluk.l)) {
                 secenekler.forEachIndexed { i, (g, ad) ->
                     SegmentedButton(
                         selected = model.agacGruplamasi == g,
-                        onClick = { model.agacGruplamasi = g },
+                        onClick = { kapsam.launch { model.gruplamaDegistir(g) } },
                         shape = SegmentedButtonDefaults.itemShape(i, secenekler.size),
                         label = { Text(stringResource(ad)) },
                     )

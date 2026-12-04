@@ -51,6 +51,8 @@ data class DosyaSonucu(
     val bicim: DisaAktarmaBicimi,
     val yol: Path,
     val hata: Throwable? = null,
+    /** PDF'te dosyanın teması (açık ya da koyu); öteki biçimlerde null. Ad sonekinden çıkarılmaz. */
+    val tema: PdfTema? = null,
 ) {
     val basarili: Boolean get() = hata == null
 }
@@ -144,15 +146,15 @@ class DisaAktarici(
         val sonuclar = mutableListOf<DosyaSonucu>()
 
         // Bir dosyanın hatası ötekileri durdurmaz; iptal ise hemen yayılır
-        suspend fun dene(bicim: DisaAktarmaBicimi, yol: Path, is_: suspend () -> List<Path>) {
+        suspend fun dene(bicim: DisaAktarmaBicimi, yol: Path, tema: PdfTema? = null, is_: suspend () -> List<Path>) {
             iptalDenetimi()
             try {
-                is_().forEach { sonuclar += DosyaSonucu(bicim, it) }
+                is_().forEach { sonuclar += DosyaSonucu(bicim, it, tema = tema) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 iptalDenetimi()
-                sonuclar += DosyaSonucu(bicim, yol, e)
+                sonuclar += DosyaSonucu(bicim, yol, e, tema)
             }
         }
 
@@ -166,7 +168,11 @@ class DisaAktarici(
                     dene(bicim, hedef) {
                         EpubUretici(metinler).dosyayaYaz(
                             fs, hedef, defter.ad, defter.aciklama, ogeler, kapak, yaziTipleri,
-                            EpubSecenekleri(kapakDahil = defter.disaAktarma.epub.kapak && kapak != null, dil = istek.belgeDili),
+                            EpubSecenekleri(
+                                kapakDahil = defter.disaAktarma.epub.kapak && kapak != null,
+                                icindekilerDahil = defter.disaAktarma.epub.icindekiler,
+                                dil = istek.belgeDili,
+                            ),
                             iptalDenetimi,
                         ) { yuzde, _ -> ilerleme(taban + pay * yuzde / 100f) }
                         listOf(hedef)
@@ -195,7 +201,7 @@ class DisaAktarici(
                         val (yol, tekTema) = cikti
                         val altPay = pay / temalar.size
                         val altTaban = taban + ti * altPay
-                        dene(bicim, yol) {
+                        dene(bicim, yol, tekTema) {
                             if (basici == null) error("PDF bu platformda üretilemiyor")
                             basici.bas(
                                 taslak, defter.ad, defter.aciklama, ogeler, tekTema, kapak, yaziTipleri,

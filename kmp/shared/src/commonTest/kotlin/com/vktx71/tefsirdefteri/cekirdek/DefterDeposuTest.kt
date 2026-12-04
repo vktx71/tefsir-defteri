@@ -112,13 +112,49 @@ class DefterDeposuTest {
 
     @Test fun silmeYalnizIsaretliKlasoru() {
         val d = depo.olustur("Silinecek")
-        assertTrue(depo.sil(d))
+        assertEquals(DefterDeposu.SilmeSonucu.KLASOR, depo.sil(d.yol))
         assertFalse(fs.exists(d.klasor))
 
+        // Yabancı dosyalı dış klasörde yalnız defter dosyası gider
         fs.createDirectories("/baska".toPath())
         fs.write("/baska/x.tdp".toPath()) { writeUtf8("{}") }
-        val yabanci = depo.ac("/baska/x.tdp".toPath())
-        assertFalse(depo.sil(yabanci))
-        assertNotNull(fs.metadataOrNull("/baska/x.tdp".toPath()))
+        fs.write("/baska/tez.docx".toPath()) { writeUtf8("önemli") }
+        assertEquals(DefterDeposu.SilmeSonucu.DOSYA, depo.sil("/baska/x.tdp".toPath()))
+        assertFalse(fs.exists("/baska/x.tdp".toPath()))
+        assertTrue(fs.exists("/baska/tez.docx".toPath()))
+        assertEquals(null, depo.sil("/baska/x.tdp".toPath()))
+    }
+
+    @Test fun ilgisizIsaretciKlasorSildirmez() {
+        // Kök altında ama işaretçi başka dosyayı gösteriyor, yanında yabancı dosya var
+        fs.createDirectories("/defterler/Karisik".toPath())
+        fs.write("/defterler/Karisik/${DefterDeposu.ISARETCI}".toPath()) { writeUtf8("""{"tdp": "baska.tdp"}""") }
+        fs.write("/defterler/Karisik/Karisik.tdp".toPath()) { writeUtf8("{}") }
+        fs.write("/defterler/Karisik/notlar.txt".toPath()) { writeUtf8("not") }
+        assertEquals(DefterDeposu.SilmeSonucu.DOSYA, depo.sil("/defterler/Karisik/Karisik.tdp".toPath()))
+        assertTrue(fs.exists("/defterler/Karisik/notlar.txt".toPath()))
+
+        // Kökün kendisindeki defter klasörü (kök) silinmez
+        fs.write("/defterler/kok.tdp".toPath()) { writeUtf8("{}") }
+        assertEquals(DefterDeposu.SilmeSonucu.DOSYA, depo.sil("/defterler/kok.tdp".toPath()))
+        assertTrue(fs.exists("/defterler".toPath()))
+    }
+
+    @Test fun pythonDefteriIcerikDenetimiyleSilinir() {
+        // İşaretçisiz eski Python klasörü: ad eşleşiyor, yalnız uygulama girdileri var
+        fs.createDirectories("/belgeler/Eski/exports".toPath())
+        fs.write("/belgeler/Eski/Eski.tdp".toPath()) { writeUtf8("{}") }
+        fs.write("/belgeler/Eski/Eski.tdp.bak".toPath()) { writeUtf8("{}") }
+        fs.write("/belgeler/Eski/custom_cover.png".toPath()) { writeUtf8("x") }
+        assertEquals(DefterDeposu.SilmeSonucu.KLASOR, depo.sil("/belgeler/Eski/Eski.tdp".toPath()))
+        assertFalse(fs.exists("/belgeler/Eski".toPath()))
+    }
+
+    @Test fun bozukDefterSilinebilir() {
+        val d = depo.olustur("Bozuk")
+        fs.write(d.yol) { writeUtf8("{bozuk json") }
+        assertFailsWith<DefterHatasi> { depo.ac(d.yol) }
+        assertEquals(DefterDeposu.SilmeSonucu.KLASOR, depo.sil(d.yol))
+        assertFalse(fs.exists(d.klasor))
     }
 }

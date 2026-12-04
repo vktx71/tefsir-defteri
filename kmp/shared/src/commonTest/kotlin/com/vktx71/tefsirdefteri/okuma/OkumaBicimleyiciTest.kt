@@ -24,6 +24,19 @@ class OkumaBicimleyiciTest {
         assertTrue(arapca.sagdanSola)
     }
 
+    @Test fun latinMetindekiArapcayaCeviriYaziEklenir() {
+        val b = OkumaBicimleyici.donustur("<p>Besmele: بسم الله denir ve okunur.</p>", "tr", false).single()
+        // Arapça ibare yerinde kalır, ardına parantez içinde Latin okunuşu gelir
+        assertTrue(b.parcalar.any { it.arapca && "بسم" in it.metin })
+        // Harekesiz ibarede Python gibi harf adları verilir: "بسم (be, sin, mim)"
+        assertTrue(Regex("بسم \\([^)]*\\p{IsLatin}[^)]*\\)").containsMatchIn(b.duzMetin), b.duzMetin)
+        // Kapatılabilir; çoğunluğu Arapça metne hiç eklenmez
+        val kapali = OkumaBicimleyici.donustur("<p>Besmele: بسم الله denir.</p>", "tr", false, ceviriYazi = false).single()
+        assertFalse("(" in kapali.duzMetin)
+        val arapca = OkumaBicimleyici.donustur("<p>قوله تعالى الحمد لله رب العالمين</p>", "ar", false).single()
+        assertFalse("(" in arapca.duzMetin)
+    }
+
     @Test fun harfsizBlokDilinYonunuAlir() {
         val b = OkumaBicimleyici.donustur("<p>(255)</p>", "ar", false).single()
         assertTrue(b.sagdanSola)

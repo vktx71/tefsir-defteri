@@ -1,5 +1,7 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
+import androidx.compose.ui.unit.em
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
@@ -412,6 +414,9 @@ private fun annotated(b: OkumaBlogu, amiri: FontFamily?): AnnotatedString = buil
             textDecoration = if (p.altiCizili) TextDecoration.Underline else null,
             color = p.renk?.let { Color(red = (it shr 16) and 0xFF, green = (it shr 8) and 0xFF, blue = it and 0xFF) } ?: Color.Unspecified,
             fontFamily = if (p.arapca) amiri else null,
+            // Ekran okuyucu Arapça ibarede dil değiştirsin; Amiri gövdeye göre küçük kalmasın (Python 1.2em)
+            localeList = if (p.arapca) androidx.compose.ui.text.intl.LocaleList("ar") else null,
+            fontSize = if (p.arapca) 1.2.em else androidx.compose.ui.unit.TextUnit.Unspecified,
         )
         withStyle(stil) { append(p.metin) }
     }

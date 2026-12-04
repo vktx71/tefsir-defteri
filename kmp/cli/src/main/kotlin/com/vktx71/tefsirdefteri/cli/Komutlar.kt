@@ -26,6 +26,7 @@ import com.vktx71.tefsirdefteri.uygulama.KaynakSecimTuru
 import com.vktx71.tefsirdefteri.yonlendirme.BulunanYonlendirme
 import com.vktx71.tefsirdefteri.yonlendirme.SupheSebebi
 import com.vktx71.tefsirdefteri.yonlendirme.YonlendirmeTaramasi
+import com.vktx71.tefsirdefteri.yonlendirme.tamYonlendirmeleriYokSay
 import com.vktx71.tefsirdefteri.yonlendirme.yokSayilmayanYonlendirmeler
 import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeleriUygula
 import java.io.File
@@ -40,8 +41,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import com.vktx71.tefsirdefteri.uygulama.PaylasimDenetimi
 import okio.Path
 import okio.Path.Companion.toOkioPath
+import okio.Path.Companion.toPath
 
 /** İndirme hatası kaldığında dönen çıkış kodu (Python EXIT_DOWNLOAD_ERRORS). */
 const val INDIRME_HATASI_KODU = 2
@@ -155,7 +158,9 @@ class Komutlar(
         }
         if (meta != null) return yol
         val aranan = arg.trim().lowercase()
-        val bulunan = ortam.depo().listele().firstOrNull { tdp ->
+        // Kök dışında arayüzden açılmış defterler de adıyla bulunur (Python son projeler)
+        val disDefterler = ortam.ayarlar().disDefterler.map { it.toPath() }.filter { fs.metadataOrNull(it)?.isRegularFile == true }
+        val bulunan = (ortam.depo().listele() + disDefterler).distinct().firstOrNull { tdp ->
             tdp.name.removeSuffix(".${DefterJson.UZANTI}").lowercase() == aranan ||
                 tdp.parent?.name?.lowercase() == aranan ||
                 runCatching { ortam.depo().ac(tdp).defter.ad.trim().lowercase() == aranan }.getOrDefault(false)
@@ -425,8 +430,16 @@ class Komutlar(
             }
             "sil" -> {
                 val kimlik = a.konum("id")
+                val yol = k.yerelKaynaklar.kayitlar()[kimlik]
                 if (!k.yerelKaynakSil(kimlik)) throw CliHatasi("Yerel kaynak bulunamadı: $kimlik")
                 yaz("Yerel kaynak kayıttan çıkarıldı: $kimlik")
+                // Arayüzdeki gibi: yalnız uygulamanın kendi kopyası silinir, kullanıcının başka yerdeki deposuna dokunulmaz
+                val kopyaKoku = ortam.platform.yerelKaynakKlasoru
+                if (yol != null && PaylasimDenetimi.altindaMi(yol.normalized(), kopyaKoku.normalized())) {
+                    runCatching { fs.deleteRecursively(yol) }
+                        .onSuccess { yaz("Kopya silindi: $yol") }
+                        .onFailure { cikti.hata("Uyarı: kopya silinemedi: $yol (${it.message})") }
+                }
             }
         }
         return 0
@@ -467,6 +480,12 @@ class Komutlar(
     // --- project ---
 
     private fun proje(a: Argumanlar): Int {
+        // Silme defteri açmadan yapılır: bozuk defter de silinebilmeli
+        if (a.yol[1] == "delete") {
+            val tdp = defterBul(a.gerekli("--project"))
+            // Sahiplik gerçek defter köküne göre denetlenir; kök dışındaki klasör içerik denetiminden geçmeli
+            return projeyiSil(ortam.depo(), tdp, a.bayrak("--yes"))
+        }
         val (depo, dosya) = defterAc(a.gerekli("--project"))
         val d = dosya.defter
         fun kaydet(yeni: Defter): DefterDosyasi = depo.kaydet(dosya, yeni)
@@ -549,7 +568,6 @@ class Komutlar(
                 yaz("${ayetler.size} ayet $tefsir için $eylem.")
             }
             "download" -> return indirmeCikisKodu(indir(d.ayetler, d.sira))
-            "delete" -> return projeyiSil(depo, dosya, a.bayrak("--yes"))
         }
         return 0
     }
@@ -605,13 +623,14 @@ class Komutlar(
         if (dosya.saltOkunur) yaz("  (Daha yeni bir sürümle yazılmış; salt okunur)")
     }
 
-    private fun projeyiSil(depo: DefterDeposu, dosya: DefterDosyasi, onayli: Boolean): Int {
-        val ad = dosya.defter.ad.ifBlank { dosya.yol.name }
-        val sahipli = fs.exists(dosya.klasor / DefterDeposu.ISARETCI)
+    private fun projeyiSil(depo: DefterDeposu, tdp: Path, onayli: Boolean): Int {
+        val ad = runCatching { depo.ac(tdp).defter.ad }.getOrNull()?.ifBlank { null } ?: tdp.name
+        val klasor = tdp.parent ?: tdp
+        val sahipli = depo.klasorSahipliMi(tdp)
         val bildiri = if (sahipli) {
-            "'$ad' projesi ve dizini silinecek: ${dosya.klasor}"
+            "'$ad' projesi ve dizini silinecek: $klasor"
         } else {
-            "Proje dizini uygulamaya ait görünmüyor (başka dosyalar içeriyor olabilir). Yalnızca proje dosyası silinecek: ${dosya.yol}"
+            "Proje dizini uygulamaya ait görünmüyor (başka dosyalar içeriyor olabilir). Yalnızca proje dosyası silinecek: $tdp"
         }
         if (!onayli) {
             yaz(bildiri)
@@ -622,11 +641,10 @@ class Komutlar(
                 return 0
             }
         }
-        val silinen = if (sahipli && depo.sil(dosya)) {
-            dosya.klasor
-        } else {
-            fs.delete(dosya.yol)
-            dosya.yol
+        val silinen = when (depo.sil(tdp)) {
+            DefterDeposu.SilmeSonucu.KLASOR -> klasor
+            DefterDeposu.SilmeSonucu.DOSYA -> tdp
+            null -> throw CliHatasi("Proje dosyası bulunamadı: $tdp")
         }
         yaz("Proje silindi: $ad ($silinen)")
         return 0
@@ -696,6 +714,7 @@ class Komutlar(
         put("suspicion_note", r.supheSebebi?.let(::supheMetni).orEmpty())
         put("snippet", r.parca)
         put("context", r.baglam)
+        put("redirect_only", r.tamYonlendirme)
     }
 
     /** --only değeri: sıra numarası, aralık (3-7) ya da kimlik (Python parse_only_spec). */
@@ -726,7 +745,8 @@ class Komutlar(
     }
 
     private fun yonlendirme(a: Argumanlar): Int {
-        val (depo, dosya) = defterAc(a.gerekli("--project"))
+        val (depo, acilan) = defterAc(a.gerekli("--project"))
+        var dosya = acilan
         val jsonMu = a.bayrak("--json")
         jsonKipi = jsonMu
         val yokSay = a.degerler("--ignore")
@@ -749,10 +769,49 @@ class Komutlar(
             return 0
         }
 
+        // Kaynak başına arama kelimesi (defterin crossref_keywords ayarı): KAYNAK=kelime1,kelime2
+        val kelimeler = a.degerler("--keyword")
+        val sifirlanan = a.degerler("--reset-keyword")
+        if (kelimeler.isNotEmpty() || sifirlanan.isNotEmpty()) {
+            var yeni = dosya.defter
+            for (kv in kelimeler) {
+                val esit = kv.indexOf('=')
+                if (esit <= 0) throw CliHatasi("--keyword KAYNAK=kelime biçiminde olmalı: $kv")
+                val kaynak = kv.substring(0, esit).trim()
+                if (ortam.kaynaklar.katalog.kaynak(kaynak) == null) throw CliHatasi("Bilinmeyen kaynak: $kaynak")
+                yeni = yeni.yonlendirmeKelimesiAyarla(kaynak, kv.substring(esit + 1))
+                if (!jsonMu) yaz("Arama kelimesi ($kaynak): ${yeni.yonlendirmeKelimeleri[kaynak].orEmpty().ifEmpty { "(boş: taranmaz)" }}")
+            }
+            for (kaynak in sifirlanan) {
+                yeni = yeni.yonlendirmeKelimesiAyarla(kaynak.trim(), null)
+                if (!jsonMu) yaz("Arama kelimesi varsayılana döndü: ${kaynak.trim()}")
+            }
+            dosya = depo.kaydet(dosya, yeni)
+        }
+
         val d = dosya.defter
         val k = ortam.kaynaklar
         if (!jsonMu) yaz("Çapraz referanslar taranıyor...")
         val atiflar = YonlendirmeTaramasi(k.icerikOkuyucu(), k.katalog).tara(d)
+
+        // İçeriği yalnız yönlendirmeden ibaret ayetleri atfı veren tefsirde yok say
+        if (a.bayrak("--ignore-redirect-only")) {
+            val sonuc = d.tamYonlendirmeleriYokSay(atiflar)
+            if (sonuc.yokSayilanlar.isNotEmpty()) depo.kaydet(dosya, sonuc.defter)
+            if (jsonMu) {
+                jsonYaz(buildJsonObject {
+                    put("ignored", JsonArray(sonuc.yokSayilanlar.map { atifJson(it, false) }))
+                    put("skipped", JsonArray(sonuc.atlananlar.map { atifJson(it, false) }))
+                })
+            } else {
+                for (r in sonuc.yokSayilanlar) yaz("Yok sayıldı: ${r.tefsirAdi}: Sure ${r.sure} Ayet ${r.ayet} (yalnız Ayet ${r.hedefAyet}'e yönlendiriyor)")
+                for (r in sonuc.atlananlar) {
+                    yaz("Atlandı: ${r.tefsirAdi}: Sure ${r.sure} Ayet ${r.ayet} → Ayet ${r.hedefAyet} (hedef ayet bu tefsirde yok ya da o da yalnız yönlendirme)")
+                }
+                yaz("${sonuc.yokSayilanlar.size} ayet yok sayıldı, ${sonuc.atlananlar.size} ayet atlandı.")
+            }
+            return 0
+        }
         val dahil = a.bayrak("--include-ignored")
         val gorunen = if (dahil) atiflar else d.yokSayilmayanYonlendirmeler(atiflar)
         val gizlenen = atiflar.size - gorunen.size
@@ -774,6 +833,7 @@ class Komutlar(
                 yaz("  [${r.sira}] ${r.tefsirAdi}: Sure ${r.sure} Ayet ${r.ayet} → Ayet ${r.hedefAyet} [$durum]")
                 yaz("      kimlik: ${r.kimlik}")
                 r.supheSebebi?.let { yaz("      şüphe sebebi: ${supheMetni(it)}") }
+                if (r.tamYonlendirme && !r.supheli) yaz("      ayetin içeriği yalnız bu yönlendirme (--ignore-redirect-only ile toplu yok sayılır)")
                 if (r.parca.isNotEmpty()) yaz("      \"${r.parca}\"")
             }
         }
@@ -823,7 +883,9 @@ class Komutlar(
         val ayarlar = ortam.ayarlar()
         var d = dosya.defter
         var da = d.disaAktarma
-        if (a.bayrak("--no-toc")) da = da.copy(pdf = da.pdf.copy(icindekiler = false), html = da.html.copy(icindekiler = false))
+        if (a.bayrak("--no-toc")) {
+            da = da.copy(pdf = da.pdf.copy(icindekiler = false), html = da.html.copy(icindekiler = false), epub = da.epub.copy(icindekiler = false))
+        }
         if (a.bayrak("--no-embed-font")) {
             if (bicim != DisaAktarmaBicimi.HTML) cikti.hata("Uyarı: --no-embed-font yalnız HTML çıktısında geçerlidir.")
             da = da.copy(html = da.html.copy(yaziTipiGom = false))
@@ -859,11 +921,13 @@ class Komutlar(
             } else {
                 fs.createDirectories(cikisArg.parent ?: cikisArg)
                 val hedefler = cikisHedefleri(cikisArg, bicim, tema)
-                val koyuAd = PdfTema.koyuYol(cikisKlasoru / "x.pdf").name.removePrefix("x")
-                sonuc.yazilanlar.map { uretilen ->
+                sonuc.dosyalar.filter { it.basarili }.map { ds ->
+                    val uretilen = ds.yol
                     // "İkisi" seçildiğinde koyu PDF verilen adın "-koyu" ekli kardeşine gider;
                     // tek tema seçildiğinde kullanıcının verdiği ad olduğu gibi kullanılır.
-                    val hedef = if (hedefler.size > 1 && uretilen.name.endsWith(koyuAd)) hedefler[1] else hedefler[0]
+                    // Eşleme dosya adına değil üretimin bildirdiği temaya göredir: adı
+                    // zaten "-koyu" ile biten defterde açık PDF koyunun üstüne yazılmaz.
+                    val hedef = if (hedefler.size > 1 && ds.tema == PdfTema.KOYU) hedefler[1] else hedefler[0]
                     if (fs.exists(hedef)) fs.delete(hedef)
                     fs.atomicMove(uretilen, hedef)
                     hedef
@@ -959,7 +1023,12 @@ class Komutlar(
         if (a.bayrak("--all") || sureArg != null) {
             islem = true
             val sureler = if (a.bayrak("--all")) (1..114).toList() else sureListesi(sureArg!!)
-            val tefsirler = tefsirKimlikleri(a.deger("--tafsirs"))
+            // Python cache --all: --tafsirs verilmediyse katalogdaki bütün tefsirler (sabit listeye bakılmaz)
+            val tefsirler = if (a.bayrak("--all") && a.deger("--tafsirs").isNullOrBlank()) {
+                k.katalog.tefsirler.keys.sorted()
+            } else {
+                tefsirKimlikleri(a.deger("--tafsirs"))
+            }
             val ayetler = sureler.flatMap { Sureler.bul(it)!!.ayetler() }
             val kod = indirmeCikisKodu(indir(ayetler, tefsirler))
             if (kod != 0) return kod

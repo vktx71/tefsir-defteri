@@ -27,6 +27,9 @@ import com.vktx71.tefsirdefteri.ui.hataMetni
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import com.vktx71.tefsirdefteri.yonlendirme.BulunanYonlendirme
 import com.vktx71.tefsirdefteri.yonlendirme.YonlendirmeTaramasi
+import com.vktx71.tefsirdefteri.yonlendirme.KaynakKelimesi
+import com.vktx71.tefsirdefteri.yonlendirme.TamYonlendirmeSonucu
+import com.vktx71.tefsirdefteri.yonlendirme.tamYonlendirmeleriYokSay
 import com.vktx71.tefsirdefteri.yonlendirme.yokSayilmayanYonlendirmeler
 import com.vktx71.tefsirdefteri.yonlendirme.cozulmemisYonlendirmeSayisi
 import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeAyetiniDegistir
@@ -97,7 +100,12 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         private set
 
     // --- Ağaç ---
-    var agacGruplamasi by mutableStateOf(Gruplama.AYETE_GORE)
+    /**
+     * Ağacın gruplaması defterin kendi gruplamasıdır (Python'daki gibi):
+     * ağaçtan değiştirmek [gruplamaDegistir] ile `.tdp`'ye yazılır, dışa
+     * aktarma ve önceki/sonraki bölüm sırası da aynı seçimi izler.
+     */
+    val agacGruplamasi: Gruplama get() = defter?.gruplama ?: Gruplama.AYETE_GORE
     var agacArama by mutableStateOf("")
     var acikDugumler by mutableStateOf<Set<String>>(emptySet())
 
@@ -129,7 +137,6 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         durum = try {
             val d = k.defterAc(yol)
             onayli = d
-            agacGruplamasi = d.defter.gruplama
             // Son okuma durumu (sekmeler, etkin sekme, bölme, açık düğümler) geri gelir
             val o = OkumaDurumu.coz(d.defter.arayuzDurumu, d.defter)
             sekmeler = o.sekmeler
@@ -362,7 +369,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
      */
     suspend fun okumaDurumunuKaydet() {
         val d = defter ?: return
-        val yeni = OkumaDurumu(sekmeler, etkinSekme, ikinciSekme).arayuzDurumuna(d.arayuzDurumu, acikDugumler.toList())
+        val yeni = OkumaDurumu(sekmeler, etkinSekme, ikinciSekme).arayuzDurumuna(d.arayuzDurumu, acikDugumler.toList(), d)
         if (yeni == d.arayuzDurumu) return
         degistir { it.copy(arayuzDurumu = yeni) }
     }
@@ -610,4 +617,54 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
 
     /** "Yok say / Yok saymayı geri al". */
     suspend fun yonlendirmeyiYokSay(r: BulunanYonlendirme) = degistir { it.yonlendirmeYokSaymayiDegistir(r) }
+
+    /** Son taramada içeriği yalnız yönlendirmeden ibaret, henüz yok sayılmamış ayet sayısı. */
+    val tamYonlendirmeSayisi: Int
+        get() {
+            val d = defter ?: return 0
+            return (yonlendirmeSonuclari ?: return 0)
+                .filter { it.tamYonlendirme && !it.supheli && !d.yokSayildiMi(it.tefsir, it.sure, it.ayet) }
+                .distinctBy { Triple(it.tefsir, it.sure, it.ayet) }.size
+        }
+
+    /**
+     * Yalnız yönlendirmeden ibaret ayetleri atfı veren tefsirde tek
+     * seferde yok sayar ([tamYonlendirmeleriYokSay]). Tarama yapılmadıysa
+     * önce tarar. Sonucu (yok sayılan ve atlanan sayısı) döndürür.
+     */
+    suspend fun tamYonlendirmeleriYokSay(): TamYonlendirmeSonucu? {
+        if (yonlendirmeSonuclari == null) yonlendirmeTaramasiIste(genis = genisTarama)
+        val sonuclar = yonlendirmeSonuclari ?: return null
+        var sonuc: TamYonlendirmeSonucu? = null
+        degistir { d -> d.tamYonlendirmeleriYokSay(sonuclar).also { sonuc = it }.defter }
+        return sonuc
+    }
+
+    /** Tefsiri okuma ve çıktı sırasında bir yukarı (-1) ya da aşağı (+1) taşır. */
+    suspend fun tefsirSirasiniTasi(t: String, yon: Int) = degistir { d ->
+        val sira = d.tefsirSirasi.ifEmpty { d.tefsirler }.toMutableList()
+        val i = sira.indexOf(t)
+        val j = i + yon
+        if (i < 0 || j !in sira.indices) return@degistir d
+        sira.add(j, sira.removeAt(i))
+        d.tefsirSirasiniAyarla(sira)
+    }
+
+    /**
+     * Kaynağın bu defterdeki yönlendirme arama kelimelerini ayarlar
+     * (virgülle ayrılmış). null varsayılana döner; boş metin o kaynağın
+     * taranmamasıdır. Değişince yeniden taranır.
+     */
+    suspend fun yonlendirmeKelimesiAyarla(kaynak: String, kelime: String?) {
+        val once = defter?.yonlendirmeKelimeleri
+        degistir { it.yonlendirmeKelimesiAyarla(kaynak, kelime) }
+        if (defter?.yonlendirmeKelimeleri != once) yonlendirmeTaramasiIste(genis = genisTarama)
+    }
+
+    /** Defterin tefsirlerinin kaynaklarındaki geçerli ve varsayılan arama kelimeleri. */
+    fun kaynakKelimeleri(): Map<String, KaynakKelimesi> {
+        val d = defter ?: return emptyMap()
+        return YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog)
+            .kaynakKelimeleri(d.tefsirSirasi.ifEmpty { d.tefsirler }, d.yonlendirmeKelimeleri)
+    }
 }

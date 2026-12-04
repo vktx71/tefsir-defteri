@@ -64,6 +64,20 @@ class MasaustuPdfUreticiTest {
         assertTrue(klasor.listFiles()!!.none { it.name.endsWith(".yaziliyor") })
     }
 
+    @Test fun pdfYerImleriBolumleriGosterir() = runTest {
+        uret(PdfTema.ACIK)
+        Loader.loadPDF(File(klasor, "defter.pdf")).use { pdf ->
+            val anahat = pdf.documentCatalog.documentOutline
+            assertTrue(anahat != null, "PDF yer imleri (/Outlines) yok")
+            val adlar = anahat.children().map { it.title }
+            // İçindekiler + iki bölüm
+            assertEquals(3, adlar.size, adlar.toString())
+            assertTrue(adlar.any { "255" in it } && adlar.any { "256" in it }, adlar.toString())
+            // Yer imi bölümün sayfasına gider
+            assertTrue(anahat.children().all { it.findDestinationPage(pdf) != null })
+        }
+    }
+
     @Test fun koyuPdfHerSayfadaKoyuZeminTasir() = runTest {
         val yollar = uret(PdfTema.KOYU)
         assertEquals(listOf(File(klasor, "defter-koyu.pdf").toOkioPath()), yollar)

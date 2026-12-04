@@ -57,11 +57,22 @@ data class UygulamaAyarlari(
     val sabitTefsirler: List<String> = emptyList(),
     /** Masaüstü pencere durumu; mobilde kullanılmaz. */
     val pencere: PencereKaydi? = null,
+    /**
+     * Masaüstü: kullanıcının seçtiği defter klasörü (defterler doğrudan
+     * altında durur; Python'un "Tefsir Defteri Projeleri" klasörü de
+     * seçilebilir). null ise platformun varsayılanı.
+     */
+    val defterKlasoru: String? = null,
+    /** Masaüstü: kullanıcının seçtiği önbellek klasörü (Python ile aynı düzen); null ise varsayılan. */
+    val onbellekKlasoru: String? = null,
+    /** Defter klasörü dışından açılmış defter dosyaları (.tdp), son açılan önde. */
+    val disDefterler: List<String> = emptyList(),
 ) {
     companion object {
         const val EN_KUCUK_OLCEK = 0.8f
         const val EN_BUYUK_OLCEK = 2.4f
         const val OLCEK_ADIMI = 0.1f
+        const val EN_COK_DIS_DEFTER = 30
     }
 
     /** Ölçeği sınırlar içinde bir adım değiştirir; ondalık kayması yuvarlanarak giderilir. */
@@ -76,6 +87,9 @@ data class UygulamaAyarlari(
         varsayilanBicimler = varsayilanBicimler.ifEmpty { setOf(DisaAktarmaBicimi.EPUB) },
         sabitTefsirler = sabitTefsirler.filter { it.isNotBlank() }.distinct(),
         pencere = pencere?.takeIf { it.genislik > 0 && it.yukseklik > 0 },
+        defterKlasoru = defterKlasoru?.takeIf { it.isNotBlank() },
+        onbellekKlasoru = onbellekKlasoru?.takeIf { it.isNotBlank() },
+        disDefterler = disDefterler.filter { it.isNotBlank() }.distinct().take(EN_COK_DIS_DEFTER),
     )
 
     /** Tefsir sabitlenmişse kaldırır, değilse sona ekler. */

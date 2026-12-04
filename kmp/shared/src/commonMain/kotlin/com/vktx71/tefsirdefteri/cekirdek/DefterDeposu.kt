@@ -166,21 +166,61 @@ class DefterDeposu(
         if (!fs.exists(kok)) return emptyList()
         return fs.list(kok).filter { fs.metadataOrNull(it)?.isDirectory == true }.mapNotNull { klasor ->
             val tdpler = fs.list(klasor).filter { it.name.endsWith(".${DefterJson.UZANTI}") }
-            val isaretli = runCatching { fs.read(klasor / ISARETCI) { readUtf8() } }.getOrNull()
-                ?.let { Regex("\"tdp\"\\s*:\\s*\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
+            val isaretli = isaretciTdp(klasor)
             tdpler.firstOrNull { it.name == isaretli } ?: tdpler.firstOrNull()
         }.sortedBy { it.name.lowercase() }
     }
 
+    /** Silmenin sonucu: bütün klasör mü, yalnız defter dosyası mı gitti. */
+    enum class SilmeSonucu { KLASOR, DOSYA }
+
     /**
-     * Defter klasörünü sil. Yalnız sahiplik işaretçisi olan klasör silinir;
-     * böylece kullanıcının başka bir klasörü yanlışlıkla gitmez.
+     * Defter klasörü uygulamanın mı; öyleyse bütün klasör güvenle silinebilir.
+     * Python'daki is_owned_project_dir karşılığı:
+     * - Kökün doğrudan altındaki klasörde işaretçi var ve işaretçinin
+     *   gösterdiği dosya bu defterse sahiplik kesindir.
+     * - Aksi halde (dış klasör, eski ya da ilgisiz işaretçi) klasör adı
+     *   defter adıyla aynı olmalı ve klasörde yalnız uygulamanın ürettiği
+     *   girdiler bulunmalıdır; yabancı tek bir dosya bile klasör silmeyi
+     *   engeller.
+     * Kök klasör ve kökün üstü hiçbir zaman sahiplenilmez.
      */
-    fun sil(dosya: DefterDosyasi): Boolean {
-        val klasor = dosya.klasor
-        if (!fs.exists(klasor / ISARETCI)) return false
-        fs.deleteRecursively(klasor)
-        return true
+    fun klasorSahipliMi(tdp: Path): Boolean {
+        val klasor = tdp.parent ?: return false
+        val ust = klasor.parent ?: return false
+        if (klasor == kok || kok.toString().startsWith("$klasor/") || ust == klasor) return false
+        if (fs.metadataOrNull(klasor / ISARETCI)?.symlinkTarget != null) return false
+        val isaretli = isaretciTdp(klasor)
+        if (ust == kok && isaretli == tdp.name) return true
+        if (klasor.name != tdp.name.removeSuffix(".${DefterJson.UZANTI}")) return false
+        val izinli = setOf(tdp.name, tdp.name + DefterJson.YEDEK_EKI, ISARETCI, DISA_AKTARMA_KLASORU,
+            "auto_cover.png", "custom_cover.png", "custom_cover.jpg", "custom_cover.jpeg")
+        val girdiler = try { fs.list(klasor) } catch (_: IOException) { return false }
+        return girdiler.all { g ->
+            g.name in izinli || g.name.endsWith(GECICI_EK) ||
+                com.vktx71.tefsirdefteri.kapak.KapakDosyasi.adGecerliMi(g.name)
+        }
+    }
+
+    private fun isaretciTdp(klasor: Path): String? =
+        runCatching { fs.read(klasor / ISARETCI) { readUtf8() } }.getOrNull()
+            ?.let { Regex("\"tdp\"\\s*:\\s*\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
+
+    /**
+     * Defteri sil. Defter dosyası bozuk olsa da çalışır (içeriği okunmaz).
+     * Klasör uygulamanınsa ([klasorSahipliMi]) bütün klasör, değilse
+     * yalnız defter dosyası ve yedeği silinir; kullanıcının başka
+     * dosyaları yanlışlıkla gitmez. Dosya yoksa null.
+     */
+    fun sil(tdp: Path): SilmeSonucu? {
+        if (fs.metadataOrNull(tdp)?.isRegularFile != true) return null
+        if (klasorSahipliMi(tdp)) {
+            fs.deleteRecursively(tdp.parent!!)
+            return SilmeSonucu.KLASOR
+        }
+        fs.delete(tdp)
+        fs.delete(yedekYolu(tdp), mustExist = false)
+        return SilmeSonucu.DOSYA
     }
 
     private fun yedekYolu(tdp: Path): Path = tdp.parent!! / (tdp.name + DefterJson.YEDEK_EKI)

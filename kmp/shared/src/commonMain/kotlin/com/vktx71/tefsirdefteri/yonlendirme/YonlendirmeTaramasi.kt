@@ -44,6 +44,12 @@ data class BulunanYonlendirme(
     /** Taramadaki 1 tabanlı sıra numarası. */
     val sira: Int = 0,
     val supheSebebi: SupheSebebi? = null,
+    /**
+     * Ayetin bu tefsirdeki içeriği yalnız bu yönlendirmeden ibaret
+     * (örnek: toplu tefsirde "6. ayete bakınız"); bkz.
+     * [YonlendirmeTaramasi.tamYonlendirmeMi].
+     */
+    val tamYonlendirme: Boolean = false,
 ) {
     val supheli: Boolean get() = supheSebebi != null
     val kaynakAyet: AyetRef get() = AyetRef(sure, ayet)
@@ -83,6 +89,33 @@ class YonlendirmeTaramasi(
         const val PARCA_KARAKTER = 40
         const val EN_UZUN_KELIME = 200
         const val VARSAYILAN_KISA_ICERIK = 40
+
+        /** Atıflar çıkarıldıktan sonra kalan harf sınırı: "Bu ayetin tefsiri için ... bakınız" sığar. */
+        const val TAM_YONLENDIRME_KALAN_HARF = 60
+
+        /** Bundan uzun içerik hiçbir zaman "yalnız yönlendirme" sayılmaz. */
+        const val TAM_YONLENDIRME_EN_COK_HARF = 200
+
+        private val HARF = Regex("\\p{L}")
+
+        /**
+         * İçerik yalnız yönlendirmeden mi ibaret: şüphesiz atıflar tek bir
+         * hedef ayeti gösterir ve atıf parçaları çıkarılınca geriye
+         * [TAM_YONLENDIRME_KALAN_HARF] harften fazlası kalmaz. Şüpheli
+         * (künye, dipnot) atıf varsa ya da birden çok hedef varsa false.
+         */
+        internal fun tamYonlendirmeMi(duz: String, atiflar: List<HamAtif>, hedefler: Set<Int>): Boolean {
+            if (atiflar.isEmpty() || hedefler.size != 1 || atiflar.any { it.sebep != null }) return false
+            if (HARF.findAll(duz).count() > TAM_YONLENDIRME_EN_COK_HARF) return false
+            val kalan = StringBuilder()
+            var son = 0
+            for (a in atiflar.sortedBy { it.bas }) {
+                if (a.bas > son) kalan.append(duz, son, a.bas)
+                son = maxOf(son, a.konum)
+            }
+            if (son < duz.length) kalan.append(duz, son, duz.length)
+            return HARF.findAll(kalan).count() <= TAM_YONLENDIRME_KALAN_HARF
+        }
 
         /** Kitap adını saran tırnak ve ayraçlar (düz, eğik, Arapça). */
         private const val TIRNAKLAR = "\"'«»“”‘’‹›"
@@ -181,6 +214,7 @@ class YonlendirmeTaramasi(
                 if (sebep == null && dipnotlar.any { m.range.first in it }) sebep = SupheSebebi.DIPNOT
                 val sayi = sayiCoz(m.groupValues[2]) ?: return@mapNotNull null
                 HamAtif(
+                    bas = m.range.first,
                     konum = son,
                     hedefAyet = sayi,
                     parca = parcaAl(metin, m.range.first, son, PARCA_KARAKTER),
@@ -199,6 +233,8 @@ class YonlendirmeTaramasi(
     }
 
     internal data class HamAtif(
+        /** Eşleşmenin (kelime dahil) başladığı konum. */
+        val bas: Int,
         val konum: Int,
         val hedefAyet: Int,
         val parca: String,
@@ -284,11 +320,15 @@ class YonlendirmeTaramasi(
             for (k in kelimeler) for (a in atiflariBul(duz, k)) if (gorulen.add(a.konum)) atiflar += a
             atiflar.sortBy { it.konum }
 
+            val gecerliAtiflar = atiflar.filter {
+                it.hedefAyet != oge.ayet.ayet && // kendine atıf
+                    Sureler.gecerliMi(oge.ayet.sure, it.hedefAyet) // "bkz: 0" gibi
+            }
+            val tam = tamYonlendirmeMi(duz, gecerliAtiflar, gecerliAtiflar.map { it.hedefAyet }.toSet())
+
             // Aynı ayette aynı hedefe birden çok atıf "#n" ile ayrılır
             val tekrar = mutableMapOf<Int, Int>()
-            for (a in atiflar) {
-                if (a.hedefAyet == oge.ayet.ayet) continue // kendine atıf
-                if (!Sureler.gecerliMi(oge.ayet.sure, a.hedefAyet)) continue // "bkz: 0" gibi
+            for (a in gecerliAtiflar) {
                 val n = (tekrar[a.hedefAyet] ?: 0) + 1
                 tekrar[a.hedefAyet] = n
                 sonuc += BulunanYonlendirme(
@@ -303,6 +343,7 @@ class YonlendirmeTaramasi(
                     baglam = a.baglam,
                     kimlik = kimlikUret(oge.tefsir, oge.ayet.sure, oge.ayet.ayet, a.hedefAyet, n),
                     supheSebebi = a.sebep,
+                    tamYonlendirme = tam,
                 )
             }
         }

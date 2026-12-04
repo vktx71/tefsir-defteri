@@ -79,11 +79,22 @@ Tefsir metinlerindeki "bkz. ... ayet" gibi yönlendirmeleri tarar.
     tefsir-defteri crossref --project Fatiha --apply --only 3,7-9
     tefsir-defteri crossref --project Fatiha --ignore "001-001/1:2->5#1"
     tefsir-defteri crossref --project Fatiha --unignore "001-001/1:2->5#1"
+    tefsir-defteri crossref --project Fatiha --ignore-redirect-only
+    tefsir-defteri crossref --project Fatiha --keyword "001=bkz:,için bak:"
+    tefsir-defteri crossref --project Fatiha --reset-keyword 001
 
 Eklenen ayet yalnız atıf veren tefsirlerde listelenir. Şüpheli atıflar
 (dipnot, kitap adı, cilt/sayfa) `--apply` ile eklenmez; `--only` ile tek tek
 eklenebilir. Yok sayılanlar `--include-ignored` verilmezse gizlenir.
 `--json` tam bağlamı verir.
+
+`--ignore-redirect-only`, içeriği yalnız başka bir ayete yönlendirmeden
+ibaret olan ayetleri (birlikte tefsir edilen ayetlerde "6. ayete bakınız"
+gibi) atfı veren tefsirde tek seferde yok sayar. Hedef ayet o tefsirde
+görünmüyorsa ya da hedef de yalnız yönlendirmeyse ayete dokunulmaz.
+`--keyword KAYNAK=kelimeler` kaynağın arama kelimelerini bu defter için
+ayarlar (virgülle ayrılır; boş bırakılırsa kaynak taranmaz),
+`--reset-keyword KAYNAK` varsayılana döndürür.
 
 ### cover
     tefsir-defteri cover --project Fatiha --image kapak.png
@@ -108,6 +119,10 @@ klasöründeki başka türden bir dosya olamaz; bu durumda komut 1 ile durur. `-
     tefsir-defteri cache --clear
     tefsir-defteri cache --tafsirs 001-001 --surahs 1,112-114
     tefsir-defteri cache --all --tafsirs 001-001
+    tefsir-defteri cache --all                  # bütün katalog, bütün sureler
+
+`--all` ile `--tafsirs` verilmezse katalogdaki bütün tefsirler indirilir
+(Python sürümüyle aynı); bu çok uzun sürer.
 
 ### manual
 Bu kılavuzu gösterir.

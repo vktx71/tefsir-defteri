@@ -69,4 +69,17 @@
     <string name="dil_notu">تتغير اللغة فورًا؛ وعند اختيار العربية تتحول الواجهة من اليمين إلى اليسار. تبقى نصوص التفاسير بلغاتها الأصلية.</string>
     <string name="surum">الإصدار %1$s</string>
     <string name="uygulama_aciklamasi">اجمع كتابك الخاص من التفاسير: اختر الآيات والتفاسير، واقرأها، ثم صدّرها بصيغة EPUB أو PDF أو HTML.</string>
+    <string name="klasor_defter">مجلد الدفاتر</string>
+    <string name="klasor_onbellek">مجلد ذاكرة التخزين المؤقت</string>
+    <string name="klasor_degistir">تغيير</string>
+    <string name="klasor_degistir_etiketi">تغيير %1$s</string>
+    <string name="klasor_varsayilana_don">العودة إلى الافتراضي</string>
+    <string name="klasor_sec">اختر مجلدًا</string>
+    <string name="klasor_degistir_baslik">تغيير %1$s؟</string>
+    <string name="klasor_degistir_metni">المجلد الجديد: %1$s
+
+نقل: تُنسخ الملفات الموجودة إلى المجلد الجديد ويُتحقَّق من كل ملف، ثم يُحفظ الإعداد، وأخيرًا تُحذف النسخة القديمة. إن حدث خطأ لا يتغير الإعداد وتبقى الملفات القديمة في مكانها.
+
+تغيير المجلد فقط: لا يُنقل أي ملف. اختر هذا لاستعمال مجلد نسخة بايثون.</string>
+    <string name="klasor_yalniz_degistir">تغيير المجلد فقط</string>
 </resources>

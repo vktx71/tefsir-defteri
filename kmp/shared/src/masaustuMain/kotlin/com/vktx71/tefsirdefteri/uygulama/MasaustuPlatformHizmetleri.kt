@@ -86,6 +86,21 @@ open class MasaustuPlatformHizmetleri(
     /** Hafıza kartı ya da telefon hafızası seçimi masaüstünde yoktur. */
     override val depolamaYeriSecilebilir: Boolean get() = false
 
+    /** Masaüstünde defter ve önbellek klasörü Ayarlar'dan seçilir. */
+    override val klasorSecilebilir: Boolean get() = true
+
+    @Volatile private var ekKokler: List<Path> = emptyList()
+
+    override fun ekIzinliKokleriAyarla(kokler: List<Path>) {
+        ekKokler = kokler.toList()
+    }
+
+    override suspend fun klasorSec(baslik: String): Path? =
+        dosyaSecici?.invoke(baslik, emptyList(), true)?.absoluteFile?.toOkioPath()
+
+    override suspend fun defterDosyasiSec(baslik: String): Path? =
+        dosyaSecici?.invoke(baslik, listOf("tdp"), false)?.absoluteFile?.toOkioPath()
+
     override val pdfBasici: PdfBasici = MasaustuPdfUretici().basici()
     override val kapakUretici: KapakUretici = KapakUretici(MasaustuKapakCizici(), MasaustuGorselIsleyici(), FileSystem.SYSTEM)
 
@@ -103,9 +118,9 @@ open class MasaustuPlatformHizmetleri(
         val f = File(yol.toString())
         if (!f.exists()) return DosyaIslemSonucu.DOSYA_YOK
         val kanonik = runCatching { f.canonicalFile.toOkioPath() }.getOrNull() ?: return DosyaIslemSonucu.HATA
-        val kokler = PaylasimDenetimi.izinliKokler(depolamaKokleri().values.map {
-            runCatching { File(it.toString()).canonicalFile.toOkioPath() }.getOrDefault(it)
-        })
+        fun kanonikKok(p: Path): Path = runCatching { File(p.toString()).canonicalFile.toOkioPath() }.getOrDefault(p)
+        // Varsayılan defter klasörü, seçilmiş defter klasörü ve dışarıdan açılmış defterlerin klasörleri
+        val kokler = PaylasimDenetimi.izinliKokler(depolamaKokleri().values.map(::kanonikKok)) + ekKokler.map(::kanonikKok)
         return if (PaylasimDenetimi.izinliKok(kanonik, kokler) == null) DosyaIslemSonucu.IZIN_YOK else null
     }
 

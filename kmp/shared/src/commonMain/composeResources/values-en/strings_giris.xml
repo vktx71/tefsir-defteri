@@ -20,4 +20,7 @@
     <string name="hizli_uret">Download and generate</string>
     <string name="yeni_hizli_belge">New quick document</string>
     <string name="hizli_belge_ad_onerisi">If left empty, name: %1$s</string>
+    <string name="dis_defter_ac">Open notebook</string>
+    <string name="dis_defter_konumu">Location: %1$s</string>
+    <string name="listeden_kaldir">Remove from list</string>
 </resources>

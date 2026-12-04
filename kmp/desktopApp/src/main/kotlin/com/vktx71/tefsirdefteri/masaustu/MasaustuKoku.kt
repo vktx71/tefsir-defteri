@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import com.vktx71.tefsirdefteri.kaynaklar.Res
 import com.vktx71.tefsirdefteri.kaynaklar.defterlere_don
 import com.vktx71.tefsirdefteri.kaynaklar.kaynaklar_hazirlaniyor
+import com.vktx71.tefsirdefteri.kaynaklar.ms_defter_ac
 import com.vktx71.tefsirdefteri.kaynaklar.ms_hakkinda
 import com.vktx71.tefsirdefteri.kaynaklar.ms_hakkinda_metni
 import com.vktx71.tefsirdefteri.kaynaklar.ms_kapat
@@ -153,6 +154,16 @@ private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefte
             oturumlar.ayikla(emptyList()).forEach { it.kapat() }
         }
     }
+    val acmaKapsami = rememberCoroutineScope()
+    val acmaBasligi = stringResource(Res.string.ms_defter_ac)
+    // Dosya > Defter aç (Ctrl+O): herhangi bir klasördeki .tdp (Python'dan kalan defterler dahil) yerinde açılır
+    val disaridanAc: () -> Unit = {
+        acmaKapsami.launch {
+            val yol = k.platform.defterDosyasiSec(acmaBasligi) ?: return@launch
+            k.disDefterEkle(yol)
+            yigin = Gezinme.git(yigin, MasaustuRota.Defter(yol))
+        }
+    }
     val ust = yigin.last()
     SideEffect {
         y.defterAcik = ust is MasaustuRota.Defter
@@ -161,6 +172,7 @@ private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefte
     y.gezinme = { komut ->
         when (komut) {
             Komut.YENI_DEFTER -> { yigin = Gezinme.git(yigin, MasaustuRota.Sihirbaz); true }
+            Komut.DEFTER_AC -> { disaridanAc(); true }
             Komut.AYARLAR -> { yigin = Gezinme.git(yigin, MasaustuRota.Ayarlar); true }
             Komut.DEFTERI_KAPAT -> if (yigin.last() is MasaustuRota.Defter) { yigin = Gezinme.geri(yigin); true } else false
             Komut.GERI -> if (yigin.last() is MasaustuRota.Ayarlar) { yigin = Gezinme.geri(yigin); true } else false
@@ -175,6 +187,7 @@ private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefte
             onSekme = { s -> yigin = yigin.dropLast(1) + MasaustuRota.Giris(s) },
             onDefterAc = { yigin = Gezinme.git(yigin, MasaustuRota.Defter(it)) },
             onYeniDefter = { yigin = Gezinme.git(yigin, MasaustuRota.Sihirbaz) },
+            onDisaridanAc = disaridanAc,
         )
         MasaustuRota.Sihirbaz -> SihirbazRotasi(
             k,
@@ -201,6 +214,7 @@ private fun KarsilamaEkrani(
     onSekme: (GirisSekmesi) -> Unit,
     onDefterAc: (Path) -> Unit,
     onYeniDefter: () -> Unit,
+    onDisaridanAc: () -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
         NavigationRail(
@@ -229,7 +243,7 @@ private fun KarsilamaEkrani(
         VerticalDivider()
         Box(Modifier.weight(1f).fillMaxSize()) {
             when (sekme) {
-                GirisSekmesi.DEFTERLER -> DefterlerSekmesiRotasi(k, onDefterAc, onYeniDefter)
+                GirisSekmesi.DEFTERLER -> DefterlerSekmesiRotasi(k, onDefterAc, onYeniDefter, onDisaridanAc = onDisaridanAc)
                 GirisSekmesi.HIZLI_BELGE -> HizliBelgeSekmesi(k)
                 GirisSekmesi.AYARLAR -> AyarlarSekmesi(k)
             }

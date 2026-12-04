@@ -20,4 +20,7 @@
     <string name="hizli_uret">İndir ve üret</string>
     <string name="yeni_hizli_belge">Yeni hızlı belge</string>
     <string name="hizli_belge_ad_onerisi">Boş bırakılırsa ad: %1$s</string>
+    <string name="dis_defter_ac">Defter aç</string>
+    <string name="dis_defter_konumu">Konum: %1$s</string>
+    <string name="listeden_kaldir">Listeden kaldır</string>
 </resources>

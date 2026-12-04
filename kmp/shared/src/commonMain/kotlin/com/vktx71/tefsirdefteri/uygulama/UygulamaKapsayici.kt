@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path
+import okio.Path.Companion.toPath
 
 /** Uzun süren bir üretimin durumu; ekran kapansa da kapsayıcıda yaşar. */
 sealed interface UretimDurumu {
@@ -69,10 +70,22 @@ class UygulamaKapsayici(
         const val HIZLI_BELGE_KLASORU = "Hizli-Belgeler"
         private const val AYAR_DOSYASI = "ayarlar.json"
         private const val TASIMA_GUNLUGU = "depolama-tasima.json"
+        private const val DEFTER_KLASORU_GUNLUGU = "klasor-tasima-defter.json"
+        private const val ONBELLEK_KLASORU_GUNLUGU = "klasor-tasima-onbellek.json"
     }
+
+    /** Ayarlar'dan seçilebilen klasörler (masaüstü). */
+    enum class KlasorTuru { DEFTER, ONBELLEK }
 
     private val ayarDeposu = AyarDeposu(fs, platform.ayarKlasoru / AYAR_DOSYASI)
     val tasiyici = DefterTasiyici(fs, platform.ayarKlasoru / TASIMA_GUNLUGU)
+    private val klasorTasiyicilari = mapOf(
+        KlasorTuru.DEFTER to DefterTasiyici(fs, platform.ayarKlasoru / DEFTER_KLASORU_GUNLUGU),
+        KlasorTuru.ONBELLEK to DefterTasiyici(fs, platform.ayarKlasoru / ONBELLEK_KLASORU_GUNLUGU),
+    )
+
+    /** Defter klasörü değişince eski köklerden yenilerine eşleme; açık defter oturumları yolu buradan günceller. */
+    private val tasinanDefterKokleri = mutableListOf<Pair<Path, Path>>()
 
     /** Defter yazıları, silmeler, üretimler (paylaşımlı) ile taşımanın (özel) eşgüdümü. */
     val depolamaKilidi = DepolamaKilidi()
@@ -112,6 +125,8 @@ class UygulamaKapsayici(
     init {
         hazirla()
         yarimKalanTasimayiTamamla()
+        yarimKalanKlasorTasimalariniTamamla()
+        izinleriGuncelle()
     }
 
     fun hazirla() {
@@ -120,7 +135,7 @@ class UygulamaKapsayici(
             hazirlik = try {
                 val katalog = paketliKatalog()
                 _kaynaklar = withContext(Dispatchers.IO) {
-                    TefsirKaynaklari(fs, platform.onbellekKlasoru, platform.ayarKlasoru, katalog)
+                    TefsirKaynaklari(fs, onbellekKoku, platform.ayarKlasoru, katalog)
                 }
                 katalogSurumu++
                 HazirlikDurumu.Hazir
@@ -155,7 +170,21 @@ class UygulamaKapsayici(
      * bir kopya gönderse de taşımanın yazdığı yer geri alınmaz).
      */
     fun ayarlariDegistir(yeni: UygulamaAyarlari) {
-        ayarlar = yeni.copy(dil = ayarlar.dil, depolamaYeri = ayarlar.depolamaYeri)
+        ayarlar = yeni.copy(
+            dil = ayarlar.dil,
+            depolamaYeri = ayarlar.depolamaYeri,
+            defterKlasoru = ayarlar.defterKlasoru,
+            onbellekKlasoru = ayarlar.onbellekKlasoru,
+            disDefterler = ayarlar.disDefterler,
+        )
+        kapsam.launch { ayarlariDiskeYaz() }
+    }
+
+    /** Ayarın bir alanını o anki son ayarlar üzerinden değiştirir (eski kopya gönderilemez). */
+    private fun ayarGuncelle(f: (UygulamaAyarlari) -> UygulamaAyarlari) {
+        val yeni = f(ayarlar)
+        if (yeni == ayarlar) return
+        ayarlar = yeni
         kapsam.launch { ayarlariDiskeYaz() }
     }
 
@@ -203,7 +232,35 @@ class UygulamaKapsayici(
         get() = ayarlar.depolamaYeri?.let { it !in platform.depolamaKokleri() } == true
 
     fun defterKoku(yer: DepolamaYeri = etkinDepolama): Path =
+        secilmisKlasor(KlasorTuru.DEFTER) ?: varsayilanDefterKoku(yer)
+
+    private fun varsayilanDefterKoku(yer: DepolamaYeri = etkinDepolama): Path =
         (platform.depolamaKokleri()[yer] ?: platform.depolamaKokleri().getValue(DepolamaYeri.TELEFON)) / DEFTER_KLASORU
+
+    /** Önbellek kökü: Ayarlar'da seçilen klasör (masaüstü), yoksa platformun önbelleği. */
+    val onbellekKoku: Path get() = secilmisKlasor(KlasorTuru.ONBELLEK) ?: platform.onbellekKlasoru
+
+    /** Ayarlarda seçilmiş klasör; platform klasör seçimini desteklemiyorsa ya da seçilmediyse null. */
+    fun secilmisKlasor(tur: KlasorTuru): Path? {
+        if (!platform.klasorSecilebilir) return null
+        val s = when (tur) {
+            KlasorTuru.DEFTER -> ayarlar.defterKlasoru
+            KlasorTuru.ONBELLEK -> ayarlar.onbellekKlasoru
+        }
+        return s?.takeIf { it.isNotBlank() }?.toPath()
+    }
+
+    /** Klasörün şu anki yeri (seçilmiş ya da varsayılan). */
+    fun klasorYolu(tur: KlasorTuru): Path = when (tur) {
+        KlasorTuru.DEFTER -> defterKoku()
+        KlasorTuru.ONBELLEK -> onbellekKoku
+    }
+
+    /** Klasörün varsayılan yeri. */
+    fun varsayilanKlasor(tur: KlasorTuru): Path = when (tur) {
+        KlasorTuru.DEFTER -> varsayilanDefterKoku()
+        KlasorTuru.ONBELLEK -> platform.onbellekKlasoru
+    }
 
     val depo: DefterDeposu get() = DefterDeposu(fs, defterKoku())
 
@@ -217,8 +274,16 @@ class UygulamaKapsayici(
      * önce (depolama kilidi içinde) bu yolla güncel konuma bağlanır.
      */
     fun guncelYol(yol: Path): Path {
+        // Masaüstünde defter klasörü değiştirildiyse eski klasördeki yol yenisine bağlanır (sırayla)
+        var yol = yol
+        for ((eski, yeni) in tasinanDefterKokleri) {
+            if (yol == eski) yol = yeni
+            else if (yol.toString().startsWith("$eski/") || yol.toString().startsWith("$eski\\")) yol = yeni / yol.relativeTo(eski)
+        }
         val etkin = defterKoku()
         if (yol == etkin || yol.toString().startsWith("$etkin/")) return yol
+        // Masaüstünde tek depolama kökü vardır; seçilmiş klasör dışındaki yol (dış defter) olduğu gibi kalır
+        if (platform.klasorSecilebilir) return yol
         for (kok in platform.depolamaKokleri().values.map { it / DEFTER_KLASORU }) {
             if (kok == etkin) continue
             if (yol == kok) return etkin
@@ -257,10 +322,173 @@ class UygulamaKapsayici(
         defterKilidi(g).withLock { depo.kaydet(dosya.copy(yol = g), defter) }
     }
 
-    /** Defteri siler (yalnız sahiplik işaretçisi olan klasör). */
+    /**
+     * Defteri siler; bozuk defter de silinebilir. Klasör uygulamanınsa
+     * bütün klasör, değilse yalnız defter dosyası gider
+     * ([DefterDeposu.klasorSahipliMi]).
+     */
     suspend fun defterSil(yol: Path): Boolean = depolamada {
         val g = guncelYol(yol)
-        defterKilidi(g).withLock { depo.sil(depo.ac(g)) }
+        defterKilidi(g).withLock { depo.sil(g) != null }
+    }.also { if (it) disDefterKaldir(yol) }
+
+    // --- Dışarıdan açılan defterler ---
+
+    /** Defter, etkin defter klasörünün dışında mı. */
+    fun disDefterMi(tdp: Path): Boolean {
+        val kok = defterKoku().toString()
+        val y = tdp.toString()
+        return !(y.startsWith("$kok/") || y.startsWith("$kok\\"))
+    }
+
+    /**
+     * Klasör dışından açılan defteri (Python'dan kalan ya da başka yerdeki
+     * .tdp) listeye ekler: Defterler ekranında görünür, çıktıları açılıp
+     * paylaşılabilir. Defter klasöründeki defter için bir şey yapmaz.
+     */
+    fun disDefterEkle(tdp: Path) {
+        if (!disDefterMi(tdp)) return
+        val s = tdp.toString()
+        ayarGuncelle { a -> a.copy(disDefterler = (listOf(s) + (a.disDefterler - s)).take(UygulamaAyarlari.EN_COK_DIS_DEFTER)) }
+        izinleriGuncelle()
+        defterlerDegisti()
+    }
+
+    /** Dış defteri listeden kaldırır; dosyaya dokunmaz. */
+    fun disDefterKaldir(tdp: Path) {
+        val s = tdp.toString()
+        if (s !in ayarlar.disDefterler) return
+        ayarGuncelle { a -> a.copy(disDefterler = a.disDefterler - s) }
+        izinleriGuncelle()
+        defterlerDegisti()
+    }
+
+    /** Dosya açma ve paylaşma izinlerini seçilmiş klasör ve dış defterlerle günceller. */
+    fun izinleriGuncelle() {
+        val kokler = buildList {
+            if (platform.klasorSecilebilir) add(defterKoku())
+            for (d in ayarlar.disDefterler) d.toPath().parent?.takeIf { it.segments.size >= 2 }?.let(::add)
+        }.distinct()
+        platform.ekIzinliKokleriAyarla(kokler)
+    }
+
+    // --- Masaüstü klasör seçimi ---
+
+    /**
+     * Defter ya da önbellek klasörünü değiştirir. [yeni] null ise
+     * varsayılana döner. [tasi] true ise sıra: içerik yeni klasöre kopyalanır
+     * ve her dosya doğrulanır, yeni yer ayara kalıcı yazılır, en son eski
+     * kopya silinir ([DefterTasiyici]). false ise hiçbir dosya taşınmaz,
+     * yalnız ayar değişir (Python sürümünün klasörünü kullanmak için).
+     * Hata olursa ayar değişmez, eski yerdeki dosyalar yerinde kalır.
+     * Durum [tasima] ile izlenir.
+     */
+    fun klasoruDegistir(tur: KlasorTuru, yeni: Path?, tasi: Boolean) {
+        if (!platform.klasorSecilebilir || tasimaIsi?.isActive == true) return
+        tasima = TasimaDurumu.Suruyor(TasimaIlerlemesi(TasimaIlerlemesi.Asama.KOPYALANIYOR, 0, 0))
+        tasimaIsi = kapsam.launch {
+            tasima = try {
+                depolamaKilidi.ozel {
+                    withContext(Dispatchers.IO) {
+                        val kaynak = klasorYolu(tur)
+                        val hedef = yeni ?: varsayilanKlasor(tur)
+                        if (hedef == kaynak) return@withContext TasimaDurumu.Bitti
+                        klasorCakismasiniDenetle(kaynak, hedef)
+                        val kaydet: suspend (Path) -> Boolean = { h -> klasorAyariniKaydet(tur, h) }
+                        val sonuc = if (!tasi) {
+                            fs.createDirectories(hedef)
+                            if (!kaydet(hedef)) throw TasimaHatasi("Klasör seçimi kaydedilemedi")
+                            TasimaSonucu.Tamamlandi
+                        } else {
+                            val t = klasorTasiyicilari.getValue(tur)
+                            t.temizligiYenidenDene()?.let {
+                                if (it is TasimaSonucu.TemizlikEksik) {
+                                    throw TasimaHatasi("Önceki taşımanın eski kopyası temizlenemedi (${it.kalan} dosya)")
+                                }
+                            }
+                            t.tasi(kaynak, hedef, DepolamaYeri.TELEFON, ayariKaydet = { kaydet(hedef) }) { tasima = TasimaDurumu.Suruyor(it) }
+                        }
+                        klasorDegisti(tur, kaynak, hedef, tasindi = tasi)
+                        sonucDurumu(sonuc)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TasimaDurumu.Hata(e.message ?: e::class.simpleName.orEmpty())
+            } finally {
+                defterlerDegisti()
+            }
+        }
+    }
+
+    /** Yeni klasör eskisinin içinde ya da onu kapsayan bir klasör olamaz; kopya kendi içine taşar. */
+    private fun klasorCakismasiniDenetle(kaynak: Path, hedef: Path) {
+        fun icindeMi(ic: Path, dis: Path): Boolean {
+            val i = ic.normalized().toString().trimEnd('/', '\\')
+            val d = dis.normalized().toString().trimEnd('/', '\\')
+            return i == d || i.startsWith("$d/") || i.startsWith("$d\\")
+        }
+        if (icindeMi(hedef, kaynak) || icindeMi(kaynak, hedef)) {
+            throw TasimaHatasi("Yeni klasör eskisinin içinde ya da onu içeren bir klasör olamaz: $hedef")
+        }
+        if (fs.metadataOrNull(hedef)?.let { !it.isDirectory } == true) throw TasimaHatasi("Seçilen yol bir klasör değil: $hedef")
+    }
+
+    private suspend fun klasorAyariniKaydet(tur: KlasorTuru, hedef: Path): Boolean {
+        val deger = hedef.toString().takeIf { hedef != varsayilanKlasor(tur) }
+        return ayarlariKaydet(
+            when (tur) {
+                KlasorTuru.DEFTER -> ayarlar.copy(defterKlasoru = deger)
+                KlasorTuru.ONBELLEK -> ayarlar.copy(onbellekKlasoru = deger)
+            },
+        )
+    }
+
+    /** Ayar değiştikten sonra: defter yolları yeni köke bağlanır, önbellek kaynakları yeni klasörle kurulur. */
+    private suspend fun klasorDegisti(tur: KlasorTuru, eski: Path, yeni: Path, tasindi: Boolean) {
+        when (tur) {
+            KlasorTuru.DEFTER -> {
+                // Yalnız ayar değiştiyse eski defterler yerinde durur; açık oturumlar eski yola yazmaya devam eder
+                if (tasindi) tasinanDefterKokleri += eski to yeni
+                izinleriGuncelle()
+            }
+            KlasorTuru.ONBELLEK -> kaynaklariYenidenKur()
+        }
+    }
+
+    /**
+     * Kaynakları (önbellek kökü değişince) ekranı yükleniyor durumuna
+     * düşürmeden yeniden kurar; açık defterler yeni önbellekten okur.
+     */
+    private suspend fun kaynaklariYenidenKur() {
+        val katalog = _kaynaklar?.katalog ?: return
+        _kaynaklar = withContext(Dispatchers.IO) { TefsirKaynaklari(fs, onbellekKoku, platform.ayarKlasoru, katalog) }
+        katalogSurumu++
+    }
+
+    /** Süreç klasör taşıması sırasında sonlandıysa günlüğe göre geri alır ya da temizliği bitirir. */
+    private fun yarimKalanKlasorTasimalariniTamamla() {
+        val bekleyen = klasorTasiyicilari.filterValues { it.bekleyenGunluk() != null }
+        if (bekleyen.isEmpty() || !platform.klasorSecilebilir) return
+        kapsam.launch {
+            for ((tur, t) in bekleyen) {
+                val sonuc = runCatching {
+                    depolamaKilidi.ozel {
+                        withContext(Dispatchers.IO) {
+                            t.yarimKalaniTamamla(
+                                ayarYeniMi = { g -> klasorYolu(tur).toString() == g.hedef },
+                                ayariUygula = { g -> klasorAyariniKaydet(tur, g.hedef.toPath()) },
+                            )
+                        }
+                    }
+                }.getOrNull()
+                if (sonuc is TasimaSonucu.TemizlikEksik) tasima = sonucDurumu(sonuc)
+                if (tur == KlasorTuru.ONBELLEK) runCatching { kaynaklariYenidenKur() }
+            }
+            izinleriGuncelle()
+            defterlerDegisti()
+        }
     }
 
     /**
@@ -308,7 +536,10 @@ class UygulamaKapsayici(
         tasimaIsi = kapsam.launch {
             tasima = try {
                 depolamaKilidi.ozel {
-                    withContext(Dispatchers.IO) { tasiyici.temizligiYenidenDene()?.let(::sonucDurumu) ?: TasimaDurumu.Bitti }
+                    withContext(Dispatchers.IO) {
+                        val sonuclar = (listOf(tasiyici) + klasorTasiyicilari.values).mapNotNull { it.temizligiYenidenDene() }
+                        sonuclar.firstOrNull { it is TasimaSonucu.TemizlikEksik }?.let(::sonucDurumu) ?: TasimaDurumu.Bitti
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

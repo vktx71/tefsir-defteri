@@ -124,4 +124,17 @@
     <string name="guncel_belgeler_basligi">Güncel belgeler hazır</string>
     <string name="guncel_belgeler_aciklama">Defter son üretimden beri değişmedi; bu belgeler günceldir.</string>
     <string name="agac_yeni_panelde_ac">Yeni panelde aç</string>
+    <string name="tefsir_yukari">%1$s tefsirini yukarı taşı</string>
+    <string name="tefsir_asagi">%1$s tefsirini aşağı taşı</string>
+    <string name="tefsir_sira_durumu">Sıra %1$d / %2$d</string>
+    <string name="tam_yonlendirmeleri_yok_say">Yalnız yönlendirme olan ayetleri yok say (%1$d)</string>
+    <string name="tam_yonlendirme_aciklama">İçeriği yalnız başka bir ayete yönlendirmeden ibaret olan ayetler (örneğin birlikte tefsir edilen ayetlerde "6. ayete bakınız") atfı veren tefsirde tek seferde yok sayılır. Hedef ayet o tefsirde görünmüyorsa dokunulmaz; önce yönlendirmeyi uygulayın.</string>
+    <string name="tam_yonlendirme_sonuc">%1$d ayet yok sayıldı, %2$d ayet atlandı (hedef ayet o tefsirde yok ya da o da yalnız yönlendirme).</string>
+    <string name="tam_yonlendirme_isaret">Bu ayetin içeriği yalnız bu yönlendirmeden ibaret</string>
+    <string name="yonlendirme_kelimeleri_goster">Kaynak başına arama kelimelerini göster</string>
+    <string name="yonlendirme_kelimeleri_gizle">Kaynak başına arama kelimelerini gizle</string>
+    <string name="yonlendirme_kelimesi_etiketi">%1$s arama kelimeleri (virgülle ayırın)</string>
+    <string name="yonlendirme_kelimesi_varsayilan">Varsayılan: %1$s. Boş bırakılırsa bu kaynak taranmaz.</string>
+    <string name="yonlendirme_kelimesi_varsayilan_yok">Bu kaynağın varsayılan kelimesi yok; kelime yazmazsanız taranmaz.</string>
+    <string name="yonlendirme_kelimesi_varsayilana_don">Varsayılana dön</string>
 </resources>

@@ -24,6 +24,9 @@ class KisayolTest {
 
     @Test fun digerKisayollar() {
         assertEquals(Komut.PANEL_EKLE, coz(Key.T, ctrl = true))
+        // Dosya > Defter aç (Python Ctrl+O)
+        assertEquals(Komut.DEFTER_AC, coz(Key.O, ctrl = true))
+        assertEquals("Ctrl+O", Kisayollar.etiket(Komut.DEFTER_AC))
         assertEquals(Komut.PANELI_KAPAT, coz(Key.W, ctrl = true, shift = true))
         assertEquals(Komut.ONCEKI_BOLUM, coz(Key.DirectionLeft, alt = true))
         assertEquals(Komut.SONRAKI_BOLUM, coz(Key.DirectionRight, alt = true))

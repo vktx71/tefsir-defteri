@@ -52,6 +52,25 @@ interface PlatformHizmetleri {
      */
     val depolamaYeriSecilebilir: Boolean get() = true
 
+    /**
+     * Defter ve önbellek klasörü Ayarlar'dan serbestçe seçilebilir mi
+     * (masaüstü). Android'de depolama yeri seçimi kullanılır.
+     */
+    val klasorSecilebilir: Boolean get() = false
+
+    /**
+     * Depolama köklerine ek olarak dosya açma ve paylaşmaya izinli
+     * klasörler: seçilmiş defter klasörü ve dışarıdan açılmış defterlerin
+     * klasörleri. Kapsayıcı her değişiklikte günceller.
+     */
+    fun ekIzinliKokleriAyarla(kokler: List<Path>) {}
+
+    /** Klasör seçtirir; desteklenmiyorsa ya da vazgeçilirse null. */
+    suspend fun klasorSec(baslik: String): Path? = null
+
+    /** Defter dosyası (.tdp) seçtirir; desteklenmiyorsa ya da vazgeçilirse null. */
+    suspend fun defterDosyasiSec(baslik: String): Path? = null
+
     val pdfBasici: PdfBasici?
     val kapakUretici: KapakUretici?
 

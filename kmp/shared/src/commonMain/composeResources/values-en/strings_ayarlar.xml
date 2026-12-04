@@ -69,4 +69,17 @@
     <string name="dil_notu">The language changes immediately; when Arabic is selected, the interface switches to right-to-left. Tafsir texts stay in their own languages.</string>
     <string name="surum">Version %1$s</string>
     <string name="uygulama_aciklamasi">Compile your own book from tafsirs: choose verses and tafsirs, read them, and export as EPUB, PDF or HTML.</string>
+    <string name="klasor_defter">Notebooks folder</string>
+    <string name="klasor_onbellek">Cache folder</string>
+    <string name="klasor_degistir">Change</string>
+    <string name="klasor_degistir_etiketi">Change %1$s</string>
+    <string name="klasor_varsayilana_don">Reset to default</string>
+    <string name="klasor_sec">Choose a folder</string>
+    <string name="klasor_degistir_baslik">Change the %1$s?</string>
+    <string name="klasor_degistir_metni">New folder: %1$s
+
+Move: existing files are copied to the new folder and each one is verified; only then is the setting saved, and finally the old copy is deleted. If anything fails the setting does not change and the old files stay where they are.
+
+Only change the folder: no files are moved. Choose this to use the Python version\'s folder (Tefsir Defteri Projeleri or Tefsir Defteri Kaynaklar).</string>
+    <string name="klasor_yalniz_degistir">Only change the folder</string>
 </resources>

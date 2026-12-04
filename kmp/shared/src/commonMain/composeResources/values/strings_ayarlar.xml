@@ -69,4 +69,17 @@
     <string name="dil_notu">Dil hemen değişir; Arapça seçildiğinde arayüz sağdan sola döner. Tefsir metinleri kendi dillerinde kalır.</string>
     <string name="surum">Sürüm %1$s</string>
     <string name="uygulama_aciklamasi">Tefsirlerden kendi kitabınızı derleyin: ayetleri ve tefsirleri seçin, okuyun, EPUB, PDF ya da HTML olarak dışa aktarın.</string>
+    <string name="klasor_defter">Defter klasörü</string>
+    <string name="klasor_onbellek">Önbellek klasörü</string>
+    <string name="klasor_degistir">Değiştir</string>
+    <string name="klasor_degistir_etiketi">%1$s değiştir</string>
+    <string name="klasor_varsayilana_don">Varsayılana dön</string>
+    <string name="klasor_sec">Klasör seçin</string>
+    <string name="klasor_degistir_baslik">%1$s değiştirilsin mi?</string>
+    <string name="klasor_degistir_metni">Yeni klasör: %1$s
+
+Taşı: var olan dosyalar yeni klasöre kopyalanır ve her biri doğrulanır, ayar ancak bundan sonra kaydedilir, en son eski kopya silinir. Bir sorun çıkarsa ayar değişmez ve eski dosyalar yerinde kalır.
+
+Yalnız klasörü değiştir: hiçbir dosya taşınmaz. Python sürümünün klasörünü (Tefsir Defteri Projeleri ya da Tefsir Defteri Kaynaklar) kullanmak için bunu seçin.</string>
+    <string name="klasor_yalniz_degistir">Yalnız klasörü değiştir</string>
 </resources>

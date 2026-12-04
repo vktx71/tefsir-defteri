@@ -99,7 +99,7 @@ class MasaustuPdfUretici(
                     }
                     // Yalnız gömülü veri adresleri; ağ ve dosya erişimi kapalı
                     b.useUriResolver { _, uri -> uri?.takeIf { it.startsWith("data:") } }
-                    b.withW3cDocument(W3CDom().fromJsoup(Jsoup.parse(xhtml)), BELGE_KOKENI)
+                    b.withW3cDocument(W3CDom().fromJsoup(Jsoup.parse(xhtml).also(::yerImleriEkle)), BELGE_KOKENI)
                     b.toStream(cikis)
                     b.run()
                 }
@@ -119,6 +119,27 @@ class MasaustuPdfUretici(
 
         /** Göreli adresler bu kökten çözülür; hiçbiri açılmaz. */
         const val BELGE_KOKENI = "https://tefsirdefteri.invalid/"
+
+        /**
+         * PDF okuyucunun yan panelindeki içindekiler (/Outlines): her bölüm
+         * başlığı kendi çapasına giden bir yer imi olur. OpenHTMLToPDF
+         * yer imlerini başlıktaki `<bookmarks>` öğesinden okur; HTML
+         * ayrıştırıcısı bilinmeyen öğeyi gövdeye taşıyacağından ayrıştırmadan
+         * sonra DOM üzerinde eklenir.
+         */
+        internal fun yerImleriEkle(belge: org.jsoup.nodes.Document) {
+            val basliklar = belge.select("div.section[id] > h2")
+            if (basliklar.isEmpty()) return
+            val kok = belge.head().appendElement("bookmarks")
+            belge.selectFirst("div.toc")?.let { toc ->
+                if (toc.id().isEmpty()) toc.attr("id", "icindekiler")
+                kok.appendElement("bookmark").attr("name", toc.selectFirst("h2")?.text().orEmpty()).attr("href", "#${toc.id()}")
+            }
+            for (h in basliklar) {
+                val kimlik = h.parent()?.id() ?: continue
+                kok.appendElement("bookmark").attr("name", h.text()).attr("href", "#$kimlik")
+            }
+        }
 
         private val FONT_FACE = Regex("""@font-face\s*\{[^}]*\}""")
 

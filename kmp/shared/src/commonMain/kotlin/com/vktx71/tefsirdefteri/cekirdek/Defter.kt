@@ -213,7 +213,8 @@ enum class DisaAktarmaBicimi(val jsonDegeri: String) {
 }
 
 data class PdfAyarlari(val kapak: Boolean = true, val icindekiler: Boolean = true, val yaziBoyutu: Int = 12)
-data class EpubAyarlari(val kapak: Boolean = true)
+/** [icindekiler] dosyaya yazılmaz (Python .tdp'de yok); komut satırının --no-toc bayrağı içindir. */
+data class EpubAyarlari(val kapak: Boolean = true, val icindekiler: Boolean = true)
 data class HtmlAyarlari(val icindekiler: Boolean = true, val yaziTipiGom: Boolean = true)
 
 data class DisaAktarmaAyarlari(

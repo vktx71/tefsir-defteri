@@ -20,6 +20,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -60,6 +62,9 @@ import com.vktx71.tefsirdefteri.kaynaklar.guncellenme
 import com.vktx71.tefsirdefteri.kaynaklar.hizli_disa_aktar
 import com.vktx71.tefsirdefteri.kaynaklar.sekme_defterler
 import com.vktx71.tefsirdefteri.kaynaklar.sil
+import com.vktx71.tefsirdefteri.kaynaklar.dis_defter_ac
+import com.vktx71.tefsirdefteri.kaynaklar.dis_defter_konumu
+import com.vktx71.tefsirdefteri.kaynaklar.listeden_kaldir
 import com.vktx71.tefsirdefteri.kaynaklar.vazgec
 import com.vktx71.tefsirdefteri.kaynaklar.yeni_defter
 import com.vktx71.tefsirdefteri.okuma.AyetOzeti
@@ -78,6 +83,7 @@ import com.vktx71.tefsirdefteri.uygulama.UretimDurumu
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import kotlinx.coroutines.launch
 import okio.Path
+import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.stringResource
 
 data class DefterOzeti(
@@ -89,6 +95,8 @@ data class DefterOzeti(
     val tefsirSayisi: Int,
     val guncellenme: String,
     val okunamadi: Boolean = false,
+    /** Defter klasörü dışından açılmış (Python'dan kalan ya da başka yerdeki) defter. */
+    val dis: Boolean = false,
 )
 
 /** Defter listesinin durumu; liste kapsayıcıdaki sayaç değişince yeniden okunur. */
@@ -102,12 +110,16 @@ class DefterlerModeli(private val k: UygulamaKapsayici) {
             // Taşıma sürüyorsa bitince yeni kökten listelenir
             val liste = k.depolamada {
                 val depo = k.depo
-                depo.listele().map { yol ->
+                val kok = depo.listele()
+                // Dışarıdan açılmış ve hâlâ yerinde duran defterler de listelenir
+                val dis = k.ayarlar.disDefterler.map { it.toPath() }
+                    .filter { it !in kok && k.fs.metadataOrNull(it)?.isRegularFile == true }
+                (kok.map { it to false } + dis.map { it to true }).map { (yol, disMi) ->
                     try {
                         val d = depo.ac(yol).defter
-                        DefterOzeti(yol, d.ad, d.aciklama, AyetOzeti.ozetle(d.ayetler), d.ayetler.size, d.tefsirler.size, d.guncellenme.take(10))
+                        DefterOzeti(yol, d.ad, d.aciklama, AyetOzeti.ozetle(d.ayetler), d.ayetler.size, d.tefsirler.size, d.guncellenme.take(10), dis = disMi)
                     } catch (_: DefterHatasi) {
-                        DefterOzeti(yol, yol.name.removeSuffix(".tdp"), "", "", 0, 0, "", okunamadi = true)
+                        DefterOzeti(yol, yol.name.removeSuffix(".tdp"), "", "", 0, 0, "", okunamadi = true, dis = disMi)
                     }
                 }.sortedByDescending { it.guncellenme }
             }
@@ -143,7 +155,13 @@ class DefterlerModeli(private val k: UygulamaKapsayici) {
 }
 
 @Composable
-fun DefterlerSekmesiRotasi(k: UygulamaKapsayici, onDefterAc: (Path) -> Unit, onYeniDefter: () -> Unit) {
+fun DefterlerSekmesiRotasi(
+    k: UygulamaKapsayici,
+    onDefterAc: (Path) -> Unit,
+    onYeniDefter: () -> Unit,
+    /** Masaüstü: dosya seçiciyle klasör dışındaki bir defteri açar; null ise düğme gösterilmez. */
+    onDisaridanAc: (() -> Unit)? = null,
+) {
     val model = remember(k) { DefterlerModeli(k) }
     val kapsam = rememberCoroutineScope()
     LaunchedEffect(k.defterlerSurumu, k.etkinDepolama) { model.yukle() }
@@ -159,6 +177,8 @@ fun DefterlerSekmesiRotasi(k: UygulamaKapsayici, onDefterAc: (Path) -> Unit, onY
         onPaylas = { k.platform.paylas(it) },
         onUretimKapat = { k.uretimiUnut(defterUretimAnahtari(it)) },
         onUretimIptal = { k.uretimiIptalEt(defterUretimAnahtari(it)) },
+        onDisaridanAc = onDisaridanAc,
+        onListedenKaldir = { o -> k.disDefterKaldir(o.yol) },
     )
 }
 
@@ -175,11 +195,25 @@ fun DefterlerSekmesi(
     onPaylas: (List<Path>) -> Unit,
     onUretimKapat: (Path) -> Unit,
     onUretimIptal: (Path) -> Unit,
+    onDisaridanAc: (() -> Unit)? = null,
+    onListedenKaldir: (DefterOzeti) -> Unit = {},
 ) {
     var silinecek by remember { mutableStateOf<DefterOzeti?>(null) }
     val baslik = stringResource(Res.string.sekme_defterler)
     Scaffold(
-        topBar = { TopAppBar(title = { Text(baslik, modifier = Modifier.semantics { heading() }) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(baslik, modifier = Modifier.semantics { heading() }) },
+                actions = {
+                    if (onDisaridanAc != null) {
+                        TextButton(onClick = onDisaridanAc) {
+                            Icon(Icons.Outlined.FolderOpen, contentDescription = null)
+                            Text(stringResource(Res.string.dis_defter_ac), Modifier.padding(start = MaterialTheme.bosluk.s))
+                        }
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onYeni,
@@ -226,6 +260,7 @@ fun DefterlerSekmesi(
                                 onPaylas = onPaylas,
                                 onUretimKapat = { onUretimKapat(o.yol) },
                                 onUretimIptal = { onUretimIptal(o.yol) },
+                                onListedenKaldir = { onListedenKaldir(o) },
                             )
                         }
                     }
@@ -258,8 +293,10 @@ private fun DefterKarti(
     onPaylas: (List<Path>) -> Unit,
     onUretimKapat: () -> Unit,
     onUretimIptal: () -> Unit,
+    onListedenKaldir: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
+    val kaldirEtiketi = stringResource(Res.string.listeden_kaldir)
     val acEtiketi = stringResource(Res.string.defter_ac_etiketi)
     val disaAktarEtiketi = stringResource(Res.string.hizli_disa_aktar)
     val silEtiketi = stringResource(Res.string.sil)
@@ -275,6 +312,7 @@ private fun DefterKarti(
                             if (!o.okunamadi && uretim !is UretimDurumu.Suruyor) {
                                 add(CustomAccessibilityAction(disaAktarEtiketi) { onHizliDisaAktar(); true })
                             }
+                            if (o.dis) add(CustomAccessibilityAction(kaldirEtiketi) { onListedenKaldir(); true })
                             add(CustomAccessibilityAction(silEtiketi) { onSil(); true })
                         }
                     }
@@ -282,6 +320,15 @@ private fun DefterKarti(
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs),
             ) {
                 Text(o.ad, style = MaterialTheme.typography.titleMedium)
+                if (o.dis) {
+                    Text(
+                        stringResource(Res.string.dis_defter_konumu, o.yol.parent?.toString().orEmpty()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (o.okunamadi) {
                     Text(stringResource(Res.string.defter_okunamadi), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 } else {
@@ -308,6 +355,13 @@ private fun DefterKarti(
                         enabled = !o.okunamadi && uretim !is UretimDurumu.Suruyor,
                         onClick = { menu = false; onHizliDisaAktar() },
                     )
+                    if (o.dis) {
+                        DropdownMenuItem(
+                            text = { Text(kaldirEtiketi) },
+                            leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = null) },
+                            onClick = { menu = false; onListedenKaldir() },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(silEtiketi) },
                         leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },

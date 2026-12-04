@@ -76,6 +76,8 @@ fun main(args: Array<String>) {
     val platform = MasaustuPlatformHizmetleri(uygulamaSurumu())
     val k = UygulamaKapsayici(FileSystem.SYSTEM, platform)
     Locale.setDefault(Locale.forLanguageTag(k.ayarlar.dil.etiket))
+    // Dosya yöneticisinden açılan dış defter listeye girer; çıktıları da açılabilir
+    acilacak?.let(k::disDefterEkle)
     k.hazirla()
     // Kayıtlı boyut ve konum o anki ekranlara uydurulur; kayıt yoksa ekranın %90'ını aşmadan ortalanır
     val ilkYerlesim = PencereYerlesimi.hesapla(PencereYerlesimi.ekranAlanlari(), k.ayarlar.pencere)

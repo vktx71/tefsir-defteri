@@ -228,6 +228,19 @@ class CalistirmaTest {
         assertTrue(acik.trim().endsWith("-koyu.pdf"), acik)
     }
 
+    @Test fun koyuEkliDefterAdindaIkiTemaKaybolmaz() {
+        // Güvenli ad zaten "-koyu" ile bitiyor: açık PDF koyunun hedefine gitmemeli
+        basarili("new", "--name", "Ders-koyu", "--ayahs", "1:1-3", "--tafsirs", "001-001,001-002", "--no-download")
+        val tdp = DefterDeposu(fs, defterKoku).listele().single { it.name.startsWith("Ders-koyu") }
+        icerikleriKoy()
+        val hedef = File(kok, "pdf2/Ders.pdf")
+        val s = basarili("export", "--project", tdp.toString(), "--format", "pdf", "--pdf-theme", "both", "--output", hedef.path)
+        val koyu = File(kok, "pdf2/Ders-koyu.pdf")
+        assertTrue("Dışa aktarıldı: ${hedef.path}" in s && "Dışa aktarıldı: ${koyu.path}" in s, s)
+        assertTrue(hedef.length() > 1000 && koyu.length() > 1000, s)
+        assertTrue(!hedef.readBytes().contentEquals(koyu.readBytes()), "açık ve koyu PDF ayrı olmalı")
+    }
+
     @Test fun yonlendirmeTaramaUygulamaVeYokSayma() {
         val tdp = fatihaOlustur()
         // Kaynak 001 için arama kelimesi defterde ayarlanır
@@ -344,6 +357,61 @@ class CalistirmaTest {
         assertTrue("Proje silindi" in cli("project", "delete", "--project", tdp.toString(), girdi = "e").cikis)
         assertFalse(fs.exists(tdp.parent!!))
         assertTrue("Proje yok" in basarili("recent"))
+    }
+
+    @Test fun bozukDefterSilinebilirDisKlasordekiYabanciDosyaKalir() {
+        val tdp = fatihaOlustur()
+        File(tdp.toString()).writeText("{bozuk")
+        val s = basarili("project", "delete", "--project", tdp.toString(), "--yes")
+        assertTrue("Proje silindi" in s, s)
+        assertFalse(fs.exists(tdp.parent!!))
+
+        // Kök dışındaki, yabancı dosya taşıyan klasörde yalnız defter dosyası silinir
+        val dis = File(kok, "disarida/Tez").apply { mkdirs() }
+        basarili("new", "--name", "Tez", "--ayahs", "1:1", "--tafsirs", "001-001", "--no-download", "--path", dis.parent)
+        val disTdp = File(dis, "Tez.tdp")
+        assertTrue(disTdp.isFile)
+        File(dis, "tez-notlari.docx").writeText("önemli")
+        assertTrue("Yalnızca proje dosyası" in cli("project", "delete", "--project", disTdp.path, girdi = "h").cikis)
+        basarili("project", "delete", "--project", disTdp.path, "--yes")
+        assertFalse(disTdp.exists())
+        assertTrue(File(dis, "tez-notlari.docx").isFile)
+    }
+
+    @Test fun yalnizYonlendirmeOlanAyetlerYokSayilirVeKelimeAyarlanir() {
+        val tdp = fatihaOlustur()
+        icerikleriKoy()
+        onbellegeKoy("001", "001", AyetRef(1, 1), "<p>Bu ayetin tefsiri için bkz: 3</p>")
+        onbellegeKoy("001", "001", AyetRef(1, 2), "<p>bkz: 3</p>")
+        val kelime = basarili("crossref", "--project", tdp.toString(), "--keyword", "001=bkz:")
+        assertTrue("Arama kelimesi (001): bkz:" in kelime, kelime)
+        assertEquals("bkz:", defter(tdp).yonlendirmeKelimeleri["001"])
+        assertTrue("yalnız bu yönlendirme" in kelime, kelime)
+
+        val s = basarili("crossref", "--project", tdp.toString(), "--ignore-redirect-only")
+        assertTrue("2 ayet yok sayıldı, 0 ayet atlandı." in s, s)
+        val d = defter(tdp)
+        assertTrue(d.yokSayildiMi("001-001", 1, 1) && d.yokSayildiMi("001-001", 1, 2))
+        assertFalse(d.yokSayildiMi("001-001", 1, 3))
+        assertFalse(d.yokSayildiMi("001-002", 1, 1))
+
+        basarili("crossref", "--project", tdp.toString(), "--reset-keyword", "001")
+        assertFalse("001" in defter(tdp).yonlendirmeKelimeleri)
+    }
+
+    @Test fun yerelKaynakSilinceKopyasiDaSilinir() {
+        val depo = File(kok, "depom").apply { mkdirs() }
+        File(depo, "tefsir-kunye.json").writeText("""{"ad": "Deneme", "tefsirler": [{"dizin": "t1", "ad": "Bir"}]}""")
+        File(depo, "t1/001").apply { mkdirs() }.resolve("001.htm").writeText("<p>x</p>")
+        val ekle = basarili("kaynak", "ekle", "--yerel", depo.path)
+        val kimlik = Regex("Yerel kaynak eklendi: (\\S+)").find(ekle)!!.groupValues[1]
+        val kopya = File(Regex("kopya: (.+)").find(ekle)!!.groupValues[1].trim())
+        assertTrue(kopya.isDirectory, ekle)
+        val sil = basarili("kaynak", "sil", kimlik)
+        assertTrue("Kopya silindi" in sil, sil)
+        assertFalse(kopya.exists())
+        // Kullanıcının asıl deposuna dokunulmaz
+        assertTrue(File(depo, "tefsir-kunye.json").isFile)
     }
 
     @Test fun listelerVeKilavuz() {

@@ -40,6 +40,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.ms_agacta_ara_kisayol
 import com.vktx71.tefsirdefteri.kaynaklar.ms_alt_alta
 import com.vktx71.tefsirdefteri.kaynaklar.ms_cikis
 import com.vktx71.tefsirdefteri.kaynaklar.ms_defter_bilgisi
+import com.vktx71.tefsirdefteri.kaynaklar.ms_defter_ac
 import com.vktx71.tefsirdefteri.kaynaklar.ms_defteri_kapat
 import com.vktx71.tefsirdefteri.kaynaklar.ms_etkin_sekmeyi_kapat
 import com.vktx71.tefsirdefteri.kaynaklar.ms_hakkinda
@@ -85,6 +86,7 @@ internal fun MenuCubugu(y: KomutYonlendirici) {
             ) {
                 UstMenu(Res.string.ms_menu_dosya) { kapat ->
                     MenuOgesi(Res.string.yeni_defter, Komut.YENI_DEFTER, y, kapat)
+                    MenuOgesi(Res.string.ms_defter_ac, Komut.DEFTER_AC, y, kapat)
                     MenuOgesi(Res.string.ms_defteri_kapat, Komut.DEFTERI_KAPAT, y, kapat, etkin = d, kisayolGoster = false)
                     HorizontalDivider()
                     MenuOgesi(Res.string.sekme_ayarlar, Komut.AYARLAR, y, kapat)

@@ -109,6 +109,17 @@ Aynı tutarlılık için masaüstü uygulamasının arayüzünde de "Proje" yeri
 "Defter" terimine geçilecek ve kullanıcı belgeleri (docs/ altındaki sayfalar)
 buna göre güncellenecek.
 
+# Masaüstü uygulamasında tefsir seçicisine dile göre filtreleme (2 Aralık 2026)
+Android/KMP uygulamasındaki gibi masaüstü (Python/PyQt6) tefsir seçicisine de
+dile göre filtreleme özelliği eklenecek.
+
+# Tamamen yönlendirme içeren ayetleri otomatik yok sayma (3 Aralık 2026, KMP)
+Kotlin Multiplatform arayüzüne ve komut satırı aracına eklenecek: bir ayet
+içeriği tamamen başka bir ayete yönlendirmeden ibaretse (örneğin toplu tefsir
+yapılan ayetlerin ilk birkaçının yalnız "6. ayete bakınız" demesi), boşuna
+başlık ve sayfa tutmaması için bu tür ayetleri tek seferde otomatik yok sayan
+bir menü/seçenek ve CLI komutu eklenecek.
+
 # Android dağıtım imza anahtarını kasaya yedekleme ✓ (2 Aralık 2026)
 `tefsir-defteri-release.jks` ve `tefsir-defteri-signing.properties` kasadaki
 bot koleksiyonuna güvenli not olarak kaydedildi (kimlik: 1ed1961b-4f23-4e84-96a7-f45133d5973c).
