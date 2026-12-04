@@ -1,6 +1,15 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
 import androidx.compose.ui.unit.em
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.dp
+import com.vktx71.tefsirdefteri.okuma.OkumaParcasi
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -294,7 +303,11 @@ private fun OkumaPaneli(
                     }
                     IcerikDurumu.KaynaktaYok -> BosGorunum(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.icerik_kaynakta_yok), "")
                     is IcerikDurumu.Hata -> HataGorunumu(i.mesaj, { kapsam.launch { model.yukle() } })
-                    is IcerikDurumu.Metin -> OkumaMetni(i, koyu, ayarlar.okumaOlcegi, ayarlar.okumaYaziTipi)
+                    is IcerikDurumu.Metin -> OkumaMetni(
+                        i, koyu, ayarlar.okumaOlcegi, ayarlar.okumaYaziTipi,
+                        konumAnahtari = com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi.anahtar(if (sagPanel) "sag" else "sol", s),
+                        hafiza = model.kaydirmaHafizasi,
+                    )
                 }
             }
         }
@@ -318,6 +331,8 @@ fun OkumaMetni(
     arama: String = "",
     etkinEslesme: Int = 0,
     onEslesmeSayisi: (Int) -> Unit = {},
+    konumAnahtari: String? = null,
+    hafiza: com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi? = null,
 ) {
     var bicim by remember(i, koyu) { mutableStateOf<BicimDurumu>(BicimDurumu.Hazirlaniyor) }
     var deneme by remember(i, koyu) { mutableStateOf(0) }
@@ -344,7 +359,17 @@ fun OkumaMetni(
     val eslesmeler = remember(liste, arama) { MetinArayici.bul(liste.map(::blokMetni), arama) }
     val guncelSayiBildirimi by rememberUpdatedState(onEslesmeSayisi)
     LaunchedEffect(eslesmeler) { guncelSayiBildirimi(eslesmeler.size) }
-    val listeDurumu = rememberLazyListState()
+    // Sekmeye dönülünce kaldığı yerden sürer (Madde 34); konum sekme anahtarıyla saklanır
+    val listeDurumu = remember(konumAnahtari, hafiza) {
+        val k = if (konumAnahtari != null && hafiza != null) hafiza.oku(konumAnahtari) else null
+        LazyListState(k?.oge ?: 0, k?.kayma ?: 0)
+    }
+    if (konumAnahtari != null && hafiza != null) {
+        LaunchedEffect(listeDurumu, konumAnahtari) {
+            snapshotFlow { listeDurumu.firstVisibleItemIndex to listeDurumu.firstVisibleItemScrollOffset }
+                .collect { (oge, kayma) -> hafiza.yaz(konumAnahtari, com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi.Konum(oge, kayma)) }
+        }
+    }
     val etkin = eslesmeler.getOrNull(etkinEslesme)
     LaunchedEffect(etkin) {
         // İlk öğe üst boşluktur; blok sırası bir kayar
@@ -363,13 +388,22 @@ fun OkumaMetni(
             ) {
                 item { Spacer(Modifier.height(MaterialTheme.bosluk.s)) }
                 itemsIndexed(liste) { bi, b ->
-                    val stil = (if (b.tur == BlokTuru.BASLIK) baslik else govde).copy(
+                    val tabanStil = if (b.tur == BlokTuru.BASLIK) baslik else govde
+                    val stil = tabanStil.copy(
                         textDirection = if (b.sagdanSola) TextDirection.Rtl else TextDirection.Ltr,
                         textAlign = TextAlign.Start,
-                        fontFamily = if (b.sagdanSola && amiri != null) amiri else (if (b.tur == BlokTuru.BASLIK) baslik else govde).fontFamily,
+                        fontFamily = if (b.sagdanSola && amiri != null) amiri else tabanStil.fontFamily,
+                        // Sağdan sola blok Arapça dil bilgisiyle ve Python gibi geniş satır aralığıyla (line-height: 2)
+                        localeList = if (b.sagdanSola) androidx.compose.ui.text.intl.LocaleList("ar") else tabanStil.localeList,
+                        lineHeight = if (b.sagdanSola) 2.em else tabanStil.lineHeight,
                     )
-                    val yalin = remember(b, amiri) { annotated(b, amiri) }
                     val bloktakiler = eslesmeler.filter { it.blok == bi }
+                    val tablo = b.tablo
+                    if (tablo != null) {
+                        TabloGorunumu(tablo, stil, govde, amiri, bloktakiler, etkin, vurgu, etkinVurgu)
+                        return@itemsIndexed
+                    }
+                    val yalin = remember(b, amiri) { annotated(b, amiri) }
                     val metin = if (bloktakiler.isEmpty()) yalin else remember(yalin, bloktakiler, etkin, vurgu, etkinVurgu) {
                         AnnotatedString.Builder(yalin).apply {
                             for (e in bloktakiler) addStyle(if (e == etkin) etkinVurgu else vurgu, e.bas, e.son)
@@ -378,13 +412,18 @@ fun OkumaMetni(
                     // Blok kendi yönünde dizilir: arayüz dili ne olursa olsun Arapça
                     // metin sağdan, Türkçe metin soldan başlar; girinti de ona uyar.
                     CompositionLocalProvider(LocalLayoutDirection provides if (b.sagdanSola) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                        val zemin = b.zemin?.let(::argbRengi)
                         Text(
                             metin,
                             style = stil,
                             color = if (b.tur == BlokTuru.ALINTI) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.fillMaxWidth().then(
                                 if (b.tur == BlokTuru.BASLIK) Modifier.semantics { heading() } else Modifier,
-                            ).padding(start = if (b.tur == BlokTuru.ALINTI || b.tur == BlokTuru.LISTE) MaterialTheme.bosluk.l else MaterialTheme.bosluk.sifir),
+                            ).padding(start = if (b.tur == BlokTuru.ALINTI || b.tur == BlokTuru.LISTE) MaterialTheme.bosluk.l else MaterialTheme.bosluk.sifir)
+                                .then(
+                                    // Bilgi kutusu kendi zeminiyle çizilir; içindeki açık yazı okunur kalır
+                                    if (zemin != null) Modifier.background(zemin, MaterialTheme.shapes.small).padding(MaterialTheme.bosluk.s) else Modifier,
+                                ),
                         )
                     }
                 }
@@ -401,13 +440,113 @@ private sealed interface BicimDurumu {
     class Hata(val ayrinti: String) : BicimDurumu
 }
 
-/** Bloğun düz metni; [annotated] ile birebir aynı karakter dizisidir (arama konumları buna göre). */
+/**
+ * Bloğun düz metni; [annotated] ile birebir aynı karakter dizisidir (arama
+ * konumları buna göre). Tabloda hücreler [tabloHucreKonumlari] sırasıyla
+ * sekme ve satır sonuyla birleşir.
+ */
 private fun blokMetni(b: OkumaBlogu): String =
-    (if (b.tur == BlokTuru.LISTE) "• " else "") + b.parcalar.joinToString("") { it.metin }
+    if (b.tablo != null) b.duzMetin
+    else (if (b.tur == BlokTuru.LISTE) "• " else "") + b.parcalar.joinToString("") { it.metin }
 
-private fun annotated(b: OkumaBlogu, amiri: FontFamily?): AnnotatedString = buildAnnotatedString {
-    if (b.tur == BlokTuru.LISTE) append("• ")
-    for (p in b.parcalar) {
+/** Tablo hücrelerinin blok düz metnindeki başlangıç konumları (yer tutucular hariç, satır sırasıyla). */
+internal fun tabloHucreKonumlari(t: com.vktx71.tefsirdefteri.okuma.OkumaTablosu): List<List<Int>> {
+    var konum = 0
+    return t.satirlar.mapIndexed { si, satir ->
+        if (si > 0) konum++ // satır sonu
+        var ilk = true
+        satir.map { h ->
+            if (h.yerTutucu) -1 else {
+                if (!ilk) konum++ // sekme
+                ilk = false
+                val bas = konum
+                konum += h.duzMetin.length
+                bas
+            }
+        }
+    }
+}
+
+private fun argbRengi(argb: Int): Color = Color(
+    red = (argb shr 16) and 0xFF, green = (argb shr 8) and 0xFF, blue = argb and 0xFF, alpha = (argb ushr 24) and 0xFF,
+)
+
+/**
+ * Tablo ızgarası (Madde 28): hücreler kenarlıklı, başlık hücreleri kalın,
+ * sütun birleştirmesi genişlikle, satır birleştirmesi alttaki boş yer
+ * tutucuyla çizilir. Hücre zemini korunur. Arama vurgusu hücre içinde gösterilir.
+ */
+@Composable
+private fun TabloGorunumu(
+    t: com.vktx71.tefsirdefteri.okuma.OkumaTablosu,
+    stil: androidx.compose.ui.text.TextStyle,
+    govde: androidx.compose.ui.text.TextStyle,
+    amiri: FontFamily?,
+    eslesmeler: List<MetinEslesmesi>,
+    etkin: MetinEslesmesi?,
+    vurgu: SpanStyle,
+    etkinVurgu: SpanStyle,
+) {
+    val kenar = MaterialTheme.colorScheme.outline
+    val konumlar = remember(t) { tabloHucreKonumlari(t) }
+    val sutun = t.sutunSayisi.coerceAtLeast(1)
+    val enAzHucre = 72.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Çok sütunlu tablo dar ekranda sıkışmaz; yatay kaydırılır
+        val genislik = maxOf(maxWidth, enAzHucre * sutun)
+        val kaydirma = rememberScrollState()
+        CompositionLocalProvider(LocalLayoutDirection provides if (stil.textDirection == TextDirection.Rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            Column(
+                Modifier.horizontalScroll(kaydirma).width(genislik).border(1.dp, kenar),
+            ) {
+                t.satirlar.forEachIndexed { si, satir ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        satir.forEachIndexed { hi, h ->
+                            val zemin = h.zemin?.let(::argbRengi)
+                            Box(
+                                Modifier.weight(h.sutunAraligi.toFloat()).fillMaxHeight()
+                                    .then(if (h.yerTutucu) Modifier else Modifier.border(0.5.dp, kenar))
+                                    .then(if (zemin != null) Modifier.background(zemin) else Modifier)
+                                    .padding(MaterialTheme.bosluk.s),
+                            ) {
+                                if (!h.yerTutucu && h.parcalar.isNotEmpty()) {
+                                    val bas = konumlar[si][hi]
+                                    val yalin = remember(h, amiri) { parcalarAnnotated(h.parcalar, amiri) }
+                                    val son = bas + h.duzMetin.length
+                                    val icindekiler = eslesmeler.filter { it.bas < son && it.son > bas }
+                                    val metin = if (icindekiler.isEmpty()) yalin else AnnotatedString.Builder(yalin).apply {
+                                        for (e in icindekiler) {
+                                            addStyle(if (e == etkin) etkinVurgu else vurgu, (e.bas - bas).coerceAtLeast(0), (e.son - bas).coerceAtMost(h.duzMetin.length))
+                                        }
+                                    }.toAnnotatedString()
+                                    CompositionLocalProvider(LocalLayoutDirection provides if (h.sagdanSola) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                                        Text(
+                                            metin,
+                                            style = govde.copy(
+                                                textDirection = if (h.sagdanSola) TextDirection.Rtl else TextDirection.Ltr,
+                                                fontFamily = if (h.sagdanSola && amiri != null) amiri else govde.fontFamily,
+                                                fontWeight = if (h.baslik) FontWeight.Bold else govde.fontWeight,
+                                                localeList = if (h.sagdanSola) androidx.compose.ui.text.intl.LocaleList("ar") else govde.localeList,
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun annotated(b: OkumaBlogu, amiri: FontFamily?): AnnotatedString =
+    parcalarAnnotated(b.parcalar, amiri, if (b.tur == BlokTuru.LISTE) "• " else "")
+
+private fun parcalarAnnotated(parcalar: List<OkumaParcasi>, amiri: FontFamily?, onEk: String = ""): AnnotatedString = buildAnnotatedString {
+    append(onEk)
+    for (p in parcalar) {
         val stil = SpanStyle(
             fontWeight = if (p.kalin) FontWeight.Bold else null,
             fontStyle = if (p.egik) FontStyle.Italic else null,
@@ -417,6 +556,8 @@ private fun annotated(b: OkumaBlogu, amiri: FontFamily?): AnnotatedString = buil
             // Ekran okuyucu Arapça ibarede dil değiştirsin; Amiri gövdeye göre küçük kalmasın (Python 1.2em)
             localeList = if (p.arapca) androidx.compose.ui.text.intl.LocaleList("ar") else null,
             fontSize = if (p.arapca) 1.2.em else androidx.compose.ui.unit.TextUnit.Unspecified,
+            // Satır içi zemin (vurgu kutusu) korunur (Madde 29)
+            background = p.zemin?.let(::argbRengi) ?: Color.Unspecified,
         )
         withStyle(stil) { append(p.metin) }
     }

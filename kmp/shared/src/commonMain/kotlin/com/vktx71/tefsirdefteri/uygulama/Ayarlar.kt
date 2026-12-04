@@ -67,6 +67,8 @@ data class UygulamaAyarlari(
     val onbellekKlasoru: String? = null,
     /** Defter klasörü dışından açılmış defter dosyaları (.tdp), son açılan önde. */
     val disDefterler: List<String> = emptyList(),
+    /** Açılışta yeni sürüm denetlenir (Python `check_updates`). */
+    val guncellemeleriDenetle: Boolean = true,
 ) {
     companion object {
         const val EN_KUCUK_OLCEK = 0.8f

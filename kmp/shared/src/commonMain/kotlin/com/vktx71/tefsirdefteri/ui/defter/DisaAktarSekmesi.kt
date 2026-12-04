@@ -60,6 +60,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.uretilen_belgeler
 import com.vktx71.tefsirdefteri.ui.bilesen.UretilenBelgelerBolumu
 import com.vktx71.tefsirdefteri.ui.bilesen.BolumBasligi
 import com.vktx71.tefsirdefteri.ui.bilesen.DisaAktarmaSecenekleri
+import com.vktx71.tefsirdefteri.ui.bilesen.BicimAyarlari
 import com.vktx71.tefsirdefteri.ui.bilesen.IcerikSutunu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumuGorunumu
@@ -168,6 +169,7 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
                 defter.gruplama, { g -> kapsam.launch { model.gruplamaDegistir(g) } },
                 pdfTema, { pdfTema = it },
             )
+            BicimAyarlari(bicimler, defter.disaAktarma) { yeni -> kapsam.launch { model.degistir { it.copy(disaAktarma = yeni) } } }
             BolumBasligi(stringResource(Res.string.kapak_basligi))
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
                 SecimSatiri(

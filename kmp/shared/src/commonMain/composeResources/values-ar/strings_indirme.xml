@@ -19,4 +19,13 @@
     <string name="sebep_sunucu">خطأ في الخادم (%1$d)</string>
     <string name="sebep_icerik">تعذّر استخراج نص التفسير من الصفحة</string>
     <string name="sebep_diger">خطأ: %1$s</string>
+    <string name="kutuk_indirilenler">المُنزَّلة (%1$d)</string>
+    <string name="kutuk_bulunamayanlar">غير موجودة في المصدر (%1$d)</string>
+    <string name="kutuk_hatalar">الأخطاء (%1$d)</string>
+    <string name="kutuk_bos">لا توجد عناصر في هذه القائمة بعد.</string>
+    <string name="onbellek_taraniyor">يجري فحص الذاكرة المؤقتة لتحديد الأقسام المطلوب تنزيلها…</string>
+    <string name="indirme_ayrintilari">التفاصيل</string>
+    <string name="indirme_ayrinti_basligi">تفاصيل التنزيل</string>
+    <string name="indirme_sorunlu_ozet">انتهى التنزيل: %1$d قسمًا غير موجود في المصدر، و%2$d قسمًا فيه خطأ.</string>
+    <string name="indirme_ilk_ipucu">يجري تنزيل الآيات في الخلفية؛ يمكنك متابعة القراءة. استخدم زر \"التفاصيل\" لمعرفة التفاصيل.</string>
 </resources>

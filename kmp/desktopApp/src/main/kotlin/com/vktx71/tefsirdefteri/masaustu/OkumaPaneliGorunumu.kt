@@ -238,7 +238,7 @@ fun OkumaPaneliGorunumu(
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             PanelIcerigi(
-                k, model, s, pd.olcek, isKapsami,
+                k, model, s, pd.kimlik, pd.olcek, isKapsami,
                 arama = if (aramaAcik) sorgu.text else "",
                 etkinEslesme = etkinEslesme,
                 onEslesmeSayisi = { n ->
@@ -523,6 +523,7 @@ private fun PanelIcerigi(
     k: UygulamaKapsayici,
     model: DefterModeli,
     s: OkumaSekmesi,
+    panelKimligi: String,
     panelOlcegi: Float,
     isKapsami: CoroutineScope,
     arama: String,
@@ -555,7 +556,11 @@ private fun PanelIcerigi(
         }
         IcerikDurumu.KaynaktaYok -> BosGorunum(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.icerik_kaynakta_yok), "")
         is IcerikDurumu.Hata -> HataGorunumu(i.mesaj, { kapsam.launch { model.yukle() } })
-        is IcerikDurumu.Metin -> OkumaMetni(i, koyu, ayarlar.okumaOlcegi * panelOlcegi, ayarlar.okumaYaziTipi, arama, etkinEslesme, onEslesmeSayisi)
+        is IcerikDurumu.Metin -> OkumaMetni(
+            i, koyu, ayarlar.okumaOlcegi * panelOlcegi, ayarlar.okumaYaziTipi, arama, etkinEslesme, onEslesmeSayisi,
+            konumAnahtari = com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi.anahtar(panelKimligi, s),
+            hafiza = model.kaydirmaHafizasi,
+        )
     }
     // Metin yokken (indirilmemiş, hata) sayaç sıfırlanır
     if (icerik !is IcerikDurumu.Metin) LaunchedEffect(Unit) { onEslesmeSayisi(0) }

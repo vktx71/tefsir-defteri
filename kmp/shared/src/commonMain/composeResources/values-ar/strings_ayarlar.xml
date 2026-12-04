@@ -82,4 +82,33 @@
 
 تغيير المجلد فقط: لا يُنقل أي ملف. اختر هذا لاستعمال مجلد نسخة بايثون.</string>
     <string name="klasor_yalniz_degistir">تغيير المجلد فقط</string>
+    <string name="onbellek_mesgul">تعذّر إيقاف التنزيل الجاري؛ لم تتغيّر الذاكرة المؤقتة. أعد المحاولة بعد انتهاء التنزيل.</string>
+    <string name="onbellek_temizlendi">مُسحت الذاكرة المؤقتة.</string>
+    <string name="onbellek_temizleme_eksik">تعذّر حذف %1$d من ملفات الذاكرة المؤقتة، وقد يكون برنامج آخر يستخدمها.</string>
+    <string name="onbellek_temizleme_hatasi">تعذّر مسح الذاكرة المؤقتة: %1$s</string>
+    <string name="onbellek_temizleniyor">يجري إيقاف التنزيلات الجارية ومسح الذاكرة المؤقتة…</string>
+    <string name="toplu_indir_dugmesi">تنزيل التفاسير دفعة واحدة…</string>
+    <string name="toplu_indir_aciklama">ينزّل السور الـ114 كاملة للتفاسير المختارة إلى ذاكرة التخزين المؤقت للقراءة دون اتصال، دون إنشاء دفتر.</string>
+    <string name="toplu_indir_basligi">تنزيل التفاسير دفعة واحدة</string>
+    <string name="toplu_indir_ara">البحث في التفاسير</string>
+    <string name="toplu_indir_tumu">تحديد كل المعروض</string>
+    <string name="toplu_indir_hicbiri">إلغاء تحديد كل المعروض</string>
+    <string name="toplu_indir_ozet">تم تحديد %1$d تفسير، وسيُنزَّل %2$d قسمًا على الأكثر (يُتخطّى المخزَّن منها).</string>
+    <string name="toplu_indir_baslat">تنزيل</string>
+    <string name="toplu_indir_suruyor">التنزيل الجماعي جارٍ في الخلفية.</string>
+    <string name="guncelleme_basligi">التحقق من التحديثات</string>
+    <string name="guncelleme_denetleniyor">جارٍ التحقق من وجود إصدار جديد…</string>
+    <string name="guncelleme_guncel">دفتر التفسير محدَّث؛ لا يوجد إصدار أحدث.</string>
+    <string name="guncelleme_hata">تعذّر التحقق من التحديثات: %1$s</string>
+    <string name="guncelleme_yeni_surum">إصدار جديد: %1$s</string>
+    <string name="guncelleme_notlar_yok">لم تُكتب ملاحظات لهذا الإصدار.</string>
+    <string name="guncelleme_kur">تنزيل وتثبيت</string>
+    <string name="guncelleme_sayfayi_ac">فتح صفحة الإصدار</string>
+    <string name="guncelleme_sonra">لاحقًا</string>
+    <string name="guncelleme_indiriliyor">جارٍ تنزيل ملف التثبيت والتحقق منه ببصمة SHA-256…</string>
+    <string name="guncelleme_kurucu_basladi">بدأ التثبيت؛ يجري إغلاق التطبيق.</string>
+    <string name="guncelleme_ayari">التحقق من التحديثات عند بدء التشغيل</string>
+    <string name="guncelleme_simdi_denetle">التحقق من التحديثات الآن</string>
+    <string name="guncelleme_magaza">يدير متجر التطبيقات تحديثات هذا التثبيت.</string>
+    <string name="ms_guncellemeleri_denetle">التحقق من التحديثات…</string>
 </resources>

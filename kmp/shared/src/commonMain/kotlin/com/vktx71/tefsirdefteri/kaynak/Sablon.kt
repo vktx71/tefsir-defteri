@@ -11,6 +11,29 @@ object Sablon {
 
     class SablonHatasi(mesaj: String) : IllegalArgumentException(mesaj)
 
+    /**
+     * Python str.format sözdizimine göre denetler: her "{" geçerli bir yer
+     * tutucu açmalı ("{{" kaçış), tek başına "}" ("}}" kaçış dışında)
+     * olmamalı. Bozuk kalıp [SablonHatasi] atar; yerel kaynak eklenirken
+     * reddedilir.
+     */
+    fun dogrula(kalip: String) {
+        var i = 0
+        while (i < kalip.length) {
+            val c = kalip[i]
+            when {
+                c == '{' && kalip.startsWith("{{", i) -> i += 2
+                c == '}' && kalip.startsWith("}}", i) -> i += 2
+                c == '{' -> {
+                    val m = YER_TUTUCU.matchAt(kalip, i) ?: throw SablonHatasi("Geçersiz yer tutucu: ${kalip.substring(i).take(20)}")
+                    i = m.range.last + 1
+                }
+                c == '}' -> throw SablonHatasi("Eşsiz '}' (konum ${i + 1})")
+                else -> i++
+            }
+        }
+    }
+
     fun doldur(kalip: String, degerler: Map<String, Any>): String =
         YER_TUTUCU.replace(kalip) { m ->
             val ad = m.groupValues[1]

@@ -60,6 +60,24 @@ class DepoIceAktarici(
          * ZIP girdi adını yol parçalarına böler. Mutlak yol, üst klasör
          * ve sürücü harfi reddedilir; boş ve "." parçaları atılır.
          */
+        /**
+         * [kok] ya da en çok [KUNYE_DERINLIGI] alt düzeyinde künyeyi taşıyan
+         * tek klasörü bulur; yoksa ya da birden çoksa [IceAktarmaHatasi].
+         */
+        fun kunyeKokunuBul(fs: FileSystem, kok: Path, denetle: () -> Unit = {}): Path {
+            var duzey = listOf(kok)
+            repeat(KUNYE_DERINLIGI + 1) {
+                denetle()
+                val adaylar = duzey.filter { fs.metadataOrNull(it / YerelKaynaklar.KUNYE_DOSYASI)?.isRegularFile == true }
+                when {
+                    adaylar.size == 1 -> return adaylar.single()
+                    adaylar.size > 1 -> throw IceAktarmaHatasi("Seçilen yerde birden çok ${YerelKaynaklar.KUNYE_DOSYASI} var")
+                }
+                duzey = duzey.flatMap { d -> fs.list(d).filter { fs.metadataOrNull(it)?.isDirectory == true && fs.metadataOrNull(it)?.symlinkTarget == null } }
+            }
+            throw IceAktarmaHatasi("Seçilen yerde ${YerelKaynaklar.KUNYE_DOSYASI} bulunamadı")
+        }
+
         fun parcalara(ad: String): List<String> {
             if (ad.startsWith("/") || ad.startsWith("\\")) throw IceAktarmaHatasi("ZIP içinde mutlak yol: $ad")
             val parcalar = ad.split('/', '\\').filter { it.isNotEmpty() && it != "." }
@@ -109,19 +127,7 @@ class DepoIceAktarici(
         }
     }
 
-    private fun kunyeKokunuBul(gecici: Path): Path {
-        var duzey = listOf(gecici)
-        repeat(KUNYE_DERINLIGI + 1) {
-            denetle()
-            val adaylar = duzey.filter { fs.metadataOrNull(it / YerelKaynaklar.KUNYE_DOSYASI)?.isRegularFile == true }
-            when {
-                adaylar.size == 1 -> return adaylar.single()
-                adaylar.size > 1 -> throw IceAktarmaHatasi("Seçilen yerde birden çok ${YerelKaynaklar.KUNYE_DOSYASI} var")
-            }
-            duzey = duzey.flatMap { d -> fs.list(d).filter { fs.metadataOrNull(it)?.isDirectory == true } }
-        }
-        throw IceAktarmaHatasi("Seçilen yerde ${YerelKaynaklar.KUNYE_DOSYASI} bulunamadı")
-    }
+    private fun kunyeKokunuBul(gecici: Path): Path = kunyeKokunuBul(fs, gecici, denetle)
 
     /** Künyedeki her tefsirin klasörü depoda bulunmalı. */
     private fun icerigiDenetle(kok: Path, kunye: JsonObject) {

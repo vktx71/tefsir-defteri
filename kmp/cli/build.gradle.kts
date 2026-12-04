@@ -32,7 +32,7 @@ application {
 }
 
 tasks.jar {
-    manifest { attributes("Implementation-Version" to "0.1.0") }
+    manifest { attributes("Implementation-Version" to providers.gradleProperty("tefsirdefteri.surum").get()) }
 }
 
 tasks.test {

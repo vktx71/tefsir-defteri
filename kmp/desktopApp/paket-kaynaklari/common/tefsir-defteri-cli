@@ -1,0 +1,9 @@
+#!/bin/sh
+# Tefsir Defteri komut satırı: kurulu paketin Java'sıyla CLI'ı çalıştırır.
+# Konum: <kurulum>/lib/app/resources (Linux). Örnek: tefsir-defteri-cli export defter.tdp
+DIZIN=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd)
+UYG="$DIZIN/.."
+JAVA="$DIZIN/../../runtime/bin/java"
+[ -x "$JAVA" ] || JAVA=java
+exec "$JAVA" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+    -Dslf4j.internal.verbosity=ERROR -cp "$UYG/*" com.vktx71.tefsirdefteri.cli.MainKt "$@"

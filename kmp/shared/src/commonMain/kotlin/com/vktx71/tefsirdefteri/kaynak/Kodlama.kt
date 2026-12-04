@@ -12,7 +12,15 @@ object Kodlama {
     private const val TANIMSIZ = '￿'
 
     /** Desteklenen kodlama adı mı (yerel kaynak künyesi denetimi). */
-    fun destekleniyor(ad: String): Boolean = olagan(ad) != null
+    fun destekleniyor(ad: String): Boolean = olagan(ad) != null || PlatformKodlama.destekleniyor(pythonAdi(ad))
+
+    /** Python kodek adını platform adına yaklaştırır ("cp1252", "shift_jis", "utf_16_le" gibi). */
+    internal fun pythonAdi(ad: String): String = ad.trim().lowercase().replace('_', '-').let {
+        when {
+            it.startsWith("cp") && it.drop(2).all(Char::isDigit) && it.length > 2 -> "windows-" + it.drop(2)
+            else -> it
+        }
+    }
 
     private fun olagan(ad: String): String? = when (ad.trim().lowercase().replace('_', '-')) {
         "utf-8", "utf8", "u8" -> "utf-8"
@@ -35,7 +43,7 @@ object Kodlama {
      * Bilinmeyen kodlama adı da null döner.
      */
     fun katiCoz(bayt: ByteArray, ad: String): String? {
-        val k = olagan(ad) ?: return null
+        val k = olagan(ad) ?: return PlatformKodlama.coz(bayt, pythonAdi(ad), kati = true)
         return when (k) {
             "utf-8" -> try {
                 bayt.decodeToString(throwOnInvalidSequence = true)
@@ -61,6 +69,9 @@ object Kodlama {
 
     /** Bozuk baytları U+FFFD ile değiştirerek çözer (errors="replace"). Bilinmeyen ad UTF-8 sayılır. */
     fun coz(bayt: ByteArray, ad: String): String {
+        // Beş yerleşik tablonun dışındaki standart kodlamalar (cp1252, cp1256 dışı Arapça, Farsça, Urduca,
+        // Doğu Asya ve Kiril kod sayfaları) platformun çözücüsüyle okunur
+        if (olagan(ad) == null) PlatformKodlama.coz(bayt, pythonAdi(ad), kati = false)?.let { return it }
         return when (val k = olagan(ad) ?: UTF8) {
             "utf-8" -> bayt.decodeToString()
             "latin-1" -> latin1(bayt)
@@ -98,4 +109,14 @@ object Kodlama {
         }
         return UTF8
     }
+}
+
+/**
+ * Platformun karakter kodlama çözücüsü (JVM: java.nio.charset). Ad
+ * tanınmıyorsa [destekleniyor] false, [coz] null döner. [kati] iken
+ * geçersiz bayt dizisi null; değilse U+FFFD ile değiştirilir.
+ */
+internal expect object PlatformKodlama {
+    fun destekleniyor(ad: String): Boolean
+    fun coz(bayt: ByteArray, ad: String, kati: Boolean): String?
 }

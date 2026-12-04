@@ -276,6 +276,12 @@ private fun YardimPencereleri(k: UygulamaKapsayici, y: KomutYonlendirici) {
             confirmButton = { TextButton(onClick = { y.hakkindaAcik = false }) { Text(stringResource(Res.string.ms_kapat)) } },
         )
     }
+    // Güncelleyici: açılışta sessiz denetim, Yardım menüsünden elle denetim; kurucu başlayınca uygulama kapanır
+    val gm = k.guncelleme
+    y.guncellemeDenetle = if (gm.denetlenebilir) gm::elleDenetle else null
+    LaunchedEffect(Unit) { gm.acilistaDenetle() }
+    LaunchedEffect(gm.durum) { if (gm.durum is com.vktx71.tefsirdefteri.ui.giris.GuncellemeDurumu.KurucuBasladi) y.cikisYap() }
+    com.vktx71.tefsirdefteri.ui.giris.GuncellemePenceresi(gm)
     if (y.cikisOnayiAcik) {
         // İndirme ya da dışa aktarma sürerken çıkış: iş yarıda kalır, inenler önbellekte durur
         AlertDialog(

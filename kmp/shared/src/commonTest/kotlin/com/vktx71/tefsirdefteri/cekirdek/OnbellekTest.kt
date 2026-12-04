@@ -88,6 +88,25 @@ class OnbellekTest {
         assertTrue(fs.exists(yabanci), "yabancı dosya korunur")
     }
 
+    /** Madde 4: silinemeyen dosyalar sessizce geçilmez, sayısı döner. */
+    @Test fun temizleSilinemeyenDosyaSayisiniDondurur() {
+        val kilitli = OnbellekAnahtari("001", "kilitli", AyetRef(1, 1))
+        val kilitliYol = onbellek.yol(kilitli)
+        val engelli = object : okio.ForwardingFileSystem(fs) {
+            override fun delete(path: okio.Path, mustExist: Boolean) {
+                if (path == kilitliYol) throw okio.IOException("kullanımda")
+                super.delete(path, mustExist)
+            }
+        }
+        val o = OnbellekYoneticisi(engelli, "/onbellek".toPath()) { _, _ -> false }
+        o.kaydet(a, "1")
+        o.kaydet(kilitli, "2")
+        assertEquals(1, o.temizle())
+        assertEquals(1, o.dosyaSayisi())
+        fs.delete(kilitliYol)
+        assertEquals(0, o.temizle())
+    }
+
     @Test fun guvensizKimlikReddedilir() {
         assertFailsWith<IllegalArgumentException> { OnbellekAnahtari("../x", "t", AyetRef(1, 1)) }
         assertFailsWith<IllegalArgumentException> { OnbellekAnahtari("001", "a/b", AyetRef(1, 1)) }

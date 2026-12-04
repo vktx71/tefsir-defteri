@@ -8,6 +8,7 @@ import com.vktx71.tefsirdefteri.cekirdek.DefterDeposu
 import com.vktx71.tefsirdefteri.cekirdek.DefterDosyasi
 import com.vktx71.tefsirdefteri.cekirdek.DefterJson
 import com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi
+import com.vktx71.tefsirdefteri.cekirdek.PdfAyarlari
 import com.vktx71.tefsirdefteri.cekirdek.Gruplama
 import com.vktx71.tefsirdefteri.cekirdek.IndirmeOgesi
 import com.vktx71.tefsirdefteri.cekirdek.IndirmeOzeti
@@ -416,17 +417,20 @@ class Komutlar(
                     f.exists() -> throw CliHatasi("Depo bir klasör ya da ZIP dosyası olmalı: $f")
                     else -> throw CliHatasi("Depo bulunamadı: $f")
                 }
-                val hedef = ortam.platform.yerelKaynakKlasoru / "depo-${System.currentTimeMillis()}"
+                // Klasör yerinde bağlanır (kopyalanmaz); ZIP sabit adlı klasöre açılır, yeniden eklenince güncellenir
+                val hedef = ortam.platform.yerelKaynakKlasoru / "depo"
                 val kok = runBlocking { ortam.platform.kaynakDeposunuAktar(f, tur, hedef) }
+                val oncekiler = k.yerelKaynaklar.kayitlar()
                 val kimlik = try {
                     k.yerelKaynakEkle(kok)
                 } catch (e: Throwable) {
-                    runCatching { fs.deleteRecursively(hedef) }
+                    // Yalnız bu komutun yeni açtığı ZIP klasörü silinir; kullanıcının klasörüne dokunulmaz
+                    if (tur == KaynakSecimTuru.ZIP && oncekiler.values.none { it == kok }) runCatching { fs.deleteRecursively(kok) }
                     throw e
                 }
                 yaz("Yerel kaynak eklendi: $kimlik ${k.katalog.kaynak(kimlik)?.ad.orEmpty()}".trimEnd())
                 val tefsirSayisi = k.katalog.tefsirler.values.count { it.kaynak == kimlik }
-                yaz("  Tefsir sayısı: $tefsirSayisi, kopya: $kok")
+                yaz("  Tefsir sayısı: $tefsirSayisi, konum: $kok" + if (tur == KaynakSecimTuru.KLASOR) " (yerinde bağlandı)" else "")
             }
             "sil" -> {
                 val kimlik = a.konum("id")
@@ -890,6 +894,12 @@ class Komutlar(
             if (bicim != DisaAktarmaBicimi.HTML) cikti.hata("Uyarı: --no-embed-font yalnız HTML çıktısında geçerlidir.")
             da = da.copy(html = da.html.copy(yaziTipiGom = false))
         }
+        a.deger("--font-size")?.let { ham ->
+            val boyut = ham.toIntOrNull()?.takeIf { it in PdfAyarlari.EN_KUCUK_YAZI..PdfAyarlari.EN_BUYUK_YAZI }
+                ?: throw CliHatasi("--font-size ${PdfAyarlari.EN_KUCUK_YAZI} ile ${PdfAyarlari.EN_BUYUK_YAZI} arasında bir tam sayı olmalı: $ham")
+            if (bicim != DisaAktarmaBicimi.PDF) cikti.hata("Uyarı: --font-size yalnız PDF çıktısında geçerlidir.")
+            da = da.copy(pdf = da.pdf.copy(yaziBoyutu = boyut))
+        }
         val kapaksiz = a.bayrak("--no-cover")
         if (kapaksiz) da = da.copy(pdf = da.pdf.copy(kapak = false), epub = da.epub.copy(kapak = false))
         d = d.copy(disaAktarma = da)
@@ -1016,7 +1026,8 @@ class Komutlar(
         }
         if (a.bayrak("--clear")) {
             islem = true
-            k.onbellek.temizle()
+            val kalan = k.onbellek.temizle()
+            if (kalan > 0) throw CliHatasi("Önbellekteki $kalan dosya silinemedi.")
             yaz("Önbellek temizlendi.")
         }
         val sureArg = a.deger("--surahs")

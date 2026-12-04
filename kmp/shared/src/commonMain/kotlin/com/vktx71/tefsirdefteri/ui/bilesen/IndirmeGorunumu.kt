@@ -66,6 +66,7 @@ import com.vktx71.tefsirdefteri.okuma.DefterAgaci
 import com.vktx71.tefsirdefteri.ui.hataMetni
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
+import com.vktx71.tefsirdefteri.uygulama.DurdurulabilirIndirme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -100,7 +101,7 @@ enum class BolumIndirmeDurumu { HAZIR, INDIRILIYOR, SIRADA, HATA, INDIRILMEDI }
  * yazılır. Öğe kümeleri anlık durum haritalarında tutulur; büyük listelerde
  * her tamamlamada liste kopyalanmaz.
  */
-class IndirmeIsi(private val k: UygulamaKapsayici) {
+class IndirmeIsi(private val k: UygulamaKapsayici) : DurdurulabilirIndirme {
     var durum by mutableStateOf<IndirmeDurumu>(IndirmeDurumu.Bekliyor)
         private set
 
@@ -118,13 +119,23 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
     private var kuyruklar: Map<String, List<OnbellekAnahtari>> = emptyMap()
     private val onundekiler = mutableStateMapOf<String, Int>()
 
+    /**
+     * Canlı kütük (Python `DownloadLogTabs`): çalıştırma sürerken öğe
+     * bittikçe dolar, yeni çalıştırmada sıfırlanır.
+     */
+    val kutuk = IndirmeKutugu()
+
+    /** Önbellek ön taraması sürüyor (henüz indirilecek öğeler belirlenmedi). */
+    var taraniyor by mutableStateOf(false)
+        private set
+
     /** Son çalıştırmada hata alan öğeler; yeni çalıştırmada sıfırlanır. */
     val hatalilar: Set<OnbellekAnahtari> get() = _hatalilar.keys
 
     /** Bu çalıştırmada hatasız biten öğeler (inen ya da kaynakta bulunamayan). */
     val bitenler: Set<OnbellekAnahtari> get() = _bitenler.keys
 
-    val suruyor: Boolean get() = durum is IndirmeDurumu.Suruyor
+    override val suruyor: Boolean get() = durum is IndirmeDurumu.Suruyor
 
     /**
      * Kullanıcı süren indirmeyi durdurmak istedi. Her kaynak elindeki
@@ -133,7 +144,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
     var iptalIstendi by mutableStateOf(false)
         private set
 
-    fun iptalEt() {
+    override fun iptalEt() {
         if (suruyor) iptalIstendi = true
     }
 
@@ -188,6 +199,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
     }
 
     private fun sifirlaKumeler() {
+        kutuk.sifirla()
         _bekleyenler.clear()
         _hatalilar.clear()
         _bitenler.clear()
@@ -198,6 +210,7 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
     private fun ogeBitti(kimlik: Long, oge: IndirmeOgesi, sonuc: OgeSonucu) {
         if (kimlik != calistirma) return
         _bekleyenler.remove(oge.anahtar)
+        kutuk.ekle(oge, sonuc)
         if (sonuc is OgeSonucu.Hata) _hatalilar[oge.anahtar] = Unit else _bitenler[oge.anahtar] = Unit
         // Kaynağın sıradaki öğesini ilerlet (biten ya da önceden bitmiş öğeleri atla)
         val kuyruk = kuyruklar[oge.kaynak] ?: return
@@ -215,6 +228,21 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
         hepsi: List<IndirmeOgesi>,
         onTara: Boolean,
         is_: suspend ((com.vktx71.tefsirdefteri.cekirdek.IndirmeIlerlemesi) -> Unit, (IndirmeOgesi, OgeSonucu) -> Unit) -> IndirmeOzeti,
+    ): IndirmeOzeti? = k.onbellekKilidi.paylasimli {
+        // Önbellek temizlenir ya da taşınırken yeni indirme başlamaz; sürenler kayıttan durdurulur
+        k.indirmeKaydi.basladi(this)
+        try {
+            calistirKilitte(bekleyenAdaylari, hepsi, onTara, is_)
+        } finally {
+            k.indirmeKaydi.bitti(this)
+        }
+    }
+
+    private suspend fun calistirKilitte(
+        bekleyenAdaylari: List<IndirmeOgesi>,
+        hepsi: List<IndirmeOgesi>,
+        onTara: Boolean,
+        is_: suspend ((com.vktx71.tefsirdefteri.cekirdek.IndirmeIlerlemesi) -> Unit, (IndirmeOgesi, OgeSonucu) -> Unit) -> IndirmeOzeti,
     ): IndirmeOzeti? {
         val kimlik = ++calistirma
         iptalIstendi = false
@@ -223,7 +251,14 @@ class IndirmeIsi(private val k: UygulamaKapsayici) {
         sifirlaKumeler()
         durum = IndirmeDurumu.Suruyor(0, toplam, null)
         return try {
-            val bekleyen = if (onTara) withContext(Dispatchers.IO) { bekleyenAdaylari.filter { !k.kaynaklar.onbellek.varMi(it.anahtar) } } else bekleyenAdaylari
+            val bekleyen = if (onTara) {
+                taraniyor = true
+                try {
+                    withContext(Dispatchers.IO) { bekleyenAdaylari.filter { !k.kaynaklar.onbellek.varMi(it.anahtar) } }
+                } finally {
+                    taraniyor = false
+                }
+            } else bekleyenAdaylari
             bekleyen.forEach { _bekleyenler[it.anahtar] = Unit }
             kuyruklar = bekleyen.groupBy({ it.kaynak }, { it.anahtar })
             kuyruklar.keys.forEach { onundekiler[it] = 0 }
@@ -266,7 +301,7 @@ fun sebepMetni(s: IndirmeSebebi): String = when (s) {
     is IndirmeSebebi.Diger -> stringResource(Res.string.sebep_diger, s.ayrinti)
 }
 
-private fun IndirmeOgesi.etiket(): String = "${tefsirAdi ?: tefsir} — ${DefterAgaci.sureAdi(ayet.sure)} ${ayet.ayet}"
+internal fun IndirmeOgesi.etiket(): String = "${tefsirAdi ?: tefsir} — ${DefterAgaci.sureAdi(ayet.sure)} ${ayet.ayet}"
 
 /**
  * İndirme durumunun gövdesi: sürerken ilerleme; bitince indirilenler,
@@ -376,13 +411,13 @@ private fun <T> KademeliListe(liste: List<T>, satir: @Composable (T) -> Unit) {
 private const val ADIM = 50
 
 @Composable
-private fun BasarisizSatir(b: BasarisizOge) = SatirMetni(b.oge.etiket(), sebepMetni(b.sebep))
+internal fun BasarisizSatir(b: BasarisizOge) = SatirMetni(b.oge.etiket(), sebepMetni(b.sebep))
 
 @Composable
-private fun SatirMetni(baslik: String, aciklama: String) {
+internal fun SatirMetni(baslik: String, aciklama: String?) {
     ListItem(
         headlineContent = { Text(baslik) },
-        supportingContent = { Text(aciklama) },
+        supportingContent = aciklama?.let { { Text(it) } },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.semantics(mergeDescendants = true) {},
     )

@@ -82,4 +82,33 @@ Move: existing files are copied to the new folder and each one is verified; only
 
 Only change the folder: no files are moved. Choose this to use the Python version\'s folder (Tefsir Defteri Projeleri or Tefsir Defteri Kaynaklar).</string>
     <string name="klasor_yalniz_degistir">Only change the folder</string>
+    <string name="onbellek_mesgul">The running download couldn\'t be stopped; the cache was not changed. Try again when the download finishes.</string>
+    <string name="onbellek_temizlendi">The cache was cleared.</string>
+    <string name="onbellek_temizleme_eksik">%1$d cache files couldn\'t be deleted. They may be in use by another program.</string>
+    <string name="onbellek_temizleme_hatasi">Couldn\'t clear the cache: %1$s</string>
+    <string name="onbellek_temizleniyor">Stopping running downloads and clearing the cache…</string>
+    <string name="toplu_indir_dugmesi">Download tafsirs in bulk…</string>
+    <string name="toplu_indir_aciklama">Downloads all 114 surahs of the selected tafsirs to the cache for offline reading, without creating a notebook.</string>
+    <string name="toplu_indir_basligi">Download tafsirs in bulk</string>
+    <string name="toplu_indir_ara">Search tafsirs</string>
+    <string name="toplu_indir_tumu">Select all shown</string>
+    <string name="toplu_indir_hicbiri">Deselect all shown</string>
+    <string name="toplu_indir_ozet">%1$d tafsirs selected, up to %2$d sections will be downloaded (cached ones are skipped).</string>
+    <string name="toplu_indir_baslat">Download</string>
+    <string name="toplu_indir_suruyor">Bulk download is running in the background.</string>
+    <string name="guncelleme_basligi">Check for updates</string>
+    <string name="guncelleme_denetleniyor">Checking for a new version…</string>
+    <string name="guncelleme_guncel">Tefsir Defteri is up to date; there is no newer version.</string>
+    <string name="guncelleme_hata">Could not check for updates: %1$s</string>
+    <string name="guncelleme_yeni_surum">New version: %1$s</string>
+    <string name="guncelleme_notlar_yok">No notes were written for this version.</string>
+    <string name="guncelleme_kur">Download and install</string>
+    <string name="guncelleme_sayfayi_ac">Open release page</string>
+    <string name="guncelleme_sonra">Later</string>
+    <string name="guncelleme_indiriliyor">Downloading the installer and verifying its SHA-256 checksum…</string>
+    <string name="guncelleme_kurucu_basladi">Installation started; the application is closing.</string>
+    <string name="guncelleme_ayari">Check for updates at startup</string>
+    <string name="guncelleme_simdi_denetle">Check for updates now</string>
+    <string name="guncelleme_magaza">Updates for this installation are managed by the app store.</string>
+    <string name="ms_guncellemeleri_denetle">Check for Updates…</string>
 </resources>

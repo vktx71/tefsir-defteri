@@ -38,9 +38,18 @@ import com.vktx71.tefsirdefteri.kaynaklar.eksik_bolum_uyarisi
 import com.vktx71.tefsirdefteri.kaynaklar.eksikler_indiriliyor
 import com.vktx71.tefsirdefteri.kaynaklar.eksikleri_indir
 import com.vktx71.tefsirdefteri.kaynaklar.kapat
+import com.vktx71.tefsirdefteri.kaynaklar.indirme_ayrintilari
+import com.vktx71.tefsirdefteri.kaynaklar.indirme_ilk_ipucu
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.vktx71.tefsirdefteri.kaynaklar.indirme_sorunlu_ozet
 import com.vktx71.tefsirdefteri.kaynaklar.vazgec
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
+import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDetayIcerigi
+import com.vktx71.tefsirdefteri.kaynaklar.indirme_ayrinti_basligi
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.heading
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -60,6 +69,24 @@ fun EksikIndirmeUyarisi(model: DefterModeli, onIndir: () -> Unit, modifier: Modi
             Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
         ) {
+            // Oturumun ilk arka plan indirmesinde beş saniyelik ipucu (Python ilk indirme balonu)
+            var ipucu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val suruyor = durum is IndirmeDurumu.Suruyor
+            androidx.compose.runtime.LaunchedEffect(suruyor) {
+                if (suruyor && model.ilkIndirmeIpucunuAl()) {
+                    ipucu = true
+                    kotlinx.coroutines.delay(IPUCU_SURESI_MS)
+                    ipucu = false
+                }
+            }
+            if (ipucu && suruyor) {
+                Text(
+                    stringResource(Res.string.indirme_ilk_ipucu),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             if (durum is IndirmeDurumu.Suruyor) {
                 val iptalEdiliyor = model.indirme.iptalIstendi
                 Text(
@@ -77,14 +104,36 @@ fun EksikIndirmeUyarisi(model: DefterModeli, onIndir: () -> Unit, modifier: Modi
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
-                // İptal edilince o ana kadar inenler önbellekte kalır
-                TextButton(
-                    onClick = model::indirmeyiIptalEt,
-                    enabled = !iptalEdiliyor,
-                    colors = kapUstuMetinDugmesiRenkleri(),
-                ) {
-                    Icon(Icons.Outlined.Close, contentDescription = null)
-                    Text(stringResource(Res.string.iptal), Modifier.padding(start = MaterialTheme.bosluk.s))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                    // İptal edilince o ana kadar inenler önbellekte kalır
+                    TextButton(
+                        onClick = model::indirmeyiIptalEt,
+                        enabled = !iptalEdiliyor,
+                        colors = kapUstuMetinDugmesiRenkleri(),
+                    ) {
+                        Icon(Icons.Outlined.Close, contentDescription = null)
+                        Text(stringResource(Res.string.iptal), Modifier.padding(start = MaterialTheme.bosluk.s))
+                    }
+                    TextButton(onClick = { model.indirmeDetayiAcik = true }, colors = kapUstuMetinDugmesiRenkleri()) {
+                        Text(stringResource(Res.string.indirme_ayrintilari))
+                    }
+                }
+            } else if (model.indirmeSorunuGosterilecek) {
+                // Tüm eksikler kaynakta yok çıksa da sonuç sessizce kaybolmaz
+                val kutuk = model.indirme.kutuk
+                Text(
+                    stringResource(Res.string.indirme_sorunlu_ozet, kutuk.bulunamayanlar.size, kutuk.hatalar.size),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                    FilledTonalButton(onClick = { model.indirmeDetayiAcik = true }) {
+                        Text(stringResource(Res.string.indirme_ayrintilari))
+                    }
+                    TextButton(onClick = { model.indirmeSorunuKapatildi = true }, colors = kapUstuMetinDugmesiRenkleri()) {
+                        Text(stringResource(Res.string.kapat))
+                    }
                 }
             } else {
                 Text(
@@ -140,3 +189,40 @@ fun EksikDisaAktarmaDiyalogu(
         modifier = Modifier.semantics { paneTitle = baslik },
     )
 }
+
+/**
+ * İndirme ayrıntısının ortak (Android) gösterimi. Android'de ayrı ve
+ * okumayı kesmeyen pencere olmadığından iletişim kutusu kullanılır; kapatınca
+ * indirme sürer. Masaüstü aynı içeriği ayrı bir pencerede gösterir.
+ */
+@Composable
+fun IndirmeDetayiIletisimi(model: DefterModeli, onYenidenDene: () -> Unit) {
+    if (!model.indirmeDetayiAcik) return
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { model.indirmeDetayiAcik = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            Modifier.fillMaxWidth(0.95f).fillMaxHeight(0.85f),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column {
+                Text(
+                    stringResource(Res.string.indirme_ayrinti_basligi),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(MaterialTheme.bosluk.ekranKenari).semantics { heading() },
+                )
+                IndirmeDetayIcerigi(
+                    model.indirme,
+                    onIptal = model::indirmeyiIptalEt,
+                    onYenidenDene = onYenidenDene,
+                    onKapat = { model.indirmeDetayiAcik = false },
+                )
+            }
+        }
+    }
+}
+
+/** İlk indirme ipucunun görünme süresi (Python 5 saniye). */
+private const val IPUCU_SURESI_MS = 5_000L

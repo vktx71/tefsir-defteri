@@ -78,6 +78,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.unit.dp
+import com.vktx71.tefsirdefteri.okuma.AgacGezinme
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -335,11 +351,11 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
         ) { ic ->
             Column(Modifier.padding(ic).fillMaxSize().semantics { paneTitle = defter.ad }) {
                 // Dışa Aktar sekmesinin kendi eksik kartı var; orada tekrarlanmaz
-                val uyariGorunur = sekme != DefterSekmesi.DISA_AKTAR &&
-                    (model.indirme.suruyor || (model.eksikBolumSayisi > 0 && !model.eksikUyarisiKapatildi))
+                val uyariGorunur = sekme != DefterSekmesi.DISA_AKTAR && model.indirmeSeridiGorunur
                 if (uyariGorunur) {
                     EksikIndirmeUyarisi(model, onIndir = { kapsam.launch { model.eksikleriIndir() } })
                 }
+                IndirmeDetayiIletisimi(model, onYenidenDene = { kapsam.launch { model.yenidenDene() } })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (sekme) {
                         DefterSekmesi.OKUMA -> OkumaSekmesiRotasi(k, model, onAgaciAc = { if (dar) kapsam.launch { cekmece.open() } else panelAcik = true })
@@ -396,6 +412,12 @@ fun AgacPaneli(
     aramaOdagi: androidx.compose.ui.focus.FocusRequester? = null,
     /** Masaüstü: yaprak menüsünde "Yeni panelde aç" (onYaprak ikinci değeri true ile çağrılır). */
     yeniPanelEylemi: Boolean = false,
+    /**
+     * Masaüstü klavye gezinmesi: verilirse ağaç listesi tek odak durağı olur
+     * ve ok tuşları, Home/End, Enter/Boşluk ile Menu (Shift+F10) tuşları
+     * işlenir; F6 bu odağa gelir.
+     */
+    listeOdagi: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val defter = model.defter ?: return
     val kapsam = rememberCoroutineScope()
@@ -476,9 +498,85 @@ fun AgacPaneli(
                 modifier = Modifier.padding(MaterialTheme.bosluk.l),
             )
         }
-        LazyColumn(Modifier.weight(1f)) {
-            items(satirlar, key = { it.kimlik }) { s ->
+        val listeDurumu = androidx.compose.foundation.lazy.rememberLazyListState()
+        var odakKimligi by remember { mutableStateOf<String?>(null) }
+        var odakIndeksi by remember { mutableStateOf(-1) }
+        var listeOdakta by remember { mutableStateOf(false) }
+        var menuIstegi by remember { mutableStateOf<String?>(null) }
+        // Liste değişince (dal açılıp kapanınca, arama) odak aynı satırda kalır
+        LaunchedEffect(satirlar) { if (odakIndeksi >= 0) odakIndeksi = AgacGezinme.odagiKoru(satirlar, odakKimligi, odakIndeksi) }
+        LaunchedEffect(odakIndeksi, listeOdakta) {
+            if (!listeOdakta || odakIndeksi < 0) return@LaunchedEffect
+            val gorunen = listeDurumu.layoutInfo.visibleItemsInfo
+            val ilk = gorunen.firstOrNull()?.index ?: 0
+            val son = gorunen.lastOrNull()?.index ?: 0
+            if (odakIndeksi < ilk || odakIndeksi >= son) listeDurumu.scrollToItem(odakIndeksi)
+        }
+        val odakliSatir = satirlar.getOrNull(odakIndeksi)
+        val odakDurumu = odakliSatir?.let { o ->
+            buildList {
+                add(o.baslik)
+                if (o.acilabilir) add(stringResource(if (o.acik) Res.string.dugum_acik else Res.string.dugum_kapali))
+                if (o.sekme != null && etkin?.ayet == o.sekme.ayet && etkin.tefsir == o.sekme.tefsir) add(stringResource(Res.string.okunuyor))
+                if (o.yokSayildi) add(stringResource(Res.string.yok_sayildi))
+            }.joinToString(", ")
+        }
+        val agacEtiketi = stringResource(Res.string.agac_basligi)
+        fun odaklan(i: Int) {
+            odakIndeksi = i
+            odakKimligi = satirlar.getOrNull(i)?.kimlik
+        }
+        val klavye = if (listeOdagi == null) Modifier else Modifier
+            .focusRequester(listeOdagi)
+            .onFocusChanged {
+                listeOdakta = it.isFocused
+                // İlk odakta okunan bölümün satırı, yoksa ilk satır
+                if (it.isFocused && odakliSatir == null && satirlar.isNotEmpty()) {
+                    odaklan(satirlar.indexOfFirst { r -> r.sekme != null && r.sekme == etkin?.copy(etkin = r.sekme.etkin) }.takeIf { i -> i >= 0 } ?: 0)
+                }
+            }
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val t = when {
+                    e.key == Key.DirectionUp -> AgacGezinme.Tus.YUKARI
+                    e.key == Key.DirectionDown -> AgacGezinme.Tus.ASAGI
+                    e.key == Key.DirectionRight -> AgacGezinme.Tus.SAG
+                    e.key == Key.DirectionLeft -> AgacGezinme.Tus.SOL
+                    e.key == Key.MoveHome -> AgacGezinme.Tus.BAS
+                    e.key == Key.MoveEnd -> AgacGezinme.Tus.SON
+                    e.key == Key.Enter || e.key == Key.NumPadEnter || e.key == Key.Spacebar -> AgacGezinme.Tus.ETKINLESTIR
+                    e.key == Key.Menu || (e.key == Key.F10 && e.isShiftPressed) -> AgacGezinme.Tus.MENU
+                    else -> return@onPreviewKeyEvent false
+                }
+                when (val r = AgacGezinme.tus(satirlar, odakIndeksi, t)) {
+                    is AgacGezinme.Sonuc.Git -> odaklan(r.indeks)
+                    is AgacGezinme.Sonuc.DalDegistir ->
+                        model.acikDugumler = if (r.ac) model.acikDugumler + r.kimlik else model.acikDugumler - r.kimlik
+                    is AgacGezinme.Sonuc.Etkinlestir -> {
+                        val sekme = r.satir.sekme
+                        if (sekme != null) onYaprak(sekme, false)
+                        else if (r.satir.acilabilir) model.acikDugumler = if (r.satir.acik) model.acikDugumler - r.satir.kimlik else model.acikDugumler + r.satir.kimlik
+                    }
+                    is AgacGezinme.Sonuc.Menu -> menuIstegi = r.satir.kimlik
+                    AgacGezinme.Sonuc.Yok -> Unit
+                }
+                true
+            }
+            .focusable()
+            .semantics {
+                contentDescription = agacEtiketi
+                odakDurumu?.let { stateDescription = it }
+                liveRegion = LiveRegionMode.Polite
+            }
+        LazyColumn(Modifier.weight(1f).then(klavye), state = listeDurumu) {
+            itemsIndexed(satirlar, key = { _, it -> it.kimlik }) { i, s ->
                 AgacSatirGorunumu(
+                    klavyeOdagi = listeOdagi != null && listeOdakta && i == odakIndeksi,
+                    tekDurak = listeOdagi != null,
+                    menuIstendi = menuIstegi == s.kimlik,
+                    onMenuIstegiAlindi = { menuIstegi = null },
+                    // Fareyle seçim de odağı ağaca ve o satıra verir (Python QTreeWidget gibi)
+                    onTiklandi = { if (listeOdagi != null) { odaklan(i); runCatching { listeOdagi.requestFocus() } } },
                     s = s,
                     etkin = s.sekme != null && etkin?.ayet == s.sekme.ayet && etkin.tefsir == s.sekme.tefsir,
                     indirmeDurumu = s.sekme?.let(model::bolumDurumu),
@@ -588,6 +686,11 @@ private fun AgacMenusu(
 
 @Composable
 private fun AgacSatirGorunumu(
+    klavyeOdagi: Boolean,
+    tekDurak: Boolean,
+    menuIstendi: Boolean,
+    onMenuIstegiAlindi: () -> Unit,
+    onTiklandi: () -> Unit,
     s: AgacSatiri,
     etkin: Boolean,
     indirmeDurumu: BolumIndirmeDurumu?,
@@ -600,9 +703,23 @@ private fun AgacSatirGorunumu(
 ) {
     val girinti = MaterialTheme.bosluk.girinti * s.derinlik
     var menuAcik by remember { mutableStateOf(false) }
+    // Menu tuşu (Shift+F10) odaklı satırın bağlam menüsünü açar
+    LaunchedEffect(menuIstendi) {
+        if (menuIstendi) {
+            if (eylemler.isNotEmpty()) menuAcik = true
+            onMenuIstegiAlindi()
+        }
+    }
     val menu = eylemler.map { it to eylemEtiketi(it, tefsirAdi) }
     val ozelEylemler = menu.map { (e, etiket) -> CustomAccessibilityAction(etiket) { onEylem(e); true } }
-    val menuDugmesi: @Composable () -> Unit = { AgacMenusu(s.baslik, menu, menuAcik, { menuAcik = it }, onEylem) }
+    val menuDugmesi: @Composable () -> Unit = {
+        Box(if (tekDurak) Modifier.focusProperties { canFocus = false } else Modifier) {
+            AgacMenusu(s.baslik, menu, menuAcik, { menuAcik = it }, onEylem)
+        }
+    }
+    val durakModu = Modifier
+        .then(if (tekDurak) Modifier.focusProperties { canFocus = false } else Modifier)
+        .then(if (klavyeOdagi) Modifier.border(2.dp, MaterialTheme.colorScheme.primary) else Modifier)
     // Seçili satırın bütün yazı ve simgeleri kabın kendi rengini alır (yüksek kontrastta da okunur)
     val zemin = if (etkin) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
     val yazi = MaterialTheme.colorScheme.kapUstuRengi(zemin)
@@ -622,9 +739,9 @@ private fun AgacSatirGorunumu(
             leadingContent = { Icon(if (s.acik) Icons.Outlined.ExpandMore else Icons.AutoMirrored.Outlined.ArrowRight, contentDescription = null) },
             trailingContent = if (menu.isNotEmpty()) menuDugmesi else null,
             colors = renkler,
-            modifier = Modifier
+            modifier = durakModu
                 .sagTiklama { if (menu.isNotEmpty()) menuAcik = true }
-                .clickable(onClickLabel = stringResource(if (s.acik) Res.string.dali_kapat else Res.string.dali_ac), onClick = onDugum)
+                .clickable(onClickLabel = stringResource(if (s.acik) Res.string.dali_kapat else Res.string.dali_ac)) { onTiklandi(); onDugum() }
                 .semantics {
                     stateDescription = durum
                     if (ozelEylemler.isNotEmpty()) customActions = ozelEylemler
@@ -654,9 +771,9 @@ private fun AgacSatirGorunumu(
                 }
             },
             colors = renkler,
-            modifier = Modifier
+            modifier = durakModu
                 .sagTiklama { if (menu.isNotEmpty()) menuAcik = true }
-                .clickable(onClickLabel = okuEtiketi) { onYaprak(sekme, false) }
+                .clickable(onClickLabel = okuEtiketi) { onTiklandi(); onYaprak(sekme, false) }
                 .semantics {
                     selected = etkin
                     if (durum.isNotEmpty()) stateDescription = durum

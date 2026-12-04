@@ -137,4 +137,10 @@
     <string name="yonlendirme_kelimesi_varsayilan">الافتراضي: %1$s. اتركه فارغًا لعدم فحص هذا المصدر.</string>
     <string name="yonlendirme_kelimesi_varsayilan_yok">ليس لهذا المصدر كلمة افتراضية؛ لا يُفحص ما لم تكتب كلمة.</string>
     <string name="yonlendirme_kelimesi_varsayilana_don">العودة إلى الافتراضي</string>
+    <string name="bicim_ayarlari_basligi">إعدادات %1$s</string>
+    <string name="disa_aktarma_kapak_ekle">تضمين الغلاف</string>
+    <string name="disa_aktarma_icindekiler_ekle">تضمين فهرس المحتويات</string>
+    <string name="disa_aktarma_yazi_tipi_gom">تضمين الخط العربي</string>
+    <string name="disa_aktarma_yazi_tipi_gom_aciklama">يُضمَّن خط أميري في الملف؛ فيكبر حجمه لكنه يظهر بالشكل نفسه على كل جهاز.</string>
+    <string name="pdf_yazi_boyutu">حجم الخط: %1$d نقطة</string>
 </resources>

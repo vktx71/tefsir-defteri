@@ -70,6 +70,9 @@ import com.vktx71.tefsirdefteri.kaynaklar.klasor_degistir
 import com.vktx71.tefsirdefteri.kaynaklar.geri
 import com.vktx71.tefsirdefteri.kaynaklar.*
 import com.vktx71.tefsirdefteri.ui.bilesen.AnahtarSatiri
+import com.vktx71.tefsirdefteri.kaynaklar.guncelleme_ayari
+import com.vktx71.tefsirdefteri.kaynaklar.guncelleme_magaza
+import com.vktx71.tefsirdefteri.kaynaklar.guncelleme_simdi_denetle
 import com.vktx71.tefsirdefteri.ui.bilesen.BolumBasligi
 import com.vktx71.tefsirdefteri.ui.bilesen.DisaAktarmaSecenekleri
 import com.vktx71.tefsirdefteri.ui.bilesen.IcerikSutunu
@@ -131,9 +134,22 @@ class AyarlarModeli(private val k: UygulamaKapsayici) {
         runCatching { k.kaynaklar.onbellek.boyut() to k.kaynaklar.onbellek.dosyaSayisi() }.getOrDefault(0L to 0)
     }
 
+    /** Son önbellek temizliğinin sonucu; null iken temizlik yapılmadı ya da sürüyor. */
+    var temizlemeSonucu by mutableStateOf<UygulamaKapsayici.OnbellekTemizlemeSonucu?>(null)
+        private set
+    var temizleniyor by mutableStateOf(false)
+        private set
+
+    /** Süren indirmeleri durdurup önbelleği temizler; hatalar [temizlemeSonucu] ile bildirilir. */
     suspend fun onbellegiTemizle() {
-        withContext(Dispatchers.IO) { runCatching { k.kaynaklar.onbellek.temizle() } }
-        yenileme++
+        temizleniyor = true
+        temizlemeSonucu = null
+        try {
+            temizlemeSonucu = k.onbellegiTemizle()
+        } finally {
+            temizleniyor = false
+            yenileme++
+        }
     }
 
     suspend fun kaynakEkle(tur: KaynakSecimTuru) {
@@ -145,11 +161,17 @@ class AyarlarModeli(private val k: UygulamaKapsayici) {
                 null
             } else {
                 withContext(Dispatchers.IO) {
+                    val oncekiler = k.kaynaklar.yerelKaynaklar.kayitlar().values.toSet()
                     try {
                         k.kaynaklar.yerelKaynakEkle(kok)
                     } catch (e: Throwable) {
-                        // Katalog kaydı olmadıysa (hata ya da iptal) kopya geride kalmaz
-                        withContext(kotlinx.coroutines.NonCancellable) { runCatching { k.fs.deleteRecursively(hedef) } }
+                        // Katalog kaydı olmadıysa (hata ya da iptal) uygulamanın açtığı kopya geride kalmaz;
+                        // yerinde bağlanan kullanıcı klasörüne (uygulama klasörü dışı) dokunulmaz
+                        withContext(kotlinx.coroutines.NonCancellable) {
+                            runCatching { k.fs.deleteRecursively(hedef) }
+                            val kopyaKoku = k.platform.yerelKaynakKlasoru.toString()
+                            if (kok !in oncekiler && kok.toString().startsWith(kopyaKoku)) runCatching { k.fs.deleteRecursively(kok) }
+                        }
                         throw e
                     }
                 }
@@ -326,9 +348,27 @@ fun AyarlarSekmesi(
                 }
                 OutlinedButton(
                     onClick = { onbellekOnayi = true },
-                    enabled = (onbellek?.second ?: 0) > 0,
+                    enabled = (onbellek?.second ?: 0) > 0 && !model.temizleniyor,
                     modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
                 ) { Text(stringResource(Res.string.onbellegi_temizle)) }
+                OnbellekTemizlemeGorunumu(model.temizleniyor, model.temizlemeSonucu)
+                // Güncelleyici (Madde 59): açılış denetimi ayarı ve elle denetim
+                val gm = k.guncelleme
+                if (gm.denetlenebilir) {
+                    AnahtarSatiri(stringResource(Res.string.guncelleme_ayari), null, a.guncellemeleriDenetle, { degistir(a.copy(guncellemeleriDenetle = it)) })
+                    OutlinedButton(
+                        onClick = gm::elleDenetle,
+                        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s),
+                    ) { Text(stringResource(Res.string.guncelleme_simdi_denetle)) }
+                } else {
+                    Text(
+                        stringResource(Res.string.guncelleme_magaza),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+                    )
+                }
+                // Projeden bağımsız toplu indirme (Madde 62)
+                TopluIndirmeBolumu(k.topluIndirme, Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s))
 
                 // --- Kaynaklar ---
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
@@ -443,6 +483,26 @@ private fun KlasorSatiri(
 }
 
 @Composable
+private fun OnbellekTemizlemeGorunumu(suruyor: Boolean, sonuc: UygulamaKapsayici.OnbellekTemizlemeSonucu?) {
+    val (metin, hata) = when {
+        suruyor -> stringResource(Res.string.onbellek_temizleniyor) to false
+        sonuc == null -> return
+        sonuc == UygulamaKapsayici.OnbellekTemizlemeSonucu.Tamam -> stringResource(Res.string.onbellek_temizlendi) to false
+        sonuc == UygulamaKapsayici.OnbellekTemizlemeSonucu.Mesgul -> stringResource(Res.string.onbellek_mesgul) to true
+        sonuc is UygulamaKapsayici.OnbellekTemizlemeSonucu.Hata && sonuc.mesaj != null ->
+            stringResource(Res.string.onbellek_temizleme_hatasi, sonuc.mesaj) to true
+        sonuc is UygulamaKapsayici.OnbellekTemizlemeSonucu.Hata -> stringResource(Res.string.onbellek_temizleme_eksik, sonuc.kalan) to true
+        else -> return
+    }
+    Text(
+        metin,
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (hata) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+@Composable
 private fun TasimaGorunumu(d: TasimaDurumu?, onTemizligiYenidenDene: () -> Unit) {
     if (d == null) return
     Column(
@@ -466,6 +526,7 @@ private fun TasimaGorunumu(d: TasimaDurumu?, onTemizligiYenidenDene: () -> Unit)
             }
             TasimaDurumu.Bitti -> Text(stringResource(Res.string.tasima_tamam), color = MaterialTheme.colorScheme.primary)
             is TasimaDurumu.Hata -> Text(stringResource(Res.string.tasima_hata, d.mesaj), color = MaterialTheme.colorScheme.error)
+            TasimaDurumu.OnbellekMesgul -> Text(stringResource(Res.string.onbellek_mesgul), color = MaterialTheme.colorScheme.error)
             is TasimaDurumu.TemizlikEksik -> {
                 Text(stringResource(Res.string.tasima_temizlik_eksik, d.kalan), color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onClick = onTemizligiYenidenDene) { Text(stringResource(Res.string.tasima_temizligi_yeniden_dene)) }

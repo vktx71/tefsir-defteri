@@ -22,6 +22,28 @@ import com.vktx71.tefsirdefteri.kaynaklar.pdf_tema_acik
 import com.vktx71.tefsirdefteri.kaynaklar.pdf_tema_basligi
 import com.vktx71.tefsirdefteri.kaynaklar.pdf_tema_ikisi
 import com.vktx71.tefsirdefteri.kaynaklar.pdf_tema_koyu
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaAyarlari
+import com.vktx71.tefsirdefteri.cekirdek.PdfAyarlari
+import com.vktx71.tefsirdefteri.kaynaklar.bicim_ayarlari_basligi
+import com.vktx71.tefsirdefteri.kaynaklar.disa_aktarma_icindekiler_ekle
+import com.vktx71.tefsirdefteri.kaynaklar.disa_aktarma_kapak_ekle
+import com.vktx71.tefsirdefteri.kaynaklar.disa_aktarma_yazi_tipi_gom
+import com.vktx71.tefsirdefteri.kaynaklar.disa_aktarma_yazi_tipi_gom_aciklama
+import com.vktx71.tefsirdefteri.kaynaklar.pdf_yazi_boyutu
+import com.vktx71.tefsirdefteri.ui.tema.bosluk
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -77,5 +99,58 @@ fun DisaAktarmaSecenekleri(
                 SecimSatiri(stringResource(Res.string.pdf_tema_ikisi), pdfTema == PdfTema.IKISI, { pdfTemaDegisti(PdfTema.IKISI) })
             }
         }
+    }
+}
+
+/**
+ * Defterin biçim bazlı dışa aktarma ayarları (`.tdp` `export_settings`):
+ * PDF kapak, içindekiler ve yazı boyutu; EPUB kapak; HTML içindekiler ve
+ * yazı tipi gömme. Yalnız seçili biçimlerin ayarları görünür. Python
+ * sürümündeki Proje Ayarları penceresinin PDF, EPUB ve HTML sekmeleri.
+ */
+@Composable
+fun BicimAyarlari(
+    bicimler: Set<DisaAktarmaBicimi>,
+    ayarlar: DisaAktarmaAyarlari,
+    degisti: (DisaAktarmaAyarlari) -> Unit,
+) {
+    Column {
+        if (DisaAktarmaBicimi.PDF in bicimler) {
+            BolumBasligi(stringResource(Res.string.bicim_ayarlari_basligi, bicimAdi(DisaAktarmaBicimi.PDF)))
+            IsaretSatiri(stringResource(Res.string.disa_aktarma_kapak_ekle), ayarlar.pdf.kapak, { degisti(ayarlar.copy(pdf = ayarlar.pdf.copy(kapak = it))) })
+            IsaretSatiri(stringResource(Res.string.disa_aktarma_icindekiler_ekle), ayarlar.pdf.icindekiler, { degisti(ayarlar.copy(pdf = ayarlar.pdf.copy(icindekiler = it))) })
+            YaziBoyutuSecici(ayarlar.pdf.yaziBoyutu) { degisti(ayarlar.copy(pdf = ayarlar.pdf.yaziBoyutuyla(it))) }
+        }
+        if (DisaAktarmaBicimi.EPUB in bicimler) {
+            BolumBasligi(stringResource(Res.string.bicim_ayarlari_basligi, bicimAdi(DisaAktarmaBicimi.EPUB)))
+            IsaretSatiri(stringResource(Res.string.disa_aktarma_kapak_ekle), ayarlar.epub.kapak, { degisti(ayarlar.copy(epub = ayarlar.epub.copy(kapak = it))) })
+        }
+        if (DisaAktarmaBicimi.HTML in bicimler) {
+            BolumBasligi(stringResource(Res.string.bicim_ayarlari_basligi, bicimAdi(DisaAktarmaBicimi.HTML)))
+            IsaretSatiri(stringResource(Res.string.disa_aktarma_icindekiler_ekle), ayarlar.html.icindekiler, { degisti(ayarlar.copy(html = ayarlar.html.copy(icindekiler = it))) })
+            IsaretSatiri(
+                stringResource(Res.string.disa_aktarma_yazi_tipi_gom), ayarlar.html.yaziTipiGom,
+                { degisti(ayarlar.copy(html = ayarlar.html.copy(yaziTipiGom = it))) },
+                aciklama = stringResource(Res.string.disa_aktarma_yazi_tipi_gom_aciklama),
+            )
+        }
+    }
+}
+
+/** PDF gövde yazı boyutu kaydırıcısı; değer bırakılınca kaydedilir (her adımda defter yazılmaz). */
+@Composable
+private fun YaziBoyutuSecici(boyut: Int, degisti: (Int) -> Unit) {
+    var yerel by remember(boyut) { mutableFloatStateOf(boyut.toFloat()) }
+    val metin = stringResource(Res.string.pdf_yazi_boyutu, yerel.roundToInt())
+    Column(Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari)) {
+        Text(metin, style = MaterialTheme.typography.bodyLarge)
+        Slider(
+            value = yerel,
+            onValueChange = { yerel = it },
+            onValueChangeFinished = { if (yerel.roundToInt() != boyut) degisti(yerel.roundToInt()) },
+            valueRange = PdfAyarlari.EN_KUCUK_YAZI.toFloat()..PdfAyarlari.EN_BUYUK_YAZI.toFloat(),
+            steps = PdfAyarlari.EN_BUYUK_YAZI - PdfAyarlari.EN_KUCUK_YAZI - 1,
+            modifier = Modifier.semantics { contentDescription = metin; stateDescription = yerel.roundToInt().toString() },
+        )
     }
 }

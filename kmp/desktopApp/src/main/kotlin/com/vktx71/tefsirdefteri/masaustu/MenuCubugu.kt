@@ -44,6 +44,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.ms_defter_ac
 import com.vktx71.tefsirdefteri.kaynaklar.ms_defteri_kapat
 import com.vktx71.tefsirdefteri.kaynaklar.ms_etkin_sekmeyi_kapat
 import com.vktx71.tefsirdefteri.kaynaklar.ms_hakkinda
+import com.vktx71.tefsirdefteri.kaynaklar.ms_guncellemeleri_denetle
 import com.vktx71.tefsirdefteri.kaynaklar.ms_kisayollar
 import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_araclar
 import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_dosya
@@ -124,6 +125,10 @@ internal fun MenuCubugu(y: KomutYonlendirici) {
                 }
                 UstMenu(Res.string.ms_menu_yardim) { kapat ->
                     MenuOgesi(Res.string.ms_kisayollar, Komut.KISAYOLLAR, y, kapat)
+                    if (y.guncellemeDenetle != null) {
+                        val guncelle = stringResource(Res.string.ms_guncellemeleri_denetle)
+                        DropdownMenuItem(text = { Text(guncelle) }, onClick = { kapat(); y.guncellemeDenetle?.invoke() })
+                    }
                     val hakkinda = stringResource(Res.string.ms_hakkinda)
                     DropdownMenuItem(
                         text = { Text(hakkinda) },

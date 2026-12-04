@@ -82,4 +82,33 @@ Taşı: var olan dosyalar yeni klasöre kopyalanır ve her biri doğrulanır, ay
 
 Yalnız klasörü değiştir: hiçbir dosya taşınmaz. Python sürümünün klasörünü (Tefsir Defteri Projeleri ya da Tefsir Defteri Kaynaklar) kullanmak için bunu seçin.</string>
     <string name="klasor_yalniz_degistir">Yalnız klasörü değiştir</string>
+    <string name="onbellek_mesgul">Süren indirme durdurulamadı; önbellek değiştirilmedi. İndirme bitince yeniden deneyin.</string>
+    <string name="onbellek_temizlendi">Önbellek temizlendi.</string>
+    <string name="onbellek_temizleme_eksik">Önbellekteki %1$d dosya silinemedi. Dosyalar başka bir program tarafından kullanılıyor olabilir.</string>
+    <string name="onbellek_temizleme_hatasi">Önbellek temizlenemedi: %1$s</string>
+    <string name="onbellek_temizleniyor">Süren indirmeler durduruluyor ve önbellek temizleniyor…</string>
+    <string name="toplu_indir_dugmesi">Tefsirleri toplu indir…</string>
+    <string name="toplu_indir_aciklama">Defter oluşturmadan seçtiğiniz tefsirlerin 114 suresinin tamamını çevrimdışı okumak için önbelleğe indirir.</string>
+    <string name="toplu_indir_basligi">Tefsirleri toplu indir</string>
+    <string name="toplu_indir_ara">Tefsir ara</string>
+    <string name="toplu_indir_tumu">Görünenlerin tümünü seç</string>
+    <string name="toplu_indir_hicbiri">Görünenlerin seçimini kaldır</string>
+    <string name="toplu_indir_ozet">%1$d tefsir seçili, en çok %2$d bölüm indirilecek (önbellektekiler atlanır).</string>
+    <string name="toplu_indir_baslat">İndir</string>
+    <string name="toplu_indir_suruyor">Toplu indirme arka planda sürüyor.</string>
+    <string name="guncelleme_basligi">Güncellemeleri denetle</string>
+    <string name="guncelleme_denetleniyor">Yeni sürüm denetleniyor…</string>
+    <string name="guncelleme_guncel">Tefsir Defteri güncel; daha yeni bir sürüm yok.</string>
+    <string name="guncelleme_hata">Güncelleme denetlenemedi: %1$s</string>
+    <string name="guncelleme_yeni_surum">Yeni sürüm: %1$s</string>
+    <string name="guncelleme_notlar_yok">Bu sürüm için not yazılmamış.</string>
+    <string name="guncelleme_kur">İndir ve kur</string>
+    <string name="guncelleme_sayfayi_ac">Sürüm sayfasını aç</string>
+    <string name="guncelleme_sonra">Sonra</string>
+    <string name="guncelleme_indiriliyor">Kurulum dosyası indiriliyor ve SHA-256 özetiyle doğrulanıyor…</string>
+    <string name="guncelleme_kurucu_basladi">Kurulum başladı; uygulama kapanıyor.</string>
+    <string name="guncelleme_ayari">Açılışta güncellemeleri denetle</string>
+    <string name="guncelleme_simdi_denetle">Güncellemeleri şimdi denetle</string>
+    <string name="guncelleme_magaza">Bu kurulumun güncellemelerini uygulama mağazası yönetir.</string>
+    <string name="ms_guncellemeleri_denetle">Güncellemeleri Denetle…</string>
 </resources>

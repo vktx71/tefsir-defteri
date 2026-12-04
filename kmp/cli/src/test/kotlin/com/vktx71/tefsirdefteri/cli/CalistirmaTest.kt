@@ -180,6 +180,17 @@ class CalistirmaTest {
         }
     }
 
+    /** Madde 1: --font-size sınır dışıysa hata verir, HTML'de uyarır ama çalışır. */
+    @Test fun pdfYaziBoyutuSecenegi() {
+        val tdp = fatihaOlustur()
+        icerikleriKoy()
+        val kotu = cli("export", "--project", tdp.toString(), "--format", "html", "--font-size", "30")
+        assertTrue(kotu.kod != 0 && "--font-size" in kotu.hata, kotu.hata)
+        val s = cli("export", "--project", tdp.toString(), "--format", "html", "--font-size", "16")
+        assertEquals(0, s.kod, s.hata)
+        assertTrue("yalnız PDF" in s.hata, s.hata)
+    }
+
     @Test fun htmlVeEpubDisaAktarma() {
         val tdp = fatihaOlustur()
         icerikleriKoy()
@@ -399,19 +410,60 @@ class CalistirmaTest {
         assertFalse("001" in defter(tdp).yonlendirmeKelimeleri)
     }
 
-    @Test fun yerelKaynakSilinceKopyasiDaSilinir() {
-        val depo = File(kok, "depom").apply { mkdirs() }
+    private fun depoKur(ad: String): File {
+        val depo = File(kok, ad).apply { mkdirs() }
         File(depo, "tefsir-kunye.json").writeText("""{"ad": "Deneme", "tefsirler": [{"dizin": "t1", "ad": "Bir"}]}""")
         File(depo, "t1/001").apply { mkdirs() }.resolve("001.htm").writeText("<p>x</p>")
+        return depo
+    }
+
+    /** Madde 61: klasör kopyalanmadan yerinde bağlanır; aynı yol mükerrer eklenmez, kimlik korunur. */
+    @Test fun yerelKlasorYerindeBaglanir() {
+        val depo = depoKur("depom")
         val ekle = basarili("kaynak", "ekle", "--yerel", depo.path)
         val kimlik = Regex("Yerel kaynak eklendi: (\\S+)").find(ekle)!!.groupValues[1]
-        val kopya = File(Regex("kopya: (.+)").find(ekle)!!.groupValues[1].trim())
+        val konum = File(Regex("konum: (.+?)( \\(yerinde bağlandı\\))?$", RegexOption.MULTILINE).find(ekle)!!.groupValues[1].trim())
+        assertEquals(depo.canonicalFile, konum.canonicalFile, ekle)
+        assertTrue("yerinde bağlandı" in ekle, ekle)
+        // Uygulama klasörüne kopya açılmaz
+        assertTrue(File(ortam.platform.yerelKaynakKlasoru.toString()).listFiles().orEmpty().none { it.name.startsWith("depo") }, "kopya açıldı")
+        // Aynı klasör yeniden eklenince aynı kimlik döner, mükerrer kayıt olmaz
+        val ikinci = basarili("kaynak", "ekle", "--yerel", depo.path)
+        assertTrue("Yerel kaynak eklendi: $kimlik" in ikinci, ikinci)
+        val liste = basarili("kaynak", "listele")
+        assertEquals(1, liste.lines().count { it.trimEnd().endsWith(depo.canonicalPath) }, liste)
+        // Kayıttan çıkarınca kullanıcının klasörüne dokunulmaz
+        basarili("kaynak", "sil", kimlik)
+        assertTrue(File(depo, "tefsir-kunye.json").isFile)
+    }
+
+    /** Madde 61: ZIP sabit adlı klasöre açılır; yeniden eklemek güncellemedir (kimlik aynı, tek kopya). */
+    @Test fun yerelZipYenidenEkleninceGuncellenir() {
+        val depo = depoKur("zipdepo")
+        val zip = File(kok, "depo.zip")
+        fun zipYaz(icerik: String) {
+            File(depo, "t1/001/001.htm").writeText(icerik)
+            java.util.zip.ZipOutputStream(zip.outputStream()).use { z ->
+                depo.walkTopDown().filter { it.isFile }.forEach { f ->
+                    z.putNextEntry(java.util.zip.ZipEntry(f.relativeTo(depo).invariantSeparatorsPath))
+                    z.write(f.readBytes())
+                    z.closeEntry()
+                }
+            }
+        }
+        zipYaz("<p>ilk</p>")
+        val ekle = basarili("kaynak", "ekle", "--yerel", zip.path)
+        val kimlik = Regex("Yerel kaynak eklendi: (\\S+)").find(ekle)!!.groupValues[1]
+        val kopya = File(Regex("konum: (.+)").find(ekle)!!.groupValues[1].trim())
         assertTrue(kopya.isDirectory, ekle)
+        zipYaz("<p>yeni</p>")
+        val ikinci = basarili("kaynak", "ekle", "--yerel", zip.path)
+        assertTrue("Yerel kaynak eklendi: $kimlik" in ikinci, ikinci)
+        assertEquals("<p>yeni</p>", File(kopya, "t1/001/001.htm").readText())
+        assertEquals(1, File(ortam.platform.yerelKaynakKlasoru.toString()).listFiles().orEmpty().count { it.name.startsWith("zip-") })
         val sil = basarili("kaynak", "sil", kimlik)
         assertTrue("Kopya silindi" in sil, sil)
         assertFalse(kopya.exists())
-        // Kullanıcının asıl deposuna dokunulmaz
-        assertTrue(File(depo, "tefsir-kunye.json").isFile)
     }
 
     @Test fun listelerVeKilavuz() {

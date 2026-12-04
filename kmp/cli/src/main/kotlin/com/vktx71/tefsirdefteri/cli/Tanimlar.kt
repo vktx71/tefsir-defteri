@@ -146,6 +146,7 @@ object Tanimlar {
             Secenek("--no-toc", "İçindekiler ekleme (EPUB, PDF ve HTML)", degerAlir = false),
             Secenek("--no-cover", "Kapak ekleme", degerAlir = false),
             Secenek("--no-embed-font", "HTML'ye Amiri yazı tipini gömme", degerAlir = false),
+            Secenek("--font-size", "PDF gövde yazı boyutu (8-24 punto). Verilmezse projedeki değer"),
             Secenek(
                 "--pdf-theme", "PDF teması: light, dark ya da both (iki dosya, koyu olanın adı -koyu ekli). Verilmezse uygulama ayarı",
                 secimler = listOf("light", "dark", "both"),

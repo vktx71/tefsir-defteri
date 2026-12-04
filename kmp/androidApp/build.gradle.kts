@@ -34,8 +34,11 @@ android {
         applicationId = "com.vktx71.tefsirdefteri"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        // Sürüm gradle.properties'ten; kod: ana*10000 + ara*100 + yama (0.17.1 -> 1701)
+        val surum = providers.gradleProperty("tefsirdefteri.surum").get()
+        val (ana, ara, yama) = surum.split('.', '-').take(3).map { it.toIntOrNull() ?: 0 }.let { it + List(3 - it.size) { 0 } }
+        versionCode = ana * 10000 + ara * 100 + yama
+        versionName = surum
     }
 
     signingConfigs {

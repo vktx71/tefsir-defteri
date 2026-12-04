@@ -70,10 +70,14 @@ internal fun ilkDefter(args: Array<String>): okio.Path? {
 }
 
 fun main(args: Array<String>) {
+    // Alt komut ya da --cli verildiyse pencere açılmaz, komut satırı çalışır (Python main.py gibi)
+    com.vktx71.tefsirdefteri.cli.CliGirisi.cliArgumanlari(args.toList())?.let { argv ->
+        kotlin.system.exitProcess(com.vktx71.tefsirdefteri.cli.CliGirisi.calistir(argv))
+    }
     val acilacak = ilkDefter(args)
     // Arayüz, ayar dosyası okunmadan önce bile doğru yerelle açılsın
     System.setProperty("file.encoding", "UTF-8")
-    val platform = MasaustuPlatformHizmetleri(uygulamaSurumu())
+    val platform = MasaustuPlatformHizmetleri(uygulamaSurumu()).apply { msixPaketi = WindowsPaketi.msixMi() }
     val k = UygulamaKapsayici(FileSystem.SYSTEM, platform)
     Locale.setDefault(Locale.forLanguageTag(k.ayarlar.dil.etiket))
     // Dosya yöneticisinden açılan dış defter listeye girer; çıktıları da açılabilir

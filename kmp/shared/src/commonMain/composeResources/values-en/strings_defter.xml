@@ -137,4 +137,10 @@
     <string name="yonlendirme_kelimesi_varsayilan">Default: %1$s. Leave empty to skip this source.</string>
     <string name="yonlendirme_kelimesi_varsayilan_yok">This source has no default word; it is not scanned unless you enter one.</string>
     <string name="yonlendirme_kelimesi_varsayilana_don">Reset to default</string>
+    <string name="bicim_ayarlari_basligi">%1$s settings</string>
+    <string name="disa_aktarma_kapak_ekle">Include cover</string>
+    <string name="disa_aktarma_icindekiler_ekle">Include table of contents</string>
+    <string name="disa_aktarma_yazi_tipi_gom">Embed Arabic font</string>
+    <string name="disa_aktarma_yazi_tipi_gom_aciklama">The Amiri font is embedded in the file; the file grows but looks the same on every device.</string>
+    <string name="pdf_yazi_boyutu">Font size: %1$d pt</string>
 </resources>

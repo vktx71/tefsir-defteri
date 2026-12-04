@@ -157,8 +157,11 @@ class OnbellekYoneticisi(
 
     fun dosyaSayisi(): Int = onbellekDosyalari(kaynaklarKlasoru).count()
 
-    /** Tüm önbelleği temizler; yalnız uygulamanın yazdığı .html/.htm dosyaları silinir. */
-    fun temizle() = dosyalariSil(kaynaklarKlasoru, kokuKoru = true)
+    /**
+     * Tüm önbelleği temizler; yalnız uygulamanın yazdığı .html/.htm dosyaları
+     * silinir. Silinemeyen dosya sayısını döndürür (0: hepsi silindi).
+     */
+    fun temizle(): Int = dosyalariSil(kaynaklarKlasoru, kokuKoru = true)
 
     fun kaynagiTemizle(kaynak: String) {
         require(DosyaAdi.kimlikGuvenliMi(kaynak))
@@ -173,10 +176,18 @@ class OnbellekYoneticisi(
     }
 
     /** Silme sırasında başka iş dosya ekleyip kaldırabilir; kaybolan dosya hata sayılmaz. */
-    private fun dosyalariSil(klasor: Path, kokuKoru: Boolean) {
-        onbellekDosyalari(klasor).toList().forEach { fs.delete(it, mustExist = false) }
+    private fun dosyalariSil(klasor: Path, kokuKoru: Boolean): Int {
+        var kalan = 0
+        onbellekDosyalari(klasor).toList().forEach {
+            try {
+                fs.delete(it, mustExist = false)
+            } catch (_: IOException) {
+                kalan++
+            }
+        }
         bosKlasorleriSil(klasor)
         if (!kokuKoru && fs.exists(klasor) && fs.list(klasor).isEmpty()) fs.delete(klasor)
+        return kalan
     }
 
     private fun bosKlasorleriSil(klasor: Path) {

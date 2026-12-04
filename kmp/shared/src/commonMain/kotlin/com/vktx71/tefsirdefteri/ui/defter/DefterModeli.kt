@@ -429,6 +429,34 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     /** Kullanıcı üstteki eksik uyarısını bu oturum için kapattı. */
     var eksikUyarisiKapatildi by mutableStateOf(false)
 
+    /** Sekme başına okuma kaydırma konumu; sekme ya da görünüm değişince kaldığı yer korunur. */
+    val kaydirmaHafizasi = com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi()
+
+    /** Oturumun ilk arka plan indirmesinde bir kez true döner; ipucu gösterilir. */
+    fun ilkIndirmeIpucunuAl(): Boolean {
+        if (k.ilkIndirmeIpucuGosterildi) return false
+        k.ilkIndirmeIpucuGosterildi = true
+        return true
+    }
+
+    /** İndirme ayrıntı penceresi (canlı kütük) açık; okumayı kesmez. */
+    var indirmeDetayiAcik by mutableStateOf(false)
+
+    /** Kullanıcı son indirmenin sorun özetini kapattı; yeni indirmede sıfırlanır. */
+    var indirmeSorunuKapatildi by mutableStateOf(false)
+
+    /**
+     * Son indirme bitti ve kaynakta bulunamayan ya da hatalı öğe kaldı.
+     * Bütün eksikler "kaynakta yok" çıksa da üst şerit sessizce kapanmaz,
+     * sorun özetini ve ayrıntı düğmesini gösterir.
+     */
+    val indirmeSorunuGosterilecek: Boolean
+        get() = !indirmeSorunuKapatildi && indirme.durum is IndirmeDurumu.Bitti && indirme.kutuk.sorunVar
+
+    /** Üstteki indirme şeridi görünür mü (Dışa Aktar sekmesi dışında). */
+    val indirmeSeridiGorunur: Boolean
+        get() = indirme.suruyor || indirmeSorunuGosterilecek || (eksikBolumSayisi > 0 && !eksikUyarisiKapatildi)
+
     /**
      * Canlı eksik sayısı: son denetimdeki eksiklerden arka plandaki
      * indirmede hatasız bitenler düşülür; indirme sürerken de güncel kalır.
@@ -452,6 +480,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
 
     suspend fun eksikleriIndir(): IndirmeOzeti? {
         val d = defter ?: return null
+        indirmeSorunuKapatildi = false
         val ozet = indirme.indir(k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler))
         eksikleriDenetle()
         return ozet
@@ -530,6 +559,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     }
 
     suspend fun yenidenDene() {
+        indirmeSorunuKapatildi = false
         indirme.yenidenDene()
     }
 

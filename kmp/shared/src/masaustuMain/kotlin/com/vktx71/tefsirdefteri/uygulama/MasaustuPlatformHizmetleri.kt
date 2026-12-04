@@ -172,39 +172,83 @@ open class MasaustuPlatformHizmetleri(
         return kaynakDeposunuAktar(f, tur, hedefKlasor)
     }
 
-    /** Seçilmiş klasör ya da ZIP'i sınırlı ve iptal edilebilir biçimde içe aktarır. */
+    /**
+     * Seçilmiş depoyu bağlar. Klasör kopyalanmaz, yerinde bağlanır (Python
+     * `base_path`): kaynaktaki düzeltmeler anında yansır, disk iki kat
+     * harcanmaz, boyut sınırı yoktur ve aynı klasör yeniden eklenince aynı
+     * kimlik döner. ZIP ise [hedefKlasor]ün yanındaki, ZIP yoluna göre sabit
+     * adlı klasöre açılır; aynı ZIP yeniden eklenince eski açılımın yerine
+     * geçer (kimlik değişmez, mükerrer kopya olmaz).
+     */
     suspend fun kaynakDeposunuAktar(f: File, tur: KaynakSecimTuru, hedefKlasor: Path): Path = withContext(Dispatchers.IO) {
         val is_: Job = coroutineContext.job
-        DepoIceAktarici(FileSystem.SYSTEM, hedefKlasor, denetle = { is_.ensureActive() }).aktar { o ->
-            when (tur) {
-                KaynakSecimTuru.KLASOR -> klasoruKopyala(o, f, emptyList())
-                KaynakSecimTuru.ZIP -> ZipInputStream(f.inputStream().buffered()).use { z ->
-                    val kaynak = z.source()
-                    while (true) {
-                        val girdi = z.nextEntry ?: break
-                        val parcalar = DepoIceAktarici.parcalara(girdi.name)
-                        if (parcalar.isEmpty()) continue
-                        if (girdi.isDirectory) o.klasor(parcalar) else o.dosya(parcalar, kaynak)
+        when (tur) {
+            KaynakSecimTuru.KLASOR -> {
+                val kok = f.canonicalFile
+                if (!kok.isDirectory) throw IOException("Klasör bulunamadı: $f")
+                DepoIceAktarici.kunyeKokunuBul(FileSystem.SYSTEM, kok.toOkioPath(), denetle = { is_.ensureActive() })
+            }
+            KaynakSecimTuru.ZIP -> {
+                val ust = hedefKlasor.parent ?: hedefKlasor
+                val hedef = ust / zipKlasorAdi(f)
+                val yeni = if (FileSystem.SYSTEM.exists(hedef)) ust / "${hedef.name}.yeni-${System.nanoTime()}" else hedef
+                zipiAc(f, yeni, is_)
+                if (yeni != hedef) {
+                    // Güncelleme: yeni açılım tamamlandıktan sonra eskisinin yerine geçer
+                    try {
+                        FileSystem.SYSTEM.deleteRecursively(hedef)
+                        FileSystem.SYSTEM.atomicMove(yeni, hedef)
+                    } catch (e: IOException) {
+                        runCatching { FileSystem.SYSTEM.deleteRecursively(yeni) }
+                        throw e
                     }
                 }
+                hedef
             }
         }
     }
 
-    private fun klasoruKopyala(o: DepoIceAktarici.Oturum, klasor: File, ust: List<String>) {
-        val cocuklar = klasor.listFiles() ?: throw IOException("Klasör okunamadı: $klasor")
-        for (c in cocuklar.sortedBy { it.name }) {
-            // Sembolik bağlantı izlenmez: depo dışına çıkılmasın
-            if (java.nio.file.Files.isSymbolicLink(c.toPath())) continue
-            val yol = ust + c.name
-            if (c.isDirectory) {
-                o.klasor(yol)
-                klasoruKopyala(o, c, yol)
-            } else {
-                c.inputStream().use { o.dosya(yol, it.source()) }
+    private fun zipiAc(f: File, hedef: Path, is_: Job): Path =
+        DepoIceAktarici(FileSystem.SYSTEM, hedef, denetle = { is_.ensureActive() }).aktar { o ->
+            ZipInputStream(f.inputStream().buffered()).use { z ->
+                val kaynak = z.source()
+                while (true) {
+                    val girdi = z.nextEntry ?: break
+                    val parcalar = DepoIceAktarici.parcalara(girdi.name)
+                    if (parcalar.isEmpty()) continue
+                    if (girdi.isDirectory) o.klasor(parcalar) else o.dosya(parcalar, kaynak)
+                }
             }
         }
+
+    /**
+     * Windows mağaza (MSIX) paketi kimliğiyle mi çalışıyor; masaüstü girişi
+     * işletim sistemine sorup ayarlar. Öyleyse güncellemeleri mağaza yönetir.
+     */
+    var msixPaketi: Boolean = false
+
+    /** Paketle gelen (jpackage) kurulum mu; geliştirme çalıştırmasında kendini güncellemez. */
+    var paketliKurulum: Boolean = System.getProperty("jpackage.app-path") != null
+
+    private val windowsMu: Boolean get() = System.getProperty("os.name").orEmpty().startsWith("Windows")
+
+    override val guncellemeDenetlenebilir: Boolean get() = !msixPaketi
+
+    override fun kurulumAdlari(surum: String): List<String> =
+        if (windowsMu && paketliKurulum && !msixPaketi) com.vktx71.tefsirdefteri.guncelleme.Guncelleme.windowsKurulumAdlari(surum) else emptyList()
+
+    override suspend fun guncellemeyiKur(
+        dosya: com.vktx71.tefsirdefteri.guncelleme.KurulumDosyasi,
+        ilerleme: (Long, Long) -> Unit,
+    ) {
+        if (!windowsMu || msixPaketi) throw UnsupportedOperationException("Kurulum yalnız klasik Windows kurulumunda başlatılabilir")
+        val kurucu = GuncellemeIndirici.indirVeDogrula(dosya, File(System.getProperty("java.io.tmpdir"), "tefsir-defteri-guncelleme"), ilerleme)
+        GuncellemeIndirici.kurucuyuBaslat(kurucu, dosya.tur)
     }
+
+    /** ZIP'in açılacağı sabit klasör adı: dosyanın tam yolundan türetilir. */
+    internal fun zipKlasorAdi(f: File): String =
+        "zip-" + f.canonicalPath.encodeToByteArray().let { okio.ByteString.of(*it) }.sha256().hex().take(16)
 
     override fun diliUygula(dil: UygulamaDili) {
         Locale.setDefault(Locale.forLanguageTag(dil.etiket))

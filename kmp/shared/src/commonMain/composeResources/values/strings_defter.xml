@@ -137,4 +137,10 @@
     <string name="yonlendirme_kelimesi_varsayilan">Varsayılan: %1$s. Boş bırakılırsa bu kaynak taranmaz.</string>
     <string name="yonlendirme_kelimesi_varsayilan_yok">Bu kaynağın varsayılan kelimesi yok; kelime yazmazsanız taranmaz.</string>
     <string name="yonlendirme_kelimesi_varsayilana_don">Varsayılana dön</string>
+    <string name="bicim_ayarlari_basligi">%1$s ayarları</string>
+    <string name="disa_aktarma_kapak_ekle">Kapak ekle</string>
+    <string name="disa_aktarma_icindekiler_ekle">İçindekiler ekle</string>
+    <string name="disa_aktarma_yazi_tipi_gom">Arapça yazı tipini göm</string>
+    <string name="disa_aktarma_yazi_tipi_gom_aciklama">Amiri yazı tipi dosyaya gömülür; dosya büyür ama her cihazda aynı görünür.</string>
+    <string name="pdf_yazi_boyutu">Yazı boyutu: %1$d punto</string>
 </resources>

@@ -170,4 +170,24 @@ class DefterJsonTest {
         assertEquals(KapakTuru.YOK, d.kapak.tur)
         assertNull(d.kapak.ozelDosya)
     }
+
+    /** Madde 1: arayüzden değiştirilen biçim bazlı ayarlar Python anahtarlarıyla yazılıp geri okunur. */
+    @Test fun bicimBazliDisaAktarmaAyarlariGidipGelir() {
+        val da = DisaAktarmaAyarlari(
+            pdf = PdfAyarlari(kapak = false, icindekiler = false).yaziBoyutuyla(18),
+            epub = EpubAyarlari(kapak = false),
+            html = HtmlAyarlari(icindekiler = false, yaziTipiGom = false),
+        )
+        val metin = DefterJson.yaz(Defter(disaAktarma = da))
+        val pdf = Json.parseToJsonElement(metin).jsonObject["export_settings"]!!.jsonObject["pdf"]!!.jsonObject
+        assertEquals("18", pdf["font_size"].toString())
+        assertEquals("false", pdf["include_cover"].toString())
+        assertEquals(da, DefterJson.coz(metin).defter.disaAktarma)
+    }
+
+    @Test fun pdfYaziBoyutuSinirlaraCekilir() {
+        assertEquals(8, PdfAyarlari().yaziBoyutuyla(3).yaziBoyutu)
+        assertEquals(24, PdfAyarlari().yaziBoyutuyla(40).yaziBoyutu)
+        assertEquals(15, PdfAyarlari().yaziBoyutuyla(15).yaziBoyutu)
+    }
 }

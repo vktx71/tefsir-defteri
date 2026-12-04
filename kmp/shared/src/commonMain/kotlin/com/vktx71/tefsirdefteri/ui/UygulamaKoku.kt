@@ -84,6 +84,9 @@ fun UygulamaKoku(k: UygulamaKapsayici) {
                             is HazirlikDurumu.Hata -> HataGorunumu(h.mesaj, k::hazirla)
                             HazirlikDurumu.Hazir -> Gezinme(k)
                         }
+                        // Açılışta sessiz güncelleme denetimi; yeni sürüm varsa pencere açılır
+                        androidx.compose.runtime.LaunchedEffect(Unit) { k.guncelleme.acilistaDenetle() }
+                        com.vktx71.tefsirdefteri.ui.giris.GuncellemePenceresi(k.guncelleme)
                     }
                 }
             }

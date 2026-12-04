@@ -53,6 +53,9 @@ sealed interface TasimaDurumu {
     /** Defterler yeni yerde, ama eski yerde [kalan] dosya silinemedi; temizlik yeniden denenebilir. */
     data class TemizlikEksik(val kalan: Int) : TasimaDurumu
     data class Hata(val mesaj: String) : TasimaDurumu
+
+    /** Önbellek taşınmadan önce süren indirme durdurulamadı; hiçbir şey değişmedi. */
+    data object OnbellekMesgul : TasimaDurumu
 }
 
 /**
@@ -89,6 +92,53 @@ class UygulamaKapsayici(
 
     /** Defter yazıları, silmeler, üretimler (paylaşımlı) ile taşımanın (özel) eşgüdümü. */
     val depolamaKilidi = DepolamaKilidi()
+
+    /** İndirmeler (paylaşımlı) ile önbellek temizliği ve taşımasının (özel) eşgüdümü. */
+    val onbellekKilidi = DepolamaKilidi()
+
+    /** Süren arka plan indirmeleri; önbellek temizliği ve taşıması öncesinde durdurulur. */
+    val indirmeKaydi = IndirmeKaydi()
+
+    /** Oturumdaki ilk arka plan indirmesinde ayrıntı ipucu gösterildi mi (Python ilk indirme balonu). */
+    var ilkIndirmeIpucuGosterildi = false
+
+    /** Uygulama içi güncelleyici (açılışta ve Yardım menüsünden denetim). */
+    val guncelleme by lazy { com.vktx71.tefsirdefteri.ui.giris.GuncellemeModeli(this) }
+
+    /** Ayarlar'daki toplu tefsir indirmesi; ekran kapansa da uygulama boyunca sürer. */
+    val topluIndirme by lazy { com.vktx71.tefsirdefteri.ui.giris.TopluIndirmeModeli(this) }
+
+    /** Önbellek temizliğinin sonucu; Ayarlar ekranı kullanıcıya bildirir. */
+    sealed interface OnbellekTemizlemeSonucu {
+        data object Tamam : OnbellekTemizlemeSonucu
+
+        /** Süren indirme durdurulamadı; hiçbir dosya silinmedi. */
+        data object Mesgul : OnbellekTemizlemeSonucu
+
+        /** [kalan] dosya silinemedi ya da silme [mesaj] hatasıyla kesildi. */
+        data class Hata(val kalan: Int, val mesaj: String?) : OnbellekTemizlemeSonucu
+    }
+
+    /**
+     * Önbelleği temizler. Önce süren indirmeler durdurulup bitmeleri
+     * beklenir; durmazlarsa hiçbir şey silinmez. Silinemeyen dosyalar
+     * sonuçta bildirilir.
+     */
+    suspend fun onbellegiTemizle(): OnbellekTemizlemeSonucu {
+        if (!indirmeKaydi.hepsiniDurdur()) return OnbellekTemizlemeSonucu.Mesgul
+        return onbellekKilidi.ozel {
+            withContext(Dispatchers.IO) {
+                try {
+                    val kalan = kaynaklar.onbellek.temizle()
+                    if (kalan == 0) OnbellekTemizlemeSonucu.Tamam else OnbellekTemizlemeSonucu.Hata(kalan, null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    OnbellekTemizlemeSonucu.Hata(0, e.message ?: e::class.simpleName)
+                }
+            }
+        }
+    }
 
     var ayarlar by mutableStateOf(ayarDeposu.oku())
         private set
@@ -387,8 +437,15 @@ class UygulamaKapsayici(
         if (!platform.klasorSecilebilir || tasimaIsi?.isActive == true) return
         tasima = TasimaDurumu.Suruyor(TasimaIlerlemesi(TasimaIlerlemesi.Asama.KOPYALANIYOR, 0, 0))
         tasimaIsi = kapsam.launch {
+            // Önbellek değişecekse süren indirmeler önce durur; eski klasöre yazmayı sürdürmezler
+            if (tur == KlasorTuru.ONBELLEK && !indirmeKaydi.hepsiniDurdur()) {
+                tasima = TasimaDurumu.OnbellekMesgul
+                return@launch
+            }
+            val kilit: suspend (suspend () -> TasimaDurumu) -> TasimaDurumu =
+                if (tur == KlasorTuru.ONBELLEK) { b -> onbellekKilidi.ozel { b() } } else { b -> b() }
             tasima = try {
-                depolamaKilidi.ozel {
+                kilit { depolamaKilidi.ozel {
                     withContext(Dispatchers.IO) {
                         val kaynak = klasorYolu(tur)
                         val hedef = yeni ?: varsayilanKlasor(tur)
@@ -411,7 +468,7 @@ class UygulamaKapsayici(
                         klasorDegisti(tur, kaynak, hedef, tasindi = tasi)
                         sonucDurumu(sonuc)
                     }
-                }
+                } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

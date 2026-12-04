@@ -14,6 +14,9 @@ class KomutYonlendirici {
     var baslik by mutableStateOf("Tefsir Defteri")
     var defterAcik by mutableStateOf(false)
     var hakkindaAcik by mutableStateOf(false)
+
+    /** Yardım > Güncellemeleri Denetle; null ise (mağaza paketi) menüde görünmez. */
+    var guncellemeDenetle: (() -> Unit)? = null
     var kisayollarAcik by mutableStateOf(false)
     var cikisOnayiAcik by mutableStateOf(false)
 

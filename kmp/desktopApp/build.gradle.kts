@@ -7,7 +7,7 @@ plugins {
 }
 
 // Uygulamanın görünen sürümü; paket sürümleri aşağıda ayrıca verilir
-val uygulamaSurumu = "0.1.0"
+val uygulamaSurumu = providers.gradleProperty("tefsirdefteri.surum").get()
 
 kotlin {
     jvmToolchain(21)
@@ -19,6 +19,8 @@ kotlin {
             resources.srcDir("src/main/resources")
             dependencies {
                 implementation(project(":shared"))
+                // Kurulu paket komut satırı alt komutlarını da çalıştırır (Ana.kt, CliGirisi)
+                implementation(project(":cli"))
                 implementation(compose.desktop.currentOs)
                 implementation(libs.compose.components.resources)
                 implementation(libs.kotlinx.coroutines.swing)
@@ -73,6 +75,9 @@ compose.desktop {
             vendor = "vktx71"
             copyright = "GPL-3.0-only"
             licenseFile.set(rootProject.file("../LICENSE"))
+            // Kurulum klasörüne konsol başlatıcıları (tefsir-defteri-cli, tefsir-defteri-cli.bat) girer;
+            // paketle gelen Java'yla CLI'ı çalıştırırlar (Windows'ta pencere başlatıcısı konsola yazamaz)
+            appResourcesRootDir.set(project.layout.projectDirectory.dir("paket-kaynaklari"))
             // jlink için gereken modüller (Swing, masaüstü bütünleşmesi, HTTP, XML).
             // jdk.localedata: Türkçe ve Arapça tarih/sayı biçimleri; yoksa tarih "2026 Dec 3" diye kök yerele düşer.
             modules("java.desktop", "java.naming", "java.net.http", "java.sql", "java.xml", "jdk.crypto.ec", "jdk.unsupported", "jdk.localedata")
@@ -99,5 +104,17 @@ compose.desktop {
                 iconFile.set(project.file("simgeler/tefsir-defteri.ico"))
             }
         }
+    }
+}
+
+// Linux CLI başlatıcısı paket kaynaklarına kopyalanırken çalıştırılabilir kalsın
+tasks.matching { it.name == "prepareAppResources" }.withType<Sync>().configureEach {
+    filesMatching("tefsir-defteri-cli") { permissions { unix("rwxr-xr-x") } }
+}
+// jpackage uygulama görüntüsüne kopyalarken çalıştırma iznini düşürür; kurucular (deb, rpm,
+// AppImage) bu görüntüden üretildiği için izin görüntüde geri verilir
+tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }.configureEach {
+    doLast {
+        outputs.files.asFileTree.matching { include("**/resources/tefsir-defteri-cli") }.forEach { it.setExecutable(true, false) }
     }
 }

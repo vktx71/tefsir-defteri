@@ -19,4 +19,13 @@
     <string name="sebep_sunucu">Sunucu hatası (%1$d)</string>
     <string name="sebep_icerik">Sayfadan tefsir metni çıkarılamadı</string>
     <string name="sebep_diger">Hata: %1$s</string>
+    <string name="kutuk_indirilenler">İndirilenler (%1$d)</string>
+    <string name="kutuk_bulunamayanlar">Kaynakta Olmayanlar (%1$d)</string>
+    <string name="kutuk_hatalar">Hatalar (%1$d)</string>
+    <string name="kutuk_bos">Bu listede henüz öğe yok.</string>
+    <string name="onbellek_taraniyor">Önbellek taranıyor; indirilecek bölümler belirleniyor…</string>
+    <string name="indirme_ayrintilari">Ayrıntılar</string>
+    <string name="indirme_ayrinti_basligi">İndirme ayrıntıları</string>
+    <string name="indirme_sorunlu_ozet">İndirme bitti: %1$d bölüm kaynakta yok, %2$d bölümde hata oluştu.</string>
+    <string name="indirme_ilk_ipucu">Ayetler arka planda indiriliyor; okumayı sürdürebilirsiniz. Ayrıntı görmek için \"Ayrıntılar\" düğmesini kullanın.</string>
 </resources>

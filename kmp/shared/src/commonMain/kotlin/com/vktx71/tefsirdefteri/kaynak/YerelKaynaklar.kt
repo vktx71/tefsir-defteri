@@ -122,6 +122,7 @@ class YerelKaynaklar(private val fs: FileSystem, private val ayarKlasoru: Path) 
         }
         veri.metin("dosya_kalibi")?.let { kalip ->
             val ornek = try {
+                Sablon.dogrula(kalip)
                 Sablon.doldur(kalip, mapOf("tefsir_dizin" to "t", "sure_no" to 1, "ayet_no" to 1))
             } catch (_: Exception) {
                 throw YerelKaynakHatasi("$KUNYE_DOSYASI: geçersiz dosya_kalibi '$kalip'")

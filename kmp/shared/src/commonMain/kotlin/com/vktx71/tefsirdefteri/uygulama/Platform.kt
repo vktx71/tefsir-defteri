@@ -115,6 +115,24 @@ interface PlatformHizmetleri {
     suspend fun kaynakDeposuSec(tur: KaynakSecimTuru, hedefKlasor: Path): Path?
 
     fun diliUygula(dil: UygulamaDili)
+
+    /** Uygulama içi güncelleme denetimi yapılır mı (mağaza ve MSIX paketinde güncellemeyi mağaza yönetir). */
+    val guncellemeDenetlenebilir: Boolean get() = true
+
+    /**
+     * Bu kurulumun kendini güncelleyebileceği kurulum dosyası adları
+     * (öncelik sırasıyla); boşsa güncelleme penceresi yalnız sürüm sayfasını açar.
+     */
+    fun kurulumAdlari(surum: String): List<String> = emptyList()
+
+    /**
+     * Kurulum dosyasını indirir, SHA-256 özetiyle doğrular ve kurucuyu
+     * başlatır. Başlarsa uygulama kapanmalıdır. [ilerleme] (inen, toplam).
+     * Özet yoksa ya da tutmazsa hata atar, kurucu çalışmaz.
+     */
+    suspend fun guncellemeyiKur(dosya: com.vktx71.tefsirdefteri.guncelleme.KurulumDosyasi, ilerleme: (Long, Long) -> Unit) {
+        throw UnsupportedOperationException("Bu platformda uygulama içi kurulum yok")
+    }
 }
 
 /** Dosya açma ya da paylaşmanın sonucu. */

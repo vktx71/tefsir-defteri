@@ -9,8 +9,14 @@ import com.vktx71.tefsirdefteri.disaaktarma.HtmlIsleyici
 import com.vktx71.tefsirdefteri.html.Html
 import com.vktx71.tefsirdefteri.renk.CssRenk
 import com.vktx71.tefsirdefteri.renk.KontrastKoruma
+import com.vktx71.tefsirdefteri.renk.RenkBelirteci
 
-/** Satır içi biçimli metin parçası. [renk] 0xRRGGBB, yoksa tema rengi kullanılır. */
+/**
+ * Satır içi biçimli metin parçası. [renk] 0xRRGGBB, yoksa tema rengi
+ * kullanılır. [zemin] satır içi öğenin kendi zemini (0xAARRGGBB).
+ * [ceviriYazi] Arapça ibarenin ardına eklenen Latin okunuştur; yazı
+ * yönü hesabına katılmaz.
+ */
 data class OkumaParcasi(
     val metin: String,
     val kalin: Boolean = false,
@@ -18,39 +24,88 @@ data class OkumaParcasi(
     val altiCizili: Boolean = false,
     val renk: Int? = null,
     val arapca: Boolean = false,
+    val zemin: Int? = null,
+    val ceviriYazi: Boolean = false,
 )
 
-enum class BlokTuru { PARAGRAF, BASLIK, ALINTI, LISTE }
+enum class BlokTuru { PARAGRAF, BASLIK, ALINTI, LISTE, TABLO }
 
-data class OkumaBlogu(val parcalar: List<OkumaParcasi>, val tur: BlokTuru, val sagdanSola: Boolean) {
+/**
+ * Tablo hücresi. [yerTutucu] üstteki hücrenin satır birleştirmesiyle
+ * (rowspan) kaplanan boş yerdir; metni yoktur. [zemin] 0xAARRGGBB.
+ */
+data class TabloHucresi(
+    val parcalar: List<OkumaParcasi>,
+    val baslik: Boolean = false,
+    val sutunAraligi: Int = 1,
+    val satirAraligi: Int = 1,
+    val zemin: Int? = null,
+    val sagdanSola: Boolean = false,
+    val yerTutucu: Boolean = false,
+) {
     val duzMetin: String get() = parcalar.joinToString("") { it.metin }
+}
+
+/** Okuma ekranında ızgara olarak çizilen tablo; her satırın sütun aralıkları toplamı [sutunSayisi]'dır. */
+data class OkumaTablosu(val satirlar: List<List<TabloHucresi>>) {
+    val sutunSayisi: Int get() = satirlar.maxOfOrNull { s -> s.sumOf { it.sutunAraligi } } ?: 0
+}
+
+/**
+ * Okuma bloğu. [zemin] blok öğesinin (div, p, blockquote) zemin rengidir
+ * (0xAARRGGBB); koyu zeminli bilgi kutusu kendi zeminiyle çizilir.
+ * [tur] [BlokTuru.TABLO] ise içerik [tablo] içindedir, [parcalar] boştur.
+ */
+data class OkumaBlogu(
+    val parcalar: List<OkumaParcasi>,
+    val tur: BlokTuru,
+    val sagdanSola: Boolean,
+    val zemin: Int? = null,
+    val tablo: OkumaTablosu? = null,
+) {
+    /** Düz metin; tabloda hücreler sekme, satırlar satır sonuyla ayrılır. */
+    val duzMetin: String
+        get() = tablo?.satirlar?.joinToString("\n") { s -> s.filterNot { it.yerTutucu }.joinToString("\t") { it.duzMetin } }
+            ?: parcalar.joinToString("") { it.metin }
 }
 
 /**
  * Tefsir HTML'ini okuma ekranının yerli Compose metnine çevirir.
  *
  * Koyu temada önce masaüstü okuma ekranının kontrast düzeltmesi
- * ([KontrastKoruma.okumaIcin]) uygulanır; böylece kaynaktaki koyu yazı
- * renkleri koyu zeminde kaybolmaz. Zemin renkleri bilerek alınmaz,
- * okuma zemini her zaman temanın yüzey rengidir.
+ * ([KontrastKoruma.okumaIcin]) uygulanır: koyu yazılar açılır, zeminler
+ * koyulaşır. Zemin renkleri (background, bgcolor) her iki temada korunur;
+ * açık temada koyu kutu kendi zemininde çizildiği için içindeki açık yazı
+ * okunur. Zemini bilinmeyen çok açık yazı açık temada tema rengine düşer.
  *
  * Arapça harf dizileri [OkumaParcasi.arapca] ile işaretlenir (ekran
- * Amiri yazı tipini verir). Harflerinin çoğu Arapça olan blok sağdan
- * sola, öteki bloklar tefsirin diline göre dizilir.
+ * Amiri yazı tipini verir). Yön, bloğun ya da atasının `dir` özniteliği
+ * (veya `direction` stili, `lang="ar"`) varsa ondan; yoksa harflerin
+ * çoğunluğundan bulunur. Çeviriyazı okunuşları sayıma katılmaz.
+ * Tablolar hücre, sütun ve satır birleştirmeleriyle ızgara olarak
+ * ([BlokTuru.TABLO]) döner.
  */
 object OkumaBicimleyici {
     private val BLOKLAR = setOf(
-        "p", "div", "section", "article", "blockquote", "li", "ul", "ol", "tr", "table", "tbody",
-        "h1", "h2", "h3", "h4", "h5", "h6", "center", "hr", "dd", "dt", "dl", "pre", "header", "footer",
+        "p", "div", "section", "article", "blockquote", "li", "ul", "ol", "tr", "table", "tbody", "thead", "tfoot",
+        "h1", "h2", "h3", "h4", "h5", "h6", "center", "hr", "dd", "dt", "dl", "pre", "header", "footer", "caption",
+        "figure", "figcaption", "aside", "address",
     )
     private val BASLIKLAR = setOf("h1", "h2", "h3", "h4", "h5", "h6")
     private val ATLANAN = setOf("script", "style", "head", "noscript", "template", "svg")
     private val BOSLUK = Regex("\\s+")
     private val HARF = Regex("\\p{L}")
     private val STIL_RENK = Regex("(?:^|;)\\s*color\\s*:\\s*([^;]+)", RegexOption.IGNORE_CASE)
-    private val KALIN_ETIKETLER = setOf("b", "strong")
+    private val STIL_ZEMIN = Regex("(?:^|;)\\s*background(?:-color)?\\s*:\\s*([^;]+)", RegexOption.IGNORE_CASE)
+    private val STIL_YON = Regex("(?:^|;)\\s*direction\\s*:\\s*(rtl|ltr)", RegexOption.IGNORE_CASE)
+    private val KALIN_ETIKETLER = setOf("b", "strong", "th")
     private val EGIK_ETIKETLER = setOf("i", "em", "cite")
     private val ALTI_CIZILI_ETIKETLER = setOf("u", "a")
+    private val SAGDAN_SOLA_DILLER = setOf("ar", "fa", "ur", "ps", "he", "ku", "ckb", "sd", "ug", "yi")
+
+    /** Tablo birleştirme sınırları; bozuk ya da kötü niyetli girdi ızgarayı şişirmesin. */
+    const val EN_COK_SUTUN_ARALIGI = 50
+    const val EN_COK_SATIR_ARALIGI = 100
 
     /**
      * Dolaşımın en derin öğe düzeyi. Daha derindeki alt ağacın biçimi
@@ -60,11 +115,20 @@ object OkumaBicimleyici {
     private val KALIN_STIL = Regex("font-weight\\s*:\\s*(bold|[6-9]00)", RegexOption.IGNORE_CASE)
     private val EGIK_STIL = Regex("font-style\\s*:\\s*italic", RegexOption.IGNORE_CASE)
 
+    /**
+     * Miras kalan biçim. [zemin] satır içi öğenin zemini, [blokZemin] en
+     * yakın zeminli blok atanın zemini; [yon] en yakın `dir` bildirimi
+     * (true: sağdan sola); [arapcaDil] `lang="ar"` gibi bir atadan gelir.
+     */
     private data class Bicim(
         val kalin: Boolean = false,
         val egik: Boolean = false,
         val alti: Boolean = false,
         val renk: Int? = null,
+        val zemin: Int? = null,
+        val blokZemin: Int? = null,
+        val yon: Boolean? = null,
+        val arapcaDil: Boolean = false,
     )
 
     /**
@@ -75,98 +139,245 @@ object OkumaBicimleyici {
      */
     fun donustur(html: String, dil: String?, koyu: Boolean, ceviriYazi: Boolean = true): List<OkumaBlogu> {
         var temiz = HtmlIsleyici.goruntulemeIcinTemizle(html)
-        if (ceviriYazi) temiz = ArapcaCeviriYazi.cevir(temiz)
+        val ceviriAcik = ceviriYazi && temiz.isNotEmpty() && ArapcaCeviriYazi.arapcaOrani(temiz) < 0.9
         if (koyu) temiz = KontrastKoruma.okumaIcin(temiz)
         val govde = Html.ayristir(temiz).body()
-        val dilRtl = DilBilgisi.sagdanSolaMi(dil)
-        val bloklar = mutableListOf<OkumaBlogu>()
-        val parcalar = mutableListOf<OkumaParcasi>()
-        var tur = BlokTuru.PARAGRAF
+        return Dolasim(DilBilgisi.sagdanSolaMi(dil), koyu, ceviriAcik).bloklar(govde.childNodes(), Bicim(), 1)
+    }
 
-        fun bitir() {
-            val birlesik = birlestir(parcalar).let(::kenarBosluklariniKirp)
-            if (birlesik.isNotEmpty()) {
-                val metin = birlesik.joinToString("") { it.metin }
-                bloklar += OkumaBlogu(birlesik, tur, yonu(metin, dilRtl))
-            }
-            parcalar.clear()
-            tur = BlokTuru.PARAGRAF
-        }
+    /** Bir düğüm listesini bloklara çeviren dolaşım; tablo hücreleri için kendini yeniden çağırır. */
+    private class Dolasim(val dilRtl: Boolean, val koyu: Boolean, val ceviriAcik: Boolean) {
+        fun bloklar(dugumler: List<Node>, baslangic: Bicim, ilkDerinlik: Int): List<OkumaBlogu> {
+            val bloklar = mutableListOf<OkumaBlogu>()
+            val parcalar = mutableListOf<OkumaParcasi>()
+            var tur = BlokTuru.PARAGRAF
+            var blokBicimi = baslangic
 
-        fun ekle(metin: String, b: Bicim) {
-            if (metin.isEmpty()) return
-            var son = 0
-            for (m in HtmlIsleyici.ARAPCA.findAll(metin)) {
-                if (m.range.first > son) parcalar += OkumaParcasi(metin.substring(son, m.range.first), b.kalin, b.egik, b.alti, b.renk)
-                parcalar += OkumaParcasi(m.value, b.kalin, b.egik, b.alti, b.renk, arapca = true)
-                son = m.range.last + 1
-            }
-            if (son < metin.length) parcalar += OkumaParcasi(metin.substring(son), b.kalin, b.egik, b.alti, b.renk)
-        }
-
-        // Dolaşım yinelemelidir (yığın taşmaz). Derinlik sınırını aşan
-        // alt ağacın yalnız düz metni alınır; biçimi üst öğeden gelir.
-        val yigin = ArrayDeque<Adim>()
-        for (c in govde.childNodes().asReversed()) yigin.addLast(Adim.Gir(c, Bicim(), false, 1))
-        while (yigin.isNotEmpty()) {
-            when (val adim = yigin.removeLast()) {
-                is Adim.Cik -> {
-                    if (adim.blok) bitir()
+            fun bitir() {
+                val birlesik = birlestir(parcalar).let(::kenarBosluklariniKirp)
+                if (birlesik.isNotEmpty()) {
+                    bloklar += OkumaBlogu(birlesik, tur, blokBicimi.yon ?: yonu(birlesik, dilRtl), blokBicimi.blokZemin)
                 }
-                is Adim.Gir -> {
-                    val n = adim.dugum
-                    val b = adim.bicim
-                    when (n) {
-                        is TextNode -> {
-                            val ham = n.getWholeText()
-                            ekle(if (adim.onBicimli) ham else BOSLUK.replace(ham, " "), b)
+                parcalar.clear()
+                tur = BlokTuru.PARAGRAF
+            }
+
+            fun ekle(metin: String, b: Bicim) {
+                if (metin.isEmpty()) return
+                val renk = okunurRenk(b)
+                fun parca(m: String, arapca: Boolean, ceviri: Boolean = false) =
+                    OkumaParcasi(m, b.kalin, b.egik, b.alti, renk, arapca, b.zemin, ceviri)
+                var son = 0
+                for (m in HtmlIsleyici.ARAPCA.findAll(metin)) {
+                    if (m.range.first > son) parcalar += parca(metin.substring(son, m.range.first), b.arapcaDil)
+                    parcalar += parca(m.value, true)
+                    if (ceviriAcik) {
+                        val c = ArapcaCeviriYazi.parcayiCevir(m.value)
+                        if (c.isNotEmpty()) parcalar += parca(" ($c)", false, ceviri = true)
+                    }
+                    son = m.range.last + 1
+                }
+                if (son < metin.length) parcalar += parca(metin.substring(son), b.arapcaDil)
+            }
+
+            // Dolaşım yinelemelidir (yığın taşmaz). Derinlik sınırını aşan
+            // alt ağacın yalnız düz metni alınır; biçimi üst öğeden gelir.
+            val yigin = ArrayDeque<Adim>()
+            for (c in dugumler.asReversed()) yigin.addLast(Adim.Gir(c, baslangic, false, ilkDerinlik))
+            while (yigin.isNotEmpty()) {
+                when (val adim = yigin.removeLast()) {
+                    is Adim.Cik -> {
+                        if (adim.blok) {
+                            bitir()
+                            blokBicimi = adim.ust
                         }
-                        is Element -> {
-                            val ad = n.normalName()
-                            if (ad in ATLANAN) continue
-                            if (ad == "br") {
-                                parcalar += OkumaParcasi("\n")
-                                continue
+                    }
+                    is Adim.Gir -> {
+                        val n = adim.dugum
+                        val b = adim.bicim
+                        when (n) {
+                            is TextNode -> {
+                                val ham = n.getWholeText()
+                                ekle(if (adim.onBicimli) ham else BOSLUK.replace(ham, " "), b)
                             }
-                            val blok = ad in BLOKLAR
-                            if (blok) bitir()
-                            if (ad in BASLIKLAR) tur = BlokTuru.BASLIK
-                            if (ad == "blockquote") tur = BlokTuru.ALINTI
-                            if (ad == "li") tur = BlokTuru.LISTE
-                            val stil = n.attr("style")
-                            val yeni = b.copy(
-                                kalin = b.kalin || ad in KALIN_ETIKETLER || ad in BASLIKLAR || KALIN_STIL.containsMatchIn(stil),
-                                egik = b.egik || ad in EGIK_ETIKETLER || EGIK_STIL.containsMatchIn(stil),
-                                alti = b.alti || ad in ALTI_CIZILI_ETIKETLER,
-                                renk = renkCoz(stil, n.attr("color")) ?: b.renk,
-                            )
-                            if (adim.derinlik >= EN_DERIN) {
-                                ekle(BOSLUK.replace(n.text(), " "), yeni)
-                                if (blok) bitir()
-                                continue
+                            is Element -> {
+                                val ad = n.normalName()
+                                if (ad in ATLANAN) continue
+                                if (ad == "br") {
+                                    parcalar += OkumaParcasi("\n")
+                                    continue
+                                }
+                                val blok = ad in BLOKLAR
+                                val yeni = bicimi(n, ad, b, blok)
+                                if (ad == "table" && adim.derinlik < EN_DERIN) {
+                                    bitir()
+                                    val t = tablo(n, yeni, adim.derinlik)
+                                    if (t.satirlar.isNotEmpty()) {
+                                        bloklar += OkumaBlogu(emptyList(), BlokTuru.TABLO, yeni.yon ?: dilRtl, null, t)
+                                    }
+                                    continue
+                                }
+                                if (blok) {
+                                    bitir()
+                                    blokBicimi = yeni
+                                }
+                                if (ad in BASLIKLAR) tur = BlokTuru.BASLIK
+                                if (ad == "blockquote") tur = BlokTuru.ALINTI
+                                if (ad == "li") tur = BlokTuru.LISTE
+                                if (adim.derinlik >= EN_DERIN) {
+                                    ekle(BOSLUK.replace(n.text(), " "), yeni)
+                                    if (blok) {
+                                        bitir()
+                                        blokBicimi = b
+                                    }
+                                    continue
+                                }
+                                // Çıkış adımı önce, çocuklar ters sırayla: yığından doğru sırada çıkarlar
+                                yigin.addLast(Adim.Cik(blok, b))
+                                val onBicimli = adim.onBicimli || ad == "pre"
+                                val cocuklar = n.childNodes()
+                                for (k in cocuklar.indices.reversed()) {
+                                    yigin.addLast(Adim.Gir(cocuklar[k], yeni, onBicimli, adim.derinlik + 1))
+                                }
                             }
-                            // Çıkış adımı önce, çocuklar ters sırayla: yığından doğru sırada çıkarlar
-                            yigin.addLast(Adim.Cik(blok))
-                            val onBicimli = adim.onBicimli || ad == "pre"
-                            val cocuklar = n.childNodes()
-                            for (k in cocuklar.indices.reversed()) {
-                                yigin.addLast(Adim.Gir(cocuklar[k], yeni, onBicimli, adim.derinlik + 1))
-                            }
+                            else -> Unit
                         }
-                        else -> Unit
                     }
                 }
             }
+            bitir()
+            return bloklar
         }
-        bitir()
-        return bloklar
+
+        /** Öğenin biçimini üst biçimden türetir (kalınlık, renk, zemin, yön, dil). */
+        private fun bicimi(n: Element, ad: String, b: Bicim, blok: Boolean): Bicim {
+            val stil = n.attr("style")
+            val zemin = zeminCoz(stil, n.attr("bgcolor"))
+            val lang = n.attr("lang").ifEmpty { n.attr("xml:lang") }.lowercase().substringBefore('-')
+            val dilRtl = lang.takeIf { it.isNotEmpty() }?.let { it in SAGDAN_SOLA_DILLER }
+            val yon = yonCoz(n.attr("dir"), stil) ?: dilRtl
+            return b.copy(
+                kalin = b.kalin || ad in KALIN_ETIKETLER || ad in BASLIKLAR || KALIN_STIL.containsMatchIn(stil),
+                egik = b.egik || ad in EGIK_ETIKETLER || EGIK_STIL.containsMatchIn(stil),
+                alti = b.alti || ad in ALTI_CIZILI_ETIKETLER,
+                renk = renkCoz(stil, n.attr("color")) ?: b.renk,
+                // Blok öğesinin zemini kutunun zeminidir; içindeki satır içi zemin sıfırlanır
+                zemin = if (blok) null else zemin ?: b.zemin,
+                blokZemin = if (blok) zemin ?: b.blokZemin else b.blokZemin,
+                yon = if (blok || ad == "td" || ad == "th") yon ?: b.yon else b.yon,
+                arapcaDil = if (dilRtl != null) dilRtl else b.arapcaDil,
+            )
+        }
+
+        /**
+         * Açık temada zemini bilinmeyen çok açık yazı (koyu kutu için
+         * verilmiş beyaz yazı) krem zeminde kaybolmasın; tema rengine düşer.
+         */
+        private fun okunurRenk(b: Bicim): Int? {
+            val r = b.renk ?: return null
+            if (koyu || b.zemin != null || b.blokZemin != null) return r
+            return r.takeIf { parlaklik(it) <= ACIK_YAZI_SINIRI }
+        }
+
+        /** Tabloyu satır ve hücrelerine ayırır; satır birleştirmeleri yer tutucularla ızgaraya yerleşir. */
+        private fun tablo(t: Element, tBicim: Bicim, derinlik: Int): OkumaTablosu {
+            val satirOgeleri = mutableListOf<Pair<Element, Bicim>>()
+            for (c in t.children()) {
+                when (c.normalName()) {
+                    "tr" -> satirOgeleri += c to bicimi(c, "tr", tBicim, true)
+                    "thead", "tbody", "tfoot" -> {
+                        val grup = bicimi(c, c.normalName(), tBicim, true)
+                        c.children().filter { it.normalName() == "tr" }.forEach { satirOgeleri += it to bicimi(it, "tr", grup, true) }
+                    }
+                }
+            }
+            // Izgara: her satırda, üstten sarkan birleştirmelerin kapladığı sütunlar
+            val sarkan = mutableMapOf<Int, Pair<Int, Int>>() // sütun -> (kalan satır, sütun aralığı)
+            val satirlar = mutableListOf<List<TabloHucresi>>()
+            for ((tr, trBicim) in satirOgeleri) {
+                val satir = mutableListOf<TabloHucresi>()
+                var sutun = 0
+                val buSatirdakiler = sarkan.keys.toMutableSet()
+                fun yerTutuculariEkle() {
+                    while (true) {
+                        val s = sarkan[sutun]?.takeIf { sutun in buSatirdakiler } ?: break
+                        buSatirdakiler -= sutun
+                        satir += TabloHucresi(emptyList(), sutunAraligi = s.second, yerTutucu = true)
+                        if (s.first <= 1) sarkan.remove(sutun) else sarkan[sutun] = s.first - 1 to s.second
+                        sutun += s.second
+                    }
+                }
+                for (td in tr.children()) {
+                    val ad = td.normalName()
+                    if (ad != "td" && ad != "th") continue
+                    yerTutuculariEkle()
+                    val sa = td.attr("colspan").trim().toIntOrNull()?.coerceIn(1, EN_COK_SUTUN_ARALIGI) ?: 1
+                    val ra = td.attr("rowspan").trim().toIntOrNull()?.coerceIn(1, EN_COK_SATIR_ARALIGI) ?: 1
+                    val hBicim = bicimi(td, ad, trBicim, true)
+                    val icerik = bloklar(td.childNodes(), hBicim.copy(zemin = null), derinlik + 1)
+                    val parcalar = hucreParcalari(icerik)
+                    satir += TabloHucresi(
+                        parcalar = parcalar,
+                        baslik = ad == "th",
+                        sutunAraligi = sa,
+                        satirAraligi = ra,
+                        zemin = hBicim.blokZemin,
+                        sagdanSola = hBicim.yon ?: if (parcalar.isEmpty()) dilRtl else yonu(parcalar, dilRtl),
+                    )
+                    if (ra > 1) sarkan[sutun] = ra - 1 to sa
+                    sutun += sa
+                }
+                // Satır sonunda kalan sarkan birleştirmeler; araya boş hücre girer
+                while (buSatirdakiler.any { it >= sutun }) {
+                    val sonraki = buSatirdakiler.filter { it >= sutun }.min()
+                    if (sonraki > sutun) {
+                        satir += TabloHucresi(emptyList(), sutunAraligi = sonraki - sutun)
+                        sutun = sonraki
+                    }
+                    yerTutuculariEkle()
+                }
+                // Çakışan bir hücrenin örttüğü birleştirme de bu satırı tüketmiş sayılır
+                for (k in buSatirdakiler) {
+                    val s = sarkan[k] ?: continue
+                    if (s.first <= 1) sarkan.remove(k) else sarkan[k] = s.first - 1 to s.second
+                }
+                if (satir.isNotEmpty()) satirlar += satir
+            }
+            // Kısa satırlar boş hücreyle tamamlanır; ızgara dikdörtgen olur
+            val genislik = satirlar.maxOfOrNull { s -> s.sumOf { it.sutunAraligi } } ?: 0
+            val tamam = satirlar.map { s ->
+                val eksik = genislik - s.sumOf { it.sutunAraligi }
+                if (eksik > 0) s + TabloHucresi(emptyList(), sutunAraligi = eksik) else s
+            }.filter { s -> s.any { !it.yerTutucu } }
+            return OkumaTablosu(tamam)
+        }
+
+        /** Hücredeki blokları tek parça dizisine indirir; bloklar satır sonuyla ayrılır. */
+        private fun hucreParcalari(icerik: List<OkumaBlogu>): List<OkumaParcasi> {
+            val sonuc = mutableListOf<OkumaParcasi>()
+            for ((i, blok) in icerik.withIndex()) {
+                if (i > 0) sonuc += OkumaParcasi("\n")
+                if (blok.tablo != null) sonuc += OkumaParcasi(blok.duzMetin) else sonuc += blok.parcalar
+            }
+            return sonuc
+        }
     }
 
-    /** Dolaşım yığınının adımı: düğüme gir ya da öğeden çık (blok bitir). */
+    /** Dolaşım yığınının adımı: düğüme gir ya da öğeden çık (blok bitir, üst biçime dön). */
     private sealed interface Adim {
         class Gir(val dugum: Node, val bicim: Bicim, val onBicimli: Boolean, val derinlik: Int) : Adim
-        class Cik(val blok: Boolean) : Adim
+        class Cik(val blok: Boolean, val ust: Bicim) : Adim
     }
+
+    /** Bu parlaklığın (0–1) üstündeki yazı rengi açık zeminde okunmaz sayılır. */
+    private const val ACIK_YAZI_SINIRI = 0.85
+
+    private fun parlaklik(rgb: Int): Double =
+        (0.299 * ((rgb shr 16) and 0xFF) + 0.587 * ((rgb shr 8) and 0xFF) + 0.114 * (rgb and 0xFF)) / 255.0
+
+    /** Parçaların yönü; çeviriyazı okunuşları sayılmaz. */
+    internal fun yonu(parcalar: List<OkumaParcasi>, dilRtl: Boolean): Boolean =
+        yonu(parcalar.filterNot { it.ceviriYazi }.joinToString("") { it.metin }, dilRtl)
 
     /** Harflerin yarısından çoğu Arapça ise sağdan sola; harf yoksa dilin yönü. */
     internal fun yonu(metin: String, dilRtl: Boolean): Boolean {
@@ -174,6 +385,13 @@ object OkumaBicimleyici {
         if (harf == 0) return dilRtl
         val arapca = HtmlIsleyici.ARAPCA.findAll(metin).sumOf { m -> HARF.findAll(m.value).count() }
         return arapca * 2 > harf
+    }
+
+    /** `dir` özniteliği ya da `direction` stili: true sağdan sola, false soldan sağa, null belirtilmemiş. */
+    internal fun yonCoz(dir: String, stil: String): Boolean? = when (dir.trim().lowercase()) {
+        "rtl" -> true
+        "ltr" -> false
+        else -> STIL_YON.findAll(stil).lastOrNull()?.groupValues?.get(1)?.lowercase()?.let { it == "rtl" }
     }
 
     /**
@@ -190,6 +408,27 @@ object OkumaBicimleyici {
             ?: deger.takeIf { stilDegeri == null && it.length == 6 }?.let { CssRenk.ayristir("#$it") }
             ?: return null
         return renk.rgb.takeIf { renk.alfa > 0.0 }
+    }
+
+    /**
+     * Öğenin zemin rengi (0xAARRGGBB): stildeki son `background-color` ya da
+     * `background` bildiriminin ilk rengi, yoksa eski `bgcolor` özniteliği.
+     * Saydam ya da çözülemeyen zemin null döner. İstisna atmaz.
+     */
+    internal fun zeminCoz(stil: String, bgcolor: String): Int? {
+        val stilDegeri = STIL_ZEMIN.findAll(stil).lastOrNull()?.groupValues?.get(1)
+            ?.replace(ONEMLI, "")?.trim()?.takeIf { it.isNotEmpty() }
+        val renk = if (stilDegeri != null) {
+            runCatching { CssRenk.belirtecler(stilDegeri) }.getOrNull()
+                ?.firstNotNullOfOrNull { (it.second as? RenkBelirteci.Renk)?.renk }
+                ?: return null
+        } else {
+            val d = bgcolor.trim().takeIf { it.isNotEmpty() } ?: return null
+            CssRenk.ayristir(d) ?: d.takeIf { it.length == 6 }?.let { CssRenk.ayristir("#$it") } ?: return null
+        }
+        if (renk.alfa <= 0.0) return null
+        val a = (renk.alfa.coerceIn(0.0, 1.0) * 255 + 0.5).toInt()
+        return (a shl 24) or (renk.rgb and 0xFFFFFF)
     }
 
     private val ONEMLI = Regex("!\\s*important", RegexOption.IGNORE_CASE)

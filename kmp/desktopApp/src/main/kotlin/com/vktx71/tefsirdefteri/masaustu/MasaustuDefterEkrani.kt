@@ -363,18 +363,14 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
         },
     ) { ic ->
         Column(Modifier.padding(ic).fillMaxSize().semantics { paneTitle = defter.ad }) {
-            val uyariGorunur = gorunum != DefterGorunumu.DISA_AKTAR &&
-                (model.indirme.suruyor || (model.eksikBolumSayisi > 0 && !model.eksikUyarisiKapatildi))
+            val uyariGorunur = gorunum != DefterGorunumu.DISA_AKTAR && model.indirmeSeridiGorunur
             if (uyariGorunur) EksikIndirmeUyarisi(model, onIndir = { kapsam.launch { model.eksikleriIndir() } })
+            IndirmeDetayPenceresi(model, onYenidenDene = { kapsam.launch { model.yenidenDene() } })
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (agacAcik) {
                     Surface(MaterialTheme.bosluk.yanPanelGenisligi().fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                        Box(
-                            Modifier
-                                .onFocusChanged { if (it.hasFocus) odak = -1 }
-                                .focusRequester(agacOdagi)
-                                .focusable(),
-                        ) {
+                        // F6 odağı ağacın satır listesine gelir (tek durak, ok tuşlarıyla gezinilir)
+                        Box(Modifier.onFocusChanged { if (it.hasFocus) odak = -1 }) {
                             AgacPaneli(
                                 k, model,
                                 onYaprak = { s, yeniPanel ->
@@ -387,6 +383,7 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
                                 ekranKapsami = kapsam,
                                 bildir = { bildirim.showSnackbar(it) },
                                 aramaOdagi = aramaOdagi,
+                                listeOdagi = agacOdagi,
                             )
                         }
                     }
