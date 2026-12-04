@@ -60,7 +60,8 @@ class GuncelBelgelerTest {
 
         val okuma = depo.kaydet(d, d.defter.copy(arayuzDurumu = ArayuzDurumu(acikDugumler = listOf("s/2"))))
         assertEquals(ilk, okuma.defter.guncellenme)
-        assertEquals(listOf("s/2"), depo.ac(d.yol).defter.arayuzDurumu.acikDugumler)
+        // Önceki KMP anahtarı açılışta Python biçimine çevrilir (Madde 40)
+        assertEquals(listOf("surah|2"), depo.ac(d.yol).defter.arayuzDurumu.acikDugumler)
 
         val icerik = depo.kaydet(okuma, okuma.defter.ayetEkle(listOf(AyetRef(2, 256))))
         assertNotEquals(ilk, icerik.defter.guncellenme)

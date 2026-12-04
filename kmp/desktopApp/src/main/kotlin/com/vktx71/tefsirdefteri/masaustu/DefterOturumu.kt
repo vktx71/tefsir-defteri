@@ -37,6 +37,12 @@ class DefterOturumu(val k: UygulamaKapsayici, val yol: Path, kapsam: CoroutineSc
     var gorunum by mutableStateOf(DefterGorunumu.OKUMA)
     var agacAcik by mutableStateOf(true)
 
+    /** Bölücüyle ayarlanan ağaç genişliği (dp); null ise varsayılan (Madde 42). */
+    var agacGenisligi by mutableStateOf<Float?>(null)
+
+    /** Panel kimliğine göre bölücüyle ayarlanan pay; olmayan 1 sayılır. */
+    val panelPaylari = androidx.compose.runtime.mutableStateMapOf<String, Float>()
+
     /** -1 ağaç, 0.. panel. */
     var odak by mutableStateOf(0)
 
@@ -45,8 +51,10 @@ class DefterOturumu(val k: UygulamaKapsayici, val yol: Path, kapsam: CoroutineSc
 
     /** Okuma düzenini ve açık düğümleri gecikmeyi beklemeden diske yazar. */
     suspend fun kaydet() {
-        val d = duzen ?: return
         if (model.defter == null) return
+        // Kaydedilmemiş ad ve açıklama defter kapanırken kaybolmaz (Madde 13)
+        if (model.bilgiTaslagiVar) runCatching { model.bilgiTaslaginiKaydet() }
+        val d = duzen ?: return
         model.arayuzDurumunuKaydet(d.arayuzDurumuna(model.acikDugumler.toList()))
     }
 

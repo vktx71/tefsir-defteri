@@ -25,7 +25,7 @@
     <string name="depolama_kart_yok">No SD card inserted</string>
     <string name="depolama_secili_yok">The selected SD card is not inserted; notebooks are being looked up in internal storage for now.</string>
     <string name="depolama_tasima_onay_baslik">Move notebooks?</string>
-    <string name="depolama_tasima_onay">All notebooks will be moved to %1$s. They are copied and verified first; only then is the old folder deleted.</string>
+    <string name="depolama_tasima_onay">All notebooks, the downloaded tafsir cache and local source copies will be moved to %1$s. They are copied and verified first; only then is the old folder deleted.</string>
     <string name="tasi">Move</string>
     <string name="tasima_kopyalaniyor">Copying notebooks</string>
     <string name="tasima_dogrulaniyor">Verifying copies</string>

@@ -103,9 +103,9 @@ import org.jetbrains.compose.resources.stringResource
 fun ayristirmaHatasiMetni(h: AyristirmaHatasi): String = when (h) {
     AyristirmaHatasi.Bos -> stringResource(Res.string.ayristirma_bos)
     is AyristirmaHatasi.SureBulunamadi -> stringResource(Res.string.ayristirma_sure_yok, h.girdi)
-    is AyristirmaHatasi.BelirsizSure -> stringResource(Res.string.ayristirma_belirsiz, h.girdi, h.adaylar.joinToString(", ") { it.ad })
+    is AyristirmaHatasi.BelirsizSure -> stringResource(Res.string.ayristirma_belirsiz, h.girdi, h.adaylar.joinToString(", ") { it.gorunenAd })
     is AyristirmaHatasi.GecersizBicim -> stringResource(Res.string.ayristirma_bicim, h.parca)
-    is AyristirmaHatasi.GecersizAyet -> stringResource(Res.string.ayristirma_gecersiz_ayet, h.sure.ad, h.sure.ayetSayisi)
+    is AyristirmaHatasi.GecersizAyet -> stringResource(Res.string.ayristirma_gecersiz_ayet, h.sure.gorunenAd, h.sure.ayetSayisi)
 }
 
 /**
@@ -128,7 +128,10 @@ fun AyetSecici(secili: List<AyetRef>, degisti: (List<AyetRef>) -> Unit, modifier
         val a = sureArama.trim()
         if (a.isEmpty()) Sureler.hepsi
         else a.toIntOrNull()?.let { n -> listOfNotNull(Sureler.bul(n)) }
-            ?: Sureler.hepsi.filter { aramaIcinSadelestir(it.ad).contains(aramaIcinSadelestir(a)) || it in Sureler.adlaAra(a) }
+            ?: aramaIcinSadelestir(a).let { sade ->
+                // Arapça arama sadeleştirmede boşalır; o zaman yalnız ad araması geçerli
+                Sureler.hepsi.filter { (sade.isNotEmpty() && aramaIcinSadelestir(it.gorunenAd).contains(sade)) || it in Sureler.adlaAra(a) }
+            }
     }
     val sureBasina = remember(secili) { secili.groupBy { it.sure } }
 
@@ -254,10 +257,10 @@ private fun SureSatiri(sure: Sure, seciliSayi: Int, onAc: () -> Unit, onTumunuEk
     val nuzul = stringResource(if (sure.nuzul == Nuzul.MEKKI) Res.string.mekki else Res.string.medeni)
     val acEtiketi = stringResource(Res.string.sure_ac_etiketi)
     val tumunuEkle = stringResource(Res.string.tum_sureyi_ekle)
-    val kaldir = stringResource(Res.string.sure_secimini_kaldir, sure.ad)
+    val kaldir = stringResource(Res.string.sure_secimini_kaldir, sure.gorunenAd)
     val durum = if (seciliSayi > 0) stringResource(Res.string.sure_secili_sayisi, seciliSayi) else stringResource(Res.string.durum_secili_degil)
     ListItem(
-        headlineContent = { Text("${sure.no}. ${sure.ad}") },
+        headlineContent = { Text("${sure.no}. ${sure.gorunenAd}") },
         supportingContent = { Text(stringResource(Res.string.sure_bilgisi, sure.ayetSayisi, nuzul)) },
         trailingContent = if (seciliSayi > 0) { { Badge { Text(seciliSayi.toString()) } } } else null,
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
@@ -288,12 +291,12 @@ private fun SureAyetSayfasi(
     var son by rememberSaveable { mutableStateOf("") }
     var aralikHata by remember { mutableStateOf(false) }
     val tum = 1..sure.ayetSayisi
-    ModalBottomSheet(onDismissRequest = onKapat, sheetState = durum, modifier = Modifier.semantics { paneTitle = sure.ad }) {
+    ModalBottomSheet(onDismissRequest = onKapat, sheetState = durum, modifier = Modifier.semantics { paneTitle = sure.gorunenAd }) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.bosluk.ekranKenari).padding(bottom = MaterialTheme.bosluk.xl),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m),
         ) {
-            BolumBasligi("${sure.no}. ${sure.ad}", kenarli = false)
+            BolumBasligi("${sure.no}. ${sure.gorunenAd}", kenarli = false)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
                 FilledTonalButton(onClick = { onEkle(tum.toList()) }) {
                     Icon(Icons.Outlined.Add, contentDescription = null)
@@ -346,7 +349,7 @@ private fun SureAyetSayfasi(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
                 for (a in tum) {
                     val s = a in secili
-                    val ad = stringResource(Res.string.ayet_no, sure.ad, a)
+                    val ad = stringResource(Res.string.ayet_no, sure.gorunenAd, a)
                     FilterChip(
                         selected = s,
                         onClick = { if (s) onCikar(listOf(a)) else onEkle(listOf(a)) },

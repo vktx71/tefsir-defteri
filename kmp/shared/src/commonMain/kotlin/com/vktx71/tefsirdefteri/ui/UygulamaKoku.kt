@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -126,6 +127,11 @@ private fun Gezinme(k: UygulamaKapsayici) {
     var yigin by rememberSaveable(stateSaver = RotaKaydedici) { mutableStateOf<List<Rota>>(listOf(Rota.Giris)) }
     fun git(r: Rota) { yigin = yigin + r }
     fun geri() { if (yigin.size > 1) yigin = yigin.dropLast(1) }
+    // Dosya yöneticisinden açılan (içe aktarılan) defter doğrudan açılır
+    val disaridan = k.acilacakDefter
+    LaunchedEffect(disaridan) {
+        k.acilacakDefteriAl()?.let { git(Rota.DefterAc(it)) }
+    }
 
     when (val r = yigin.last()) {
         Rota.Giris -> GirisEkrani(k, onDefterAc = { git(Rota.DefterAc(it)) }, onYeniDefter = { git(Rota.Sihirbaz) })

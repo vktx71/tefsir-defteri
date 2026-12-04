@@ -1,5 +1,16 @@
 package com.vktx71.tefsirdefteri.ui.sihirbaz
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
+import com.vktx71.tefsirdefteri.cekirdek.Gruplama
+import com.vktx71.tefsirdefteri.cekirdek.KapakTuru
+import com.vktx71.tefsirdefteri.kaynaklar.*
+import com.vktx71.tefsirdefteri.ui.bilesen.SecimSatiri
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import com.vktx71.tefsirdefteri.ui.TaslakModeli
 import com.vktx71.tefsirdefteri.ui.rememberTaslakModeli
 import com.vktx71.tefsirdefteri.ui.ayetlerMetni
@@ -76,6 +87,7 @@ import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
 import kotlinx.coroutines.launch
 import okio.Path
+import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -97,14 +109,64 @@ class SihirbazModeli(private val k: UygulamaKapsayici) : TaslakModeli {
     var ad by mutableStateOf("")
     var aciklama by mutableStateOf("")
     var ayetler by mutableStateOf<List<AyetRef>>(emptyList())
-    var tefsirler by mutableStateOf<List<String>>(emptyList())
+    /** Sabitlenen tefsirler baştan seçili gelir (Madde 22). */
+    var tefsirler by mutableStateOf<List<String>>(
+        runCatching { k.ayarlar.sabitTefsirler.filter { k.kaynaklar.katalog.tefsir(it) != null } }.getOrDefault(emptyList()),
+    )
+
+    /** Masaüstü: defterin oluşturulacağı özel klasör (Python "Gözat..."); null ise defter klasörü. */
+    var ozelKlasor by mutableStateOf<String?>(null)
+
+    /** Gruplama (Python "Tefsir Bazlı / Ayet Bazlı"); Ayarlar'daki varsayılanla başlar. */
+    var gruplama by mutableStateOf(k.ayarlar.varsayilanGruplama)
+
+    /** Kapak türü (Otomatik / Elle Yükle / Kapak Yok). */
+    var kapakTuru by mutableStateOf(com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK)
+
+    /** Elle seçilen ve doğrulanan kapak görseli; oluşturulunca defter klasörüne yazılır. */
+    var ozelKapak by mutableStateOf<com.vktx71.tefsirdefteri.disaaktarma.KapakGorseli?>(null)
+
+    /** Kapak seçimi hatası (çok büyük ya da geçersiz görsel). */
+    var kapakHatasi by mutableStateOf<String?>(null)
+
+    val klasorSecilebilir: Boolean get() = k.platform.klasorSecilebilir
+
+    /** Kapak görseli seçer ve doğrular; hata [kapakHatasi] ile gösterilir. */
+    suspend fun kapakSec(cokBuyukMetni: String, gecersizMetni: String) {
+        kapakHatasi = null
+        val bayt = try {
+            k.platform.gorselSec() ?: return
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: com.vktx71.tefsirdefteri.kapak.KapakBoyutHatasi) {
+            kapakHatasi = cokBuyukMetni; return
+        } catch (_: Exception) {
+            kapakHatasi = gecersizMetni; return
+        }
+        val g = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.vktx71.tefsirdefteri.kapak.KapakDosyasi.dogrula(k.platform.kapakUretici, bayt)
+        }
+        if (g == null) kapakHatasi = gecersizMetni
+        else {
+            ozelKapak = g
+            kapakTuru = com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL
+        }
+    }
+
+    /** Masaüstü klasör seçici. */
+    suspend fun klasorSec(baslik: String) {
+        k.platform.klasorSec(baslik)?.let { ozelKlasor = it.toString() }
+    }
     var olusturmaHatasi by mutableStateOf<String?>(null)
         private set
     /** Oluşturma sürüyor; düğme iki kez basılamasın. */
     var olusturuluyor by mutableStateOf(false)
         private set
 
-    override fun taslak(): List<String> = listOf(adim.toString(), ad, aciklama, ayetlerMetni(ayetler), listeMetni(tefsirler))
+    override fun taslak(): List<String> = listOf(
+        adim.toString(), ad, aciklama, ayetlerMetni(ayetler), listeMetni(tefsirler),
+        ozelKlasor.orEmpty(), gruplama.name, if (kapakTuru == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL) com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK.name else kapakTuru.name,
+    )
 
     override fun geriYukle(taslak: List<String>) {
         if (taslak.size < 5) return
@@ -113,10 +175,16 @@ class SihirbazModeli(private val k: UygulamaKapsayici) : TaslakModeli {
         aciklama = taslak[2]
         ayetler = ayetlerCoz(taslak[3])
         tefsirler = listeCoz(taslak[4])
+        // Eski taslaklarda yeni alanlar yoktur; varsayılanları kalır
+        taslak.getOrNull(5)?.takeIf { it.isNotBlank() }?.let { ozelKlasor = it }
+        taslak.getOrNull(6)?.let { g -> com.vktx71.tefsirdefteri.cekirdek.Gruplama.entries.firstOrNull { it.name == g }?.let { gruplama = it } }
+        taslak.getOrNull(7)?.let { t -> com.vktx71.tefsirdefteri.cekirdek.KapakTuru.entries.firstOrNull { it.name == t }?.let { kapakTuru = it } }
     }
 
     fun ileriGecebilir(): Boolean = when (adim) {
-        0 -> ad.isNotBlank()
+        0 -> ad.isNotBlank() && ad.length <= com.vktx71.tefsirdefteri.cekirdek.DefterJson.EN_UZUN_METIN &&
+            aciklama.length <= com.vktx71.tefsirdefteri.cekirdek.DefterJson.EN_UZUN_ACIKLAMA &&
+            (kapakTuru != com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL || ozelKapak != null)
         1 -> ayetler.isNotEmpty()
         2 -> tefsirler.isNotEmpty() && !olusturuluyor
         else -> false
@@ -131,9 +199,24 @@ class SihirbazModeli(private val k: UygulamaKapsayici) : TaslakModeli {
         olusturuluyor = true
         return try {
             // Depolama kilidi altında: taşıma sürüyorsa bitince yeni köke yazılır
+            val kapak = ozelKapak
+            val tur = if (kapakTuru == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL && kapak == null) com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK else kapakTuru
             val dosya = k.depolamada {
-                k.depo.olustur(ad.trim(), aciklama.trim(), ayetler, tefsirler, k.ayarlar.varsayilanGruplama)
+                // Özel klasör seçildiyse defter onun altında açılır ve dış defter olarak listelenir
+                val depo = ozelKlasor?.let { com.vktx71.tefsirdefteri.cekirdek.DefterDeposu(k.fs, it.toPath()) } ?: k.depo
+                val d = depo.olustur(ad.trim(), aciklama.trim(), ayetler, tefsirler, gruplama,
+                    if (tur == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL) com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK else tur)
+                if (tur == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL && kapak != null) {
+                    // Elle yüklenen kapak defter klasörüne yazılır ve deftere işlenir
+                    var son = d
+                    com.vktx71.tefsirdefteri.kapak.KapakDosyasi.degistir(k.fs, d.yol.parent!!, kapak, null) { yeni ->
+                        son = depo.kaydet(d, d.defter.copy(kapak = com.vktx71.tefsirdefteri.cekirdek.KapakAyari(com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL, yeni)))
+                        true
+                    }
+                    son
+                } else d
             }
+            if (ozelKlasor != null) k.disDefterEkle(dosya.yol)
             k.defterlerDegisti()
             dosya.yol
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -239,6 +322,9 @@ fun SihirbazEkrani(
 
 @Composable
 private fun BilgiAdimi(model: SihirbazModeli) {
+    val kapsam = rememberCoroutineScope()
+    val adSiniri = com.vktx71.tefsirdefteri.cekirdek.DefterJson.EN_UZUN_METIN
+    val aciklamaSiniri = com.vktx71.tefsirdefteri.cekirdek.DefterJson.EN_UZUN_ACIKLAMA
     IcerikSutunu {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(MaterialTheme.bosluk.ekranKenari),
@@ -246,25 +332,121 @@ private fun BilgiAdimi(model: SihirbazModeli) {
         ) {
             var dokunuldu by remember { mutableStateOf(false) }
             val bosHata = dokunuldu && model.ad.isBlank()
+            // Yazarken sınır denetlenir (Python 2000 karakter); fazlası girilmez, sayaç görünür
             OutlinedTextField(
                 value = model.ad,
-                onValueChange = { model.ad = it; dokunuldu = true },
+                onValueChange = { model.ad = it.take(adSiniri); dokunuldu = true },
                 label = { Text(stringResource(Res.string.defter_ad_etiketi)) },
-                supportingText = { Text(stringResource(if (bosHata) Res.string.defter_ad_bos else Res.string.defter_ad_aciklama)) },
-                isError = bosHata,
+                supportingText = {
+                    Text(
+                        if (bosHata) stringResource(Res.string.defter_ad_bos)
+                        else stringResource(Res.string.defter_ad_aciklama) + " · " + stringResource(Res.string.karakter_sayaci, model.ad.length, adSiniri),
+                    )
+                },
+                isError = bosHata || model.ad.length >= adSiniri,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = model.aciklama,
-                onValueChange = { model.aciklama = it },
+                onValueChange = { model.aciklama = it.take(aciklamaSiniri) },
                 label = { Text(stringResource(Res.string.defter_aciklama_etiketi)) },
-                supportingText = { Text(stringResource(Res.string.istege_bagli)) },
+                supportingText = {
+                    Text(stringResource(Res.string.istege_bagli) + " · " + stringResource(Res.string.karakter_sayaci, model.aciklama.length, aciklamaSiniri))
+                },
+                isError = model.aciklama.length >= aciklamaSiniri,
                 minLines = 3,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
+            // Konum (masaüstü): özel klasör seçilebilir
+            if (model.klasorSecilebilir) {
+                val secBasligi = stringResource(Res.string.sihirbaz_konum_sec)
+                Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs)) {
+                    Text(stringResource(Res.string.sihirbaz_konum_basligi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
+                    Text(
+                        model.ozelKlasor ?: stringResource(Res.string.sihirbaz_konum_varsayilan),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                        OutlinedButton(onClick = { kapsam.launch { model.klasorSec(secBasligi) } }) { Text(stringResource(Res.string.gozat)) }
+                        if (model.ozelKlasor != null) {
+                            androidx.compose.material3.TextButton(onClick = { model.ozelKlasor = null }) { Text(stringResource(Res.string.klasor_varsayilana_don)) }
+                        }
+                    }
+                }
+            }
+            // Gruplama
+            Column(Modifier.selectableGroup()) {
+                Text(stringResource(Res.string.gruplama_basligi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
+                SecimSatiri(
+                    stringResource(Res.string.gruplama_tefsire_gore), model.gruplama == Gruplama.TEFSIRE_GORE, { model.gruplama = Gruplama.TEFSIRE_GORE },
+                    aciklama = stringResource(Res.string.gruplama_tefsire_gore_aciklama),
+                )
+                SecimSatiri(
+                    stringResource(Res.string.gruplama_ayete_gore), model.gruplama == Gruplama.AYETE_GORE, { model.gruplama = Gruplama.AYETE_GORE },
+                    aciklama = stringResource(Res.string.gruplama_ayete_gore_aciklama),
+                )
+            }
+            // Kapak ve canlı önizleme
+            val cokBuyuk = stringResource(Res.string.kapak_cok_buyuk_kisa)
+            val gecersiz = stringResource(Res.string.kapak_gecersiz_kisa)
+            Column(Modifier.selectableGroup()) {
+                Text(stringResource(Res.string.sihirbaz_kapak_basligi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
+                SecimSatiri(stringResource(Res.string.sihirbaz_kapak_otomatik), model.kapakTuru == KapakTuru.OTOMATIK, { model.kapakTuru = KapakTuru.OTOMATIK })
+                SecimSatiri(
+                    stringResource(Res.string.sihirbaz_kapak_elle), model.kapakTuru == KapakTuru.OZEL,
+                    { if (model.ozelKapak != null) model.kapakTuru = KapakTuru.OZEL else kapsam.launch { model.kapakSec(cokBuyuk, gecersiz) } },
+                )
+                SecimSatiri(stringResource(Res.string.sihirbaz_kapak_yok), model.kapakTuru == KapakTuru.YOK, { model.kapakTuru = KapakTuru.YOK })
+            }
+            if (model.kapakTuru == KapakTuru.OZEL || model.ozelKapak != null) {
+                OutlinedButton(onClick = { kapsam.launch { model.kapakSec(cokBuyuk, gecersiz) } }) { Text(stringResource(Res.string.sihirbaz_kapak_sec)) }
+            }
+            model.kapakHatasi?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+            }
+            KapakOnizlemesi(model)
+        }
+    }
+}
+
+/** Seçilen kapağın canlı önizlemesi: otomatikte şablon ve yazılan ad, elle seçilende görsel. */
+@Composable
+private fun KapakOnizlemesi(model: SihirbazModeli) {
+    if (model.kapakTuru == KapakTuru.YOK) return
+    val ozel = model.ozelKapak
+    val resim by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, model.kapakTuru, ozel) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                if (model.kapakTuru == KapakTuru.OZEL) ozel?.bayt?.decodeToImageBitmap()
+                else com.vktx71.tefsirdefteri.disaaktarma.DisaAktarmaKaynaklari.kapakSablonu()?.decodeToImageBitmap()
+            }.getOrNull()
+        }
+    }
+    val etiket = stringResource(Res.string.sihirbaz_kapak_onizleme)
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(width = 120.dp, height = 180.dp).clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceVariant).semantics { contentDescription = etiket },
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        resim?.let { androidx.compose.foundation.Image(it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        if (model.kapakTuru == KapakTuru.OTOMATIK) {
+            Column(Modifier.padding(8.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Text(
+                    model.ad.ifBlank { "…" }, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White,
+                )
+                if (model.aciklama.isNotBlank()) {
+                    Text(
+                        model.aciklama, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White,
+                    )
+                }
+            }
         }
     }
 }

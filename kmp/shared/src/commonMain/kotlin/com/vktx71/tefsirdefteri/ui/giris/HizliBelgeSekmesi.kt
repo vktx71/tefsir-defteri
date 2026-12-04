@@ -98,7 +98,9 @@ class HizliBelgeModeli(k: UygulamaKapsayici) : TaslakModeli {
     var adim by mutableIntStateOf(0)
     var ad by mutableStateOf("")
     var ayetler by mutableStateOf<List<AyetRef>>(emptyList())
-    var tefsirler by mutableStateOf<List<String>>(emptyList())
+    /** Sabitlenen tefsirler baştan seçili gelir (Python tafsir_pin_list, Madde 22). */
+    private val sabitSecim: () -> List<String> = { k.ayarlar.sabitTefsirler.filter { k.kaynaklar.katalog.tefsir(it) != null } }
+    var tefsirler by mutableStateOf<List<String>>(runCatching { sabitSecim() }.getOrDefault(emptyList()))
     var bicimler by mutableStateOf<Set<DisaAktarmaBicimi>>(k.ayarlar.varsayilanBicimler)
     var gruplama by mutableStateOf<Gruplama>(k.ayarlar.varsayilanGruplama)
     var pdfTema by mutableStateOf<PdfTema>(k.ayarlar.pdfTema)
@@ -107,7 +109,7 @@ class HizliBelgeModeli(k: UygulamaKapsayici) : TaslakModeli {
     var indirilemeyen by mutableStateOf<Int?>(null)
 
     fun sifirla() {
-        adim = 0; ad = ""; ayetler = emptyList(); tefsirler = emptyList(); indirilemeyen = null
+        adim = 0; ad = ""; ayetler = emptyList(); tefsirler = runCatching { sabitSecim() }.getOrDefault(emptyList()); indirilemeyen = null
     }
 
     override fun taslak(): List<String> = listOf(
@@ -186,7 +188,7 @@ fun HizliBelgeSekmesi(k: UygulamaKapsayici) {
         Box(Modifier.padding(ic).fillMaxSize().imePadding()) {
             when (m.adim) {
                 0 -> IcerikSutunu { AyetSecici(m.ayetler, { m.ayetler = it }) }
-                1 -> IcerikSutunu { TefsirSecici(k.kaynaklar.katalog, m.tefsirler, { m.tefsirler = it }, sabitler = k.ayarlar.sabitTefsirler, sabitlemeDegistir = k::tefsirSabitlemeDegistir) }
+                1 -> IcerikSutunu { TefsirSecici(k.kaynaklar.katalog, m.tefsirler, { m.tefsirler = it }, sabitler = k.ayarlar.sabitTefsirler, sabitlemeDegistir = k::tefsirSabitlemeDegistir, siralanabilir = true) }
                 else -> IcerikSutunu {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = MaterialTheme.bosluk.s), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
                         // Üretim kartı en üstte: düğmeye basınca ilerleme, Aç ve Paylaş hemen görünür

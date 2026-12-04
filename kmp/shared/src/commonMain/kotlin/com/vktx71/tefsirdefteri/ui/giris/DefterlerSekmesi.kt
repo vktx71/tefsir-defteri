@@ -1,5 +1,32 @@
 package com.vktx71.tefsirdefteri.ui.giris
 
+import com.vktx71.tefsirdefteri.kaynaklar.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.runtime.produceState
+import com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi
+import com.vktx71.tefsirdefteri.kaynaklar.bicimle_cikti_al
+import com.vktx71.tefsirdefteri.kaynaklar.son_acilma
+import com.vktx71.tefsirdefteri.kaynaklar.gizlenenleri_goster
+import com.vktx71.tefsirdefteri.ui.bilesen.bicimAdi
+import com.vktx71.tefsirdefteri.ui.bilesen.sagTiklama
+import com.vktx71.tefsirdefteri.ui.yerelTarihSaat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,7 +124,18 @@ data class DefterOzeti(
     val okunamadi: Boolean = false,
     /** Defter klasörü dışından açılmış (Python'dan kalan ya da başka yerdeki) defter. */
     val dis: Boolean = false,
+    /** Son açılma zamanı (epoch ms); hiç açılmadıysa null. */
+    val sonAcilma: Long? = null,
+    /** Kapak küçük resmi için: türü ve özel kapak dosya adı. */
+    val kapak: com.vktx71.tefsirdefteri.cekirdek.KapakAyari = com.vktx71.tefsirdefteri.cekirdek.KapakAyari(),
 )
+
+/**
+ * Karşılama sıralaması (Python recent_projects): son açılan önde; hiç
+ * açılmamışlar ardından içerik güncellenme gününe göre.
+ */
+val defterSiralamasi: Comparator<DefterOzeti> =
+    compareByDescending<DefterOzeti> { it.sonAcilma ?: Long.MIN_VALUE }.thenByDescending { it.guncellenme }
 
 /** Defter listesinin durumu; liste kapsayıcıdaki sayaç değişince yeniden okunur. */
 class DefterlerModeli(private val k: UygulamaKapsayici) {
@@ -110,18 +148,23 @@ class DefterlerModeli(private val k: UygulamaKapsayici) {
             // Taşıma sürüyorsa bitince yeni kökten listelenir
             val liste = k.depolamada {
                 val depo = k.depo
-                val kok = depo.listele()
+                val gizli = k.ayarlar.gizlenenDefterler.toSet()
+                val sonAcilma = k.ayarlar.sonAcilmalar
+                val kok = depo.listele().filter { it.toString() !in gizli }
                 // Dışarıdan açılmış ve hâlâ yerinde duran defterler de listelenir
                 val dis = k.ayarlar.disDefterler.map { it.toPath() }
                     .filter { it !in kok && k.fs.metadataOrNull(it)?.isRegularFile == true }
                 (kok.map { it to false } + dis.map { it to true }).map { (yol, disMi) ->
                     try {
                         val d = depo.ac(yol).defter
-                        DefterOzeti(yol, d.ad, d.aciklama, AyetOzeti.ozetle(d.ayetler), d.ayetler.size, d.tefsirler.size, d.guncellenme.take(10), dis = disMi)
+                        DefterOzeti(
+                            yol, d.ad, d.aciklama, AyetOzeti.ozetle(d.ayetler), d.ayetler.size, d.tefsirler.size, d.guncellenme.take(10),
+                            dis = disMi, sonAcilma = sonAcilma[yol.toString()], kapak = d.kapak,
+                        )
                     } catch (_: DefterHatasi) {
-                        DefterOzeti(yol, yol.name.removeSuffix(".tdp"), "", "", 0, 0, "", okunamadi = true, dis = disMi)
+                        DefterOzeti(yol, yol.name.removeSuffix(".tdp"), "", "", 0, 0, "", okunamadi = true, dis = disMi, sonAcilma = sonAcilma[yol.toString()])
                     }
-                }.sortedByDescending { it.guncellenme }
+                }.sortedWith(defterSiralamasi)
             }
             EkranDurumu.Dolu(liste)
         } catch (e: Exception) {
@@ -137,7 +180,10 @@ class DefterlerModeli(private val k: UygulamaKapsayici) {
         false
     }.also { if (it) k.defterlerDegisti() }
 
-    suspend fun hizliDisaAktar(o: DefterOzeti) {
+    /** Gizlenen (listeden kaldırılmış) defter sayısı. */
+    val gizlenenSayisi: Int get() = k.ayarlar.gizlenenDefterler.size
+
+    suspend fun hizliDisaAktar(o: DefterOzeti, bicim: com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi? = null) {
         val dosya = try {
             k.defterAc(o.yol)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -149,7 +195,8 @@ class DefterlerModeli(private val k: UygulamaKapsayici) {
         k.defteriDisaAktar(
             o.yol,
             dosya.defter,
-            DisaAktarmaIstegi(a.varsayilanBicimler, dosya.defter.gruplama, a.pdfTema, dosya.defter.kapak),
+            // Biçim seçildiyse yalnız o biçim (Python "EPUB/PDF/HTML Çıktı Al"), yoksa varsayılanlar
+            DisaAktarmaIstegi(bicim?.let { setOf(it) } ?: a.varsayilanBicimler, dosya.defter.gruplama, a.pdfTema, dosya.defter.kapak),
         )
     }
 }
@@ -171,15 +218,42 @@ fun DefterlerSekmesiRotasi(
         onAc = onDefterAc,
         onYeni = onYeniDefter,
         onSil = { o -> kapsam.launch { model.sil(o) } },
-        onHizliDisaAktar = { o -> kapsam.launch { model.hizliDisaAktar(o) } },
+        onHizliDisaAktar = { o, bicim -> kapsam.launch { model.hizliDisaAktar(o, bicim) } },
         onYenidenDene = { kapsam.launch { model.yukle() } },
         onDosyaAc = { k.platform.dosyayiAc(it) },
         onPaylas = { k.platform.paylas(it) },
         onUretimKapat = { k.uretimiUnut(defterUretimAnahtari(it)) },
         onUretimIptal = { k.uretimiIptalEt(defterUretimAnahtari(it)) },
         onDisaridanAc = onDisaridanAc,
-        onListedenKaldir = { o -> k.disDefterKaldir(o.yol) },
+        onListedenKaldir = { o -> k.listedenKaldir(o.yol) },
+        gizlenenSayisi = k.ayarlar.gizlenenDefterler.size,
+        onGizlenenleriGoster = k::gizlenenleriGoster,
+        kapakYukle = { o -> kapakKucukResmi(k, o) },
     )
+}
+
+/** Otomatik kapak şablonu bir kez çözülür; bütün kartlar paylaşır. */
+private var sablonOnbellegi: ImageBitmap? = null
+
+/**
+ * Kartın kapak küçük resmi (Python welcome_widget 80x120): özel kapak
+ * defter klasöründen doğrulanarak okunur; otomatik kapakta şablon
+ * gösterilir (başlık üstüne çizilir); kapaksız defterde yoktur.
+ */
+private suspend fun kapakKucukResmi(k: UygulamaKapsayici, o: DefterOzeti): ImageBitmap? = withContext(Dispatchers.IO) {
+    when (o.kapak.tur) {
+        com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OZEL -> runCatching {
+            val klasor = o.yol.parent ?: return@runCatching null
+            val bayt = com.vktx71.tefsirdefteri.kapak.KapakDosyasi.oku(k.fs, klasor, o.kapak.ozelDosya) ?: return@runCatching null
+            val uretici = k.platform.kapakUretici
+            val gosterilecek = if (uretici != null) uretici.hazirla(com.vktx71.tefsirdefteri.kapak.KapakKaynagi.Bayt(bayt))?.bayt else bayt
+            gosterilecek?.decodeToImageBitmap()
+        }.getOrNull()
+        com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK -> sablonOnbellegi ?: runCatching {
+            com.vktx71.tefsirdefteri.disaaktarma.DisaAktarmaKaynaklari.kapakSablonu()?.decodeToImageBitmap()
+        }.getOrNull()?.also { sablonOnbellegi = it }
+        else -> null
+    }
 }
 
 @Composable
@@ -189,7 +263,7 @@ fun DefterlerSekmesi(
     onAc: (Path) -> Unit,
     onYeni: () -> Unit,
     onSil: (DefterOzeti) -> Unit,
-    onHizliDisaAktar: (DefterOzeti) -> Unit,
+    onHizliDisaAktar: (DefterOzeti, DisaAktarmaBicimi?) -> Unit,
     onYenidenDene: () -> Unit,
     onDosyaAc: (Path) -> Unit,
     onPaylas: (List<Path>) -> Unit,
@@ -197,6 +271,9 @@ fun DefterlerSekmesi(
     onUretimIptal: (Path) -> Unit,
     onDisaridanAc: (() -> Unit)? = null,
     onListedenKaldir: (DefterOzeti) -> Unit = {},
+    gizlenenSayisi: Int = 0,
+    onGizlenenleriGoster: () -> Unit = {},
+    kapakYukle: (suspend (DefterOzeti) -> ImageBitmap?)? = null,
 ) {
     var silinecek by remember { mutableStateOf<DefterOzeti?>(null) }
     val baslik = stringResource(Res.string.sekme_defterler)
@@ -205,6 +282,9 @@ fun DefterlerSekmesi(
             TopAppBar(
                 title = { Text(baslik, modifier = Modifier.semantics { heading() }) },
                 actions = {
+                    if (gizlenenSayisi > 0) {
+                        TextButton(onClick = onGizlenenleriGoster) { Text(stringResource(Res.string.gizlenenleri_goster, gizlenenSayisi)) }
+                    }
                     if (onDisaridanAc != null) {
                         TextButton(onClick = onDisaridanAc) {
                             Icon(Icons.Outlined.FolderOpen, contentDescription = null)
@@ -255,12 +335,13 @@ fun DefterlerSekmesi(
                                 uretim = uretimDurumu(o.yol),
                                 onAc = { onAc(o.yol) },
                                 onSil = { silinecek = o },
-                                onHizliDisaAktar = { onHizliDisaAktar(o) },
+                                onHizliDisaAktar = { b -> onHizliDisaAktar(o, b) },
                                 onDosyaAc = onDosyaAc,
                                 onPaylas = onPaylas,
                                 onUretimKapat = { onUretimKapat(o.yol) },
                                 onUretimIptal = { onUretimIptal(o.yol) },
                                 onListedenKaldir = { onListedenKaldir(o) },
+                                kapakYukle = kapakYukle,
                             )
                         }
                     }
@@ -288,14 +369,18 @@ private fun DefterKarti(
     uretim: UretimDurumu?,
     onAc: () -> Unit,
     onSil: () -> Unit,
-    onHizliDisaAktar: () -> Unit,
+    onHizliDisaAktar: (DisaAktarmaBicimi?) -> Unit,
     onDosyaAc: (Path) -> Unit,
     onPaylas: (List<Path>) -> Unit,
     onUretimKapat: () -> Unit,
     onUretimIptal: () -> Unit,
     onListedenKaldir: () -> Unit = {},
+    kapakYukle: (suspend (DefterOzeti) -> ImageBitmap?)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val disaAktarilabilir = !o.okunamadi && uretim !is UretimDurumu.Suruyor
+    val bicimEtiketleri = DisaAktarmaBicimi.entries.associateWith { stringResource(Res.string.bicimle_cikti_al, bicimAdi(it)) }
+    val kapak by produceState<ImageBitmap?>(null, o.yol, o.kapak) { value = kapakYukle?.invoke(o) }
     val kaldirEtiketi = stringResource(Res.string.listeden_kaldir)
     val acEtiketi = stringResource(Res.string.defter_ac_etiketi)
     val disaAktarEtiketi = stringResource(Res.string.hizli_disa_aktar)
@@ -309,16 +394,28 @@ private fun DefterKarti(
                     .semantics(mergeDescendants = true) {
                         // Menüdeki gibi: okunamayan ya da üretimi süren defterde dışa aktarma sunulmaz
                         customActions = buildList {
-                            if (!o.okunamadi && uretim !is UretimDurumu.Suruyor) {
-                                add(CustomAccessibilityAction(disaAktarEtiketi) { onHizliDisaAktar(); true })
+                            if (disaAktarilabilir) {
+                                add(CustomAccessibilityAction(disaAktarEtiketi) { onHizliDisaAktar(null); true })
+                                for ((b, e) in bicimEtiketleri) add(CustomAccessibilityAction(e) { onHizliDisaAktar(b); true })
                             }
-                            if (o.dis) add(CustomAccessibilityAction(kaldirEtiketi) { onListedenKaldir(); true })
+                            add(CustomAccessibilityAction(kaldirEtiketi) { onListedenKaldir(); true })
                             add(CustomAccessibilityAction(silEtiketi) { onSil(); true })
                         }
+                    }
+                    // Masaüstü: sağ tık ve Menu (Shift+F10) tuşu kartın menüsünü açar
+                    .sagTiklama { menu = true }
+                    .onKeyEvent { e ->
+                        if (e.type == KeyEventType.KeyDown && (e.key == Key.Menu || (e.key == Key.F10 && e.isShiftPressed))) {
+                            menu = true
+                            true
+                        } else false
                     }
                     .padding(MaterialTheme.bosluk.l),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs),
             ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m)) {
+                    if (o.kapak.tur != com.vktx71.tefsirdefteri.cekirdek.KapakTuru.YOK) KapakKucukResmi(o, kapak)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs)) {
                 Text(o.ad, style = MaterialTheme.typography.titleMedium)
                 if (o.dis) {
                     Text(
@@ -345,6 +442,11 @@ private fun DefterKarti(
                         Text(stringResource(Res.string.guncellenme, o.guncellenme), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                o.sonAcilma?.let { ms ->
+                    Text(stringResource(Res.string.son_acilma, yerelTarihSaat(ms)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                    }
+                }
             }
             Box {
                 IpucluDugme(Icons.Outlined.MoreVert, stringResource(Res.string.defter_secenekleri, o.ad), { menu = true })
@@ -352,16 +454,24 @@ private fun DefterKarti(
                     DropdownMenuItem(
                         text = { Text(disaAktarEtiketi) },
                         leadingIcon = { Icon(Icons.Outlined.FileUpload, contentDescription = null) },
-                        enabled = !o.okunamadi && uretim !is UretimDurumu.Suruyor,
-                        onClick = { menu = false; onHizliDisaAktar() },
+                        enabled = disaAktarilabilir,
+                        onClick = { menu = false; onHizliDisaAktar(null) },
                     )
-                    if (o.dis) {
+                    // Tek seferlik belirli biçim (Python EPUB/PDF/HTML Çıktı Al)
+                    for ((b, e) in bicimEtiketleri) {
                         DropdownMenuItem(
-                            text = { Text(kaldirEtiketi) },
-                            leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = null) },
-                            onClick = { menu = false; onListedenKaldir() },
+                            text = { Text(e) },
+                            leadingIcon = { androidx.compose.foundation.layout.Spacer(Modifier.size(24.dp)) },
+                            enabled = disaAktarilabilir,
+                            onClick = { menu = false; onHizliDisaAktar(b) },
                         )
                     }
+                    androidx.compose.material3.HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(kaldirEtiketi) },
+                        leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = null) },
+                        onClick = { menu = false; onListedenKaldir() },
+                    )
                     DropdownMenuItem(
                         text = { Text(silEtiketi) },
                         leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
@@ -374,6 +484,29 @@ private fun DefterKarti(
             UretimDurumKarti(
                 uretim, onDosyaAc, onPaylas, onUretimKapat, onUretimIptal,
                 Modifier.padding(start = MaterialTheme.bosluk.m, end = MaterialTheme.bosluk.m, bottom = MaterialTheme.bosluk.m),
+            )
+        }
+    }
+}
+
+/** 2:3 oranlı kapak küçük resmi; otomatik kapakta defter adı şablonun üstüne yazılır. */
+@Composable
+private fun KapakKucukResmi(o: DefterOzeti, resim: ImageBitmap?) {
+    Box(
+        Modifier.size(width = 56.dp, height = 84.dp).clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (resim != null) {
+            Image(resim, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (o.kapak.tur == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK && resim != null) {
+            Text(
+                o.ad, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.padding(4.dp),
             )
         }
     }

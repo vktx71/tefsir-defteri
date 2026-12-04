@@ -137,6 +137,8 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         durum = try {
             val d = k.defterAc(yol)
             onayli = d
+            // Karşılama listesi son açılmaya göre sıralanır (Madde 20)
+            k.defterAcildi(yol)
             // Son okuma durumu (sekmeler, etkin sekme, bölme, açık düğümler) geri gelir
             val o = OkumaDurumu.coz(d.defter.arayuzDurumu, d.defter)
             sekmeler = o.sekmeler
@@ -145,7 +147,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
             val dugumler = d.defter.arayuzDurumu.acikDugumler
             if (dugumler.isNotEmpty()) acikDugumler = dugumler.toSet()
             // Saklı durum yoksa ilk ayet ilk sure açık gelsin
-            else d.defter.ayetler.firstOrNull()?.let { a -> acikDugumler = setOf("s/${a.sure}", "a/${a.sure}:${a.ayet}") }
+            else acikDugumler = DefterAgaci.ilkAcikDugumler(d.defter)
             EkranDurumu.Dolu(d)
         } catch (e: Exception) {
             EkranDurumu.Hata(hataMetni(e))
@@ -245,7 +247,8 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         val su = sekmeler.getOrNull(idx) ?: return
         val sira = DefterAgaci.okumaSirasi(d)
         val j = sira.indexOfFirst { it.ayet == su.ayet && it.tefsir == su.tefsir }
-        val yeni = sira.getOrNull(j + yon) ?: return
+        // Yok sayılan bölümler okuma sırasında atlanır (Madde 41)
+        val yeni = DefterAgaci.komsuIndeksi(sira, j, yon, yokSayilanMi(d))?.let(sira::get) ?: return
         val mevcut = sekmeler.indexOfFirst { it.ayet == yeni.ayet && it.tefsir == yeni.tefsir }
         if (mevcut >= 0) {
             sekmeSec(mevcut, sagPanel)
@@ -260,7 +263,45 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         val su = sekmeler.getOrNull(idx) ?: return false
         val sira = DefterAgaci.okumaSirasi(d)
         val j = sira.indexOfFirst { it.ayet == su.ayet && it.tefsir == su.tefsir }
-        return j >= 0 && (j + yon) in sira.indices
+        return DefterAgaci.komsuIndeksi(sira, j, yon, yokSayilanMi(d)) != null
+    }
+
+    /** Yok sayılanlar gösterilmiyorsa okuma sırasında atlanacak bölümler. */
+    fun yokSayilanMi(d: com.vktx71.tefsirdefteri.cekirdek.Defter): (OkumaSekmesi) -> Boolean =
+        if (agacYokSayilanlariGoster) { _ -> false } else { s -> d.yokSayildiMi(s.tefsir, s.ayet.sure, s.ayet.ayet) }
+
+    /** Yok sayılan bölümler ağaçta gösterilsin mi; varsayılan gizli (Python ağacı gibi). */
+    var agacYokSayilanlariGoster by mutableStateOf(false)
+
+    /**
+     * Ağaçta normal tıklama (Madde 41): bölüm açıksa ona geçilir, sekme
+     * yoksa açılır; değilse etkin (ya da sağ) sekmenin içeriği değişir.
+     */
+    fun etkinSekmedeAc(s: OkumaSekmesi, sagPanele: Boolean = false) {
+        val i = sekmeler.indexOfFirst { it.ayet == s.ayet && it.tefsir == s.tefsir }
+        val idx = if (sagPanele && ikinciSekme != null) ikinciSekme!! else etkinSekme
+        if (i >= 0 || sekmeler.isEmpty() || idx !in sekmeler.indices) { sekmeAc(s, sagPanele); return }
+        // Öbür panelde açık olan sekmenin içeriği değiştirilmez; yeni sekme açılır
+        val obur = if (sagPanele) etkinSekme else ikinciSekme
+        if (obur == idx) { sekmeAc(s, sagPanele); return }
+        sekmeler = sekmeler.mapIndexed { j, x -> if (j == idx) s else x }
+    }
+
+    /** Android geniş ekran: bölümü sağ panelde açar; karşılaştırma kapalıysa açar. */
+    fun sagPaneldeAc(s: OkumaSekmesi) {
+        val i = sekmeler.indexOfFirst { it.ayet == s.ayet && it.tefsir == s.tefsir }
+        val hedef = if (i >= 0) i else { sekmeler = sekmeler + s; sekmeler.lastIndex }
+        if (hedef == etkinSekme && sekmeler.size > 1) return
+        ikinciSekme = hedef
+    }
+
+    /** Ağaçtan açılan bölüm önbellekte yoksa kendiliğinden indirilir (Madde 41). */
+    suspend fun eksikseIndir(s: OkumaSekmesi) {
+        val d = bolumDurumu(s)
+        if (d == BolumIndirmeDurumu.INDIRILMEDI || d == BolumIndirmeDurumu.HATA) {
+            bolumuIndir(s)
+            eksikleriDenetle()
+        }
     }
 
     suspend fun icerikOku(s: OkumaSekmesi): IcerikDurumu = withContext(Dispatchers.IO) {
@@ -351,6 +392,97 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
 
     suspend fun bilgiyiKaydet(ad: String, aciklama: String) = degistir { it.copy(ad = ad.trim(), aciklama = aciklama.trim()) }
 
+    // --- Ad ve açıklama taslağı (Madde 13: Dosya > Kaydet, Ctrl+S) ---
+
+    /**
+     * Defter sekmesinde yazılan ama henüz kaydedilmemiş ad ve açıklama.
+     * Modelde tutulur ki sekme ya da görünüm değişince kaybolmasın;
+     * Ctrl+S, defter kapanışı ve uygulama çıkışı bunları da yazar.
+     */
+    var taslakAd by mutableStateOf<String?>(null)
+    var taslakAciklama by mutableStateOf<String?>(null)
+
+    /** Kaydedilmemiş ad ya da açıklama değişikliği var mı. */
+    val bilgiTaslagiVar: Boolean
+        get() {
+            val d = defter ?: return false
+            return taslakAd?.trim()?.let { it != d.ad } == true || taslakAciklama?.trim()?.let { it != d.aciklama } == true
+        }
+
+    /**
+     * Taslağı deftere yazar. Ad boşsa yazılmaz (false). Değişiklik yoksa
+     * taslak temizlenir ve true döner.
+     */
+    suspend fun bilgiTaslaginiKaydet(): Boolean {
+        val d = defter ?: return false
+        val ad = (taslakAd ?: d.ad).trim()
+        if (ad.isBlank()) return false
+        if (bilgiTaslagiVar) bilgiyiKaydet(ad, (taslakAciklama ?: d.aciklama))
+        if (kayitHatasi == null) {
+            taslakAd = null
+            taslakAciklama = null
+        }
+        return true
+    }
+
+    // --- Ekleme pencereleri (Madde 15: Düzenle menüsü ve ağaç çubuğu) ---
+
+    /** Ayet ekle/çıkar penceresi açık mı; okuma ekranından da açılır. */
+    var ayetEklemeAcik by mutableStateOf(false)
+
+    /** Tefsir ekle/çıkar penceresi açık mı. */
+    var tefsirEklemeAcik by mutableStateOf(false)
+
+    // --- Otomatik arka plan indirmesi (Madde 26) ---
+
+    /** Onay bekleyen büyük indirme (Python AUTO_DOWNLOAD_CONFIRM_LIMIT). */
+    data class BuyukIndirme(val ayetSayisi: Int, val tefsirSayisi: Int, val ogeler: List<com.vktx71.tefsirdefteri.cekirdek.IndirmeOgesi>)
+
+    var buyukIndirmeOnayi by mutableStateOf<BuyukIndirme?>(null)
+        private set
+
+    /**
+     * Eksikleri kendiliğinden indirir: defter açılınca, ayet ya da tefsir
+     * eklenince ve sihirbaz bitince. Ayet × tefsir [BUYUK_INDIRME_SINIRI]
+     * öğeyi aşarsa önce onay sorulur. İndirme sürüyorsa yeni öğeler
+     * kuyruğa alınır ve süren indirme biter bitmez kendiliğinden iner.
+     */
+    suspend fun otomatikIndir(ayetler: List<AyetRef>? = null, tefsirler: List<String>? = null): IndirmeOzeti? {
+        val d = defter ?: return null
+        val liste = k.kaynaklar.indirmeListesi(ayetler ?: d.ayetler, tefsirler ?: d.tefsirler)
+        if (liste.isEmpty()) return null
+        if (liste.size > BUYUK_INDIRME_SINIRI) {
+            buyukIndirmeOnayi = BuyukIndirme((ayetler ?: d.ayetler).size, (tefsirler ?: d.tefsirler).size, liste)
+            return null
+        }
+        // Hepsi önbellekteyse indirme şeridi boşuna açılmaz
+        val eksikVar = withContext(Dispatchers.IO) { liste.any { !k.kaynaklar.onbellek.varMi(it.anahtar) } }
+        if (!eksikVar) return null
+        return kuyrugaAlIndir(liste)
+    }
+
+    fun buyukIndirmedenVazgec() {
+        buyukIndirmeOnayi = null
+    }
+
+    suspend fun buyukIndirmeyiOnayla(): IndirmeOzeti? {
+        val b = buyukIndirmeOnayi ?: return null
+        buyukIndirmeOnayi = null
+        return kuyrugaAlIndir(b.ogeler)
+    }
+
+    private suspend fun kuyrugaAlIndir(liste: List<com.vktx71.tefsirdefteri.cekirdek.IndirmeOgesi>): IndirmeOzeti? {
+        indirmeSorunuKapatildi = false
+        val ozet = indirme.indir(liste)
+        eksikleriDenetle()
+        return ozet
+    }
+
+    companion object {
+        /** Bu sayıyı aşan otomatik indirmede başlamadan önce onay sorulur. */
+        const val BUYUK_INDIRME_SINIRI = 2000
+    }
+
     suspend fun ayetEkle(yeni: List<AyetRef>) = degistir { it.ayetEkle(yeni) }
     suspend fun ayetCikar(a: AyetRef) {
         degistir { it.ayetCikar(listOf(a)) }
@@ -392,11 +524,18 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         val liste = k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler)
         val eksik = liste.filter { !k.kaynaklar.onbellek.varMi(it.anahtar) }.map { it.anahtar }.toSet()
         eksikAnahtarlar = eksik
+        // Kaynakta bulunamadı işaretli bölümler ağaçta "mevcut değil" görünür (Madde 37)
+        bulunamayanAnahtarlar = liste.filter { it.anahtar !in eksik && k.kaynaklar.onbellek.bulunamadiIsaretliMi(it.anahtar) }
+            .map { it.anahtar }.toSet()
         (liste.size - eksik.size) to liste.size
     }
 
     /** Son denetimde önbellekte olmayan bölümler; ağaçtaki "indirilmedi" durumu için. */
     var eksikAnahtarlar by mutableStateOf<Set<OnbellekAnahtari>>(emptySet())
+        private set
+
+    /** Son denetimde kaynakta bulunamadı işaretli bölümler. */
+    var bulunamayanAnahtarlar by mutableStateOf<Set<OnbellekAnahtari>>(emptySet())
         private set
 
     /** Bölümün önbellek anahtarı; tefsir katalogda yoksa null. */
@@ -410,7 +549,8 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
      */
     fun bolumDurumu(s: OkumaSekmesi): BolumIndirmeDurumu {
         val a = anahtar(s) ?: return BolumIndirmeDurumu.HAZIR
-        indirme.ogeDurumu(a)?.let { return it }
+        indirme.ogeDurumu(a)?.takeIf { it != BolumIndirmeDurumu.HAZIR || a !in bulunamayanAnahtarlar }?.let { return it }
+        if (a in bulunamayanAnahtarlar) return BolumIndirmeDurumu.BULUNAMADI
         return if (a in eksikAnahtarlar) BolumIndirmeDurumu.INDIRILMEDI else BolumIndirmeDurumu.HAZIR
     }
 
@@ -606,7 +746,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         yonlendirme = YonlendirmeDurumu.Suruyor(0, 0)
         yonlendirme = withContext(Dispatchers.Default) {
             try {
-                val tarayici = YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog)
+                val tarayici = YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog, k.ayarlar.yonlendirmeKelimeleri)
                 val sonuc = tarayici.tara(d, ilerleme = { t, n -> yonlendirme = YonlendirmeDurumu.Suruyor(t, n) }, genisTarama = genis)
                 yonlendirmeSonuclari = sonuc
                 YonlendirmeDurumu.Bosta
@@ -642,6 +782,9 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         degistir { it.yonlendirmeAyetiniDegistir(r) }
         if (kaldiriliyor) {
             sekmeler.withIndex().filter { it.value.ayet == r.hedef }.map { it.index }.sortedDescending().forEach(::sekmeKapat)
+        } else {
+            // Eklenen ayet atfı veren tefsirde okunur; eksikse kendiliğinden iner
+            otomatikIndir(listOf(r.hedef), listOf(r.tefsir))
         }
     }
 
@@ -694,7 +837,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     /** Defterin tefsirlerinin kaynaklarındaki geçerli ve varsayılan arama kelimeleri. */
     fun kaynakKelimeleri(): Map<String, KaynakKelimesi> {
         val d = defter ?: return emptyMap()
-        return YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog)
+        return YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog, k.ayarlar.yonlendirmeKelimeleri)
             .kaynakKelimeleri(d.tefsirSirasi.ifEmpty { d.tefsirler }, d.yonlendirmeKelimeleri)
     }
 }

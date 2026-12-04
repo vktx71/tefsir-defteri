@@ -174,6 +174,8 @@ object DefterJson {
         }
         val dugumler = (kok["expanded_nodes"] as? JsonArray).orEmpty().take(EN_COK_ACIK_DUGUM)
             .mapNotNull { temizMetin(it.metinVeyaNull(), 128).ifEmpty { null } }
+            // Önceki KMP biçimi Python biçimine çevrilir (Madde 40)
+            .map(com.vktx71.tefsirdefteri.okuma.DefterAgaci::eskiAnahtariCevir)
             .distinct()
         val etkin = kok.tamSayi("active_panel")?.takeIf { it in paneller.indices } ?: 0
         return ArayuzDurumu(paneller, dugumler, etkin)

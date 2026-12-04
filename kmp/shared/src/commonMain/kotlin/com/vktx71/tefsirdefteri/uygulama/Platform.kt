@@ -47,6 +47,12 @@ interface PlatformHizmetleri {
     fun depolamaKokleri(): Map<DepolamaYeri, Path>
 
     /**
+     * Sistemin dil tercihleri (BCP-47, öncelik sırasıyla). Ayar dosyası
+     * yokken (ilk açılış) arayüz dili bunlardan ilk desteklenen olur.
+     */
+    fun sistemDilEtiketleri(): List<String> = emptyList()
+
+    /**
      * Kullanıcı depolama yeri (hafıza kartı ya da telefon hafızası)
      * seçebilir mi. Yalnız Android'de anlamlıdır; masaüstünde tek kök vardır.
      */

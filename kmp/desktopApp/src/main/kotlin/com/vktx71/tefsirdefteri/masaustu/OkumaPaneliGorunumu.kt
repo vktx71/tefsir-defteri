@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.masaustu
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.outlined.ArrowDropDown
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.vktx71.tefsirdefteri.kaynaklar.*
 import com.vktx71.tefsirdefteri.kaynaklar.agac_yeni_panelde_ac
 import com.vktx71.tefsirdefteri.kaynaklar.ms_acik_sekmeler
 import com.vktx71.tefsirdefteri.kaynaklar.ms_diger_sekmeleri_kapat
@@ -37,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -133,6 +136,7 @@ import com.vktx71.tefsirdefteri.ui.bilesen.sebepMetni
 import com.vktx71.tefsirdefteri.ui.defter.DefterModeli
 import com.vktx71.tefsirdefteri.ui.defter.IcerikDurumu
 import com.vktx71.tefsirdefteri.ui.defter.OkumaMetni
+import com.vktx71.tefsirdefteri.ui.defter.MetinAramaCubugu
 import com.vktx71.tefsirdefteri.ui.defter.bolumDurumuMetni
 import com.vktx71.tefsirdefteri.ui.defter.sekmeEtiketi
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
@@ -169,8 +173,15 @@ fun OkumaPaneliGorunumu(
     modifier: Modifier = Modifier,
     /** Ctrl+F sayacı: her artışta metin içi arama çubuğu açılır ve odak alır. */
     aramaIstegi: Int = 0,
+    /** F3 / Shift+F3 isteği (sayaç, yön); arama kapalıysa açar, açıksa eşleşmeler arasında gezer. */
+    eslesmeIstegi: Pair<Int, Int> = 0 to 1,
+    panelSayisi: Int = 1,
 ) {
     var aramaAcik by remember { mutableStateOf(false) }
+    // Ctrl+A: tembel listede ekran dışı paragraflar dahil bütün bölüm seçili sayılır (Madde 35)
+    var tumuSecili by remember { mutableStateOf(false) }
+    var kopyaIstegi by remember { mutableIntStateOf(0) }
+    var aramaOdakta by remember { mutableStateOf(false) }
     var sorgu by remember { mutableStateOf(TextFieldValue("")) }
     var etkinEslesme by remember { mutableIntStateOf(0) }
     var eslesmeSayisi by remember { mutableIntStateOf(0) }
@@ -184,7 +195,10 @@ fun OkumaPaneliGorunumu(
             sorgu = sorgu.copy(selection = TextRange(0, sorgu.text.length))
         }
     }
+    var islenenEslesme by remember { mutableIntStateOf(eslesmeIstegi.first) }
     val panelAdi = stringResource(Res.string.ms_panel_adi, indeks + 1)
+    val tumunuSecEtiketi = stringResource(Res.string.tumunu_sec)
+    val tumunuKopyalaEtiketi = stringResource(Res.string.tumunu_kopyala)
     val etkinMetni = stringResource(Res.string.ms_etkin_panel)
     Column(
         modifier
@@ -192,11 +206,20 @@ fun OkumaPaneliGorunumu(
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent(PointerEventPass.Initial)
-                        if (e.type == PointerEventType.Press) onOdaklandi()
+                        if (e.type == PointerEventType.Press) { onOdaklandi(); tumuSecili = false }
                     }
                 }
             }
             .onFocusChanged { if (it.hasFocus) onOdaklandi() }
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown || aramaOdakta) return@onPreviewKeyEvent false
+                when {
+                    e.isCtrlPressed && e.key == Key.A && pd.etkinSekme != null -> { tumuSecili = true; true }
+                    e.isCtrlPressed && e.key == Key.C && tumuSecili -> { kopyaIstegi++; true }
+                    e.key == Key.Escape && tumuSecili -> { tumuSecili = false; true }
+                    else -> { if (!e.isCtrlPressed && !e.isShiftPressed) tumuSecili = false; false }
+                }
+            }
             .focusRequester(odak)
             .focusable()
             .semantics {
@@ -204,7 +227,7 @@ fun OkumaPaneliGorunumu(
                 if (etkin) stateDescription = etkinMetni
             },
     ) {
-        PanelBasligi(pd, indeks, panelAdi, etkin, odakta, tekPanel, tefsirAdi, onDuzen)
+        PanelBasligi(pd, indeks, panelAdi, etkin, odakta, tekPanel, tefsirAdi, onDuzen, panelSayisi)
         HorizontalDivider()
         val s = pd.etkinSekme
         if (s == null) {
@@ -220,8 +243,15 @@ fun OkumaPaneliGorunumu(
         PanelAracCubugu(k, model, indeks, pd, s, komsuOnce, komsuSonra, tefsirAdi, sira, onDuzen)
         HorizontalDivider()
         // Sekme değişince arama ilk eşleşmeden başlar
-        LaunchedEffect(s) { etkinEslesme = 0; eslesmeSayisi = 0 }
-        if (aramaAcik) {
+        LaunchedEffect(s) { etkinEslesme = 0; eslesmeSayisi = 0; tumuSecili = false }
+        LaunchedEffect(eslesmeIstegi) {
+            if (eslesmeIstegi.first > islenenEslesme) {
+                islenenEslesme = eslesmeIstegi.first
+                if (!aramaAcik || sorgu.text.isBlank()) aramaAcik = true
+                else etkinEslesme = MetinArayici.komsu(etkinEslesme, eslesmeSayisi, eslesmeIstegi.second)
+            }
+        }
+        if (aramaAcik) Box(Modifier.onFocusChanged { aramaOdakta = it.hasFocus }) {
             MetinAramaCubugu(
                 sorgu = sorgu,
                 onSorgu = { yeni -> if (yeni.text != sorgu.text) etkinEslesme = 0; sorgu = yeni },
@@ -234,11 +264,23 @@ fun OkumaPaneliGorunumu(
                     runCatching { odak.requestFocus() }
                 },
             )
+        }
+        if (aramaAcik) {
             HorizontalDivider()
         }
+        // Sağ tık menüsü seçim olmadan da "Tümünü seç / Tümünü kopyala" sunar (Madde 35)
         Box(Modifier.weight(1f).fillMaxWidth()) {
+        androidx.compose.foundation.ContextMenuArea(items = {
+            listOf(
+                androidx.compose.foundation.ContextMenuItem(tumunuSecEtiketi) { tumuSecili = true },
+                androidx.compose.foundation.ContextMenuItem(tumunuKopyalaEtiketi) { kopyaIstegi++ },
+            )
+        }) {
+        Box(Modifier.fillMaxSize()) {
             PanelIcerigi(
                 k, model, s, pd.kimlik, pd.olcek, isKapsami,
+                tumuSecili = tumuSecili,
+                kopyaIstegi = kopyaIstegi,
                 arama = if (aramaAcik) sorgu.text else "",
                 etkinEslesme = etkinEslesme,
                 onEslesmeSayisi = { n ->
@@ -246,6 +288,8 @@ fun OkumaPaneliGorunumu(
                     if (etkinEslesme >= n) etkinEslesme = 0
                 },
             )
+        }
+        }
         }
     }
 }
@@ -260,6 +304,7 @@ private fun PanelBasligi(
     tekPanel: Boolean,
     tefsirAdi: (String) -> String,
     onDuzen: ((PanelDuzeni) -> PanelDuzeni) -> Unit,
+    panelSayisi: Int,
 ) {
     val renk = when {
         odakta -> MaterialTheme.colorScheme.primaryContainer
@@ -281,7 +326,7 @@ private fun PanelBasligi(
             )
             if (pd.sekmeler.isNotEmpty()) {
                 SekmeListesi(pd, indeks, tefsirAdi, onDuzen)
-                SekmeCubugu(pd, indeks, tefsirAdi, onDuzen, Modifier.weight(1f))
+                SekmeCubugu(pd, indeks, panelSayisi, tefsirAdi, onDuzen, Modifier.weight(1f))
             } else {
                 Spacer(Modifier.weight(1f))
             }
@@ -345,6 +390,7 @@ private fun SekmeListesi(
 private fun SekmeCubugu(
     pd: OkumaPaneliDurumu,
     indeks: Int,
+    panelSayisi: Int,
     tefsirAdi: (String) -> String,
     onDuzen: ((PanelDuzeni) -> PanelDuzeni) -> Unit,
     modifier: Modifier,
@@ -352,6 +398,12 @@ private fun SekmeCubugu(
     val kapatEtiketi = stringResource(Res.string.sekmeyi_kapat)
     val digerleriEtiketi = stringResource(Res.string.ms_diger_sekmeleri_kapat)
     val yeniPanelEtiketi = stringResource(Res.string.agac_yeni_panelde_ac)
+    val solaEtiketi = stringResource(Res.string.sekmeyi_sola_tasi)
+    val sagaEtiketi = stringResource(Res.string.sekmeyi_saga_tasi)
+    val sonrakiPanelEtiketi = stringResource(Res.string.sekmeyi_sonraki_panele_tasi)
+    val oncekiPanelEtiketi = stringResource(Res.string.sekmeyi_onceki_panele_tasi)
+    val esik = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val yazi = LocalContentColor.current
     val secili = pd.etkin.coerceIn(0, pd.sekmeler.lastIndex)
     var menu by remember { mutableStateOf<Int?>(null) }
@@ -377,7 +429,28 @@ private fun SekmeCubugu(
             val kapat = { onDuzen { it.sekmeKapat(indeks, j) } }
             val digerleri = { onDuzen { it.digerSekmeleriKapat(indeks, j) } }
             val yeniPanel = { onDuzen { it.panelSec(indeks).yeniPaneldeAc(s) } }
-            Box {
+            // Sekme sırası ve paneller arası taşıma (Madde 42): menü, ekran okuyucu eylemi ve fareyle sürükleme
+            val tasimalar = buildList {
+                if (j > 0) add(solaEtiketi to { onDuzen { it.sekmeyiKaydir(indeks, j, -1) } })
+                if (j < pd.sekmeler.lastIndex) add(sagaEtiketi to { onDuzen { it.sekmeyiKaydir(indeks, j, 1) } })
+                if (indeks > 0) add(oncekiPanelEtiketi to { onDuzen { it.sekmeyiPaneleTasi(indeks, j, indeks - 1) } })
+                if (indeks < panelSayisi - 1) add(sonrakiPanelEtiketi to { onDuzen { it.sekmeyiPaneleTasi(indeks, j, indeks + 1) } })
+            }
+            val guncelJ = androidx.compose.runtime.rememberUpdatedState(j)
+            val guncelSayi = androidx.compose.runtime.rememberUpdatedState(pd.sekmeler.size)
+            androidx.compose.runtime.key(s.ayet, s.tefsir) {
+            Box(
+                Modifier.pointerInput(indeks) {
+                    var birikim = 0f
+                    detectHorizontalDragGestures(onDragEnd = { birikim = 0f }, onDragCancel = { birikim = 0f }) { degisim, d ->
+                        degisim.consume()
+                        birikim += if (rtl) -d else d
+                        val su = guncelJ.value
+                        if (birikim > esik && su < guncelSayi.value - 1) { onDuzen { it.sekmeyiKaydir(indeks, su, 1) }; birikim = 0f }
+                        else if (birikim < -esik && su > 0) { onDuzen { it.sekmeyiKaydir(indeks, su, -1) }; birikim = 0f }
+                    }
+                },
+            ) {
                 Tab(
                     selected = j == pd.etkin,
                     onClick = { onDuzen { it.sekmeSec(indeks, j) } },
@@ -391,6 +464,7 @@ private fun SekmeCubugu(
                                 add(CustomAccessibilityAction(kapatEtiketi) { kapat(); true })
                                 if (pd.sekmeler.size > 1) add(CustomAccessibilityAction(digerleriEtiketi) { digerleri(); true })
                                 add(CustomAccessibilityAction(yeniPanelEtiketi) { yeniPanel(); true })
+                                tasimalar.forEach { (etiket, eylem) -> add(CustomAccessibilityAction(etiket) { eylem(); true }) }
                             }
                         },
                 ) {
@@ -420,7 +494,11 @@ private fun SekmeCubugu(
                         onClick = { menu = null; yeniPanel() },
                         leadingIcon = { Icon(Icons.Outlined.ViewColumn, contentDescription = null) },
                     )
+                    tasimalar.forEach { (etiket, eylem) ->
+                        DropdownMenuItem(text = { Text(etiket) }, onClick = { menu = null; eylem() })
+                    }
                 }
+            }
             }
         }
     }
@@ -474,10 +552,12 @@ private fun PanelAracCubugu(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() },
         )
-        Text(tefsirAdi(s.tefsir), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Panel başlığında mezhep ve kaynak da görünür (Madde 38)
+        val tamAd = com.vktx71.tefsirdefteri.ui.secim.tefsirTamAdiSaglayici(k.kaynaklar.katalog)
+        Text(tamAd(s.tefsir), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            IpucluDugme(Icons.AutoMirrored.Outlined.NavigateBefore, stringResource(Res.string.onceki_bolum), { onDuzen { it.komsuyaGec(indeks, sira, -1) } }, etkin = komsuOnce)
-            IpucluDugme(Icons.AutoMirrored.Outlined.NavigateNext, stringResource(Res.string.sonraki_bolum), { onDuzen { it.komsuyaGec(indeks, sira, 1) } }, etkin = komsuSonra)
+            IpucluDugme(Icons.AutoMirrored.Outlined.NavigateBefore, stringResource(Res.string.onceki_bolum), { onDuzen { d -> model.defter?.let { d.komsuyaGec(indeks, sira, -1, model.yokSayilanMi(it)) } ?: d } }, etkin = komsuOnce)
+            IpucluDugme(Icons.AutoMirrored.Outlined.NavigateNext, stringResource(Res.string.sonraki_bolum), { onDuzen { d -> model.defter?.let { d.komsuyaGec(indeks, sira, 1, model.yokSayilanMi(it)) } ?: d } }, etkin = komsuSonra)
             IpucluDugme(
                 Icons.Outlined.TextDecrease, stringResource(Res.string.yazi_kucult),
                 { onDuzen { it.olcekDegistir(indeks, -1) } }, etkin = pd.olcek > PanelDuzeni.EN_KUCUK_OLCEK,
@@ -526,6 +606,8 @@ private fun PanelIcerigi(
     panelKimligi: String,
     panelOlcegi: Float,
     isKapsami: CoroutineScope,
+    tumuSecili: Boolean,
+    kopyaIstegi: Int,
     arama: String,
     etkinEslesme: Int,
     onEslesmeSayisi: (Int) -> Unit,
@@ -550,8 +632,9 @@ private fun PanelIcerigi(
                 aciklama = (model.indirme.durum as? IndirmeDurumu.Bitti)?.ozet?.let { o ->
                     (o.hataAlanlar + o.bulunamayanlar).firstOrNull { it.oge.ayet == s.ayet }?.let { sebepMetni(it.sebep) }
                 } ?: "",
-                eylemEtiketi = if (indiriyor) null else stringResource(Res.string.bolumu_indir),
-                eylem = if (indiriyor) null else { { isKapsami.launch { model.bolumuIndir(s) } } },
+                // İndirme sürerken de gösterilir; bölüm sıraya alınır (Madde 41)
+                eylemEtiketi = if (sirada) null else stringResource(Res.string.bolumu_indir),
+                eylem = if (sirada) null else { { isKapsami.launch { model.bolumuIndir(s) } } },
             )
         }
         IcerikDurumu.KaynaktaYok -> BosGorunum(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.icerik_kaynakta_yok), "")
@@ -560,88 +643,12 @@ private fun PanelIcerigi(
             i, koyu, ayarlar.okumaOlcegi * panelOlcegi, ayarlar.okumaYaziTipi, arama, etkinEslesme, onEslesmeSayisi,
             konumAnahtari = com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi.anahtar(panelKimligi, s),
             hafiza = model.kaydirmaHafizasi,
+            tumuSecili = tumuSecili,
+            kopyaIstegi = kopyaIstegi,
         )
     }
     // Metin yokken (indirilmemiş, hata) sayaç sıfırlanır
     if (icerik !is IcerikDurumu.Metin) LaunchedEffect(Unit) { onEslesmeSayisi(0) }
 }
 
-/**
- * Okuma panelinde metin içi arama: Enter ya da F3 sonraki, Shift+Enter ya da
- * Shift+F3 önceki eşleşme, Esc kapatır ve odağı panele geri verir. Eşleşme
- * sayacı ekran okuyucuya kibarca duyurulur.
- */
-@Composable
-private fun MetinAramaCubugu(
-    sorgu: TextFieldValue,
-    onSorgu: (TextFieldValue) -> Unit,
-    etkin: Int,
-    sayi: Int,
-    istek: Int,
-    onGit: (Int) -> Unit,
-    onKapat: () -> Unit,
-) {
-    val alan = remember { FocusRequester() }
-    LaunchedEffect(istek) { runCatching { alan.requestFocus() } }
-    val sayac = when {
-        sorgu.text.isBlank() -> ""
-        sayi == 0 -> stringResource(Res.string.ms_eslesme_yok)
-        else -> stringResource(Res.string.ms_eslesme_sayaci, etkin + 1, sayi)
-    }
-    val alanModifier = Modifier
-        .focusRequester(alan)
-        .onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            when (e.key) {
-                Key.Enter, Key.NumPadEnter, Key.F3 -> { onGit(if (e.isShiftPressed) -1 else 1); true }
-                Key.Escape -> { onKapat(); true }
-                else -> false
-            }
-        }
-    val aramaAlani: @Composable (Modifier) -> Unit = { m ->
-        OutlinedTextField(
-            value = sorgu,
-            onValueChange = onSorgu,
-            singleLine = true,
-            placeholder = { Text(stringResource(Res.string.ms_metinde_ara_alani), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            modifier = m.then(alanModifier),
-        )
-    }
-    val sayacVeDugmeler: @Composable (Modifier) -> Unit = { m ->
-        Text(
-            sayac,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = m.padding(horizontal = MaterialTheme.bosluk.s).semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        IpucluDugme(Icons.Outlined.KeyboardArrowUp, stringResource(Res.string.ms_onceki_eslesme), { onGit(-1) }, etkin = sayi > 1)
-        IpucluDugme(Icons.Outlined.KeyboardArrowDown, stringResource(Res.string.ms_sonraki_eslesme), { onGit(1) }, etkin = sayi > 1)
-        IpucluDugme(Icons.Outlined.Close, stringResource(Res.string.ms_aramayi_kapat), onKapat)
-    }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.s, vertical = MaterialTheme.bosluk.xs),
-        ) {
-            // Dar panelde metin kutusu üst satırı tam kaplar; sayaç ve düğmeler alt satıra iner.
-            // Aynı alan iki yerleşimde de kullanıldığı için odak ve yazılan metin korunur.
-            if (maxWidth < ARAMA_TEK_SATIR_EN_AZ) {
-                Column(Modifier.fillMaxWidth()) {
-                    aramaAlani(Modifier.fillMaxWidth())
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        sayacVeDugmeler(Modifier.weight(1f))
-                    }
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    aramaAlani(Modifier.weight(1f))
-                    sayacVeDugmeler(Modifier)
-                }
-            }
-        }
-    }
-}
 
-/** Arama çubuğunun tek satıra sığdığı en dar genişlik; altında iki satıra bölünür. */
-private val ARAMA_TEK_SATIR_EN_AZ = 420.dp

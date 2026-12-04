@@ -79,6 +79,27 @@ class YerelKaynaklar(private val fs: FileSystem, private val ayarKlasoru: Path) 
         for ((k, v) in kayit) put(k, buildJsonObject { put("base_path", v.toString()) })
     })
 
+    /**
+     * [eski] kökünün altındaki kayıtlı depo yollarını [yeni] köke bağlar
+     * (Android'de yerel kaynak kopyaları hafıza kartına taşınınca).
+     * Değişen kayıt sayısını döndürür.
+     */
+    fun kokuDegistir(eski: Path, yeni: Path): Int {
+        val kayit = kayitlar()
+        var n = 0
+        val e = eski.toString().trimEnd('/', '\\')
+        val guncel = kayit.mapValues { (_, yol) ->
+            val y = yol.toString()
+            when {
+                y == e -> { n++; yeni }
+                y.startsWith("$e/") || y.startsWith("$e\\") -> { n++; yeni / yol.relativeTo(eski) }
+                else -> yol
+            }
+        }
+        if (n > 0) kayitlariYaz(guncel)
+        return n
+    }
+
     private fun emekliKimlikler(): Set<String> =
         (jsonOku(emekliYolu) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { s -> s.all(Char::isDigit) && s.isNotEmpty() } }?.toSet()
             .orEmpty()

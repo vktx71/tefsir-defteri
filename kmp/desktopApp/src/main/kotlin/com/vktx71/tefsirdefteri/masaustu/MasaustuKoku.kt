@@ -109,7 +109,15 @@ fun MasaustuKoku(
     val a = k.ayarlar
     UygulamaTemasi(secim = a.tema, dinamikRenk = false, yuksekKontrast = a.yuksekKontrast, genisEkran = true) {
         DilSaglayici(a.dil) {
-            CompositionLocalProvider(LocalPencere provides PencereSinifi.GENIS, LocalYatayPencere provides true) {
+            // Sağ tık menüsü koyu temada koyu açılır (Madde 35)
+            val koyuMenu = androidx.compose.material3.MaterialTheme.colorScheme.surface.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+            CompositionLocalProvider(
+                LocalPencere provides PencereSinifi.GENIS,
+                LocalYatayPencere provides true,
+                androidx.compose.foundation.LocalContextMenuRepresentation provides
+                    if (koyuMenu) androidx.compose.foundation.DarkDefaultContextMenuRepresentation
+                    else androidx.compose.foundation.LightDefaultContextMenuRepresentation,
+            ) {
                 Surface(Modifier.fillMaxSize()) {
                     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
                         ustCubuk()

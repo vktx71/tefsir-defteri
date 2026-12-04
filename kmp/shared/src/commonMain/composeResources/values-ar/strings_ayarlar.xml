@@ -25,7 +25,7 @@
     <string name="depolama_kart_yok">بطاقة الذاكرة غير مُركّبة</string>
     <string name="depolama_secili_yok">بطاقة الذاكرة المختارة غير مُركّبة؛ يُبحث عن الدفاتر حاليًا في ذاكرة الهاتف.</string>
     <string name="depolama_tasima_onay_baslik">هل تريد نقل الدفاتر؟</string>
-    <string name="depolama_tasima_onay">ستُنقل الدفاتر كلها إلى %1$s. تُنسخ أولًا ويُتحقق منها، ثم يُحذف المجلد القديم.</string>
+    <string name="depolama_tasima_onay">ستُنقل الدفاتر كلها وذاكرة التفاسير المنزّلة ونسخ المصادر المحلية إلى %1$s. تُنسخ أولًا ويُتحقق منها، ثم يُحذف المجلد القديم.</string>
     <string name="tasi">نقل</string>
     <string name="tasima_kopyalaniyor">جارٍ نسخ الدفاتر</string>
     <string name="tasima_dogrulaniyor">جارٍ التحقق من النسخ</string>

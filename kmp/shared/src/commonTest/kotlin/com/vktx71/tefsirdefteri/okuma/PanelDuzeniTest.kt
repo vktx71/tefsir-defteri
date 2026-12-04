@@ -117,7 +117,7 @@ class PanelDuzeniTest {
     @Test fun arayuzDurumunaYazilipGeriOkunur() {
         val d = PanelDuzeni().sekmeAc(s(1)).sekmeAc(s(2)).sekmeSec(0, 0)
             .panelEkle().sekmeAc(s(3, "B")).yonDegistir(PanelYonu.DIKEY)
-        val a = d.arayuzDurumuna(listOf("s/1"))
+        val a = d.arayuzDurumuna(listOf("surah|1"))
         assertEquals(2, a.paneller.size)
         assertEquals(listOf(true, false), a.paneller[0].sekmeler.map { it.etkin })
         val geri = PanelDuzeni.coz(a)

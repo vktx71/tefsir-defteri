@@ -21,4 +21,13 @@ object DilEslesmesi {
     fun androidDili(uygulamaEtiketleri: List<String>, sistemEtiketleri: List<String>): UygulamaDili =
         if (uygulamaEtiketleri.isNotEmpty()) ilkDesteklenen(uygulamaEtiketleri) ?: UygulamaDili.TURKCE
         else ilkDesteklenen(sistemEtiketleri) ?: UygulamaDili.TURKCE
+
+    /**
+     * İlk açılışta (ayar dosyası yokken) arayüz dili: sistem dillerinden
+     * ilk desteklenen; hiçbiri desteklenmiyorsa Türkçe (Android'in
+     * varsayılan kaynakları da Türkçedir). Masaüstünde ve Android 8–12'de
+     * kullanılır; Android 13+ dili kendisi eşitler.
+     */
+    fun ilkAcilisDili(sistemEtiketleri: List<String>): UygulamaDili =
+        ilkDesteklenen(sistemEtiketleri) ?: UygulamaDili.TURKCE
 }

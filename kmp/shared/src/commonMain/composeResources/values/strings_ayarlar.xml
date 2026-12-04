@@ -25,7 +25,7 @@
     <string name="depolama_kart_yok">Hafıza kartı takılı değil</string>
     <string name="depolama_secili_yok">Seçilen hafıza kartı takılı değil; defterler şimdilik telefon hafızasında aranıyor.</string>
     <string name="depolama_tasima_onay_baslik">Defterler taşınsın mı?</string>
-    <string name="depolama_tasima_onay">Bütün defterler %1$s yerine taşınacak. Önce kopyalanıp doğrulanır, ancak sonra eski klasör silinir.</string>
+    <string name="depolama_tasima_onay">Bütün defterler, indirilen tefsir önbelleği ve yerel kaynak kopyaları %1$s yerine taşınacak. Önce kopyalanıp doğrulanır, ancak sonra eski klasör silinir.</string>
     <string name="tasi">Taşı</string>
     <string name="tasima_kopyalaniyor">Defterler kopyalanıyor</string>
     <string name="tasima_dogrulaniyor">Kopyalar doğrulanıyor</string>

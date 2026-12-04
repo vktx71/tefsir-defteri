@@ -20,6 +20,44 @@ class KomutYonlendirici {
     var kisayollarAcik by mutableStateOf(false)
     var cikisOnayiAcik by mutableStateOf(false)
 
+    /**
+     * Tam ekran okuma modu (Python F11): menü, defter üst çubuğu, ağaç ve
+     * durum çubuğu gizlenir, pencere tam ekran olur; Esc ya da F11 çıkar.
+     */
+    var okumaModu by mutableStateOf(false)
+
+    /** Açık üst menünün sırası (Alt erişim tuşları ve Sol/Sağ ok dolaşımı); null kapalı. */
+    var acikMenu by mutableStateOf<Int?>(null)
+
+    /** Menülerin erişim harfleri (büyük harf), sırasıyla; menü çubuğu çizilirken dile göre yazılır. */
+    var menuHarfleri: List<Char> = emptyList()
+
+    /**
+     * Alt+harf: harfi taşıyan menüyü açar. Aynı harfi birden çok menü
+     * taşıyorsa (Türkçede Dosya ve Düzenle) art arda basış sıradakine geçer.
+     */
+    fun menuHarfi(c: Char): Boolean {
+        if (okumaModu) return false
+        val adaylar = menuHarfleri.withIndex().filter { it.value == c.uppercaseChar() }.map { it.index }
+        if (adaylar.isEmpty()) return false
+        val simdiki = adaylar.indexOf(acikMenu)
+        acikMenu = adaylar[(simdiki + 1).mod(adaylar.size)]
+        return true
+    }
+
+    /** Yalnız Alt: menü çubuğunu açar (ilk menü) ya da açık menüyü kapatır. */
+    fun menuAcKapa() {
+        if (okumaModu) return
+        acikMenu = if (acikMenu == null && menuHarfleri.isNotEmpty()) 0 else null
+    }
+
+    /** Açık menüden yan menüye geçer (Sol/Sağ ok); [yon] +1 sonraki, -1 önceki. */
+    fun yanMenu(yon: Int) {
+        val i = acikMenu ?: return
+        val n = menuHarfleri.size.takeIf { it > 0 } ?: return
+        acikMenu = (i + yon).mod(n)
+    }
+
     /** Etkin defterin panel yerleşimi yan yana mı (menüdeki seçili durum). */
     var yanYanaMi by mutableStateOf(true)
 

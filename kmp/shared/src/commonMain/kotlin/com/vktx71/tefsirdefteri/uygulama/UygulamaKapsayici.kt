@@ -75,7 +75,17 @@ class UygulamaKapsayici(
         private const val TASIMA_GUNLUGU = "depolama-tasima.json"
         private const val DEFTER_KLASORU_GUNLUGU = "klasor-tasima-defter.json"
         private const val ONBELLEK_KLASORU_GUNLUGU = "klasor-tasima-onbellek.json"
+        private const val ONBELLEK_YER_GUNLUGU = "depolama-tasima-onbellek.json"
+        private const val YEREL_KAYNAK_YER_GUNLUGU = "depolama-tasima-yerel-kaynak.json"
+        /** Android: hafıza kartındaki önbellek ve yerel kaynak klasörleri. */
+        const val KART_ONBELLEK_KLASORU = "onbellek"
+        const val KART_YEREL_KAYNAK_KLASORU = "yerel-kaynaklar"
+        /** Önbellekte uygulamanın dokunduğu tek alt klasör (Python `<cache_dir>/sources`). */
+        const val ONBELLEK_ALT_KLASORU = "sources"
     }
+
+    /** Taşınan içerik; Ayarlar ekranı ilerleme ve sonuç metnini buna göre yazar. */
+    enum class TasimaKonusu { DEFTER, ONBELLEK, YEREL_KAYNAK }
 
     /** Ayarlar'dan seçilebilen klasörler (masaüstü). */
     enum class KlasorTuru { DEFTER, ONBELLEK }
@@ -86,6 +96,9 @@ class UygulamaKapsayici(
         KlasorTuru.DEFTER to DefterTasiyici(fs, platform.ayarKlasoru / DEFTER_KLASORU_GUNLUGU),
         KlasorTuru.ONBELLEK to DefterTasiyici(fs, platform.ayarKlasoru / ONBELLEK_KLASORU_GUNLUGU),
     )
+    /** Android depolama taşımasında önbellek ve yerel kaynak klasörlerinin taşıyıcıları. */
+    private val onbellekYerTasiyici = DefterTasiyici(fs, platform.ayarKlasoru / ONBELLEK_YER_GUNLUGU)
+    private val yerelKaynakYerTasiyici = DefterTasiyici(fs, platform.ayarKlasoru / YEREL_KAYNAK_YER_GUNLUGU)
 
     /** Defter klasörü değişince eski köklerden yenilerine eşleme; açık defter oturumları yolu buradan günceller. */
     private val tasinanDefterKokleri = mutableListOf<Pair<Path, Path>>()
@@ -140,7 +153,13 @@ class UygulamaKapsayici(
         }
     }
 
-    var ayarlar by mutableStateOf(ayarDeposu.oku())
+    /** Ayar dosyası yoktu: ilk açılış (dil sistemden algılanır ve dosya hemen yazılır). */
+    val ilkAcilis: Boolean = !fs.exists(platform.ayarKlasoru / AYAR_DOSYASI)
+
+    var ayarlar by mutableStateOf(
+        if (ilkAcilis) UygulamaAyarlari(dil = DilEslesmesi.ilkAcilisDili(platform.sistemDilEtiketleri()))
+        else ayarDeposu.oku(),
+    )
         private set
 
     /** Son ayar kaydı diske yazılamadıysa true; Ayarlar ekranı uyarı ve yeniden deneme gösterir. */
@@ -170,9 +189,16 @@ class UygulamaKapsayici(
 
     var tasima by mutableStateOf<TasimaDurumu?>(null)
         private set
+
+    /** Son (ya da süren) taşımanın konusu; ekran "defterler" ya da "önbellek" metnini seçer. */
+    var tasimaKonusu by mutableStateOf(TasimaKonusu.DEFTER)
+        private set
     private var tasimaIsi: Job? = null
 
     init {
+        // İlk açılışta algılanan dil kalıcı olsun; Android etkinliği dili bu dosyadan okur.
+        // Küçük dosya, başka iş başlamadan yazılır: arka plan işleriyle yarışmaz
+        if (ilkAcilis) ayarKayitHatasi = !ayarDeposu.yaz(ayarlar)
         hazirla()
         yarimKalanTasimayiTamamla()
         yarimKalanKlasorTasimalariniTamamla()
@@ -226,6 +252,10 @@ class UygulamaKapsayici(
             defterKlasoru = ayarlar.defterKlasoru,
             onbellekKlasoru = ayarlar.onbellekKlasoru,
             disDefterler = ayarlar.disDefterler,
+            onbellekYeri = ayarlar.onbellekYeri,
+            yerelKaynakYeri = ayarlar.yerelKaynakYeri,
+            sonAcilmalar = ayarlar.sonAcilmalar,
+            gizlenenDefterler = ayarlar.gizlenenDefterler,
         )
         kapsam.launch { ayarlariDiskeYaz() }
     }
@@ -287,8 +317,26 @@ class UygulamaKapsayici(
     private fun varsayilanDefterKoku(yer: DepolamaYeri = etkinDepolama): Path =
         (platform.depolamaKokleri()[yer] ?: platform.depolamaKokleri().getValue(DepolamaYeri.TELEFON)) / DEFTER_KLASORU
 
-    /** Önbellek kökü: Ayarlar'da seçilen klasör (masaüstü), yoksa platformun önbelleği. */
-    val onbellekKoku: Path get() = secilmisKlasor(KlasorTuru.ONBELLEK) ?: platform.onbellekKlasoru
+    /**
+     * Önbellek kökü: Ayarlar'da seçilen klasör (masaüstü), Android'de
+     * hafıza kartına taşınmışsa karttaki klasör, yoksa platformun önbelleği.
+     */
+    val onbellekKoku: Path
+        get() = secilmisKlasor(KlasorTuru.ONBELLEK) ?: kartKoku(ayarlar.onbellekYeri, KART_ONBELLEK_KLASORU) ?: platform.onbellekKlasoru
+
+    /** Yerel kaynak kopyalarının kökü: Android'de hafıza kartına taşınmışsa karttaki klasör. */
+    val yerelKaynakKoku: Path
+        get() = kartKoku(ayarlar.yerelKaynakYeri, KART_YEREL_KAYNAK_KLASORU) ?: platform.yerelKaynakKlasoru
+
+    /** Android: [yer] hafıza kartıysa ve kart takılıysa karttaki [alt] klasörü; değilse null (telefon). */
+    private fun kartKoku(yer: DepolamaYeri?, alt: String): Path? {
+        if (yer != DepolamaYeri.HAFIZA_KARTI || !platform.depolamaYeriSecilebilir) return null
+        return platform.depolamaKokleri()[yer]?.let { it / alt }
+    }
+
+    /** [yer] için önbellek ya da yerel kaynak kökü (telefon: platformun klasörü). */
+    private fun yerKoku(yer: DepolamaYeri, alt: String, telefon: Path): Path =
+        kartKoku(yer, alt) ?: telefon
 
     /** Ayarlarda seçilmiş klasör; platform klasör seçimini desteklemiyorsa ya da seçilmediyse null. */
     fun secilmisKlasor(tur: KlasorTuru): Path? {
@@ -384,6 +432,23 @@ class UygulamaKapsayici(
 
     // --- Dışarıdan açılan defterler ---
 
+    /**
+     * Uygulama dışından açılması istenen defter (Android ACTION_VIEW).
+     * Gezinme bunu görünce defteri açar ve [acilacakDefteriAl] ile temizler.
+     */
+    var acilacakDefter by mutableStateOf<Path?>(null)
+        private set
+
+    fun acilacakDefteriAl(): Path? = acilacakDefter.also { acilacakDefter = null }
+
+    /** .tdp içeriğini defter klasörüne alır ve açılmak üzere işaretler (Android dosya ilişkilendirmesi). */
+    suspend fun defterIceAktar(bayt: ByteArray): Path {
+        val d = depolamada { depo.iceAktar(bayt) }
+        defterlerDegisti()
+        acilacakDefter = d.yol
+        return d.yol
+    }
+
     /** Defter, etkin defter klasörünün dışında mı. */
     fun disDefterMi(tdp: Path): Boolean {
         val kok = defterKoku().toString()
@@ -401,6 +466,33 @@ class UygulamaKapsayici(
         val s = tdp.toString()
         ayarGuncelle { a -> a.copy(disDefterler = (listOf(s) + (a.disDefterler - s)).take(UygulamaAyarlari.EN_COK_DIS_DEFTER)) }
         izinleriGuncelle()
+        defterlerDegisti()
+    }
+
+    /** Defter açıldı: son açılma zamanı kaydedilir (karşılama listesi buna göre sıralanır). */
+    fun defterAcildi(tdp: Path) {
+        ayarGuncelle { it.defterAcildi(tdp.toString(), kotlin.time.Clock.System.now().toEpochMilliseconds()) }
+    }
+
+    /**
+     * Defteri karşılama listesinden kaldırır, dosyaya dokunmaz (Python
+     * "Son Projelerden Kaldır"). Dış defter kayıttan çıkar; defter
+     * klasöründeki defter gizlenir ve yeniden açılınca listeye döner.
+     */
+    fun listedenKaldir(tdp: Path) {
+        if (tdp.toString() in ayarlar.disDefterler) {
+            disDefterKaldir(tdp)
+            return
+        }
+        val s = tdp.toString()
+        ayarGuncelle { a -> a.copy(gizlenenDefterler = (a.gizlenenDefterler - s) + s) }
+        defterlerDegisti()
+    }
+
+    /** Gizlenen defterlerin hepsini listeye geri getirir. */
+    fun gizlenenleriGoster() {
+        if (ayarlar.gizlenenDefterler.isEmpty()) return
+        ayarGuncelle { it.copy(gizlenenDefterler = emptyList()) }
         defterlerDegisti()
     }
 
@@ -433,8 +525,9 @@ class UygulamaKapsayici(
      * Hata olursa ayar değişmez, eski yerdeki dosyalar yerinde kalır.
      * Durum [tasima] ile izlenir.
      */
-    fun klasoruDegistir(tur: KlasorTuru, yeni: Path?, tasi: Boolean) {
+    fun klasoruDegistir(tur: KlasorTuru, yeni: Path?, tasi: Boolean, eskiyiSil: Boolean = false) {
         if (!platform.klasorSecilebilir || tasimaIsi?.isActive == true) return
+        tasimaKonusu = if (tur == KlasorTuru.ONBELLEK) TasimaKonusu.ONBELLEK else TasimaKonusu.DEFTER
         tasima = TasimaDurumu.Suruyor(TasimaIlerlemesi(TasimaIlerlemesi.Asama.KOPYALANIYOR, 0, 0))
         tasimaIsi = kapsam.launch {
             // Önbellek değişecekse süren indirmeler önce durur; eski klasöre yazmayı sürdürmezler
@@ -452,10 +545,16 @@ class UygulamaKapsayici(
                         if (hedef == kaynak) return@withContext TasimaDurumu.Bitti
                         klasorCakismasiniDenetle(kaynak, hedef)
                         val kaydet: suspend (Path) -> Boolean = { h -> klasorAyariniKaydet(tur, h) }
+                        // Önbellekte yalnız uygulamanın "sources" alt klasörü taşınır ya da silinir;
+                        // aynı klasördeki başka dosyalara dokunulmaz (Python cache_move_dialog)
+                        val alt: (Path) -> Path = { if (tur == KlasorTuru.ONBELLEK) it / ONBELLEK_ALT_KLASORU else it }
                         val sonuc = if (!tasi) {
                             fs.createDirectories(hedef)
                             if (!kaydet(hedef)) throw TasimaHatasi("Klasör seçimi kaydedilemedi")
-                            TasimaSonucu.Tamamlandi
+                            if (eskiyiSil && tur == KlasorTuru.ONBELLEK) {
+                                tasima = TasimaDurumu.Suruyor(TasimaIlerlemesi(TasimaIlerlemesi.Asama.ESKISI_SILINIYOR, 0, 0))
+                                eskiOnbellegiSil(alt(kaynak))
+                            } else TasimaSonucu.Tamamlandi
                         } else {
                             val t = klasorTasiyicilari.getValue(tur)
                             t.temizligiYenidenDene()?.let {
@@ -463,7 +562,7 @@ class UygulamaKapsayici(
                                     throw TasimaHatasi("Önceki taşımanın eski kopyası temizlenemedi (${it.kalan} dosya)")
                                 }
                             }
-                            t.tasi(kaynak, hedef, DepolamaYeri.TELEFON, ayariKaydet = { kaydet(hedef) }) { tasima = TasimaDurumu.Suruyor(it) }
+                            t.tasi(alt(kaynak), alt(hedef), DepolamaYeri.TELEFON, ayariKaydet = { kaydet(hedef) }) { tasima = TasimaDurumu.Suruyor(it) }
                         }
                         klasorDegisti(tur, kaynak, hedef, tasindi = tasi)
                         sonucDurumu(sonuc)
@@ -477,6 +576,18 @@ class UygulamaKapsayici(
                 defterlerDegisti()
             }
         }
+    }
+
+    /**
+     * Eski önbelleğin "sources" klasörünü siler (Python "Taşıma, eski
+     * önbelleği sil"). Silinemeyen dosyalar temizlik eksiği olarak döner.
+     */
+    private fun eskiOnbellegiSil(sources: Path): TasimaSonucu {
+        if (fs.metadataOrNull(sources)?.isDirectory != true) return TasimaSonucu.Tamamlandi
+        runCatching { fs.deleteRecursively(sources) }
+        if (!fs.exists(sources)) return TasimaSonucu.Tamamlandi
+        val kalan = runCatching { fs.listRecursively(sources).count { fs.metadataOrNull(it)?.isRegularFile == true } }.getOrDefault(1)
+        return TasimaSonucu.TemizlikEksik(sources, kalan.coerceAtLeast(1))
     }
 
     /** Yeni klasör eskisinin içinde ya da onu kapsayan bir klasör olamaz; kopya kendi içine taşar. */
@@ -556,10 +667,16 @@ class UygulamaKapsayici(
      */
     fun depolamayiTasi(yeni: DepolamaYeri) {
         if (tasimaIsi?.isActive == true) return
+        tasimaKonusu = TasimaKonusu.DEFTER
         tasima = TasimaDurumu.Suruyor(TasimaIlerlemesi(TasimaIlerlemesi.Asama.KOPYALANIYOR, 0, 0))
         tasimaIsi = kapsam.launch {
+            // Android: önbellek de taşınacağı için süren indirmeler önce durur
+            if (platform.depolamaYeriSecilebilir && !indirmeKaydi.hepsiniDurdur()) {
+                tasima = TasimaDurumu.OnbellekMesgul
+                return@launch
+            }
             tasima = try {
-                depolamaKilidi.ozel {
+                onbellekKilidi.ozel { depolamaKilidi.ozel {
                     withContext(Dispatchers.IO) {
                         // Önceki taşımanın yarım kalan temizliği varsa önce o biter
                         val bekleyen = tasiyici.temizligiYenidenDene()
@@ -574,9 +691,11 @@ class UygulamaKapsayici(
                             yeniYer = yeni,
                             ayariKaydet = { yer -> ayarlariKaydet(ayarlar.copy(depolamaYeri = yer)) },
                         ) { tasima = TasimaDurumu.Suruyor(it) }
-                        sonucDurumu(sonuc)
+                        if (sonuc is TasimaSonucu.TemizlikEksik) return@withContext sonucDurumu(sonuc)
+                        // Asıl disk alanını tutan önbellek ve yerel kaynak kopyaları da aynı yere gider (Madde 6)
+                        ekVerileriTasi(yeni)
                     }
-                }
+                } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -587,6 +706,53 @@ class UygulamaKapsayici(
         }
     }
 
+    /**
+     * Android: önbelleğin "sources" klasörünü ve yerel kaynak kopyalarını
+     * [yeni] yere taşır. Her biri kendi işlem günlüğüyle doğrulanarak
+     * kopyalanır; yeni yer ayara yazıldıktan sonra eskisi silinir. Yerel
+     * kaynak kayıtlarındaki yollar yeni köke bağlanır. Çağıran önbellek ve
+     * depolama kilitlerini tutar.
+     */
+    private suspend fun ekVerileriTasi(yeni: DepolamaYeri): TasimaDurumu {
+        if (!platform.depolamaYeriSecilebilir) return TasimaDurumu.Bitti
+        // Önbellek
+        val eskiOnbellek = onbellekKoku
+        val yeniOnbellek = yerKoku(yeni, KART_ONBELLEK_KLASORU, platform.onbellekKlasoru)
+        if (eskiOnbellek != yeniOnbellek) {
+            tasimaKonusu = TasimaKonusu.ONBELLEK
+            tasima = TasimaDurumu.Suruyor(TasimaIlerlemesi(TasimaIlerlemesi.Asama.KOPYALANIYOR, 0, 0))
+            onbellekYerTasiyici.temizligiYenidenDene()
+            val s = onbellekYerTasiyici.tasi(
+                eskiOnbellek / ONBELLEK_ALT_KLASORU, yeniOnbellek / ONBELLEK_ALT_KLASORU, yeni,
+                ayariKaydet = { yer -> ayarlariKaydet(ayarlar.copy(onbellekYeri = yer.takeIf { it == DepolamaYeri.HAFIZA_KARTI })) },
+            ) { tasima = TasimaDurumu.Suruyor(it) }
+            kaynaklariYenidenKur()
+            if (s is TasimaSonucu.TemizlikEksik) return sonucDurumu(s)
+        }
+        // Yerel kaynak kopyaları (kullanıcının başka yerdeki klasörleri kopyalanmaz)
+        val eskiYerel = yerelKaynakKoku
+        val yeniYerel = yerKoku(yeni, KART_YEREL_KAYNAK_KLASORU, platform.yerelKaynakKlasoru)
+        if (eskiYerel != yeniYerel) {
+            tasimaKonusu = TasimaKonusu.YEREL_KAYNAK
+            tasima = TasimaDurumu.Suruyor(TasimaIlerlemesi(TasimaIlerlemesi.Asama.KOPYALANIYOR, 0, 0))
+            yerelKaynakYerTasiyici.temizligiYenidenDene()
+            val kayit = _kaynaklar?.yerelKaynaklar ?: com.vktx71.tefsirdefteri.kaynak.YerelKaynaklar(fs, platform.ayarKlasoru)
+            val s = yerelKaynakYerTasiyici.tasi(
+                eskiYerel, yeniYerel, yeni,
+                ayariKaydet = { yer ->
+                    val once = ayarlar
+                    ayarlariKaydet(ayarlar.copy(yerelKaynakYeri = yer.takeIf { it == DepolamaYeri.HAFIZA_KARTI })) &&
+                        (runCatching { kayit.kokuDegistir(eskiYerel, yeniYerel) }.isSuccess || run { ayarlariKaydet(once); false })
+                },
+            ) { tasima = TasimaDurumu.Suruyor(it) }
+            _kaynaklar?.yenile()
+            katalogDegisti()
+            if (s is TasimaSonucu.TemizlikEksik) return sonucDurumu(s)
+        }
+        tasimaKonusu = TasimaKonusu.DEFTER
+        return TasimaDurumu.Bitti
+    }
+
     /** Eski yerde kalan dosyaların silinmesini yeniden dener. */
     fun tasimaTemizliginiYenidenDene() {
         if (tasimaIsi?.isActive == true) return
@@ -594,7 +760,8 @@ class UygulamaKapsayici(
             tasima = try {
                 depolamaKilidi.ozel {
                     withContext(Dispatchers.IO) {
-                        val sonuclar = (listOf(tasiyici) + klasorTasiyicilari.values).mapNotNull { it.temizligiYenidenDene() }
+                        val sonuclar = (listOf(tasiyici, onbellekYerTasiyici, yerelKaynakYerTasiyici) + klasorTasiyicilari.values)
+                            .mapNotNull { it.temizligiYenidenDene() }
                         sonuclar.firstOrNull { it is TasimaSonucu.TemizlikEksik }?.let(::sonucDurumu) ?: TasimaDurumu.Bitti
                     }
                 }
@@ -617,12 +784,15 @@ class UygulamaKapsayici(
 
     /** Süreç taşıma sırasında sonlandıysa işlem günlüğüne göre geri alır ya da temizliği bitirir. */
     private fun yarimKalanTasimayiTamamla() {
-        if (tasiyici.bekleyenGunluk() == null) return
+        if (tasiyici.bekleyenGunluk() == null && onbellekYerTasiyici.bekleyenGunluk() == null) return
         tasimaIsi = kapsam.launch {
             val sonuc = runCatching {
                 depolamaKilidi.ozel {
                     withContext(Dispatchers.IO) {
                         tasiyici.yarimKalaniTamamla(ayarlar.depolamaYeri) { yer -> ayarlariKaydet(ayarlar.copy(depolamaYeri = yer)) }
+                            ?: onbellekYerTasiyici.yarimKalaniTamamla(ayarlar.onbellekYeri ?: DepolamaYeri.TELEFON) { yer ->
+                                ayarlariKaydet(ayarlar.copy(onbellekYeri = yer.takeIf { it == DepolamaYeri.HAFIZA_KARTI }))
+                            }
                     }
                 }
             }.getOrNull()

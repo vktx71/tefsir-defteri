@@ -13,6 +13,8 @@ enum class Komut {
     DISA_AKTAR, DEFTER_BILGISI, AYARLAR,
     YENI_DEFTER, DEFTER_AC, DEFTERI_KAPAT, CIKIS,
     TAM_EKRAN, KISAYOLLAR, GERI,
+    KAYDET, AYET_EKLE, TEFSIR_EKLE,
+    SONRAKI_ESLESME, ONCEKI_ESLESME,
 }
 
 /**
@@ -27,6 +29,8 @@ object Kisayollar {
             Key.F6 -> if (shift) Komut.ONCEKI_BOLGE else Komut.SONRAKI_BOLGE
             Key.F11 -> if (shift) null else Komut.TAM_EKRAN
             Key.F1 -> if (shift) null else Komut.KISAYOLLAR
+            // F3 / Shift+F3 metin içi aramada her yerden çalışır (Madde 36)
+            Key.F3 -> if (shift) Komut.ONCEKI_ESLESME else Komut.SONRAKI_ESLESME
             Key.Escape -> if (shift) null else Komut.GERI
             else -> null
         }
@@ -51,6 +55,7 @@ object Kisayollar {
             Key.O -> if (shift) null else Komut.DEFTER_AC
             Key.B -> if (shift) null else Komut.AGACI_AC_KAPA
             Key.Q -> if (shift) null else Komut.CIKIS
+            Key.S -> if (shift) null else Komut.KAYDET
             // Ctrl++ çoğu klavyede Ctrl+= ya da Ctrl+Shift+= olarak gelir
             Key.Plus, Key.Equals, Key.NumPadAdd -> Komut.YAZI_BUYUT
             Key.Minus, Key.NumPadSubtract -> if (shift) null else Komut.YAZI_KUCULT
@@ -83,8 +88,21 @@ object Kisayollar {
         Komut.TAM_EKRAN -> "F11"
         Komut.KISAYOLLAR -> "F1"
         Komut.GERI -> "Esc"
-        Komut.DEFTERI_KAPAT -> null
+        Komut.KAYDET -> "Ctrl+S"
+        Komut.SONRAKI_ESLESME -> "F3"
+        Komut.ONCEKI_ESLESME -> "Shift+F3"
+        Komut.DEFTERI_KAPAT, Komut.AYET_EKLE, Komut.TEFSIR_EKLE -> null
     }
+
+    /** Alt+harf menü erişim tuşu için harf; harf tuşu değilse null. */
+    fun harf(tus: Key): Char? = HARFLER[tus]
+
+    private val HARFLER: Map<Key, Char> = mapOf(
+        Key.A to 'A', Key.B to 'B', Key.C to 'C', Key.D to 'D', Key.E to 'E', Key.F to 'F', Key.G to 'G',
+        Key.H to 'H', Key.I to 'I', Key.J to 'J', Key.K to 'K', Key.L to 'L', Key.M to 'M', Key.N to 'N',
+        Key.O to 'O', Key.P to 'P', Key.Q to 'Q', Key.R to 'R', Key.S to 'S', Key.T to 'T', Key.U to 'U',
+        Key.V to 'V', Key.W to 'W', Key.X to 'X', Key.Y to 'Y', Key.Z to 'Z',
+    )
 }
 
 /**

@@ -99,6 +99,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import okio.Path.Companion.toPath
 import kotlin.time.Clock
 
 /** Bayt sayısının okunur biçimi (Türkçe ondalık virgülüyle). */
@@ -153,7 +154,7 @@ class AyarlarModeli(private val k: UygulamaKapsayici) {
     }
 
     suspend fun kaynakEkle(tur: KaynakSecimTuru) {
-        val hedef = k.platform.yerelKaynakKlasoru / "depo-${Clock.System.now().toEpochMilliseconds()}"
+        val hedef = k.yerelKaynakKoku / "depo-${Clock.System.now().toEpochMilliseconds()}"
         kaynakEkleme = KaynakEklemeDurumu.Suruyor
         kaynakEkleme = try {
             val kok = k.platform.kaynakDeposuSec(tur, hedef)
@@ -169,7 +170,7 @@ class AyarlarModeli(private val k: UygulamaKapsayici) {
                         // yerinde bağlanan kullanıcı klasörüne (uygulama klasörü dışı) dokunulmaz
                         withContext(kotlinx.coroutines.NonCancellable) {
                             runCatching { k.fs.deleteRecursively(hedef) }
-                            val kopyaKoku = k.platform.yerelKaynakKlasoru.toString()
+                            val kopyaKoku = k.yerelKaynakKoku.toString()
                             if (kok !in oncekiler && kok.toString().startsWith(kopyaKoku)) runCatching { k.fs.deleteRecursively(kok) }
                         }
                         throw e
@@ -192,7 +193,7 @@ class AyarlarModeli(private val k: UygulamaKapsayici) {
             val yol = k.kaynaklar.yerelKaynaklar.kayitlar()[kimlik]
             k.kaynaklar.yerelKaynakSil(kimlik)
             // Yalnız uygulamanın kendi kopyası silinir; kullanıcının başka yerdeki deposuna dokunulmaz
-            if (yol != null && yol.toString().startsWith(k.platform.yerelKaynakKlasoru.toString())) {
+            if (yol != null && yol.toString().startsWith(k.yerelKaynakKoku.toString())) {
                 runCatching { k.fs.deleteRecursively(yol) }
             }
         }
@@ -321,7 +322,7 @@ fun AyarlarSekmesi(
                 if (k.platform.depolamaYeriSecilebilir && k.secilenDepolamaYok) {
                     Text(stringResource(Res.string.depolama_secili_yok), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
                 }
-                TasimaGorunumu(k.tasima, onTemizligiYenidenDene = k::tasimaTemizliginiYenidenDene)
+                TasimaGorunumu(k.tasima, k.tasimaKonusu, onTemizligiYenidenDene = k::tasimaTemizliginiYenidenDene)
                 if (k.platform.klasorSecilebilir) {
                     // Masaüstü: defter ve önbellek klasörü seçilir, içerik güvenle taşınır
                     val klasorSecBasligi = stringResource(Res.string.klasor_sec)
@@ -330,6 +331,7 @@ fun AyarlarSekmesi(
                             k, tur, etkin = !tasimaSuruyor,
                             onSec = { kapsam.launch { k.platform.klasorSec(klasorSecBasligi)?.let { klasorDegisimi = tur to it } } },
                             onVarsayilan = { klasorDegisimi = tur to null },
+                            onElleYol = { klasorDegisimi = tur to it },
                         )
                     }
                 } else {
@@ -374,6 +376,7 @@ fun AyarlarSekmesi(
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
                 BolumBasligi(stringResource(Res.string.kaynaklar_basligi))
                 KaynaklarBolumu(k, model, kaynaklarAcik, { kaynaklarAcik = !kaynaklarAcik }, onSil = { silinecekKaynak = it })
+                UygulamaYonlendirmeKelimeleri(k)
 
                 // --- Dışa aktarma varsayılanları ---
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
@@ -382,6 +385,7 @@ fun AyarlarSekmesi(
                     a.varsayilanBicimler, { degistir(a.copy(varsayilanBicimler = it)) },
                     a.varsayilanGruplama, { degistir(a.copy(varsayilanGruplama = it)) },
                     a.pdfTema, { degistir(a.copy(pdfTema = it)) },
+                    pdfTemaHepGorunur = true,
                 )
 
                 // --- Dil ve hakkında ---
@@ -419,14 +423,28 @@ fun AyarlarSekmesi(
         AlertDialog(
             onDismissRequest = { klasorDegisimi = null },
             title = { Text(stringResource(Res.string.klasor_degistir_baslik, turAdi)) },
-            text = { Text(stringResource(Res.string.klasor_degistir_metni, hedef.toString()), Modifier.verticalScroll(rememberScrollState())) },
+            text = {
+                Text(
+                    stringResource(
+                        if (tur == UygulamaKapsayici.KlasorTuru.ONBELLEK) Res.string.onbellek_degistir_metni else Res.string.klasor_degistir_metni,
+                        hedef.toString(),
+                    ),
+                    Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { klasorDegisimi = null; k.klasoruDegistir(tur, yol, tasi = true) }) { Text(stringResource(Res.string.tasi)) }
             },
             dismissButton = {
-                Row {
+                // Önbellekte üç seçenek (Python cache_move_dialog): taşı, taşıma ve eskiyi sil, taşıma ve eskisi kalsın
+                FlowRow {
+                    if (tur == UygulamaKapsayici.KlasorTuru.ONBELLEK) {
+                        TextButton(onClick = { klasorDegisimi = null; k.klasoruDegistir(tur, yol, tasi = false, eskiyiSil = true) }) {
+                            Text(stringResource(Res.string.onbellek_tasima_eskiyi_sil))
+                        }
+                    }
                     TextButton(onClick = { klasorDegisimi = null; k.klasoruDegistir(tur, yol, tasi = false) }) {
-                        Text(stringResource(Res.string.klasor_yalniz_degistir))
+                        Text(stringResource(if (tur == UygulamaKapsayici.KlasorTuru.ONBELLEK) Res.string.onbellek_tasima_eski_kalsin else Res.string.klasor_yalniz_degistir))
                     }
                     TextButton(onClick = { klasorDegisimi = null }) { Text(stringResource(Res.string.vazgec)) }
                 }
@@ -461,6 +479,8 @@ private fun KlasorSatiri(
     etkin: Boolean,
     onSec: () -> Unit,
     onVarsayilan: () -> Unit,
+    /** Klavyeyle yazılan yol (Python yol alanına elle yazma). */
+    onElleYol: (okio.Path) -> Unit,
 ) {
     val ad = stringResource(if (tur == UygulamaKapsayici.KlasorTuru.DEFTER) Res.string.klasor_defter else Res.string.klasor_onbellek)
     val yol = k.klasorYolu(tur).toString()
@@ -478,6 +498,21 @@ private fun KlasorSatiri(
                 Text(stringResource(Res.string.klasor_degistir))
             }
             if (secilmis) TextButton(onClick = onVarsayilan, enabled = etkin) { Text(varsayilan) }
+        }
+        // Elle yol girişi: yazılan yol uygulanınca aynı onay penceresi açılır
+        var elle by remember(yol) { mutableStateOf(yol) }
+        val uygula = { elle.trim().takeIf { it.isNotEmpty() && it != yol }?.let { onElleYol(it.toPath()) }; Unit }
+        androidx.compose.material3.OutlinedTextField(
+            elle, { elle = it },
+            label = { Text(stringResource(Res.string.klasor_elle_yol, ad)) },
+            singleLine = true,
+            enabled = etkin,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { uygula() }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        TextButton(onClick = uygula, enabled = etkin && elle.trim().let { it.isNotEmpty() && it != yol }) {
+            Text(stringResource(Res.string.klasor_elle_uygula))
         }
     }
 }
@@ -503,8 +538,9 @@ private fun OnbellekTemizlemeGorunumu(suruyor: Boolean, sonuc: UygulamaKapsayici
 }
 
 @Composable
-private fun TasimaGorunumu(d: TasimaDurumu?, onTemizligiYenidenDene: () -> Unit) {
+private fun TasimaGorunumu(d: TasimaDurumu?, konu: UygulamaKapsayici.TasimaKonusu, onTemizligiYenidenDene: () -> Unit) {
     if (d == null) return
+    val defter = konu == UygulamaKapsayici.TasimaKonusu.DEFTER
     Column(
         Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
@@ -513,7 +549,11 @@ private fun TasimaGorunumu(d: TasimaDurumu?, onTemizligiYenidenDene: () -> Unit)
             is TasimaDurumu.Suruyor -> {
                 val asama = stringResource(
                     when (d.ilerleme.asama) {
-                        TasimaIlerlemesi.Asama.KOPYALANIYOR -> Res.string.tasima_kopyalaniyor
+                        TasimaIlerlemesi.Asama.KOPYALANIYOR -> when (konu) {
+                            UygulamaKapsayici.TasimaKonusu.DEFTER -> Res.string.tasima_kopyalaniyor
+                            UygulamaKapsayici.TasimaKonusu.ONBELLEK -> Res.string.onbellek_kopyalaniyor
+                            UygulamaKapsayici.TasimaKonusu.YEREL_KAYNAK -> Res.string.yerel_kaynak_kopyalaniyor
+                        }
                         TasimaIlerlemesi.Asama.DOGRULANIYOR -> Res.string.tasima_dogrulaniyor
                         TasimaIlerlemesi.Asama.KAYDEDILIYOR -> Res.string.tasima_kaydediliyor
                         else -> Res.string.tasima_siliniyor
@@ -524,11 +564,11 @@ private fun TasimaGorunumu(d: TasimaDurumu?, onTemizligiYenidenDene: () -> Unit)
                 LinearProgressIndicator(progress = { d.ilerleme.oran }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$asama, $yuzdeMetni" })
                 Text("$yuzdeMetni · ${boyutMetni(d.ilerleme.islenenBayt)} / ${boyutMetni(d.ilerleme.toplamBayt)}", style = MaterialTheme.typography.bodyMedium)
             }
-            TasimaDurumu.Bitti -> Text(stringResource(Res.string.tasima_tamam), color = MaterialTheme.colorScheme.primary)
-            is TasimaDurumu.Hata -> Text(stringResource(Res.string.tasima_hata, d.mesaj), color = MaterialTheme.colorScheme.error)
+            TasimaDurumu.Bitti -> Text(stringResource(if (defter) Res.string.tasima_tamam else Res.string.onbellek_tasima_tamam), color = MaterialTheme.colorScheme.primary)
+            is TasimaDurumu.Hata -> Text(stringResource(if (defter) Res.string.tasima_hata else Res.string.onbellek_tasima_hata, com.vktx71.tefsirdefteri.ui.YerelMetinler.cevir(d.mesaj)), color = MaterialTheme.colorScheme.error)
             TasimaDurumu.OnbellekMesgul -> Text(stringResource(Res.string.onbellek_mesgul), color = MaterialTheme.colorScheme.error)
             is TasimaDurumu.TemizlikEksik -> {
-                Text(stringResource(Res.string.tasima_temizlik_eksik, d.kalan), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(if (defter) Res.string.tasima_temizlik_eksik else Res.string.onbellek_temizlik_eksik, d.kalan), color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onClick = onTemizligiYenidenDene) { Text(stringResource(Res.string.tasima_temizligi_yeniden_dene)) }
             }
         }
@@ -608,6 +648,62 @@ private fun KaynaklarBolumu(k: UygulamaKapsayici, model: AyarlarModeli, acik: Bo
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier.semantics(mergeDescendants = true) {},
             )
+        }
+    }
+}
+
+/**
+ * Uygulama genelinde kaynak başına yönlendirme arama kelimeleri (Python
+ * Ayarlar penceresi `crossref_keywords`). Defter ayarı yoksa bütün
+ * defterlerde ve CLI taramasında geçerlidir; katalog varsayılanına eşit
+ * kelime kaydedilmez.
+ */
+@Composable
+private fun UygulamaYonlendirmeKelimeleri(k: UygulamaKapsayici) {
+    var acik by rememberSaveable { mutableStateOf(false) }
+    val katalog = remember(k.katalogSurumu) { k.kaynaklar.katalog }
+    val kaynaklar = remember(katalog) { katalog.kaynaklar.values.sortedBy { it.ad } }
+    val kayitli = k.ayarlar.yonlendirmeKelimeleri
+    TextButton(onClick = { acik = !acik }, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.s)) {
+        Text(stringResource(if (acik) Res.string.uygulama_yonlendirme_gizle else Res.string.uygulama_yonlendirme_goster))
+    }
+    if (!acik) return
+    Text(
+        stringResource(Res.string.uygulama_yonlendirme_aciklama),
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
+    )
+    for (kt in kaynaklar) {
+        val varsayilan = kt.yonlendirmeKelimesi
+        val gecerli = kayitli[kt.kimlik] ?: varsayilan
+        var metin by remember(kt.kimlik, gecerli) { mutableStateOf(gecerli) }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.xs),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs),
+        ) {
+            androidx.compose.material3.OutlinedTextField(
+                metin, { metin = it },
+                label = { Text(stringResource(Res.string.yonlendirme_kelimesi_etiketi, kt.ad)) },
+                supportingText = {
+                    Text(
+                        if (varsayilan.isBlank()) stringResource(Res.string.yonlendirme_kelimesi_varsayilan_yok)
+                        else stringResource(Res.string.yonlendirme_kelimesi_varsayilan, varsayilan),
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                OutlinedButton(
+                    onClick = { k.ayarlariDegistir(k.ayarlar.yonlendirmeKelimesiAyarla(kt.kimlik, metin, varsayilan)) },
+                    enabled = metin.trim() != gecerli,
+                ) { Text(stringResource(Res.string.kaydet)) }
+                if (kt.kimlik in kayitli) {
+                    TextButton(onClick = { k.ayarlariDegistir(k.ayarlar.yonlendirmeKelimesiAyarla(kt.kimlik, null, varsayilan)) }) {
+                        Text(stringResource(Res.string.yonlendirme_kelimesi_varsayilana_don))
+                    }
+                }
+            }
         }
     }
 }

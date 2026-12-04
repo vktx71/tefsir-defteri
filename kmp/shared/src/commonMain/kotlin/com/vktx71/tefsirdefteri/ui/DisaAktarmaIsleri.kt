@@ -22,7 +22,7 @@ fun defterUretimAnahtari(tdp: Path): String = "defter:$tdp"
 const val HIZLI_BELGE_ANAHTARI = "hizli-belge"
 
 /** Hata iletisini kullanıcıya gösterilecek metne çevirir. */
-fun hataMetni(e: Throwable): String = e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName ?: "?"
+fun hataMetni(e: Throwable): String = e.message?.takeIf { it.isNotBlank() }?.let(YerelMetinler::cevir) ?: e::class.simpleName ?: "?"
 
 /**
  * Defteri arka planda dışa aktarır; çıktı defter klasöründeki exports

@@ -14,7 +14,7 @@ val SURUM: String = CliUygulamasi::class.java.`package`?.implementationVersion ?
  */
 class CliUygulamasi(
     private val cikti: Cikti,
-    private val ortamKur: () -> CliOrtami = { CliOrtami(MasaustuPlatformHizmetleri(SURUM)) },
+    private val ortamKur: () -> CliOrtami = { CliOrtami(MasaustuPlatformHizmetleri(SURUM).apply { pythondanGocEt() }) },
     private val girdi: () -> String? = { readlnOrNull() },
 ) {
     fun calistir(argv: List<String>): Int {

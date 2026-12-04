@@ -12,6 +12,9 @@ import java.util.Locale
 actual fun DilSaglayici(dil: UygulamaDili, icerik: @Composable () -> Unit) {
     val yerel = Locale.forLanguageTag(dil.etiket)
     if (Locale.getDefault() != yerel) Locale.setDefault(yerel)
+    // Sure adları ve çekirdek hata iletileri de arayüz dilinde gösterilir
+    com.vktx71.tefsirdefteri.cekirdek.Sureler.gorunumDili = dil.etiket
+    androidx.compose.runtime.LaunchedEffect(dil) { YerelMetinler.yukle(dil) }
     // Masaüstü kaynakları varsayılan yerelden okur; dil değişince ağaç yeniden kurulur
     key(dil) {
         CompositionLocalProvider(

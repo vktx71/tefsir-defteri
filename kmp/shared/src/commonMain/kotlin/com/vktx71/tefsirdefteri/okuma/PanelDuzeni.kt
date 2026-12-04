@@ -184,22 +184,52 @@ data class PanelDuzeni(
      * Önceki ya da sonraki bölüme geçer: komşu o panelde açıksa seçilir,
      * değilse etkin sekmenin yerine açılır (yeni sekme açılmaz).
      */
-    fun komsuyaGec(panel: Int, sira: List<OkumaSekmesi>, yon: Int): PanelDuzeni {
+    fun komsuyaGec(panel: Int, sira: List<OkumaSekmesi>, yon: Int, atla: (OkumaSekmesi) -> Boolean = { false }): PanelDuzeni {
         val pd = paneller.getOrNull(panel) ?: return this
         val su = pd.etkinSekme ?: return this
         val j = sira.indexOfFirst { ayni(it, su) }
         if (j < 0) return this
-        val yeni = sira.getOrNull(j + yon) ?: return this
+        val yeni = DefterAgaci.komsuIndeksi(sira, j, yon, atla)?.let(sira::get) ?: return this
         val mevcut = pd.indeks(yeni)
         return if (mevcut >= 0) sekmeSec(panel, mevcut)
         else panelDegistir(panel) { it.copy(sekmeler = it.sekmeler.mapIndexed { i, s -> if (i == it.etkin) yeni.copy(etkin = false) else s }) }
             .copy(etkinPanel = panel)
     }
 
-    fun komsuVarMi(panel: Int, sira: List<OkumaSekmesi>, yon: Int): Boolean {
+    fun komsuVarMi(panel: Int, sira: List<OkumaSekmesi>, yon: Int, atla: (OkumaSekmesi) -> Boolean = { false }): Boolean {
         val su = paneller.getOrNull(panel)?.etkinSekme ?: return false
         val j = sira.indexOfFirst { ayni(it, su) }
-        return j >= 0 && (j + yon) in sira.indices
+        return DefterAgaci.komsuIndeksi(sira, j, yon, atla) != null
+    }
+
+    /**
+     * Ağaçta normal tıklama (Madde 41): bölüm panelde zaten açıksa ona
+     * geçilir; panel boşsa sekme açılır; değilse etkin sekmenin içeriği
+     * değişir. Yeni sekme ayrı eylemdir ([sekmeAc]).
+     */
+    fun etkinSekmedeAc(s: OkumaSekmesi, panel: Int = etkinPanel): PanelDuzeni {
+        val p = panel.coerceIn(0, paneller.lastIndex)
+        val pd = paneller[p]
+        if (pd.indeks(s) >= 0 || pd.sekmeler.isEmpty()) return sekmeAc(s, p)
+        return panelDegistir(p) { it.copy(sekmeler = it.sekmeler.mapIndexed { i, x -> if (i == it.etkin) s.copy(etkin = false) else x }) }
+            .copy(etkinPanel = p)
+    }
+
+    /** Sekmeyi panel içinde bir sola ya da sağa taşır (sekme sırası, Madde 42). */
+    fun sekmeyiKaydir(panel: Int, i: Int, yon: Int): PanelDuzeni {
+        val pd = paneller.getOrNull(panel) ?: return this
+        val j = i + yon
+        if (i !in pd.sekmeler.indices || j !in pd.sekmeler.indices) return this
+        val liste = pd.sekmeler.toMutableList().apply { add(j, removeAt(i)) }
+        val etkin = when (pd.etkin) { i -> j; j -> i; else -> pd.etkin }
+        return panelDegistir(panel) { it.copy(sekmeler = liste, etkin = etkin) }.copy(etkinPanel = panel)
+    }
+
+    /** Sekmeyi başka panele taşır; hedefte aynı bölüm varsa yalnız ona geçilir (Madde 42). */
+    fun sekmeyiPaneleTasi(panel: Int, i: Int, hedef: Int): PanelDuzeni {
+        val s = paneller.getOrNull(panel)?.sekmeler?.getOrNull(i) ?: return this
+        if (hedef !in paneller.indices || hedef == panel) return this
+        return sekmeKapat(panel, i).sekmeAc(s, hedef)
     }
 
     /** Panelin yazı ölçeğini adım adım değiştirir. */

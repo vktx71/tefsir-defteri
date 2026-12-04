@@ -84,7 +84,8 @@ class UygulamaKapsayiciTest {
     /** O03: dil diske yazılınca uygulanır; yazılamazsa eski dil kalır ve hata görünür. */
     @Test fun dilYazilamazsaUygulanmaz() = runTest {
         val k = UygulamaKapsayici(fs, platform, backgroundScope)
-        // Ayar klasörü yerine dosya: hiçbir ayar yazılamaz
+        // Ayar klasörü yerine dosya: hiçbir ayar yazılamaz (ilk açılış kaydı klasörü kurmuş olabilir)
+        fs.deleteRecursively(platform.ayarKlasoru)
         fs.createDirectories(platform.ayarKlasoru.parent!!)
         fs.write(platform.ayarKlasoru) { writeUtf8("x") }
         assertFalse(k.ayarlariKaydet(k.ayarlar.copy(dil = UygulamaDili.ARAPCA)))

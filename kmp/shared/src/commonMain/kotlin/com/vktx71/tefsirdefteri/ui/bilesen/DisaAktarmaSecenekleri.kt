@@ -68,6 +68,8 @@ fun DisaAktarmaSecenekleri(
     gruplamaDegisti: (Gruplama) -> Unit,
     pdfTema: PdfTema,
     pdfTemaDegisti: (PdfTema) -> Unit,
+    /** true ise PDF teması PDF seçili olmasa da görünür (Ayarlar: CLI ve tek seferlik PDF de bu varsayılanı kullanır). */
+    pdfTemaHepGorunur: Boolean = false,
 ) {
     Column {
         BolumBasligi(stringResource(Res.string.bicim_basligi))
@@ -91,7 +93,7 @@ fun DisaAktarmaSecenekleri(
                 aciklama = stringResource(Res.string.gruplama_ayete_gore_aciklama),
             )
         }
-        if (DisaAktarmaBicimi.PDF in bicimler) {
+        if (pdfTemaHepGorunur || DisaAktarmaBicimi.PDF in bicimler) {
             BolumBasligi(stringResource(Res.string.pdf_tema_basligi))
             Column(Modifier.selectableGroup()) {
                 SecimSatiri(stringResource(Res.string.pdf_tema_acik), pdfTema == PdfTema.ACIK, { pdfTemaDegisti(PdfTema.ACIK) })

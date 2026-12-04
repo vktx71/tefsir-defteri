@@ -81,6 +81,14 @@ compose.desktop {
             // jlink için gereken modüller (Swing, masaüstü bütünleşmesi, HTTP, XML).
             // jdk.localedata: Türkçe ve Arapça tarih/sayı biçimleri; yoksa tarih "2026 Dec 3" diye kök yerele düşer.
             modules("java.desktop", "java.naming", "java.net.http", "java.sql", "java.xml", "jdk.crypto.ec", "jdk.unsupported", "jdk.localedata")
+            // .tdp dosyaları kurulumla uygulamaya bağlanır; dosya yöneticisinde çift tıklama defteri açar
+            fileAssociation(
+                mimeType = "application/x-tefsir-defteri",
+                extension = "tdp",
+                description = "Tefsir Defteri",
+                linuxIconFile = project.file("simgeler/tefsir-defteri.png"),
+                windowsIconFile = project.file("simgeler/tefsir-defteri.ico"),
+            )
 
             linux {
                 packageName = "tefsir-defteri"

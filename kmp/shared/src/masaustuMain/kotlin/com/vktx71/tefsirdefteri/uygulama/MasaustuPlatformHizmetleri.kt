@@ -20,35 +20,58 @@ import okio.Path
 import okio.Path.Companion.toOkioPath
 import okio.source
 
-/** Masaüstü klasörleri: ayar, önbellek ve defter kökü. */
-data class MasaustuKlasorleri(val ayar: Path, val onbellek: Path, val veri: Path) {
+/**
+ * Masaüstü klasörleri: ayar, önbellek, uygulama verisi (yerel kaynak
+ * kopyaları) ve defter deposunun kökü ([defter]; altında "Defterler").
+ */
+data class MasaustuKlasorleri(val ayar: Path, val onbellek: Path, val veri: Path, val defter: Path = veri) {
     companion object {
         private const val AD = "tefsir-defteri-kmp"
+        /** Python sürümüyle aynı önbellek klasörü adı; düzen aynı olduğu için iki sürüm ortak kullanır. */
+        const val BELGELER_ONBELLEK = "Tefsir Defteri Kaynaklar"
+        /** Defterlerin Belgeler altındaki kökü (altında "Defterler" ve hızlı belgeler). */
+        const val BELGELER_DEFTER = "Tefsir Defteri"
 
         /**
-         * Linux'ta XDG, Windows'ta APPDATA/LOCALAPPDATA. Python sürümünün
-         * klasörlerinden ayrıdır; iki sürüm birbirinin dosyasını bozmaz.
-         * TEFSIR_DEFTERI_KOK ortam değişkeni verilirse hepsi onun altına
-         * kurulur (taşınabilir kullanım ve testler). TEFSIR_DEFTERI_VERI
-         * yalnız defter kökünü değiştirir: Flatpak başlatıcısı defterleri
-         * ve dışa aktarılan belgeleri kullanıcının Belgeler klasörüne
-         * koymak için kullanır.
+         * Ayarlar Linux'ta XDG_CONFIG_HOME, Windows'ta APPDATA altındadır.
+         * İndirilen tefsirler ve defterler, sistem temizleyicileri silmesin
+         * ve kullanıcı görsün diye Belgeler klasöründe durur (Python
+         * get_cache_dir ve get_default_project_dir): önbellek
+         * "Belgeler/Tefsir Defteri Kaynaklar", defterler "Belgeler/Tefsir
+         * Defteri/Defterler". Belgeler klasörü XDG_DOCUMENTS_DIR, Windows
+         * kayıt defteri (Shell Folders\Personal) ve user-dirs.dirs ile
+         * bulunur; yazılamazsa eski gizli uygulama klasörlerine düşülür.
+         * Önceki sürümün eski yerinde içerik varsa o yer korunur.
+         * TEFSIR_DEFTERI_KOK verilirse hepsi onun altına kurulur
+         * (taşınabilir kullanım ve testler); TEFSIR_DEFTERI_VERI yalnız
+         * defter kökünü değiştirir (Flatpak).
          */
-        fun bul(ortam: Map<String, String> = System.getenv(), ev: String = System.getProperty("user.home")): MasaustuKlasorleri =
-            temelKlasorler(ortam, ev).let { k ->
+        fun bul(
+            ortam: Map<String, String> = System.getenv(),
+            ev: String = System.getProperty("user.home"),
+            windows: Boolean = System.getProperty("os.name").orEmpty().lowercase().startsWith("windows"),
+            windowsBelgeler: () -> String? = ::windowsBelgeleriOku,
+            yazilabilir: (File) -> Boolean = ::yazilabilirMi,
+        ): MasaustuKlasorleri =
+            temelKlasorler(ortam, ev, windows, windowsBelgeler, yazilabilir).let { k ->
                 ortam["TEFSIR_DEFTERI_VERI"]?.takeIf { it.isNotBlank() }
-                    ?.let { k.copy(veri = File(it).absoluteFile.toOkioPath()) } ?: k
+                    ?.let { File(it).absoluteFile.toOkioPath() }?.let { v -> k.copy(veri = v, defter = v) } ?: k
             }
 
-        private fun temelKlasorler(ortam: Map<String, String>, ev: String): MasaustuKlasorleri {
+        private fun temelKlasorler(
+            ortam: Map<String, String>,
+            ev: String,
+            windows: Boolean,
+            windowsBelgeler: () -> String?,
+            yazilabilir: (File) -> Boolean,
+        ): MasaustuKlasorleri {
             ortam["TEFSIR_DEFTERI_KOK"]?.takeIf { it.isNotBlank() }?.let { k ->
                 val kok = File(k).absoluteFile.toOkioPath()
                 return MasaustuKlasorleri(kok / "ayarlar", kok / "onbellek", kok / "veri")
             }
-            val windows = System.getProperty("os.name").orEmpty().lowercase().startsWith("windows")
             fun ortamYolu(ad: String, yedek: String): File =
                 File(ortam[ad]?.takeIf { it.isNotBlank() } ?: File(ev, yedek).path)
-            return if (windows) {
+            val eski = if (windows) {
                 val roaming = ortamYolu("APPDATA", "AppData/Roaming")
                 val yerel = ortamYolu("LOCALAPPDATA", "AppData/Local")
                 MasaustuKlasorleri(
@@ -63,7 +86,68 @@ data class MasaustuKlasorleri(val ayar: Path, val onbellek: Path, val veri: Path
                     File(ortamYolu("XDG_DATA_HOME", ".local/share"), AD).toOkioPath(),
                 )
             }
+            val belgeler = belgelerKlasoru(ortam, ev, windows, windowsBelgeler)
+            fun doluMu(p: Path) = File(p.toString()).let { it.isDirectory && !it.list().isNullOrEmpty() }
+            // Önceki sürümde indirilmiş önbellek ya da defter varsa yeri değişmez
+            val onbellek = if (doluMu(eski.onbellek / "sources")) eski.onbellek
+            else File(belgeler, BELGELER_ONBELLEK).takeIf(yazilabilir)?.toOkioPath() ?: eski.onbellek
+            val defter = if (doluMu(eski.veri / UygulamaKapsayici.DEFTER_KLASORU)) eski.veri
+            else File(belgeler, BELGELER_DEFTER).takeIf(yazilabilir)?.toOkioPath() ?: eski.veri
+            return eski.copy(onbellek = onbellek, defter = defter)
         }
+
+        /**
+         * Kullanıcının Belgeler klasörü: XDG_DOCUMENTS_DIR, Windows kayıt
+         * defteri, user-dirs.dirs, ev dizininde var olan Belgeler ya da
+         * Documents; hiçbiri yoksa Linux'ta ~/Belgeler, Windows'ta ~/Documents.
+         */
+        fun belgelerKlasoru(
+            ortam: Map<String, String>,
+            ev: String,
+            windows: Boolean,
+            windowsBelgeler: () -> String? = { null },
+        ): File {
+            fun genislet(d: String): String = d.trim().trim('"')
+                .replace("\$HOME", ev).replace("\${HOME}", ev)
+                .let { if (it.startsWith("~/")) ev + it.substring(1) else it }
+                .let { v -> Regex("%([^%]+)%").replace(v) { m -> ortam[m.groupValues[1]] ?: m.value } }
+            ortam["XDG_DOCUMENTS_DIR"]?.takeIf { it.isNotBlank() }?.let(::genislet)
+                ?.let(::File)?.takeIf { it.isAbsolute }?.let { return it }
+            if (windows) {
+                windowsBelgeler()?.takeIf { it.isNotBlank() }?.let(::genislet)
+                    ?.let(::File)?.takeIf { it.isAbsolute }?.let { return it }
+                return File(ev, "Documents")
+            }
+            val ayar = File(ortam["XDG_CONFIG_HOME"]?.takeIf { it.isNotBlank() } ?: File(ev, ".config").path, "user-dirs.dirs")
+            runCatching { ayar.readLines() }.getOrDefault(emptyList()).forEach { satir ->
+                val t = satir.trim()
+                if (t.startsWith("XDG_DOCUMENTS_DIR=")) {
+                    File(genislet(t.substringAfter('='))).takeIf { it.isAbsolute }?.let { return it }
+                }
+            }
+            for (ad in listOf("Belgeler", "Documents")) File(ev, ad).takeIf { it.isDirectory }?.let { return it }
+            return File(ev, "Belgeler")
+        }
+
+        /** Windows kayıt defterinden Belgeler klasörü (OneDrive'a yönlendirilmiş olabilir). */
+        private fun windowsBelgeleriOku(): String? = runCatching {
+            val p = ProcessBuilder(
+                "reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders", "/v", "Personal",
+            ).redirectErrorStream(true).start()
+            if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); return@runCatching null }
+            p.inputStream.bufferedReader().readLines()
+                .firstOrNull { it.trim().startsWith("Personal") }
+                ?.substringAfter("REG_SZ", "")?.trim()?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
+
+        /** Klasör oluşturulabiliyor ve içine yazılabiliyorsa true; değilse eski yere düşülür. */
+        fun yazilabilirMi(f: File): Boolean = runCatching {
+            f.mkdirs()
+            if (!f.isDirectory) return@runCatching false
+            val deneme = File.createTempFile(".yazma-denemesi", null, f)
+            deneme.delete()
+            true
+        }.getOrDefault(false)
     }
 }
 
@@ -80,8 +164,41 @@ open class MasaustuPlatformHizmetleri(
     override val onbellekKlasoru: Path get() = klasorler.onbellek
     override val yerelKaynakKlasoru: Path get() = klasorler.veri / "yerel-kaynaklar"
 
+    /** Süreç başındaki sistem yereli; uygulama Locale.setDefault ile değiştirmeden önce alınır. */
+    private val sistemYereli: Locale = Locale.getDefault()
+
+    override fun sistemDilEtiketleri(): List<String> = buildList {
+        // LANGUAGE (GNU, öncelik listesi) ve JVM'in yereli
+        System.getenv("LANGUAGE")?.split(':')?.filter { it.isNotBlank() }?.let(::addAll)
+        add(sistemYereli.toLanguageTag())
+    }
+
+    /**
+     * Python sürümünün ayarlarını ilk açılışta bir kez alır ([PythonGocu]).
+     * Taşınabilir kullanımda (TEFSIR_DEFTERI_KOK) çalışmaz. Python ayar
+     * klasörü: Linux'ta XDG_CONFIG_HOME/tefsir-defteri, Windows'ta
+     * APPDATA\tefsir-defteri.
+     */
+    fun pythondanGocEt(
+        fs: FileSystem = FileSystem.SYSTEM,
+        ortam: Map<String, String> = System.getenv(),
+        ev: String = System.getProperty("user.home"),
+    ): PythonGocu.Sonuc? {
+        if (!ortam["TEFSIR_DEFTERI_KOK"].isNullOrBlank()) return null
+        val windows = System.getProperty("os.name").orEmpty().lowercase().startsWith("windows")
+        val taban = if (windows) ortam["APPDATA"]?.takeIf { it.isNotBlank() } ?: File(ev, "AppData/Roaming").path
+        else ortam["XDG_CONFIG_HOME"]?.takeIf { it.isNotBlank() } ?: File(ev, ".config").path
+        val pythonAyar = File(taban, "tefsir-defteri").toOkioPath()
+        return runCatching {
+            PythonGocu(fs).gocEt(
+                pythonAyar, ayarKlasoru, onbellekKlasoru,
+                DilEslesmesi.ilkAcilisDili(sistemDilEtiketleri()),
+            )
+        }.getOrNull()
+    }
+
     /** Masaüstünde tek depolama yeri vardır. */
-    override fun depolamaKokleri(): Map<DepolamaYeri, Path> = mapOf(DepolamaYeri.TELEFON to klasorler.veri)
+    override fun depolamaKokleri(): Map<DepolamaYeri, Path> = mapOf(DepolamaYeri.TELEFON to klasorler.defter)
 
     /** Hafıza kartı ya da telefon hafızası seçimi masaüstünde yoktur. */
     override val depolamaYeriSecilebilir: Boolean get() = false
@@ -155,7 +272,7 @@ open class MasaustuPlatformHizmetleri(
     override suspend fun bildirimIzniIste() = Unit
 
     override suspend fun gorselSec(): ByteArray? {
-        val f = dosyaSecici?.invoke("Görsel", listOf("png", "jpg", "jpeg", "webp"), false) ?: return null
+        val f = dosyaSecici?.invoke(com.vktx71.tefsirdefteri.ui.YerelMetinler.gorselSecBasligi, listOf("png", "jpg", "jpeg", "webp"), false) ?: return null
         return withContext(Dispatchers.IO) {
             if (f.length() > com.vktx71.tefsirdefteri.kapak.KapakDosyasi.EN_BUYUK_BAYT) {
                 throw com.vktx71.tefsirdefteri.kapak.KapakBoyutHatasi(com.vktx71.tefsirdefteri.kapak.KapakDosyasi.EN_BUYUK_BAYT)
@@ -166,8 +283,8 @@ open class MasaustuPlatformHizmetleri(
 
     override suspend fun kaynakDeposuSec(tur: KaynakSecimTuru, hedefKlasor: Path): Path? {
         val f = when (tur) {
-            KaynakSecimTuru.KLASOR -> dosyaSecici?.invoke("Kaynak klasörü", emptyList(), true)
-            KaynakSecimTuru.ZIP -> dosyaSecici?.invoke("Kaynak ZIP", listOf("zip"), false)
+            KaynakSecimTuru.KLASOR -> dosyaSecici?.invoke(com.vktx71.tefsirdefteri.ui.YerelMetinler.kaynakKlasoruBasligi, emptyList(), true)
+            KaynakSecimTuru.ZIP -> dosyaSecici?.invoke(com.vktx71.tefsirdefteri.ui.YerelMetinler.kaynakZipBasligi, listOf("zip"), false)
         } ?: return null
         return kaynakDeposunuAktar(f, tur, hedefKlasor)
     }

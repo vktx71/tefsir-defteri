@@ -15,6 +15,9 @@ actual fun DilSaglayici(dil: UygulamaDili, icerik: @Composable () -> Unit) {
     val yerel = remember(dil) { Locale.forLanguageTag(dil.etiket) }
     // Biçimleyiciler (tarih, sayı) de aynı dili kullansın
     if (Locale.getDefault() != yerel) Locale.setDefault(yerel)
+    // Sure adları ve çekirdek hata iletileri de arayüz dilinde gösterilir
+    com.vktx71.tefsirdefteri.cekirdek.Sureler.gorunumDili = dil.etiket
+    androidx.compose.runtime.LaunchedEffect(dil) { YerelMetinler.yukle(dil) }
     val taban = LocalConfiguration.current
     val ayar = remember(taban, yerel) {
         Configuration(taban).apply {

@@ -69,12 +69,27 @@ data class UygulamaAyarlari(
     val disDefterler: List<String> = emptyList(),
     /** Açılışta yeni sürüm denetlenir (Python `check_updates`). */
     val guncellemeleriDenetle: Boolean = true,
+    /**
+     * Uygulama genelinde kaynak başına yönlendirme arama kelimeleri (Python
+     * `crossref_keywords`). Yalnız katalog varsayılanından farklı olanlar
+     * tutulur; boş metin "taranmaz" demektir. Öncelik: defter > bu > katalog.
+     */
+    val yonlendirmeKelimeleri: Map<String, String> = emptyMap(),
+    /** Android: indirilen tefsir önbelleğinin durduğu yer (null: telefon). Depolama taşımasıyla değişir. */
+    val onbellekYeri: DepolamaYeri? = null,
+    /** Android: yerel kaynak kopyalarının durduğu yer (null: telefon). Depolama taşımasıyla değişir. */
+    val yerelKaynakYeri: DepolamaYeri? = null,
+    /** Defterin (.tdp yolu) son açılma zamanı, epoch ms (Python recent_projects `last_opened`). */
+    val sonAcilmalar: Map<String, Long> = emptyMap(),
+    /** Karşılama listesinden kaldırılmış (dosyası silinmemiş) defterler; yeniden açılınca listeye döner. */
+    val gizlenenDefterler: List<String> = emptyList(),
 ) {
     companion object {
         const val EN_KUCUK_OLCEK = 0.8f
         const val EN_BUYUK_OLCEK = 2.4f
         const val OLCEK_ADIMI = 0.1f
         const val EN_COK_DIS_DEFTER = 30
+        const val EN_COK_SON_ACILMA = 200
     }
 
     /** Ölçeği sınırlar içinde bir adım değiştirir; ondalık kayması yuvarlanarak giderilir. */
@@ -92,7 +107,30 @@ data class UygulamaAyarlari(
         defterKlasoru = defterKlasoru?.takeIf { it.isNotBlank() },
         onbellekKlasoru = onbellekKlasoru?.takeIf { it.isNotBlank() },
         disDefterler = disDefterler.filter { it.isNotBlank() }.distinct().take(EN_COK_DIS_DEFTER),
+        yonlendirmeKelimeleri = yonlendirmeKelimeleri.filterKeys { it.isNotBlank() }.mapValues { it.value.trim() },
+        sonAcilmalar = sonAcilmalar.filterKeys { it.isNotBlank() }.entries.sortedByDescending { it.value }
+            .take(EN_COK_SON_ACILMA).associate { it.key to it.value },
+        gizlenenDefterler = gizlenenDefterler.filter { it.isNotBlank() }.distinct(),
     )
+
+    /** Defter açıldı: son açılma zamanı yazılır, listeden gizlenmişse geri gelir. */
+    fun defterAcildi(yol: String, ms: Long): UygulamaAyarlari = copy(
+        sonAcilmalar = (mapOf(yol to ms) + (sonAcilmalar - yol)).entries.take(EN_COK_SON_ACILMA).associate { it.key to it.value },
+        gizlenenDefterler = gizlenenDefterler - yol,
+    )
+
+    /**
+     * Kaynağın uygulama geneli arama kelimesini ayarlar. Katalog
+     * varsayılanına eşit ya da null değer kaydı siler ki katalog
+     * güncellenince o izlensin (Python settings_dialog davranışı).
+     */
+    fun yonlendirmeKelimesiAyarla(kaynak: String, kelime: String?, katalogVarsayilani: String): UygulamaAyarlari {
+        val temiz = kelime?.trim()
+        return copy(
+            yonlendirmeKelimeleri = if (temiz == null || temiz == katalogVarsayilani.trim()) yonlendirmeKelimeleri - kaynak
+            else yonlendirmeKelimeleri + (kaynak to temiz),
+        )
+    }
 
     /** Tefsir sabitlenmişse kaldırır, değilse sona ekler. */
     fun sabitlemeDegistir(kimlik: String): UygulamaAyarlari =

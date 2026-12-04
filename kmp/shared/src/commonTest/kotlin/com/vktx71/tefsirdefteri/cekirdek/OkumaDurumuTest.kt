@@ -14,9 +14,9 @@ class OkumaDurumuTest {
     @Test
     fun jsonUzerindenGidipGelir() {
         val durum = OkumaDurumu(listOf(a, b, c), etkin = 1, ikinci = 2)
-        val d = defter.copy(arayuzDurumu = durum.arayuzDurumuna(defter.arayuzDurumu, listOf("s/1", "a/1:1")))
+        val d = defter.copy(arayuzDurumu = durum.arayuzDurumuna(defter.arayuzDurumu, listOf("surah|1", "ayah|1|1")))
         val geri = DefterJson.coz(DefterJson.yaz(d)).defter
-        assertEquals(listOf("s/1", "a/1:1"), geri.arayuzDurumu.acikDugumler)
+        assertEquals(listOf("surah|1", "ayah|1|1"), geri.arayuzDurumu.acikDugumler)
         val o = OkumaDurumu.coz(geri.arayuzDurumu, geri)
         assertEquals(listOf(a, b, c), o.sekmeler)
         assertEquals(1, o.etkin)
@@ -51,10 +51,10 @@ class OkumaDurumuTest {
         )
         val o = OkumaDurumu.coz(masaustu, defter)
         // Android hiçbir şeye dokunmadan kaydederse yalnız açık düğümler değişir
-        val ayni = o.arayuzDurumuna(masaustu, listOf("s/1"), defter)
+        val ayni = o.arayuzDurumuna(masaustu, listOf("surah|1"), defter)
         assertEquals(masaustu.paneller, ayni.paneller)
         assertEquals(2, ayni.etkinPanel)
-        assertEquals(listOf("s/1"), ayni.acikDugumler)
+        assertEquals(listOf("surah|1"), ayni.acikDugumler)
     }
 
     @Test fun degisenDurumdaFazlaPanellerKapananSekmelerleSinirliKalir() {

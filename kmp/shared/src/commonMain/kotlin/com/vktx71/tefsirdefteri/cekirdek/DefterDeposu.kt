@@ -94,6 +94,43 @@ class DefterDeposu(
         return kaydet(DefterDosyasi(klasor / tdpAdi, defter), defter)
     }
 
+    /**
+     * Dışarıdan gelen .tdp içeriğini (Android'de dosya yöneticisinden
+     * açılan defter) yeni bir defter klasörüne alır. İçerik önce
+     * çözümlenir; bozuksa [DefterHatasi.Okunamadi]. Klasör adı defterin
+     * adından üretilir, doluysa "-2", "-3" eklenir. Baytlar olduğu gibi
+     * yazılır (bilinmeyen alanlar korunur).
+     */
+    fun iceAktar(bayt: ByteArray): DefterDosyasi {
+        if (bayt.size > DefterJson.EN_BUYUK_DOSYA_BAYT) throw DefterHatasi.CokBuyuk(bayt.size.toLong())
+        val okunan = try {
+            DefterJson.coz(bayt.decodeToString())
+        } catch (e: DefterBicimHatasi) {
+            throw DefterHatasi.Okunamadi(e)
+        }
+        val temel = klasorAdiSec(okunan.defter.ad)
+        var klasorAdi = temel
+        var n = 2
+        while (fs.exists(kok / klasorAdi) && (fs.metadataOrNull(kok / klasorAdi)?.isDirectory != true || fs.list(kok / klasorAdi).isNotEmpty())) {
+            klasorAdi = "$temel-$n"
+            n++
+        }
+        val klasor = kok / klasorAdi
+        val tdp = klasor / "$klasorAdi.${DefterJson.UZANTI}"
+        try {
+            fs.createDirectories(klasor / DISA_AKTARMA_KLASORU)
+            atomikYaz(klasor / ISARETCI, buildJsonObject {
+                put("tdp", tdp.name)
+                put("id", Uuid.random().toHexString())
+                put("created_at", saat())
+            }.toString())
+            atomikYaz(tdp, bayt.decodeToString())
+        } catch (e: IOException) {
+            throw DefterHatasi.Yazilamadi(e)
+        }
+        return ac(tdp)
+    }
+
     /** Adı Latin harfe çevrilemeyen (Arapça) defterler "defter", "defter-2"... alır. */
     private fun klasorAdiSec(ad: String): String {
         val guvenli = DosyaAdi.guvenli(ad, "")

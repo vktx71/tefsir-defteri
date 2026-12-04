@@ -17,10 +17,10 @@
     <string name="ms_agaci_goster_gizle">إظهار الشجرة أو إخفاؤها</string>
     <string name="ms_yan_yana">ترتيب اللوحات جنبًا إلى جنب</string>
     <string name="ms_alt_alta">ترتيب اللوحات من الأعلى إلى الأسفل</string>
-    <string name="ms_tam_ekran">ملء الشاشة</string>
+    <string name="ms_tam_ekran">وضع القراءة بملء الشاشة</string>
     <string name="ms_defter_bilgisi">معلومات الدفتر وفحص الإحالات</string>
     <string name="ms_kisayollar">اختصارات لوحة المفاتيح</string>
-    <string name="ms_kisayol_listesi">F6 / Shift+F6: التنقل بين الشجرة ولوحات القراءة\nCtrl+Tab / Ctrl+Shift+Tab أو Ctrl+PageDown / Ctrl+PageUp: التنقل بين تبويبات اللوحة النشطة\nCtrl+W: إغلاق التبويب النشط\nCtrl+F: في لوحة القراءة، البحث في النص (Enter أو F3 للتطابق التالي، Shift+Enter أو Shift+F3 للسابق، Esc للإغلاق)؛ وفي الشجرة، البحث في الشجرة\nCtrl+Shift+F: البحث في الشجرة\nCtrl+T: لوحة قراءة جديدة\nCtrl+Shift+W: إغلاق لوحة القراءة\nCtrl+E: تصدير\nCtrl+I: معلومات الدفتر\nCtrl+, : الإعدادات\nCtrl+N: دفتر جديد\nCtrl+O: فتح دفتر من أي مجلد\nCtrl+B: إظهار الشجرة أو إخفاؤها\nAlt+يسار / Alt+يمين: القسم السابق أو التالي\nCtrl+زائد / Ctrl+ناقص: تكبير خط اللوحة النشطة أو تصغيره\nF11: ملء الشاشة\nF1: قائمة الاختصارات هذه\nCtrl+Q: الخروج\nEsc: إغلاق النافذة المفتوحة أو العودة إلى القراءة</string>
+    <string name="ms_kisayol_listesi">F6 / Shift+F6: التنقل بين الشجرة ولوحات القراءة\nCtrl+Tab / Ctrl+Shift+Tab أو Ctrl+PageDown / Ctrl+PageUp: التنقل بين تبويبات اللوحة النشطة\nCtrl+W: إغلاق التبويب النشط\nCtrl+F: في لوحة القراءة، البحث في النص (Enter أو F3 للتطابق التالي، Shift+Enter أو Shift+F3 للسابق، Esc للإغلاق)؛ وفي الشجرة، البحث في الشجرة\nCtrl+Shift+F: البحث في الشجرة\nCtrl+T: لوحة قراءة جديدة\nCtrl+Shift+W: إغلاق لوحة القراءة\nCtrl+E: تصدير\nCtrl+I: معلومات الدفتر\nCtrl+, : الإعدادات\nCtrl+N: دفتر جديد\nCtrl+O: فتح دفتر من أي مجلد\nCtrl+B: إظهار الشجرة أو إخفاؤها\nAlt+يسار / Alt+يمين: القسم السابق أو التالي\nCtrl+زائد / Ctrl+ناقص: تكبير خط اللوحة النشطة أو تصغيره\nF11: وضع القراءة بملء الشاشة (تُخفى الشجرة والقائمة والأشرطة؛ Esc أو F11 للخروج)\nCtrl+S: حفظ (ومنه اسم الدفتر ووصفه)\nAlt: فتح شريط القوائم؛ Alt+حرف: فتح تلك القائمة (ملف F، تحرير E، عرض V، أدوات T، مساعدة H)؛ وفي القائمة المفتوحة ينقل السهم الأيمن أو الأيسر إلى القائمة المجاورة\nF1: قائمة الاختصارات هذه\nCtrl+Q: الخروج\nEsc: إغلاق النافذة المفتوحة أو العودة إلى القراءة</string>
     <string name="ms_hakkinda">حول</string>
     <string name="ms_hakkinda_metni">دفتر التفسير %1$s، إصدار سطح المكتب (ويندوز ولينكس).</string>
     <string name="ms_kapat">إغلاق</string>

@@ -1,5 +1,11 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,6 +92,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
+import com.vktx71.tefsirdefteri.kaynaklar.*
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Search
 import com.vktx71.tefsirdefteri.kaynaklar.Res
 import com.vktx71.tefsirdefteri.kaynaklar.bolum_bicimlenemedi
 import com.vktx71.tefsirdefteri.kaynaklar.bolumu_indir
@@ -240,6 +249,14 @@ private fun OkumaPaneli(
     val yokSayildi = defter.yokSayildiMi(s.tefsir, s.ayet.sure, s.ayet.ayet)
     val koyu = ayarlar.tema.koyuMu()
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
+    // Android metin içi arama ve tümünü kopyalama (Madde 35, 36)
+    var aramaAcik by remember { mutableStateOf(false) }
+    var sorgu by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+    var etkinEslesme by remember { mutableStateOf(0) }
+    var eslesmeSayisi by remember { mutableStateOf(0) }
+    var aramaIstegi by remember { mutableStateOf(0) }
+    var kopyaIstegi by remember { mutableStateOf(0) }
+    LaunchedEffect(s) { etkinEslesme = 0; eslesmeSayisi = 0 }
 
     // Bölüm arka planda inerken açıldıysa inmesi bittiği anda metin kendiliğinden yenilenir
     val bolumDurumu = model.bolumDurumu(s)
@@ -260,7 +277,7 @@ private fun OkumaPaneli(
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.semantics { heading() },
                     )
-                    Text(tefsirAdi(s.tefsir), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(com.vktx71.tefsirdefteri.ui.secim.tefsirTamAdiSaglayici(k.kaynaklar.katalog)(s.tefsir), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                         IpucluDugme(Icons.AutoMirrored.Outlined.NavigateBefore, stringResource(Res.string.onceki_bolum), { model.komsuyaGec(-1, sagPanel) }, etkin = model.komsuVarMi(-1, sagPanel))
                         IpucluDugme(Icons.AutoMirrored.Outlined.NavigateNext, stringResource(Res.string.sonraki_bolum), { model.komsuyaGec(1, sagPanel) }, etkin = model.komsuVarMi(1, sagPanel))
@@ -274,6 +291,11 @@ private fun OkumaPaneli(
                             { kapsam.launch { model.yokSaymayiDegistir(s) } },
                             modifier = Modifier.semantics { if (durum.isNotEmpty()) stateDescription = durum },
                         )
+                        IpucluDugme(Icons.Outlined.Search, stringResource(Res.string.metinde_ara_dugmesi), {
+                            aramaAcik = !aramaAcik
+                            if (aramaAcik) aramaIstegi++
+                        }, etkin = icerik is IcerikDurumu.Metin)
+                        IpucluDugme(Icons.Outlined.ContentCopy, stringResource(Res.string.tumunu_kopyala), { kopyaIstegi++ }, etkin = icerik is IcerikDurumu.Metin)
                     }
                     if (yokSayildi) {
                         Text(
@@ -284,6 +306,17 @@ private fun OkumaPaneli(
                         )
                     }
                 }
+            }
+            if (aramaAcik && icerik is IcerikDurumu.Metin) {
+                MetinAramaCubugu(
+                    sorgu = sorgu,
+                    onSorgu = { yeni -> if (yeni.text != sorgu.text) etkinEslesme = 0; sorgu = yeni },
+                    etkin = etkinEslesme,
+                    sayi = eslesmeSayisi,
+                    istek = aramaIstegi,
+                    onGit = { yon -> etkinEslesme = MetinArayici.komsu(etkinEslesme, eslesmeSayisi, yon) },
+                    onKapat = { aramaAcik = false },
+                )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (val i = icerik) {
@@ -297,14 +330,18 @@ private fun OkumaPaneli(
                             aciklama = (model.indirme.durum as? IndirmeDurumu.Bitti)?.ozet?.let { o ->
                                 (o.hataAlanlar + o.bulunamayanlar).firstOrNull { it.oge.ayet == s.ayet }?.let { sebepMetni(it.sebep) }
                             } ?: "",
-                            eylemEtiketi = if (indiriyor) null else stringResource(Res.string.bolumu_indir),
-                            eylem = if (indiriyor) null else { { kapsam.launch { model.bolumuIndir(s) } } },
+                            eylemEtiketi = if (sirada) null else stringResource(Res.string.bolumu_indir),
+                            eylem = if (sirada) null else { { kapsam.launch { model.bolumuIndir(s) } } },
                         )
                     }
                     IcerikDurumu.KaynaktaYok -> BosGorunum(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.icerik_kaynakta_yok), "")
                     is IcerikDurumu.Hata -> HataGorunumu(i.mesaj, { kapsam.launch { model.yukle() } })
                     is IcerikDurumu.Metin -> OkumaMetni(
                         i, koyu, ayarlar.okumaOlcegi, ayarlar.okumaYaziTipi,
+                        arama = if (aramaAcik) sorgu.text else "",
+                        etkinEslesme = etkinEslesme,
+                        onEslesmeSayisi = { n -> eslesmeSayisi = n; if (etkinEslesme >= n) etkinEslesme = 0 },
+                        kopyaIstegi = kopyaIstegi,
                         konumAnahtari = com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi.anahtar(if (sagPanel) "sag" else "sol", s),
                         hafiza = model.kaydirmaHafizasi,
                     )
@@ -333,6 +370,10 @@ fun OkumaMetni(
     onEslesmeSayisi: (Int) -> Unit = {},
     konumAnahtari: String? = null,
     hafiza: com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi? = null,
+    /** Tüm metin seçili gösterilir (Ctrl+A; tembel listede ekran dışı paragraflar da kopyalanır, Madde 35). */
+    tumuSecili: Boolean = false,
+    /** Her artışta bölümün tamamı panoya kopyalanır. */
+    kopyaIstegi: Int = 0,
 ) {
     var bicim by remember(i, koyu) { mutableStateOf<BicimDurumu>(BicimDurumu.Hazirlaniyor) }
     var deneme by remember(i, koyu) { mutableStateOf(0) }
@@ -356,7 +397,19 @@ fun OkumaMetni(
         is BicimDurumu.Hazir -> d.bloklar
     }
     val amiri = if (tip == OkumaYaziTipi.SISTEM) null else amiriAilesi()
-    val eslesmeler = remember(liste, arama) { MetinArayici.bul(liste.map(::blokMetni), arama) }
+    // Çeviriyazı parçaları aramaya katılmaz: çok kelimeli Arapça ibare bulunur (Madde 36)
+    val eslesmeler = remember(liste, arama) { MetinArayici.bul(liste.map(::blokMetni), arama, liste.map(::ceviriAraliklari)) }
+    val panoYoneticisi = androidx.compose.ui.platform.LocalClipboardManager.current
+    LaunchedEffect(kopyaIstegi) {
+        if (kopyaIstegi > 0) panoYoneticisi.setText(AnnotatedString(liste.joinToString("\n\n") { it.duzMetin }.trim()))
+    }
+    // Uzun paragrafta eşleşmenin satırına inmek için her bloğun metin yerleşimi
+    val yerlesimler = remember(liste) { HashMap<Int, androidx.compose.ui.text.TextLayoutResult>() }
+    val capaBloklari = remember(liste) { liste.withIndex().flatMap { (bi, b) -> b.capalar.map { it to bi } }.toMap() }
+    val kaydirmaKapsami = rememberCoroutineScope()
+    val baglantiyaGit: (String) -> Unit = { hedef ->
+        capaBloklari[hedef]?.let { bi -> kaydirmaKapsami.launch { listeDurumuRef?.animateScrollToItem(bi + 1) } }
+    }
     val guncelSayiBildirimi by rememberUpdatedState(onEslesmeSayisi)
     LaunchedEffect(eslesmeler) { guncelSayiBildirimi(eslesmeler.size) }
     // Sekmeye dönülünce kaldığı yerden sürer (Madde 34); konum sekme anahtarıyla saklanır
@@ -370,11 +423,26 @@ fun OkumaMetni(
                 .collect { (oge, kayma) -> hafiza.yaz(konumAnahtari, com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi.Konum(oge, kayma)) }
         }
     }
+    listeDurumuRef = listeDurumu
     val etkin = eslesmeler.getOrNull(etkinEslesme)
     LaunchedEffect(etkin) {
+        if (etkin == null) return@LaunchedEffect
         // İlk öğe üst boşluktur; blok sırası bir kayar
-        if (etkin != null) listeDurumu.animateScrollToItem(etkin.blok + 1)
+        listeDurumu.animateScrollToItem(etkin.blok + 1)
+        // Uzun paragrafta eşleşme alt satırlardaysa paragrafın içine de kaydırılır
+        var yerlesim = yerlesimler[etkin.blok]
+        var bekleme = 0
+        while (yerlesim == null && bekleme++ < 10) {
+            androidx.compose.runtime.withFrameNanos { }
+            yerlesim = yerlesimler[etkin.blok]
+        }
+        if (yerlesim != null) {
+            val ust = yerlesim.getBoundingBox(etkin.bas.coerceIn(0, (yerlesim.layoutInput.text.length - 1).coerceAtLeast(0))).top
+            val pay = MetinArayici.icKaydirma(ust, listeDurumu.layoutInfo.viewportSize.height)
+            if (pay > 0) listeDurumu.animateScrollToItem(etkin.blok + 1, pay)
+        }
     }
+    val secimVurgusu = SpanStyle(background = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
     val vurgu = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
     val etkinVurgu = SpanStyle(background = MaterialTheme.colorScheme.primary, color = MaterialTheme.colorScheme.onPrimary)
     val govde = okumaStili(olcek, tip)
@@ -398,14 +466,25 @@ fun OkumaMetni(
                         lineHeight = if (b.sagdanSola) 2.em else tabanStil.lineHeight,
                     )
                     val bloktakiler = eslesmeler.filter { it.blok == bi }
+                    val girintiPayi = MaterialTheme.bosluk.l * b.girinti
                     val tablo = b.tablo
                     if (tablo != null) {
                         TabloGorunumu(tablo, stil, govde, amiri, bloktakiler, etkin, vurgu, etkinVurgu)
                         return@itemsIndexed
                     }
-                    val yalin = remember(b, amiri) { annotated(b, amiri) }
-                    val metin = if (bloktakiler.isEmpty()) yalin else remember(yalin, bloktakiler, etkin, vurgu, etkinVurgu) {
+                    // <hr> ayırıcı çizgi ve gömülü görsel (Madde 32)
+                    if (b.tur == BlokTuru.CIZGI) {
+                        androidx.compose.material3.HorizontalDivider(Modifier.padding(start = girintiPayi, top = MaterialTheme.bosluk.s, bottom = MaterialTheme.bosluk.s))
+                        return@itemsIndexed
+                    }
+                    if (b.tur == BlokTuru.GORSEL) {
+                        SatirIciGorsel(b, Modifier.padding(start = girintiPayi))
+                        return@itemsIndexed
+                    }
+                    val yalin = remember(b, amiri) { annotated(b, amiri, baglantiyaGit) }
+                    val metin = if (bloktakiler.isEmpty() && !tumuSecili) yalin else remember(yalin, bloktakiler, etkin, vurgu, etkinVurgu, tumuSecili) {
                         AnnotatedString.Builder(yalin).apply {
+                            if (tumuSecili) addStyle(secimVurgusu, 0, yalin.length)
                             for (e in bloktakiler) addStyle(if (e == etkin) etkinVurgu else vurgu, e.bas, e.son)
                         }.toAnnotatedString()
                     }
@@ -417,9 +496,11 @@ fun OkumaMetni(
                             metin,
                             style = stil,
                             color = if (b.tur == BlokTuru.ALINTI) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            onTextLayout = { yerlesimler[bi] = it },
                             modifier = Modifier.fillMaxWidth().then(
                                 if (b.tur == BlokTuru.BASLIK) Modifier.semantics { heading() } else Modifier,
-                            ).padding(start = if (b.tur == BlokTuru.ALINTI || b.tur == BlokTuru.LISTE) MaterialTheme.bosluk.l else MaterialTheme.bosluk.sifir)
+                            // İç içe liste ve alıntı her düzeyde bir girinti (Madde 31)
+                            ).padding(start = girintiPayi)
                                 .then(
                                     // Bilgi kutusu kendi zeminiyle çizilir; içindeki açık yazı okunur kalır
                                     if (zemin != null) Modifier.background(zemin, MaterialTheme.shapes.small).padding(MaterialTheme.bosluk.s) else Modifier,
@@ -445,9 +526,38 @@ private sealed interface BicimDurumu {
  * konumları buna göre). Tabloda hücreler [tabloHucreKonumlari] sırasıyla
  * sekme ve satır sonuyla birleşir.
  */
-private fun blokMetni(b: OkumaBlogu): String =
-    if (b.tablo != null) b.duzMetin
-    else (if (b.tur == BlokTuru.LISTE) "• " else "") + b.parcalar.joinToString("") { it.metin }
+private fun blokMetni(b: OkumaBlogu): String = b.duzMetin
+
+/** Son çizilen okuma listesinin durumu; bağlantı tıklaması kaydırmak için kullanır. */
+private var listeDurumuRef: LazyListState? = null
+
+/** Bloğun düz metninde çeviriyazı parçalarının aralıkları (aramada atlanır). */
+internal fun ceviriAraliklari(b: OkumaBlogu): List<IntRange> {
+    if (b.tablo != null || b.parcalar.none { it.ceviriYazi }) return emptyList()
+    val sonuc = mutableListOf<IntRange>()
+    var konum = b.onEk.length
+    for (p in b.parcalar) {
+        if (p.ceviriYazi && p.metin.isNotEmpty()) sonuc += konum until konum + p.metin.length
+        konum += p.metin.length
+    }
+    return sonuc
+}
+
+/** Gömülü görsel; `alt` metni ekran okuyucuya verilir. Çözülemezse alt metni yazılır. */
+@Composable
+private fun SatirIciGorsel(b: OkumaBlogu, modifier: Modifier) {
+    val resim = remember(b) { runCatching { b.gorsel?.decodeToImageBitmap() }.getOrNull() }
+    if (resim == null) {
+        if (b.gorselAlt.isNotBlank()) Text("[${b.gorselAlt}]", modifier = modifier)
+        return
+    }
+    androidx.compose.foundation.Image(
+        resim,
+        contentDescription = b.gorselAlt.ifBlank { null },
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        modifier = modifier.fillMaxWidth().heightIn(max = 480.dp),
+    )
+}
 
 /** Tablo hücrelerinin blok düz metnindeki başlangıç konumları (yer tutucular hariç, satır sırasıyla). */
 internal fun tabloHucreKonumlari(t: com.vktx71.tefsirdefteri.okuma.OkumaTablosu): List<List<Int>> {
@@ -541,10 +651,15 @@ private fun TabloGorunumu(
     }
 }
 
-private fun annotated(b: OkumaBlogu, amiri: FontFamily?): AnnotatedString =
-    parcalarAnnotated(b.parcalar, amiri, if (b.tur == BlokTuru.LISTE) "• " else "")
+private fun annotated(b: OkumaBlogu, amiri: FontFamily?, baglantiyaGit: ((String) -> Unit)? = null): AnnotatedString =
+    parcalarAnnotated(b.parcalar, amiri, b.onEk, baglantiyaGit)
 
-private fun parcalarAnnotated(parcalar: List<OkumaParcasi>, amiri: FontFamily?, onEk: String = ""): AnnotatedString = buildAnnotatedString {
+private fun parcalarAnnotated(
+    parcalar: List<OkumaParcasi>,
+    amiri: FontFamily?,
+    onEk: String = "",
+    baglantiyaGit: ((String) -> Unit)? = null,
+): AnnotatedString = buildAnnotatedString {
     append(onEk)
     for (p in parcalar) {
         val stil = SpanStyle(
@@ -558,7 +673,21 @@ private fun parcalarAnnotated(parcalar: List<OkumaParcasi>, amiri: FontFamily?, 
             fontSize = if (p.arapca) 1.2.em else androidx.compose.ui.unit.TextUnit.Unspecified,
             // Satır içi zemin (vurgu kutusu) korunur (Madde 29)
             background = p.zemin?.let(::argbRengi) ?: Color.Unspecified,
-        )
-        withStyle(stil) { append(p.metin) }
+            // Dipnot üst ve alt simgeleri küçülüp kayar, kelimeye yapışmaz (Madde 32)
+            baselineShift = when {
+                p.ust -> androidx.compose.ui.text.style.BaselineShift.Superscript
+                p.alt -> androidx.compose.ui.text.style.BaselineShift.Subscript
+                else -> null
+            },
+        ).let { if (p.ust || p.alt) it.copy(fontSize = 0.75.em) else it }
+        val hedef = p.baglanti
+        if (hedef != null && baglantiyaGit != null) {
+            // Sayfa içi bağlantı (#dipnot): tıklanınca hedef bloğa kaydırılır
+            withLink(androidx.compose.ui.text.LinkAnnotation.Clickable(hedef) { baglantiyaGit(hedef) }) {
+                withStyle(stil) { append(p.metin) }
+            }
+        } else {
+            withStyle(stil) { append(p.metin) }
+        }
     }
 }

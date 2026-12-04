@@ -17,13 +17,13 @@ class DefterAgaciTest {
     private fun ad(t: String) = adlar.getValue(t)
 
     @Test fun ayeteGoreKapaliAgacYalnizSureleriGosterir() {
-        val s = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, emptySet(), "", ::ad)
+        val s = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, emptySet(), "", tefsirAdi = ::ad)
         assertEquals(listOf("Fâtiha", "Bakara"), s.map { it.baslik })
         assertEquals(listOf(4, 2), s.map { it.altSayisi })
     }
 
     @Test fun ayeteGoreAcikDugumlerYapraklariGosterir() {
-        val s = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, setOf("s/2", "a/2:255"), "", ::ad)
+        val s = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, setOf("surah|2", "ayah|2|255"), "", tefsirAdi = ::ad)
         val yapraklar = s.filter { it.sekme != null }
         assertEquals(listOf("Taberî", "Kurtubî"), yapraklar.map { it.baslik })
         assertEquals(listOf(false, true), yapraklar.map { it.yokSayildi })
@@ -31,17 +31,17 @@ class DefterAgaciTest {
     }
 
     @Test fun tefsireGoreGruplama() {
-        val s = DefterAgaci.satirlar(defter, Gruplama.TEFSIRE_GORE, setOf("t/A", "t/A/s/1"), "", ::ad)
+        val s = DefterAgaci.satirlar(defter, Gruplama.TEFSIRE_GORE, setOf("tafsir|A", "surah|A|1"), "", tefsirAdi = ::ad)
         assertEquals(listOf("Taberî", "Fâtiha", "Fâtiha 1", "Fâtiha 2", "Bakara", "Kurtubî"), s.map { it.baslik })
     }
 
     @Test fun aramaEslesenleriAcarakGosterir() {
-        val ayet = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, emptySet(), "2:255", ::ad)
+        val ayet = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, emptySet(), "2:255", tefsirAdi = ::ad)
         assertEquals(2, ayet.count { it.sekme != null })
         assertTrue(ayet.all { it.sekme == null || it.sekme.ayet == AyetRef(2, 255) })
-        val tefsir = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, emptySet(), "kurtubi", ::ad)
+        val tefsir = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, emptySet(), "kurtubi", tefsirAdi = ::ad)
         assertEquals(3, tefsir.count { it.sekme != null })
-        assertTrue(DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, emptySet(), "yokboyle", ::ad).isEmpty())
+        assertTrue(DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, emptySet(), "yokboyle", tefsirAdi = ::ad).isEmpty())
     }
 
     @Test fun okumaSirasiGruplamayaGore() {

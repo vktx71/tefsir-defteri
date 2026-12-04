@@ -123,6 +123,10 @@ class AndroidPlatformHizmetleri(private val uygulama: Application) : PlatformHiz
         }
     }
 
+    /** Sistem dilleri (uygulama dilinden bağımsız, öncelik sırasıyla). */
+    override fun sistemDilEtiketleri(): List<String> =
+        android.content.res.Resources.getSystem().configuration.locales.etiketler()
+
     override val pdfBasici: PdfBasici = PdfBasici { hedef, ad, aciklama, ogeler, tema, kapak, yaziTipleri, secenekler, ilerleme ->
         AndroidPdfUretici(uygulama, etkinlik = { kopru?.etkinlik }).uret(File(hedef.toString()), ad, aciklama, ogeler, tema, kapak, yaziTipleri, secenekler, ilerleme)
             .map { it.toOkioPath() }

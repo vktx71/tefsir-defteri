@@ -57,6 +57,9 @@ class CokluPanelArayuzTest {
         val fs = FileSystem.SYSTEM
         val k = kok.toOkioPath()
         val platform = MasaustuPlatformHizmetleri("test", MasaustuKlasorleri(k / "ayar", k / "onbellek", k / "veri"))
+        // Ayar dosyası yoksa ilk açılış dili sistemden gelir (Madde 9); test Türkçe arayüzle koşar
+        com.vktx71.tefsirdefteri.uygulama.AyarDeposu(fs, platform.ayarKlasoru / "ayarlar.json")
+            .yaz(com.vktx71.tefsirdefteri.uygulama.UygulamaAyarlari(dil = UygulamaDili.TURKCE, tema = TemaSecimi.ACIK))
         val kap = UygulamaKapsayici(fs, platform)
         kap.ayarlariDegistir(kap.ayarlar.copy(dil = UygulamaDili.TURKCE, tema = TemaSecimi.ACIK))
         kap.hazirla()
@@ -118,7 +121,7 @@ class CokluPanelArayuzTest {
         runOnIdle { y.calistir(Komut.SONRAKI_BOLGE) }
         waitUntil(timeoutMillis = 10_000) { metinVar("Panel 2 etkin: Fâtiha 3 · ${tefsirAdi(b)}") }
 
-        // Ağaçtan 1:2/b yaprağı: etkin panel (2) içinde yeni sekme
+        // Ağaçtan 1:2/b yaprağı: etkin panelin (2) etkin sekmesinde açılır
         val satirlar = DefterAgaci.satirlar(dosya.defter, dosya.defter.gruplama, acik, "") { tefsirAdi(it) }
         val hedef = satirlar.indexOfFirst { it.sekme?.ayet == AyetRef(1, 2) && it.sekme?.tefsir == b }
         val baslik = satirlar[hedef].baslik
@@ -129,11 +132,9 @@ class CokluPanelArayuzTest {
         runOnIdle { y.calistir(Komut.SONRAKI_BOLGE); y.calistir(Komut.SONRAKI_BOLGE) }
         waitUntil(timeoutMillis = 10_000) { metinVar("Panel 2 etkin: Fâtiha 2 · ${tefsirAdi(b)}") }
 
-        // Ctrl+Tab ve Ctrl+W yalnız etkin panelde
-        runOnIdle { y.calistir(Komut.SONRAKI_SEKME) }
-        waitUntil(timeoutMillis = 10_000) { metinVar("Panel 2 etkin: Fâtiha 3") }
-        runOnIdle { y.calistir(Komut.SEKMEYI_KAPAT) }
-        waitUntil(timeoutMillis = 10_000) { metinVar("Panel 2 etkin: Fâtiha 2") }
+        // Normal tıklama yeni sekme açmaz, etkin sekmenin içeriğini değiştirir (Madde 41)
+        assertFalse(metinVar("ICERIK-3-$b"))
+        assertTrue(metinVar("1/1"))
 
         // Panele özel yazı boyutu
         runOnIdle { y.calistir(Komut.YAZI_BUYUT) }

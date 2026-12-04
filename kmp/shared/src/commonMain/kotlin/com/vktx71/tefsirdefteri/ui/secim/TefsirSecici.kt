@@ -1,5 +1,16 @@
 package com.vktx71.tefsirdefteri.ui.secim
 
+import androidx.compose.ui.semantics.customActions
+import com.vktx71.tefsirdefteri.kaynaklar.*
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.ui.semantics.stateDescription
+import com.vktx71.tefsirdefteri.kaynaklar.dil_ps
+import com.vktx71.tefsirdefteri.kaynaklar.sabitlenen_tefsirler
+import com.vktx71.tefsirdefteri.kaynaklar.secim_sirasi_basligi
+import com.vktx71.tefsirdefteri.kaynaklar.tefsir_yukari
+import com.vktx71.tefsirdefteri.kaynaklar.tefsir_asagi
+import com.vktx71.tefsirdefteri.kaynaklar.tefsir_sira_durumu
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -77,6 +88,27 @@ fun sabitlerOnde(liste: List<TefsirTanimi>, sabitler: List<String>): List<Tefsir
     return onde.sortedBy { sira.getValue(it.kimlik) } + kalan
 }
 
+/**
+ * Seçicinin bölümleri (Python tafsir_pin_list): önce sabitlenenler, sonra
+ * her kaynak kendi başlığı altında; kaynak sırası ilk görünen tefsirin
+ * sırasıdır. Boş bölüm yoktur. Bölüm anahtarı null ise sabitler bölümüdür.
+ */
+fun kaynagaGoreGrupla(liste: List<TefsirTanimi>, sabitler: Set<String>): List<Pair<String?, List<TefsirTanimi>>> {
+    val (sabit, kalan) = liste.partition { it.kimlik in sabitler }
+    return buildList {
+        if (sabit.isNotEmpty()) add(null to sabit)
+        kalan.groupBy { it.kaynak }.forEach { (kaynak, ogeler) -> add(kaynak to ogeler) }
+    }
+}
+
+/** Seçili listede bir öğeyi bir yukarı (-1) ya da aşağı (+1) taşır; sınırda değişmez. */
+fun siraTasi(liste: List<String>, kimlik: String, yon: Int): List<String> {
+    val i = liste.indexOf(kimlik)
+    val j = i + yon
+    if (i < 0 || j !in liste.indices) return liste
+    return liste.toMutableList().apply { add(j, removeAt(i)) }
+}
+
 /** Dil kodunun görünen adı; bilinmeyen kod büyük harfle gösterilir. */
 @Composable
 fun dilAdi(kod: String): String = when (kod.lowercase()) {
@@ -91,6 +123,7 @@ fun dilAdi(kod: String): String = when (kod.lowercase()) {
     "id" -> stringResource(Res.string.dil_id)
     "fr" -> stringResource(Res.string.dil_fr)
     "de" -> stringResource(Res.string.dil_de)
+    "ps" -> stringResource(Res.string.dil_ps)
     else -> kod.uppercase()
 }
 
@@ -107,6 +140,37 @@ fun mezhepEtiketi(t: TefsirTanimi): String {
         return if (amel.isEmpty()) ilk else ilk + ", " + stringResource(Res.string.mezhep_amelde, amel)
     }
     return listOf(itikad, amel).filter { it.isNotEmpty() }.joinToString(", ")
+}
+
+/**
+ * Ağaçta ve okuma paneli başlığında tefsirin tam adı (Python tree_view):
+ * "Ad (itikad, amel) (Kaynak)"; mezhep ya da kaynak yoksa o parça düşer.
+ */
+fun tefsirTamAdi(ad: String, mezhep: String, kaynakAdi: String?): String = buildString {
+    append(ad)
+    if (mezhep.isNotBlank()) append(" (").append(mezhep).append(')')
+    if (!kaynakAdi.isNullOrBlank()) append(" (").append(kaynakAdi).append(')')
+}
+
+/** Kimlikten tam ada çeviren işlev (Madde 38); Ehl-i Sünnet dışı uyarısı dahil. */
+@Composable
+fun tefsirTamAdiSaglayici(katalog: KaynakKatalogu): (String) -> String {
+    val disSablon = stringResource(Res.string.mezhep_ehli_sunnet_disi, "\u0001")
+    val amelSablon = stringResource(Res.string.mezhep_amelde, "\u0001")
+    return remember(katalog, disSablon, amelSablon) {
+        { kimlik ->
+            val t = katalog.tefsir(kimlik)
+            if (t == null) kimlik
+            else {
+                val itikad = t.itikad.trim()
+                val amel = t.amel.trim()
+                val mezhep = if (t.ehliSunnetDisi) {
+                    disSablon.replace("\u0001", itikad) + (if (amel.isEmpty()) "" else ", " + amelSablon.replace("\u0001", amel))
+                } else listOf(itikad, amel).filter { it.isNotEmpty() }.joinToString(", ")
+                tefsirTamAdi(t.ad, mezhep, katalog.kaynak(t.kaynak)?.ad)
+            }
+        }
+    }
 }
 
 /** Seçici satırında yazar, mezhep, dil ve yerel kaynak bilgisi. */
@@ -141,6 +205,8 @@ fun TefsirSecici(
     sabitler: List<String> = emptyList(),
     /** Verilirse her satırda sabitleme düğmesi ve TalkBack eylemi çıkar. */
     sabitlemeDegistir: ((String) -> Unit)? = null,
+    /** true ise seçili tefsirlerin sırası Yukarı/Aşağı düğmeleriyle değiştirilir (sihirbaz, Hızlı Belge). */
+    siralanabilir: Boolean = false,
 ) {
     var dil by rememberSaveable { mutableStateOf<String?>(null) }
     var arama by rememberSaveable { mutableStateOf("") }
@@ -158,6 +224,16 @@ fun TefsirSecici(
     val sabitleMetni = stringResource(Res.string.tefsiri_sabitle)
     val kaldirMetni = stringResource(Res.string.tefsir_sabitlemeyi_kaldir)
     val seciliKume = secili.toSet()
+    // Sabitleme anında tefsir seçime de eklenir (Python tafsir_pin_list)
+    val sabitle: ((String) -> Unit)? = sabitlemeDegistir?.let { f ->
+        { id ->
+            val sabitlenecek = id !in sabitKume
+            f(id)
+            if (sabitlenecek && id !in seciliKume && id !in haric) degisti(secili + id)
+        }
+    }
+    val bolumler = remember(gorunen, sabitler) { kaynagaGoreGrupla(gorunen, sabitKume) }
+    val sabitlerBasligi = stringResource(Res.string.sabitlenen_tefsirler)
 
     LazyColumn(modifier.fillMaxWidth()) {
         item(key = "suzgec") {
@@ -192,6 +268,38 @@ fun TefsirSecici(
             }
         }
         if (ekIcerik != null) item(key = "ek") { ekIcerik() }
+        // Seçim sırası: okuma ve çıktı bu sırayla (Python Yukarı/Aşağı düğmeleri)
+        if (siralanabilir && secili.size > 1) {
+            item(key = "sira-baslik") {
+                Text(
+                    stringResource(Res.string.secim_sirasi_basligi),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s).semantics { heading() },
+                )
+            }
+            items(secili.size, key = { "sira-${secili[it]}" }) { i ->
+                val id = secili[i]
+                val ad = katalog.tefsir(id)?.ad ?: id
+                val yukari = stringResource(Res.string.tefsir_yukari, ad)
+                val asagi = stringResource(Res.string.tefsir_asagi, ad)
+                val durum = stringResource(Res.string.tefsir_sira_durumu, i + 1, secili.size)
+                Row(
+                    Modifier.fillMaxWidth().padding(start = MaterialTheme.bosluk.ekranKenari, end = MaterialTheme.bosluk.s)
+                        .semantics(mergeDescendants = true) {
+                            stateDescription = durum
+                            customActions = buildList {
+                                if (i > 0) add(CustomAccessibilityAction(yukari) { degisti(siraTasi(secili, id, -1)); true })
+                                if (i < secili.lastIndex) add(CustomAccessibilityAction(asagi) { degisti(siraTasi(secili, id, 1)); true })
+                            }
+                        },
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text("${i + 1}. $ad", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    IpucluDugme(Icons.Outlined.ArrowUpward, yukari, { degisti(siraTasi(secili, id, -1)) }, etkin = i > 0)
+                    IpucluDugme(Icons.Outlined.ArrowDownward, asagi, { degisti(siraTasi(secili, id, 1)) }, etkin = i < secili.lastIndex)
+                }
+            }
+        }
         if (gorunen.isEmpty()) {
             item(key = "bos") {
                 Text(
@@ -202,7 +310,17 @@ fun TefsirSecici(
                 )
             }
         }
-        items(gorunen, key = { it.kimlik }) { t ->
+        for ((kaynak, ogeler) in bolumler) {
+        // Kaynak başlığı (Python kaynak gruplaması); sabitler kendi başlığında
+        item(key = "b-${kaynak ?: "*"}") {
+            Text(
+                if (kaynak == null) sabitlerBasligi else katalog.kaynak(kaynak)?.ad ?: kaynak,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = MaterialTheme.bosluk.ekranKenari, end = MaterialTheme.bosluk.ekranKenari, top = MaterialTheme.bosluk.m).semantics { heading() },
+            )
+        }
+        items(ogeler, key = { it.kimlik }) { t ->
             val sabit = t.kimlik in sabitKume
             val aciklama = tefsirAciklamasi(t, katalog)
             val eylemMetni = if (sabit) kaldirMetni else sabitleMetni
@@ -211,13 +329,14 @@ fun TefsirSecici(
                 aciklama = if (sabit) listOf(sabitEtiketi, aciklama).filter { it.isNotEmpty() }.joinToString(" · ") else aciklama,
                 secili = t.kimlik in seciliKume,
                 degisti = { s -> degisti(if (s) secili + t.kimlik else secili - t.kimlik) },
-                ekEylemler = if (sabitlemeDegistir != null) {
-                    listOf(CustomAccessibilityAction(eylemMetni) { sabitlemeDegistir(t.kimlik); true })
+                ekEylemler = if (sabitle != null) {
+                    listOf(CustomAccessibilityAction(eylemMetni) { sabitle(t.kimlik); true })
                 } else emptyList(),
-                sonIcerik = sabitlemeDegistir?.let { f ->
+                sonIcerik = sabitle?.let { f ->
                     { IpucluDugme(if (sabit) Icons.Filled.PushPin else Icons.Outlined.PushPin, eylemMetni, { f(t.kimlik) }) }
                 },
             )
+        }
         }
     }
 }

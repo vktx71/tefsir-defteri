@@ -1,5 +1,9 @@
 package com.vktx71.tefsirdefteri.masaustu
 
+import com.vktx71.tefsirdefteri.kaynaklar.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Box
@@ -55,6 +59,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.vktx71.tefsirdefteri.cekirdek.PanelYonu
 import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.ms_kaydedildi
+import com.vktx71.tefsirdefteri.kaynaklar.ms_ad_bos_kaydedilmedi
+import com.vktx71.tefsirdefteri.kaynaklar.ms_tam_ekran_ipucu
 import com.vktx71.tefsirdefteri.kaynaklar.agaci_daralt
 import com.vktx71.tefsirdefteri.kaynaklar.agaci_goster
 import com.vktx71.tefsirdefteri.kaynaklar.defterlere_don
@@ -82,6 +89,7 @@ import com.vktx71.tefsirdefteri.ui.bilesen.IpucluDugme
 import com.vktx71.tefsirdefteri.ui.bilesen.YukleniyorGorunumu
 import com.vktx71.tefsirdefteri.ui.defter.AgacPaneli
 import com.vktx71.tefsirdefteri.ui.defter.DefterBilgiSekmesiRotasi
+import com.vktx71.tefsirdefteri.ui.defter.DefterOrtakPencereleri
 import com.vktx71.tefsirdefteri.ui.defter.DefterModeli
 import com.vktx71.tefsirdefteri.ui.defter.DisaAktarSekmesiRotasi
 import com.vktx71.tefsirdefteri.ui.defter.EksikIndirmeUyarisi
@@ -105,7 +113,8 @@ fun MasaustuDefterRotasi(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
         if (oturum.yuklendi) return@LaunchedEffect
         oturum.yuklendi = true
         model.yukle()
-        if (eksikleriIndir && model.defter != null) kapsam.launch { model.eksikleriIndir() }
+        // Var olan defter açılınca da eksikler kendiliğinden iner (Madde 26); büyük kapsamda onay sorulur
+        if (model.defter != null) kapsam.launch { model.otomatikIndir() }
     }
     when (val d = model.durum) {
         EkranDurumu.Yukleniyor -> YukleniyorGorunumu()
@@ -141,6 +150,8 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
     var aramaIstegi by remember { mutableStateOf(0) }
     /** Panel kimliğine göre metin içi arama (Ctrl+F) istek sayacı. */
     val metinAramaIstekleri = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+    /** Panel kimliğine göre F3 / Shift+F3 isteği: sayaç ve yön. */
+    val eslesmeIstekleri = remember { androidx.compose.runtime.mutableStateMapOf<String, Pair<Int, Int>>() }
     var odakIstegi by remember { mutableStateOf<Int?>(null) }
     val agacOdagi = remember { FocusRequester() }
     val aramaOdagi = remember { FocusRequester() }
@@ -199,6 +210,7 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
         )
     }
 
+    DefterOrtakPencereleri(k, model, kapsam)
     // Odak istekleri bir sonraki çizimden sonra uygulanır (bölge o an kurulmamış olabilir)
     LaunchedEffect(odakIstegi) {
         val b = odakIstegi ?: return@LaunchedEffect
@@ -232,6 +244,8 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
         return false
     }
 
+    val kaydedildiMetni = stringResource(Res.string.ms_kaydedildi)
+    val adBosMetni = stringResource(Res.string.ms_ad_bos_kaydedilmedi)
     val islev by rememberUpdatedState<(Komut) -> Boolean> { komut ->
         // Eksik bölüm sorusu açıkken Esc onu kapatır; öteki komutlar arkadaki ekrana gitmez
         if (model.eksikliDisaAktarmaSorusu != null) {
@@ -270,13 +284,21 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
                 }
                 true
             }
+            Komut.SONRAKI_ESLESME, Komut.ONCEKI_ESLESME -> {
+                val pd = duzen.paneller.getOrNull(duzen.etkinPanel)
+                if (gorunum == DefterGorunumu.OKUMA && pd?.etkinSekme != null) {
+                    val eski = eslesmeIstekleri[pd.kimlik]?.first ?: 0
+                    eslesmeIstekleri[pd.kimlik] = (eski + 1) to (if (komut == Komut.SONRAKI_ESLESME) 1 else -1)
+                }
+                true
+            }
             Komut.AGACI_AC_KAPA -> {
                 agacAcik = !agacAcik
                 if (!agacAcik && odak < 0) bolgeyeGit(duzen.etkinPanel)
                 true
             }
-            Komut.ONCEKI_BOLUM -> { if (okumadaMi()) duzen = duzen.komsuyaGec(duzen.etkinPanel, sira, -1); true }
-            Komut.SONRAKI_BOLUM -> { if (okumadaMi()) duzen = duzen.komsuyaGec(duzen.etkinPanel, sira, 1); true }
+            Komut.ONCEKI_BOLUM -> { if (okumadaMi()) duzen = duzen.komsuyaGec(duzen.etkinPanel, sira, -1, model.yokSayilanMi(defter)); true }
+            Komut.SONRAKI_BOLUM -> { if (okumadaMi()) duzen = duzen.komsuyaGec(duzen.etkinPanel, sira, 1, model.yokSayilanMi(defter)); true }
             Komut.YAZI_BUYUT -> { if (okumadaMi()) duzen = duzen.olcekDegistir(duzen.etkinPanel, 1); true }
             Komut.YAZI_KUCULT -> { if (okumadaMi()) duzen = duzen.olcekDegistir(duzen.etkinPanel, -1); true }
             Komut.DISA_AKTAR -> {
@@ -288,6 +310,17 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
                 true
             }
             Komut.GERI -> if (gorunum != DefterGorunumu.OKUMA) { gorunum = DefterGorunumu.OKUMA; true } else false
+            // Dosya > Kaydet (Ctrl+S): yazılmamış ad ve açıklama ile okuma düzeni hemen diske yazılır
+            Komut.KAYDET -> {
+                kapsam.launch {
+                    val adTamam = model.bilgiTaslaginiKaydet()
+                    oturum.kaydet()
+                    if (model.kayitHatasi == null) bildirim.showSnackbar(if (adTamam) kaydedildiMetni else adBosMetni)
+                }
+                true
+            }
+            Komut.AYET_EKLE -> { model.ayetEklemeAcik = true; true }
+            Komut.TEFSIR_EKLE -> { model.tefsirEklemeAcik = true; true }
             else -> false
         }
     }
@@ -307,9 +340,15 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
     val duyuru = if (odak < 0 && agacAcik) stringResource(Res.string.ms_agac_etkin_duyuru)
     else stringResource(Res.string.ms_panel_etkin_duyuru, panelAdi, aktif.etkinSekme?.let { sekmeEtiketi(it, tefsirAdi(it.tefsir)) } ?: bosMetni)
 
+    // Tam ekran okuma modu (F11): üst çubuk, ağaç ve durum çubuğu gizlenir; çıkış ipucu bir süre görünür
+    val okumaModu = y.okumaModu
+    val tamEkranIpucu = stringResource(Res.string.ms_tam_ekran_ipucu)
+    LaunchedEffect(okumaModu) {
+        if (okumaModu) bildirim.showSnackbar(tamEkranIpucu, duration = SnackbarDuration.Short)
+    }
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (!okumaModu) TopAppBar(
                 title = { Text(defter.ad, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
                     Row {
@@ -349,7 +388,7 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
         },
         snackbarHost = { SnackbarHost(bildirim) },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            if (!okumaModu) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 Text(
                     duyuru,
                     style = MaterialTheme.typography.bodyMedium,
@@ -363,20 +402,32 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
         },
     ) { ic ->
         Column(Modifier.padding(ic).fillMaxSize().semantics { paneTitle = defter.ad }) {
-            val uyariGorunur = gorunum != DefterGorunumu.DISA_AKTAR && model.indirmeSeridiGorunur
+            val uyariGorunur = gorunum != DefterGorunumu.DISA_AKTAR && model.indirmeSeridiGorunur && !okumaModu
             if (uyariGorunur) EksikIndirmeUyarisi(model, onIndir = { kapsam.launch { model.eksikleriIndir() } })
             IndirmeDetayPenceresi(model, onYenidenDene = { kapsam.launch { model.yenidenDene() } })
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                if (agacAcik) {
-                    Surface(MaterialTheme.bosluk.yanPanelGenisligi().fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                if (agacAcik && !okumaModu) {
+                    val yogunluk = androidx.compose.ui.platform.LocalDensity.current
+                    var olculenGenislik by remember { mutableStateOf(0f) }
+                    val genislikModu = oturum.agacGenisligi?.let { Modifier.width(it.dp) } ?: MaterialTheme.bosluk.yanPanelGenisligi()
+                    Surface(
+                        genislikModu.fillMaxHeight().onSizeChanged { olculenGenislik = with(yogunluk) { it.width.toDp().value } },
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
                         // F6 odağı ağacın satır listesine gelir (tek durak, ok tuşlarıyla gezinilir)
                         Box(Modifier.onFocusChanged { if (it.hasFocus) odak = -1 }) {
                             AgacPaneli(
                                 k, model,
-                                onYaprak = { s, yeniPanel ->
-                                    duzen = if (yeniPanel) duzen.yeniPaneldeAc(s) else duzen.sekmeAc(s)
+                                onYaprak = { s, yer ->
+                                    // Normal tıklama etkin sekmede açar; yeni sekme ve yeni panel menüdedir (Madde 41)
+                                    duzen = when (yer) {
+                                        com.vktx71.tefsirdefteri.okuma.AcmaYeri.ETKIN_SEKME -> duzen.etkinSekmedeAc(s)
+                                        com.vktx71.tefsirdefteri.okuma.AcmaYeri.YENI_SEKME -> duzen.sekmeAc(s)
+                                        com.vktx71.tefsirdefteri.okuma.AcmaYeri.YENI_PANEL -> duzen.yeniPaneldeAc(s)
+                                    }
                                     gorunum = DefterGorunumu.OKUMA
-                                    if (yeniPanel) bolgeyeGit(duzen.etkinPanel)
+                                    if (yer == com.vktx71.tefsirdefteri.okuma.AcmaYeri.YENI_PANEL) bolgeyeGit(duzen.etkinPanel)
+                                    kapsam.launch { model.eksikseIndir(s) }
                                 },
                                 bolunmus = false,
                                 yeniPanelEylemi = true,
@@ -387,14 +438,20 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
                             )
                         }
                     }
-                    VerticalDivider()
+                    // Ağaç ile okuma alanı arasındaki bölücü sürüklenerek genişletilir (Madde 42)
+                    SurukleBolucu(dikey = true, etiket = stringResource(Res.string.bolucu_agac), onKaydir = { px ->
+                        val su = oturum.agacGenisligi ?: olculenGenislik
+                        oturum.agacGenisligi = (su + with(yogunluk) { px.toDp().value }).coerceIn(AGAC_EN_DAR, AGAC_EN_GENIS)
+                    })
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     when (gorunum) {
                         DefterGorunumu.OKUMA -> OkumaAlani(
                             k, model, duzen, sira, tefsirAdi,
+                            paylar = oturum.panelPaylari,
                             odakIcin = ::panelOdagi,
                             aramaIstegi = { metinAramaIstekleri[it] ?: 0 },
+                            eslesmeIstegi = { eslesmeIstekleri[it] ?: (0 to 1) },
                             odakBolgesi = odak,
                             onDuzen = { donustur -> duzen = donustur(duzen) },
                             onPanelOdaklandi = { i -> odak = i; if (duzen.etkinPanel != i) duzen = duzen.panelSec(i) },
@@ -417,8 +474,11 @@ private fun OkumaAlani(
     duzen: PanelDuzeni,
     sira: List<com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi>,
     tefsirAdi: (String) -> String,
+    /** Panel kimliğine göre bölücüyle ayarlanan pay (Madde 42). */
+    paylar: MutableMap<String, Float>,
     odakIcin: (String) -> FocusRequester,
     aramaIstegi: (String) -> Int,
+    eslesmeIstegi: (String) -> Pair<Int, Int>,
     odakBolgesi: Int,
     onDuzen: ((PanelDuzeni) -> PanelDuzeni) -> Unit,
     onPanelOdaklandi: (Int) -> Unit,
@@ -430,8 +490,8 @@ private fun OkumaAlani(
             k, model, i, pd,
             etkin = i == duzen.etkinPanel,
             odakta = i == duzen.etkinPanel && odakBolgesi >= 0,
-            komsuOnce = duzen.komsuVarMi(i, sira, -1),
-            komsuSonra = duzen.komsuVarMi(i, sira, 1),
+            komsuOnce = duzen.komsuVarMi(i, sira, -1, model.defter?.let(model::yokSayilanMi) ?: { false }),
+            komsuSonra = duzen.komsuVarMi(i, sira, 1, model.defter?.let(model::yokSayilanMi) ?: { false }),
             tekPanel = duzen.paneller.size == 1,
             tefsirAdi = tefsirAdi,
             odak = odakIcin(pd.kimlik),
@@ -441,22 +501,45 @@ private fun OkumaAlani(
             isKapsami = isKapsami,
             modifier = m,
             aramaIstegi = aramaIstegi(pd.kimlik),
+            eslesmeIstegi = eslesmeIstegi(pd.kimlik),
+            panelSayisi = duzen.paneller.size,
         )
     }
+    val kimlikler = duzen.paneller.map { it.kimlik }
+    fun pay(i: Int) = paylar[kimlikler[i]] ?: 1f
+    var alanBoyu by remember { mutableStateOf(1) }
+    val bolucuEtiketi = stringResource(Res.string.bolucu_panel)
+    // Bölücü sürüklenince iki komşu panelin payı aktarılır; hiçbir panel %10'un altına inmez
+    fun aktar(i: Int, px: Float) {
+        val toplam = kimlikler.indices.sumOf { pay(it).toDouble() }.toFloat()
+        val fark = px / alanBoyu.coerceAtLeast(1) * toplam
+        val enAz = toplam * PANEL_EN_AZ_ORAN
+        val once = pay(i - 1); val sonra = pay(i)
+        val d = fark.coerceIn(enAz - once, sonra - enAz)
+        paylar[kimlikler[i - 1]] = once + d
+        paylar[kimlikler[i]] = sonra - d
+    }
     if (duzen.yon == PanelYonu.YATAY) {
-        Row(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().onSizeChanged { alanBoyu = it.width }) {
             for (i in duzen.paneller.indices) {
-                if (i > 0) VerticalDivider()
+                if (i > 0) SurukleBolucu(dikey = true, etiket = bolucuEtiketi, onKaydir = { aktar(i, it) })
                 // Anahtar panel kimliğidir: panel kapanınca öbürlerinin durumu karışmaz
-                androidx.compose.runtime.key(duzen.paneller[i].kimlik) { panel(i, Modifier.weight(1f).fillMaxHeight()) }
+                androidx.compose.runtime.key(duzen.paneller[i].kimlik) { panel(i, Modifier.weight(pay(i)).fillMaxHeight()) }
             }
         }
     } else {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().onSizeChanged { alanBoyu = it.height }) {
             for (i in duzen.paneller.indices) {
-                if (i > 0) androidx.compose.material3.HorizontalDivider()
-                androidx.compose.runtime.key(duzen.paneller[i].kimlik) { panel(i, Modifier.weight(1f).fillMaxWidth()) }
+                if (i > 0) SurukleBolucu(dikey = false, etiket = bolucuEtiketi, onKaydir = { aktar(i, it) })
+                androidx.compose.runtime.key(duzen.paneller[i].kimlik) { panel(i, Modifier.weight(pay(i)).fillMaxWidth()) }
             }
         }
     }
 }
+
+/** Bölücüyle ağaç genişliği sınırları (dp). */
+private const val AGAC_EN_DAR = 180f
+private const val AGAC_EN_GENIS = 720f
+
+/** Bir panelin toplam paydaki en küçük oranı. */
+private const val PANEL_EN_AZ_ORAN = 0.1f

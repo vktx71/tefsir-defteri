@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.ui.defter
 
+import com.vktx71.tefsirdefteri.kaynaklar.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,11 +141,10 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
     val defter = model.defter ?: return
     val kapsam = rememberCoroutineScope()
     val katalog = k.kaynaklar.katalog
-    var ad by rememberSaveable(defter.ad) { mutableStateOf(defter.ad) }
-    var aciklama by rememberSaveable(defter.aciklama) { mutableStateOf(defter.aciklama) }
+    // Taslak modelde durur: sekme ya da görünüm değişince ve Ctrl+S'e kadar kaybolmaz (Madde 13)
+    val ad = model.taslakAd ?: defter.ad
+    val aciklama = model.taslakAciklama ?: defter.aciklama
     var ayetlerAcik by rememberSaveable { mutableStateOf(false) }
-    var ayetDiyalogu by remember { mutableStateOf(false) }
-    var tefsirDiyalogu by remember { mutableStateOf(false) }
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
     val sayilar by produceState<Pair<Int, Int>?>(null, defter.ayetler, defter.tefsirler, indirmeBitti) { value = model.indirmeSayilari() }
 
@@ -154,17 +154,17 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
                 BolumBasligi(stringResource(Res.string.defter_bilgisi_basligi))
                 Column(Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari), verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
                     OutlinedTextField(
-                        ad, { ad = it }, label = { Text(stringResource(Res.string.defter_ad_etiketi)) }, singleLine = true,
+                        ad, { model.taslakAd = it }, label = { Text(stringResource(Res.string.defter_ad_etiketi)) }, singleLine = true,
                         isError = ad.isBlank(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
-                        aciklama, { aciklama = it }, label = { Text(stringResource(Res.string.defter_aciklama_etiketi)) }, minLines = 2,
+                        aciklama, { model.taslakAciklama = it }, label = { Text(stringResource(Res.string.defter_aciklama_etiketi)) }, minLines = 2,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
                     )
                     Button(
-                        onClick = { kapsam.launch { model.bilgiyiKaydet(ad, aciklama) } },
-                        enabled = ad.isNotBlank() && (ad.trim() != defter.ad || aciklama.trim() != defter.aciklama),
+                        onClick = { kapsam.launch { model.bilgiTaslaginiKaydet() } },
+                        enabled = ad.isNotBlank() && model.bilgiTaslagiVar,
                     ) { Text(stringResource(Res.string.kaydet)) }
                 }
             }
@@ -178,7 +178,7 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
                     modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
                 )
                 FlowRow(Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari), horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
-                    FilledTonalButton(onClick = { ayetDiyalogu = true }) {
+                    FilledTonalButton(onClick = { model.ayetEklemeAcik = true }) {
                         Icon(Icons.Outlined.Add, contentDescription = null)
                         Text(stringResource(Res.string.ayet_ekle), Modifier.padding(start = MaterialTheme.bosluk.s))
                     }
@@ -206,7 +206,7 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
             item(key = "tefsirler-baslik") {
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
                 BolumBasligi(stringResource(Res.string.tefsirler_basligi, defter.tefsirler.size))
-                FilledTonalButton(onClick = { tefsirDiyalogu = true }, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari)) {
+                FilledTonalButton(onClick = { model.tefsirEklemeAcik = true }, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari)) {
                     Icon(Icons.Outlined.Add, contentDescription = null)
                     Text(stringResource(Res.string.tefsir_ekle), Modifier.padding(start = MaterialTheme.bosluk.s))
                 }
@@ -287,24 +287,56 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
         }
     }
 
-    if (ayetDiyalogu) {
+}
+
+/**
+ * Defterin okuma ekranından da açılan ortak pencereleri: ayet ekle,
+ * tefsir ekle (Düzenle menüsü ve ağaç çubuğu) ve büyük indirme onayı.
+ * Eklenen ayet ve tefsirlerin eksikleri kendiliğinden iner (Madde 26).
+ */
+@Composable
+fun DefterOrtakPencereleri(k: UygulamaKapsayici, model: DefterModeli, ekranKapsami: kotlinx.coroutines.CoroutineScope) {
+    val defter = model.defter ?: return
+    val katalog = k.kaynaklar.katalog
+    if (model.ayetEklemeAcik) {
         SecimDiyalogu(
             baslik = stringResource(Res.string.ayet_ekle),
-            onKapat = { ayetDiyalogu = false },
+            onKapat = { model.ayetEklemeAcik = false },
             baslangic = emptyList<AyetRef>(),
-            onOnayla = { yeni -> ekranKapsami.launch { model.ayetEkle(yeni); model.yonlendirmeTaramasiIste() } },
+            onOnayla = { yeni ->
+                ekranKapsami.launch {
+                    model.ayetEkle(yeni)
+                    launch { model.otomatikIndir(ayetler = yeni) }
+                    model.yonlendirmeTaramasiIste()
+                }
+            },
         ) { secim, degisti -> AyetSecici(secim, degisti, Modifier.fillMaxSize()) }
     }
-    if (tefsirDiyalogu) {
+    if (model.tefsirEklemeAcik) {
         SecimDiyalogu(
             baslik = stringResource(Res.string.tefsir_ekle),
-            onKapat = { tefsirDiyalogu = false },
+            onKapat = { model.tefsirEklemeAcik = false },
             baslangic = emptyList<String>(),
-            onOnayla = { yeni -> ekranKapsami.launch { model.tefsirEkle(yeni); model.yonlendirmeTaramasiIste() } },
+            onOnayla = { yeni ->
+                ekranKapsami.launch {
+                    model.tefsirEkle(yeni)
+                    launch { model.otomatikIndir(tefsirler = yeni) }
+                    model.yonlendirmeTaramasiIste()
+                }
+            },
         ) { secim, degisti -> TefsirSecici(
                 katalog, secim, degisti, Modifier.fillMaxSize(), haric = defter.tefsirler.toSet(),
                 sabitler = k.ayarlar.sabitTefsirler, sabitlemeDegistir = k::tefsirSabitlemeDegistir,
             ) }
+    }
+    model.buyukIndirmeOnayi?.let { b ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = model::buyukIndirmedenVazgec,
+            title = { Text(stringResource(Res.string.buyuk_indirme_baslik)) },
+            text = { Text(stringResource(Res.string.buyuk_indirme_metni, b.ayetSayisi, b.tefsirSayisi, b.ogeler.size)) },
+            confirmButton = { TextButton(onClick = { ekranKapsami.launch { model.buyukIndirmeyiOnayla() } }) { Text(stringResource(Res.string.buyuk_indirme_basla)) } },
+            dismissButton = { TextButton(onClick = model::buyukIndirmedenVazgec) { Text(stringResource(Res.string.vazgec)) } },
+        )
     }
 }
 

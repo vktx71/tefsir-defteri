@@ -10,6 +10,16 @@ import com.vktx71.tefsirdefteri.cekirdek.aramaIcinSadelestir
 
 enum class AgacSatirTuru { SURE, AYET, TEFSIR }
 
+/** Ağaçtan bölüm açılırken nereye açılacağı (Madde 41). */
+enum class AcmaYeri {
+    /** Normal tıklama: etkin sekmenin içeriği değişir (Python davranışı). */
+    ETKIN_SEKME,
+    /** Bağlam menüsünden: yeni sekme. */
+    YENI_SEKME,
+    /** Masaüstünde yeni panel, Android'de sağ panel. */
+    YENI_PANEL,
+}
+
 /**
  * Ağacın düzleştirilmiş tek satırı. Yaprak satırda [sekme] doludur ve
  * dokununca o ayetin o tefsiri okunur.
@@ -57,7 +67,7 @@ sealed interface AgacEylemi {
 /** Defterdeki ayet ve tefsirlerin ağaç görünümü; düz liste olarak üretilir ki tembel listeyle çizilsin. */
 object DefterAgaci {
 
-    fun sureAdi(no: Int): String = Sureler.bul(no)?.ad ?: no.toString()
+    fun sureAdi(no: Int): String = Sureler.bul(no)?.gorunenAd ?: no.toString()
 
     /** Okuma sırası: gruplamaya göre önce tefsir ya da önce ayet. */
     fun okumaSirasi(defter: Defter, gruplama: Gruplama = defter.gruplama): List<OkumaSekmesi> {
@@ -68,15 +78,67 @@ object DefterAgaci {
         }
     }
 
+    /**
+     * Okuma sırasında [j]'den [yon] yönündeki ilk komşunun sırası; [atla]
+     * doğru dönenler (yok sayılan bölümler) geçilir (Madde 41). Yoksa null.
+     */
+    fun komsuIndeksi(sira: List<OkumaSekmesi>, j: Int, yon: Int, atla: (OkumaSekmesi) -> Boolean = { false }): Int? {
+        if (j < 0 || yon == 0) return null
+        var i = j + yon
+        while (i in sira.indices) {
+            if (!atla(sira[i])) return i
+            i += yon
+        }
+        return null
+    }
+
+    // Açık dal anahtarları Python tree_view.py ile aynıdır (Madde 40); iki uygulama birbirinin açık dallarını korur
+    fun sureAnahtari(sure: Int) = "surah|$sure"
+    fun ayetAnahtari(sure: Int, ayet: Int) = "ayah|$sure|$ayet"
+    fun tefsirAnahtari(tefsir: String) = "tafsir|$tefsir"
+    fun tefsirSureAnahtari(tefsir: String, sure: Int) = "surah|$tefsir|$sure"
+
+    private val ESKI_TEFSIR_SURE = Regex("^t/(.+)/s/(\\d+)$")
+    private val ESKI_AYET = Regex("^a/(\\d+):(\\d+)$")
+    private val ESKI_SURE = Regex("^s/(\\d+)$")
+
+    /** Önceki KMP sürümünün ("s/2", "a/2:255", "t/x", "t/x/s/2") anahtarını Python biçimine çevirir. */
+    fun eskiAnahtariCevir(k: String): String {
+        ESKI_TEFSIR_SURE.matchEntire(k)?.let { return tefsirSureAnahtari(it.groupValues[1], it.groupValues[2].toInt()) }
+        ESKI_AYET.matchEntire(k)?.let { return ayetAnahtari(it.groupValues[1].toInt(), it.groupValues[2].toInt()) }
+        ESKI_SURE.matchEntire(k)?.let { return sureAnahtari(it.groupValues[1].toInt()) }
+        if (k.startsWith("t/")) return tefsirAnahtari(k.removePrefix("t/"))
+        return k
+    }
+
+    /** Saklı açık dal yokken ilk dal açık gelir; her iki gruplamada da (Madde 40). */
+    fun ilkAcikDugumler(defter: Defter): Set<String> {
+        val a = defter.ayetler.firstOrNull() ?: return emptySet()
+        val t = defter.tefsirSirasi.ifEmpty { defter.tefsirler }.firstOrNull()
+        return buildSet {
+            add(sureAnahtari(a.sure))
+            add(ayetAnahtari(a.sure, a.ayet))
+            if (t != null) {
+                add(tefsirAnahtari(t))
+                add(tefsirSureAnahtari(t, a.sure))
+            }
+        }
+    }
+
     fun satirlar(
         defter: Defter,
         gruplama: Gruplama,
         acik: Set<String>,
         arama: String,
+        /** Yanlışsa yok sayılan bölümler ağaçta görünmez (Madde 41). */
+        yokSayilanlariGoster: Boolean = true,
         tefsirAdi: (String) -> String,
     ): List<AgacSatiri> {
         val tefsirler = defter.tefsirSirasi.ifEmpty { defter.tefsirler }
-        val uyan = eslesenFiltre(arama, tefsirAdi)
+        val aramaUyan = eslesenFiltre(arama, tefsirAdi)
+        val uyan: (AyetRef, String) -> Boolean = { a, t ->
+            aramaUyan(a, t) && (yokSayilanlariGoster || !defter.yokSayildiMi(t, a.sure, a.ayet))
+        }
         val aramaVar = arama.isNotBlank()
         val sonuc = mutableListOf<AgacSatiri>()
 
@@ -91,12 +153,12 @@ object DefterAgaci {
                 for ((sure, ayetler) in defter.ayetler.groupBy { it.sure }) {
                     val sureUyanlar = ayetler.associateWith { a -> tefsirler.filter { uyan(a, it) } }.filterValues { it.isNotEmpty() }
                     if (sureUyanlar.isEmpty()) continue
-                    val sk = "s/$sure"
+                    val sk = sureAnahtari(sure)
                     val sAcik = aramaVar || sk in acik
                     sonuc += AgacSatiri(sk, 0, AgacSatirTuru.SURE, sureAdi(sure), true, sAcik, altSayisi = sureUyanlar.values.sumOf { it.size }, sure = sure)
                     if (!sAcik) continue
                     for ((a, ts) in sureUyanlar) {
-                        val ak = "a/$sure:${a.ayet}"
+                        val ak = ayetAnahtari(sure, a.ayet)
                         val aAcik = aramaVar || ak in acik
                         sonuc += AgacSatiri(ak, 1, AgacSatirTuru.AYET, "${sureAdi(sure)} ${a.ayet}", true, aAcik, altSayisi = ts.size, sure = sure, ayet = a)
                         if (aAcik) ts.forEach { t -> sonuc += yaprak(a, t, 2, tefsirAdi(t)) }
@@ -107,12 +169,12 @@ object DefterAgaci {
                 for (t in tefsirler) {
                     val ayetler = defter.ayetler.filter { uyan(it, t) }
                     if (ayetler.isEmpty()) continue
-                    val tk = "t/$t"
+                    val tk = tefsirAnahtari(t)
                     val tAcik = aramaVar || tk in acik
                     sonuc += AgacSatiri(tk, 0, AgacSatirTuru.TEFSIR, tefsirAdi(t), true, tAcik, altSayisi = ayetler.size, tefsir = t)
                     if (!tAcik) continue
                     for ((sure, sa) in ayetler.groupBy { it.sure }) {
-                        val sk = "t/$t/s/$sure"
+                        val sk = tefsirSureAnahtari(t, sure)
                         val sAcik = aramaVar || sk in acik
                         sonuc += AgacSatiri(sk, 1, AgacSatirTuru.SURE, sureAdi(sure), true, sAcik, altSayisi = sa.size, sure = sure, tefsir = t)
                         if (sAcik) sa.forEach { a -> sonuc += yaprak(a, t, 2, "${sureAdi(sure)} ${a.ayet}") }

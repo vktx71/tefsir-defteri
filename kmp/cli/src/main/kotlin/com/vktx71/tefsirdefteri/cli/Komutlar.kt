@@ -796,7 +796,7 @@ class Komutlar(
         val d = dosya.defter
         val k = ortam.kaynaklar
         if (!jsonMu) yaz("Çapraz referanslar taranıyor...")
-        val atiflar = YonlendirmeTaramasi(k.icerikOkuyucu(), k.katalog).tara(d)
+        val atiflar = YonlendirmeTaramasi(k.icerikOkuyucu(), k.katalog, ortam.ayarlar().yonlendirmeKelimeleri).tara(d)
 
         // İçeriği yalnız yönlendirmeden ibaret ayetleri atfı veren tefsirde yok say
         if (a.bayrak("--ignore-redirect-only")) {

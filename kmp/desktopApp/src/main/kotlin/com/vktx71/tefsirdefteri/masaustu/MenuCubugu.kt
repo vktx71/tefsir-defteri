@@ -21,10 +21,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -67,6 +80,16 @@ import com.vktx71.tefsirdefteri.kaynaklar.sonraki_bolum
 import com.vktx71.tefsirdefteri.kaynaklar.yazi_buyut
 import com.vktx71.tefsirdefteri.kaynaklar.yazi_kucult
 import com.vktx71.tefsirdefteri.kaynaklar.yeni_defter
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_duzenle
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_dosya_harf
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_duzenle_harf
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_gorunum_harf
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_araclar_harf
+import com.vktx71.tefsirdefteri.kaynaklar.ms_menu_yardim_harf
+import com.vktx71.tefsirdefteri.kaynaklar.ms_kaydet
+import com.vktx71.tefsirdefteri.kaynaklar.ms_ayet_ekle_menu
+import com.vktx71.tefsirdefteri.kaynaklar.ms_tefsir_ekle_menu
+import com.vktx71.tefsirdefteri.kaynaklar.ms_tam_ekrandan_cik
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -79,22 +102,35 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun MenuCubugu(y: KomutYonlendirici) {
     val d = y.defterAcik
+    // Erişim harfleri dile göre (Python &Dosya, &Düzenle, &Görünüm, A&raçlar, &Yardım)
+    val harfler = listOf(
+        Res.string.ms_menu_dosya_harf, Res.string.ms_menu_duzenle_harf, Res.string.ms_menu_gorunum_harf,
+        Res.string.ms_menu_araclar_harf, Res.string.ms_menu_yardim_harf,
+    ).map { stringResource(it).firstOrNull()?.uppercaseChar() ?: ' ' }
+    SideEffect { y.menuHarfleri = harfler }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.fillMaxWidth()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             ) {
-                UstMenu(Res.string.ms_menu_dosya) { kapat ->
+                UstMenu(0, Res.string.ms_menu_dosya, harfler[0], y) { kapat ->
                     MenuOgesi(Res.string.yeni_defter, Komut.YENI_DEFTER, y, kapat)
                     MenuOgesi(Res.string.ms_defter_ac, Komut.DEFTER_AC, y, kapat)
+                    MenuOgesi(Res.string.ms_kaydet, Komut.KAYDET, y, kapat, etkin = d)
                     MenuOgesi(Res.string.ms_defteri_kapat, Komut.DEFTERI_KAPAT, y, kapat, etkin = d, kisayolGoster = false)
                     HorizontalDivider()
                     MenuOgesi(Res.string.sekme_ayarlar, Komut.AYARLAR, y, kapat)
                     HorizontalDivider()
                     MenuOgesi(Res.string.ms_cikis, Komut.CIKIS, y, kapat)
                 }
-                UstMenu(Res.string.ms_menu_gorunum) { kapat ->
+                UstMenu(1, Res.string.ms_menu_duzenle, harfler[1], y) { kapat ->
+                    MenuOgesi(Res.string.ms_ayet_ekle_menu, Komut.AYET_EKLE, y, kapat, etkin = d)
+                    MenuOgesi(Res.string.ms_tefsir_ekle_menu, Komut.TEFSIR_EKLE, y, kapat, etkin = d)
+                    HorizontalDivider()
+                    MenuOgesi(Res.string.ms_defter_bilgisi, Komut.DEFTER_BILGISI, y, kapat, etkin = d)
+                }
+                UstMenu(2, Res.string.ms_menu_gorunum, harfler[2], y) { kapat ->
                     MenuOgesi(Res.string.ms_panel_ekle, Komut.PANEL_EKLE, y, kapat, etkin = d)
                     MenuOgesi(Res.string.ms_panel_kapat, Komut.PANELI_KAPAT, y, kapat, etkin = d)
                     MenuOgesi(Res.string.ms_etkin_sekmeyi_kapat, Komut.SEKMEYI_KAPAT, y, kapat, etkin = d)
@@ -116,14 +152,14 @@ internal fun MenuCubugu(y: KomutYonlendirici) {
                     MenuOgesi(Res.string.yazi_buyut, Komut.YAZI_BUYUT, y, kapat, etkin = d)
                     MenuOgesi(Res.string.yazi_kucult, Komut.YAZI_KUCULT, y, kapat, etkin = d)
                     HorizontalDivider()
-                    MenuOgesi(Res.string.ms_tam_ekran, Komut.TAM_EKRAN, y, kapat)
+                    MenuOgesi(if (y.okumaModu) Res.string.ms_tam_ekrandan_cik else Res.string.ms_tam_ekran, Komut.TAM_EKRAN, y, kapat)
                 }
-                UstMenu(Res.string.ms_menu_araclar) { kapat ->
+                UstMenu(3, Res.string.ms_menu_araclar, harfler[3], y) { kapat ->
                     MenuOgesi(Res.string.sekme_disa_aktar, Komut.DISA_AKTAR, y, kapat, etkin = d)
                     MenuOgesi(Res.string.ms_defter_bilgisi, Komut.DEFTER_BILGISI, y, kapat, etkin = d)
                     MenuOgesi(Res.string.sekme_ayarlar, Komut.AYARLAR, y, kapat)
                 }
-                UstMenu(Res.string.ms_menu_yardim) { kapat ->
+                UstMenu(4, Res.string.ms_menu_yardim, harfler[4], y) { kapat ->
                     MenuOgesi(Res.string.ms_kisayollar, Komut.KISAYOLLAR, y, kapat)
                     if (y.guncellemeDenetle != null) {
                         val guncelle = stringResource(Res.string.ms_guncellemeleri_denetle)
@@ -141,25 +177,58 @@ internal fun MenuCubugu(y: KomutYonlendirici) {
     }
 }
 
-/** Çubuktaki tek başlık ve açılır listesi. */
+/** Başlıkta erişim harfinin (ilk geçtiği yer) altı çizilir; Arapça gibi harfi içermeyen başlık düz kalır. */
+internal fun erisimHarfliBaslik(ad: String, harf: Char): AnnotatedString {
+    val i = ad.indexOfFirst { it.uppercaseChar() == harf || (harf == 'I' && it == 'ı') }
+    return buildAnnotatedString {
+        append(ad)
+        if (i >= 0) addStyle(SpanStyle(textDecoration = TextDecoration.Underline), i, i + 1)
+    }
+}
+
+/**
+ * Çubuktaki tek başlık ve açılır listesi. Açıklık yönlendiricide durur:
+ * Alt+harf açar, açıkken Sol/Sağ ok yan menüye geçer (sağdan sola dilde
+ * yönler yer değiştirir), açılınca odak ilk öğeye gelir.
+ */
 @Composable
-private fun UstMenu(baslik: StringResource, icerik: @Composable (kapat: () -> Unit) -> Unit) {
-    var acik by remember { mutableStateOf(false) }
+private fun UstMenu(sira: Int, baslik: StringResource, harf: Char, y: KomutYonlendirici, icerik: @Composable (kapat: () -> Unit) -> Unit) {
+    val acik = y.acikMenu == sira
     val ad = stringResource(baslik)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val ilkOdak = remember { FocusRequester() }
     Box {
         TextButton(
-            onClick = { acik = !acik },
+            onClick = { y.acikMenu = if (acik) null else sira },
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.heightIn(min = 32.dp).semantics {
                 role = Role.DropdownList
-                contentDescription = ad
+                contentDescription = "$ad, Alt+$harf"
             },
         ) {
-            Text(ad, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(erisimHarfliBaslik(ad, harf), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
         }
-        DropdownMenu(expanded = acik, onDismissRequest = { acik = false }) {
-            icerik { acik = false }
+        DropdownMenu(
+            expanded = acik,
+            onDismissRequest = { if (y.acikMenu == sira) y.acikMenu = null },
+            modifier = Modifier.onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionLeft -> { y.yanMenu(if (rtl) 1 else -1); true }
+                    Key.DirectionRight -> { y.yanMenu(if (rtl) -1 else 1); true }
+                    else -> false
+                }
+            },
+        ) {
+            Column(Modifier.focusRequester(ilkOdak)) {
+                icerik { if (y.acikMenu == sira) y.acikMenu = null }
+            }
+            LaunchedEffect(Unit) {
+                // Popup kurulduktan sonra odak ilk öğeye; ekran okuyucu menüyü ve öğeyi duyurur
+                delay(60)
+                runCatching { ilkOdak.requestFocus() }
+            }
         }
     }
 }

@@ -20,6 +20,19 @@ data class Sure(
 ) {
     val ayetAraligi: IntRange get() = 1..ayetSayisi
 
+    /** İngilizce arayüzde gösterilen yaygın Latin yazımı. */
+    val ingilizceAd: String get() = Sureler.INGILIZCE_ADLAR[no - 1]
+
+    /** Arapça arayüzde gösterilen Arapça adı. */
+    val arapcaAd: String get() = Sureler.ARAPCA_ADLAR[no - 1]
+
+    /** Arayüz dilindeki adı ([Sureler.gorunumDili]); Türkçede [ad]. */
+    val gorunenAd: String get() = when (Sureler.gorunumDili) {
+        "en" -> ingilizceAd
+        "ar" -> arapcaAd
+        else -> ad
+    }
+
     fun ayetler(): List<AyetRef> = ayetAraligi.map { AyetRef(no, it) }
 }
 
@@ -27,6 +40,246 @@ data class Sure(
 object Sureler {
     const val SURE_SAYISI: Int = 114
     const val TOPLAM_AYET: Int = 6236
+
+    /**
+     * Arayüz dili etiketi ("tr", "en", "ar"); sure adları bu dilde
+     * gösterilir. Arayüz dili değişince dil sağlayıcı günceller.
+     */
+    var gorunumDili: String = "tr"
+
+    internal val INGILIZCE_ADLAR: List<String> = listOf(
+        "Al-Fatihah",
+        "Al-Baqarah",
+        "Al Imran",
+        "An-Nisa",
+        "Al-Ma'idah",
+        "Al-An'am",
+        "Al-A'raf",
+        "Al-Anfal",
+        "At-Tawbah",
+        "Yunus",
+        "Hud",
+        "Yusuf",
+        "Ar-Ra'd",
+        "Ibrahim",
+        "Al-Hijr",
+        "An-Nahl",
+        "Al-Isra",
+        "Al-Kahf",
+        "Maryam",
+        "Ta-Ha",
+        "Al-Anbiya",
+        "Al-Hajj",
+        "Al-Mu'minun",
+        "An-Nur",
+        "Al-Furqan",
+        "Ash-Shu'ara",
+        "An-Naml",
+        "Al-Qasas",
+        "Al-Ankabut",
+        "Ar-Rum",
+        "Luqman",
+        "As-Sajdah",
+        "Al-Ahzab",
+        "Saba",
+        "Fatir",
+        "Ya-Sin",
+        "As-Saffat",
+        "Sad",
+        "Az-Zumar",
+        "Ghafir",
+        "Fussilat",
+        "Ash-Shura",
+        "Az-Zukhruf",
+        "Ad-Dukhan",
+        "Al-Jathiyah",
+        "Al-Ahqaf",
+        "Muhammad",
+        "Al-Fath",
+        "Al-Hujurat",
+        "Qaf",
+        "Adh-Dhariyat",
+        "At-Tur",
+        "An-Najm",
+        "Al-Qamar",
+        "Ar-Rahman",
+        "Al-Waqi'ah",
+        "Al-Hadid",
+        "Al-Mujadilah",
+        "Al-Hashr",
+        "Al-Mumtahanah",
+        "As-Saff",
+        "Al-Jumu'ah",
+        "Al-Munafiqun",
+        "At-Taghabun",
+        "At-Talaq",
+        "At-Tahrim",
+        "Al-Mulk",
+        "Al-Qalam",
+        "Al-Haqqah",
+        "Al-Ma'arij",
+        "Nuh",
+        "Al-Jinn",
+        "Al-Muzzammil",
+        "Al-Muddaththir",
+        "Al-Qiyamah",
+        "Al-Insan",
+        "Al-Mursalat",
+        "An-Naba",
+        "An-Nazi'at",
+        "Abasa",
+        "At-Takwir",
+        "Al-Infitar",
+        "Al-Mutaffifin",
+        "Al-Inshiqaq",
+        "Al-Buruj",
+        "At-Tariq",
+        "Al-A'la",
+        "Al-Ghashiyah",
+        "Al-Fajr",
+        "Al-Balad",
+        "Ash-Shams",
+        "Al-Layl",
+        "Ad-Duha",
+        "Ash-Sharh",
+        "At-Tin",
+        "Al-Alaq",
+        "Al-Qadr",
+        "Al-Bayyinah",
+        "Az-Zalzalah",
+        "Al-Adiyat",
+        "Al-Qari'ah",
+        "At-Takathur",
+        "Al-Asr",
+        "Al-Humazah",
+        "Al-Fil",
+        "Quraysh",
+        "Al-Ma'un",
+        "Al-Kawthar",
+        "Al-Kafirun",
+        "An-Nasr",
+        "Al-Masad",
+        "Al-Ikhlas",
+        "Al-Falaq",
+        "An-Nas",
+    )
+
+    internal val ARAPCA_ADLAR: List<String> = listOf(
+        "الفاتحة",
+        "البقرة",
+        "آل عمران",
+        "النساء",
+        "المائدة",
+        "الأنعام",
+        "الأعراف",
+        "الأنفال",
+        "التوبة",
+        "يونس",
+        "هود",
+        "يوسف",
+        "الرعد",
+        "إبراهيم",
+        "الحجر",
+        "النحل",
+        "الإسراء",
+        "الكهف",
+        "مريم",
+        "طه",
+        "الأنبياء",
+        "الحج",
+        "المؤمنون",
+        "النور",
+        "الفرقان",
+        "الشعراء",
+        "النمل",
+        "القصص",
+        "العنكبوت",
+        "الروم",
+        "لقمان",
+        "السجدة",
+        "الأحزاب",
+        "سبأ",
+        "فاطر",
+        "يس",
+        "الصافات",
+        "ص",
+        "الزمر",
+        "غافر",
+        "فصلت",
+        "الشورى",
+        "الزخرف",
+        "الدخان",
+        "الجاثية",
+        "الأحقاف",
+        "محمد",
+        "الفتح",
+        "الحجرات",
+        "ق",
+        "الذاريات",
+        "الطور",
+        "النجم",
+        "القمر",
+        "الرحمن",
+        "الواقعة",
+        "الحديد",
+        "المجادلة",
+        "الحشر",
+        "الممتحنة",
+        "الصف",
+        "الجمعة",
+        "المنافقون",
+        "التغابن",
+        "الطلاق",
+        "التحريم",
+        "الملك",
+        "القلم",
+        "الحاقة",
+        "المعارج",
+        "نوح",
+        "الجن",
+        "المزمل",
+        "المدثر",
+        "القيامة",
+        "الإنسان",
+        "المرسلات",
+        "النبأ",
+        "النازعات",
+        "عبس",
+        "التكوير",
+        "الانفطار",
+        "المطففين",
+        "الانشقاق",
+        "البروج",
+        "الطارق",
+        "الأعلى",
+        "الغاشية",
+        "الفجر",
+        "البلد",
+        "الشمس",
+        "الليل",
+        "الضحى",
+        "الشرح",
+        "التين",
+        "العلق",
+        "القدر",
+        "البينة",
+        "الزلزلة",
+        "العاديات",
+        "القارعة",
+        "التكاثر",
+        "العصر",
+        "الهمزة",
+        "الفيل",
+        "قريش",
+        "الماعون",
+        "الكوثر",
+        "الكافرون",
+        "النصر",
+        "المسد",
+        "الإخلاص",
+        "الفلق",
+        "الناس",
+    )
 
     val hepsi: List<Sure> = listOf(
     Sure(1, "Fâtiha", "Fatiha", 7, Nuzul.MEKKI),
@@ -160,10 +413,15 @@ object Sureler {
 
     private val aramaAnahtarlari: List<Pair<String, Sure>> by lazy {
         hepsi.flatMap { sure ->
-            (listOf(sure.ad, sure.masaustuAdi) + sure.takmaAdlar)
+            (listOf(sure.ad, sure.masaustuAdi, sure.ingilizceAd) + sure.takmaAdlar)
                 .map { aramaIcinSadelestir(it) to sure }
                 .distinctBy { it.first }
         }
+    }
+
+    /** İngilizce adın "Al-", "An-", "Ash-" takısı olmadan biçimi ("Baqarah"); yalnız tam eşleşmede kullanılır. */
+    private val takisizAnahtarlar: List<Pair<String, Sure>> by lazy {
+        hepsi.map { aramaIcinSadelestir(it.ingilizceAd.replace(Regex("^A[a-z]{1,2}-"), "")) to it }
     }
 
     /**
@@ -173,9 +431,19 @@ object Sureler {
      * Birden fazla sure eşleşirse hepsi döner (örnek "fat").
      */
     fun adlaAra(metin: String): List<Sure> {
+        // Arapça ad: hareke ve boşluk dışı tam ya da baş eşleşmesi
+        val arapca = metin.trim().filter { it.isLetter() && it.code in 0x0600..0x06FF }
+        if (arapca.isNotEmpty()) {
+            fun sade(a: String) = a.filter { it.isLetter() && it.code in 0x0600..0x06FF }.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+            val a = sade(arapca)
+            val adaylar = hepsi.map { sade(it.arapcaAd) to it }
+            return adaylar.filter { it.first == a || it.first == "ال$a" }.map { it.second }.ifEmpty {
+                adaylar.filter { it.first.startsWith(a) || it.first.startsWith("ال$a") }.map { it.second }
+            }
+        }
         val anahtar = aramaIcinSadelestir(metin)
         if (anahtar.isEmpty()) return emptyList()
-        val tam = aramaAnahtarlari.filter { it.first == anahtar }.map { it.second }.distinct()
+        val tam = (aramaAnahtarlari + takisizAnahtarlar).filter { it.first == anahtar }.map { it.second }.distinct()
         if (tam.isNotEmpty()) return tam
         return aramaAnahtarlari.filter { it.first.startsWith(anahtar) }.map { it.second }.distinct()
     }

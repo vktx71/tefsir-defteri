@@ -89,7 +89,8 @@ sealed interface IndirmeDurumu {
 }
 
 /** Tek bölümün (ayet × tefsir) arka plandaki indirme durumu; ağaç ve okuma paneli kullanır. */
-enum class BolumIndirmeDurumu { HAZIR, INDIRILIYOR, SIRADA, HATA, INDIRILMEDI }
+/** [BULUNAMADI]: önbellekte kaynakta yok işareti var (Madde 37). */
+enum class BolumIndirmeDurumu { HAZIR, INDIRILIYOR, SIRADA, HATA, INDIRILMEDI, BULUNAMADI }
 
 /**
  * İndirme yöneticisini arayüz durumuna bağlar; sihirbaz, hızlı belge ve

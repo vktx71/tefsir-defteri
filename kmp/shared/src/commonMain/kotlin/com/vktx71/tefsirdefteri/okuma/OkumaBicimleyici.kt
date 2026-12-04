@@ -26,9 +26,16 @@ data class OkumaParcasi(
     val arapca: Boolean = false,
     val zemin: Int? = null,
     val ceviriYazi: Boolean = false,
+    /** Üst simge (`<sup>`, dipnot numarası). */
+    val ust: Boolean = false,
+    /** Alt simge (`<sub>`). */
+    val alt: Boolean = false,
+    /** Sayfa içi bağlantının hedefi (`href="#hedef"` içindeki "hedef"). */
+    val baglanti: String? = null,
 )
 
-enum class BlokTuru { PARAGRAF, BASLIK, ALINTI, LISTE, TABLO }
+/** [CIZGI] `<hr>` ayırıcı; [GORSEL] gömülü `data:image` görseli. */
+enum class BlokTuru { PARAGRAF, BASLIK, ALINTI, LISTE, TABLO, CIZGI, GORSEL }
 
 /**
  * Tablo hücresi. [yerTutucu] üstteki hücrenin satır birleştirmesiyle
@@ -62,11 +69,37 @@ data class OkumaBlogu(
     val sagdanSola: Boolean,
     val zemin: Int? = null,
     val tablo: OkumaTablosu? = null,
+    /** Liste işareti: sıralı listede "1.", "a.", "iv."; sırasızda "•", "◦", "▪". Yalnız maddenin ilk bloğunda. */
+    val madde: String? = null,
+    /** İç içe liste ve alıntı derinliği; her düzey bir girinti. */
+    val girinti: Int = 0,
+    /** [BlokTuru.GORSEL] içeriği (PNG, JPEG, GIF, WebP baytları). */
+    val gorsel: ByteArray? = null,
+    /** Görselin `alt` metni; ekran okuyucu ve kopyalama için. */
+    val gorselAlt: String = "",
+    /** Blokta tanımlı sayfa içi çapalar (`id`, `<a name>`); bağlantılar bunlara kaydırır. */
+    val capalar: List<String> = emptyList(),
 ) {
+    /** Satır başı öneki (liste işareti ve boşluk); ekran ve arama aynı öneki kullanır. */
+    val onEk: String get() = madde?.let { "$it " } ?: ""
+
     /** Düz metin; tabloda hücreler sekme, satırlar satır sonuyla ayrılır. */
     val duzMetin: String
         get() = tablo?.satirlar?.joinToString("\n") { s -> s.filterNot { it.yerTutucu }.joinToString("\t") { it.duzMetin } }
-            ?: parcalar.joinToString("") { it.metin }
+            ?: when (tur) {
+                BlokTuru.CIZGI -> ""
+                BlokTuru.GORSEL -> gorselAlt
+                else -> onEk + parcalar.joinToString("") { it.metin }
+            }
+
+    override fun equals(other: Any?): Boolean =
+        other is OkumaBlogu && parcalar == other.parcalar && tur == other.tur && sagdanSola == other.sagdanSola &&
+            zemin == other.zemin && tablo == other.tablo && madde == other.madde && girinti == other.girinti &&
+            gorselAlt == other.gorselAlt && capalar == other.capalar &&
+            (gorsel?.contentEquals(other.gorsel ?: return false) ?: (other.gorsel == null))
+
+    override fun hashCode(): Int =
+        listOf(parcalar, tur, sagdanSola, zemin, tablo, madde, girinti, gorselAlt, capalar, gorsel?.contentHashCode()).hashCode()
 }
 
 /**
@@ -129,6 +162,16 @@ object OkumaBicimleyici {
         val blokZemin: Int? = null,
         val yon: Boolean? = null,
         val arapcaDil: Boolean = false,
+        /** Bloğun türü atadan miras kalır: alıntı ya da liste içindeki `<p>` biçimini yitirmez. */
+        val blokTuru: BlokTuru = BlokTuru.PARAGRAF,
+        val girinti: Int = 0,
+        /** İç içe liste derinliği (ul ve ol sayısı); sırasız işaretin şeklini seçer. */
+        val listeDerinligi: Int = 0,
+        /** En yakın liste öğesi (ul ya da ol); `li` numarası buradan sayılır. */
+        val liste: Element? = null,
+        val ust: Boolean = false,
+        val alt: Boolean = false,
+        val baglanti: String? = null,
     )
 
     /**
@@ -147,26 +190,45 @@ object OkumaBicimleyici {
 
     /** Bir düğüm listesini bloklara çeviren dolaşım; tablo hücreleri için kendini yeniden çağırır. */
     private class Dolasim(val dilRtl: Boolean, val koyu: Boolean, val ceviriAcik: Boolean) {
+        /** Sıralı listelerin sayaçları (liste öğesi -> son numara). */
+        private val sayaclar = HashMap<Element, Int>()
+
         fun bloklar(dugumler: List<Node>, baslangic: Bicim, ilkDerinlik: Int): List<OkumaBlogu> {
             val bloklar = mutableListOf<OkumaBlogu>()
             val parcalar = mutableListOf<OkumaParcasi>()
-            var tur = BlokTuru.PARAGRAF
             var blokBicimi = baslangic
+            /** Açılan `li`nin işareti; maddenin ilk bloğuna yazılır. */
+            var bekleyenMadde: String? = null
+            /** Henüz bir bloğa bağlanmamış çapalar. */
+            val bekleyenCapalar = mutableListOf<String>()
 
             fun bitir() {
                 val birlesik = birlestir(parcalar).let(::kenarBosluklariniKirp)
                 if (birlesik.isNotEmpty()) {
-                    bloklar += OkumaBlogu(birlesik, tur, blokBicimi.yon ?: yonu(birlesik, dilRtl), blokBicimi.blokZemin)
+                    val tur = blokBicimi.blokTuru.takeIf { it != BlokTuru.TABLO } ?: BlokTuru.PARAGRAF
+                    val girinti = if (tur == BlokTuru.LISTE || tur == BlokTuru.ALINTI) blokBicimi.girinti.coerceAtLeast(1) else blokBicimi.girinti
+                    bloklar += OkumaBlogu(
+                        birlesik, tur, blokBicimi.yon ?: yonu(birlesik, dilRtl), blokBicimi.blokZemin,
+                        madde = bekleyenMadde, girinti = girinti, capalar = bekleyenCapalar.toList(),
+                    )
+                    bekleyenMadde = null
+                    bekleyenCapalar.clear()
                 }
                 parcalar.clear()
-                tur = BlokTuru.PARAGRAF
+            }
+
+            /** Metin dışı blok (çizgi, görsel); bekleyen çapaları üstlenir. */
+            fun ozelBlok(b: OkumaBlogu) {
+                bitir()
+                bloklar += b.copy(capalar = bekleyenCapalar.toList())
+                bekleyenCapalar.clear()
             }
 
             fun ekle(metin: String, b: Bicim) {
                 if (metin.isEmpty()) return
                 val renk = okunurRenk(b)
                 fun parca(m: String, arapca: Boolean, ceviri: Boolean = false) =
-                    OkumaParcasi(m, b.kalin, b.egik, b.alti, renk, arapca, b.zemin, ceviri)
+                    OkumaParcasi(m, b.kalin, b.egik, b.alti, renk, arapca, b.zemin, ceviri, b.ust, b.alt, b.baglanti)
                 var son = 0
                 for (m in HtmlIsleyici.ARAPCA.findAll(metin)) {
                     if (m.range.first > son) parcalar += parca(metin.substring(son, m.range.first), b.arapcaDil)
@@ -191,6 +253,8 @@ object OkumaBicimleyici {
                             bitir()
                             blokBicimi = adim.ust
                         }
+                        // Boş madde işaretini sonraki bloğa taşımaz
+                        if (adim.madde) bekleyenMadde = null
                     }
                     is Adim.Gir -> {
                         val n = adim.dugum
@@ -207,6 +271,25 @@ object OkumaBicimleyici {
                                     parcalar += OkumaParcasi("\n")
                                     continue
                                 }
+                                // Sayfa içi çapa: id ya da <a name>; bağlantı tıklanınca bu bloğa kaydırılır
+                                val capa = n.attr("id").ifEmpty { if (ad == "a") n.attr("name") else "" }.trim()
+                                if (ad == "hr") {
+                                    if (capa.isNotEmpty()) bekleyenCapalar += capa
+                                    ozelBlok(OkumaBlogu(emptyList(), BlokTuru.CIZGI, b.yon ?: dilRtl, girinti = b.girinti))
+                                    continue
+                                }
+                                if (ad == "img") {
+                                    if (capa.isNotEmpty()) bekleyenCapalar += capa
+                                    val alt = BOSLUK.replace(n.attr("alt"), " ").trim()
+                                    val gorsel = satirIciGorsel(n.attr("src"))
+                                    if (gorsel != null) {
+                                        ozelBlok(OkumaBlogu(emptyList(), BlokTuru.GORSEL, b.yon ?: dilRtl, girinti = b.girinti, gorsel = gorsel, gorselAlt = alt))
+                                    } else if (alt.isNotEmpty()) {
+                                        // Gösterilemeyen görselin yerine alt metni kalır
+                                        ekle("[$alt]", b)
+                                    }
+                                    continue
+                                }
                                 val blok = ad in BLOKLAR
                                 val yeni = bicimi(n, ad, b, blok)
                                 if (ad == "table" && adim.derinlik < EN_DERIN) {
@@ -221,9 +304,8 @@ object OkumaBicimleyici {
                                     bitir()
                                     blokBicimi = yeni
                                 }
-                                if (ad in BASLIKLAR) tur = BlokTuru.BASLIK
-                                if (ad == "blockquote") tur = BlokTuru.ALINTI
-                                if (ad == "li") tur = BlokTuru.LISTE
+                                if (capa.isNotEmpty()) bekleyenCapalar += capa
+                                if (ad == "li") bekleyenMadde = maddeIsareti(n, b)
                                 if (adim.derinlik >= EN_DERIN) {
                                     ekle(BOSLUK.replace(n.text(), " "), yeni)
                                     if (blok) {
@@ -233,7 +315,7 @@ object OkumaBicimleyici {
                                     continue
                                 }
                                 // Çıkış adımı önce, çocuklar ters sırayla: yığından doğru sırada çıkarlar
-                                yigin.addLast(Adim.Cik(blok, b))
+                                yigin.addLast(Adim.Cik(blok, b, ad == "li"))
                                 val onBicimli = adim.onBicimli || ad == "pre"
                                 val cocuklar = n.childNodes()
                                 for (k in cocuklar.indices.reversed()) {
@@ -246,7 +328,25 @@ object OkumaBicimleyici {
                 }
             }
             bitir()
+            // Sonda kalan çapalar son bloğa bağlanır
+            if (bekleyenCapalar.isNotEmpty() && bloklar.isNotEmpty()) {
+                bloklar[bloklar.lastIndex] = bloklar.last().let { it.copy(capalar = it.capalar + bekleyenCapalar) }
+            }
             return bloklar
+        }
+
+        /**
+         * Liste maddesinin işareti. Sıralı listede (`ol`) numara `start`,
+         * `type` (1, a, A, i, I) ve maddenin `value` özniteliğine uyar;
+         * sırasız listede derinliğe göre "•", "◦", "▪".
+         */
+        private fun maddeIsareti(li: Element, b: Bicim): String {
+            val liste = b.liste ?: return "•"
+            if (liste.normalName() != "ol") return SIRASIZ_ISARETLER[(b.listeDerinligi - 1).coerceAtLeast(0) % SIRASIZ_ISARETLER.size]
+            val deger = li.attr("value").trim().toIntOrNull()
+            val n = deger ?: ((sayaclar[liste] ?: ((liste.attr("start").trim().toIntOrNull() ?: 1) - 1)) + 1)
+            sayaclar[liste] = n
+            return sayiIsareti(n, liste.attr("type").trim()) + "."
         }
 
         /** Öğenin biçimini üst biçimden türetir (kalınlık, renk, zemin, yön, dil). */
@@ -266,6 +366,19 @@ object OkumaBicimleyici {
                 blokZemin = if (blok) zemin ?: b.blokZemin else b.blokZemin,
                 yon = if (blok || ad == "td" || ad == "th") yon ?: b.yon else b.yon,
                 arapcaDil = if (dilRtl != null) dilRtl else b.arapcaDil,
+                blokTuru = when {
+                    ad in BASLIKLAR -> BlokTuru.BASLIK
+                    ad == "blockquote" -> BlokTuru.ALINTI
+                    ad == "li" -> BlokTuru.LISTE
+                    ad == "td" || ad == "th" -> BlokTuru.PARAGRAF
+                    else -> b.blokTuru
+                },
+                girinti = b.girinti + (if (ad == "blockquote" || ad == "ul" || ad == "ol" || ad == "dd") 1 else 0),
+                listeDerinligi = b.listeDerinligi + (if (ad == "ul" || ad == "ol") 1 else 0),
+                liste = if (ad == "ul" || ad == "ol") n else b.liste,
+                ust = (b.ust || ad == "sup") && ad != "sub",
+                alt = (b.alt || ad == "sub") && ad != "sup",
+                baglanti = if (ad == "a") n.attr("href").trim().takeIf { it.startsWith("#") && it.length > 1 }?.substring(1) else b.baglanti,
             )
         }
 
@@ -366,7 +479,51 @@ object OkumaBicimleyici {
     /** Dolaşım yığınının adımı: düğüme gir ya da öğeden çık (blok bitir, üst biçime dön). */
     private sealed interface Adim {
         class Gir(val dugum: Node, val bicim: Bicim, val onBicimli: Boolean, val derinlik: Int) : Adim
-        class Cik(val blok: Boolean, val ust: Bicim) : Adim
+        class Cik(val blok: Boolean, val ust: Bicim, val madde: Boolean = false) : Adim
+    }
+
+    private val SIRASIZ_ISARETLER = listOf("•", "◦", "▪")
+
+    /** Satır içi görselin en büyük boyutu; daha büyüğü gösterilmez (alt metni kalır). */
+    const val EN_BUYUK_GORSEL_BAYT = 8 * 1024 * 1024
+
+    private val GORSEL_ADRESI = Regex("^data:image/(png|jpe?g|gif|webp|bmp);base64,", RegexOption.IGNORE_CASE)
+
+    /** `data:image/...;base64,` adresinin baytları; SVG, uzak adres ya da bozuk veri null. */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    internal fun satirIciGorsel(src: String): ByteArray? {
+        val s = src.trim()
+        val m = GORSEL_ADRESI.find(s) ?: return null
+        val veri = s.substring(m.range.last + 1).filterNot { it.isWhitespace() }
+        if (veri.length > EN_BUYUK_GORSEL_BAYT / 3 * 4 + 4) return null
+        return runCatching { kotlin.io.encoding.Base64.Default.decode(veri) }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Sıra numarasının yazımı: `type` a/A harf, i/I Roma rakamı, diğerleri ondalık. */
+    internal fun sayiIsareti(n: Int, tip: String): String = when (tip) {
+        "a" -> harfSayi(n).lowercase()
+        "A" -> harfSayi(n)
+        "i" -> romaSayi(n).lowercase()
+        "I" -> romaSayi(n)
+        else -> n.toString()
+    }
+
+    private fun harfSayi(n: Int): String {
+        if (n <= 0) return n.toString()
+        var k = n
+        val sb = StringBuilder()
+        while (k > 0) { k--; sb.insert(0, 'A' + k % 26); k /= 26 }
+        return sb.toString()
+    }
+
+    private fun romaSayi(n: Int): String {
+        if (n !in 1..3999) return n.toString()
+        val degerler = intArrayOf(1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1)
+        val simgeler = arrayOf("M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I")
+        var k = n
+        val sb = StringBuilder()
+        for (i in degerler.indices) while (k >= degerler[i]) { sb.append(simgeler[i]); k -= degerler[i] }
+        return sb.toString()
     }
 
     /** Bu parlaklığın (0–1) üstündeki yazı rengi açık zeminde okunmaz sayılır. */
