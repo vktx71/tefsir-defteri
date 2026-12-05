@@ -126,3 +126,51 @@ tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDi
         outputs.files.asFileTree.matching { include("**/resources/tefsir-defteri-cli") }.forEach { it.setExecutable(true, false) }
     }
 }
+
+// Paketteki konsol başlatıcıları (tefsir-defteri-cli, tefsir-defteri-cli.bat) runtime/bin/java(.exe)
+// ile çalışır; Compose jlink'i varsayılan olarak --strip-native-commands ile çağırıp bu dosyayı siler.
+// Ayar Compose'ta yalnız iç (internal) özellik olduğundan yansımayla kapatılır.
+// Compose bu değeri kendi afterEvaluate adımında yazdığından ayar ondan sonra yapılır.
+afterEvaluate {
+    tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask>().configureEach {
+        @Suppress("UNCHECKED_CAST")
+        val ozellik = javaClass.methods.firstOrNull { it.name.startsWith("getStripNativeCommands") }?.invoke(this) as? Property<Boolean>
+        ozellik?.set(false) ?: logger.warn("jlink: stripNativeCommands ayarı bulunamadı; paketteki CLI sistem Java'sına düşer")
+    }
+}
+
+// Türkçe Windows'ta jpackage, WiX kimliklerini (ICON_, cprogId) yerel dile göre küçültür ("ıcon_")
+// ve candle CNDL0014 ile durur. jpackage JVM'i İngilizce yerelle çalışsın diye görev süresince
+// JAVA_TOOL_OPTIONS'a user.language=en ve user.country=US eklenir (Gradle çocuk sürecin ortamını
+// System.getenv()'den kurar). Compose bağımsız değişkenleri @dosya ile verdiğinden -J bayrağı kullanılamaz.
+if (System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) {
+    tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
+        // Görev bitince (başarısız olsa da sonraki görevde) eski değer geri yazılır
+        val ad = "JAVA_TOOL_OPTIONS"
+        val ingilizce = "-Duser.language=en -Duser.country=US"
+        fun ortamiYaz(deger: String?) {
+            val ortam = System.getenv()
+            val alan = ortam.javaClass.getDeclaredField("m").apply { isAccessible = true }
+            @Suppress("UNCHECKED_CAST")
+            val m = alan.get(ortam) as MutableMap<String, String>
+            if (deger == null) m.remove(ad) else m[ad] = deger
+        }
+        doFirst {
+            val eski = System.getenv(ad)
+            if (eski != null && ingilizce in eski) ortamiYaz(eski.replace(ingilizce, "").trim().ifEmpty { null })
+            val su = System.getenv(ad).orEmpty()
+            if ("user.language" !in su) {
+                runCatching { ortamiYaz("$su $ingilizce".trim()) }.onFailure {
+                    logger.warn(
+                        "jpackage İngilizce yerele alınamadı ($it). Türkçe Windows'ta MSI/EXE için önce " +
+                            "'set JAVA_TOOL_OPTIONS=$ingilizce' çalıştırın.",
+                    )
+                }
+            }
+        }
+        doLast {
+            val su = System.getenv(ad) ?: return@doLast
+            if (ingilizce in su) runCatching { ortamiYaz(su.replace(ingilizce, "").trim().ifEmpty { null }) }
+        }
+    }
+}

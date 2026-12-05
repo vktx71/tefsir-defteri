@@ -134,17 +134,24 @@ class MasaustuPdfUretici(
             // Kapak başlığı (Python WeasyPrint'in h1 yer imi)
             kapak?.selectFirst("h1")?.let { h1 ->
                 if (kapak.id().isEmpty()) kapak.attr("id", PdfHtmlUretici.KAPAK_CAPASI)
-                kok.appendElement("bookmark").attr("name", h1.text()).attr("href", "#${kapak.id()}")
+                kok.appendElement("bookmark").attr("name", yerImiAdi(h1.text())).attr("href", "#${kapak.id()}")
             }
             belge.selectFirst("div.toc")?.let { toc ->
                 if (toc.id().isEmpty()) toc.attr("id", "icindekiler")
-                kok.appendElement("bookmark").attr("name", toc.selectFirst("h2")?.text().orEmpty()).attr("href", "#${toc.id()}")
+                kok.appendElement("bookmark").attr("name", yerImiAdi(toc.selectFirst("h2")?.text().orEmpty())).attr("href", "#${toc.id()}")
             }
             for (h in basliklar) {
                 val kimlik = h.parent()?.id() ?: continue
-                kok.appendElement("bookmark").attr("name", h.text()).attr("href", "#$kimlik")
+                kok.appendElement("bookmark").attr("name", yerImiAdi(h.text())).attr("href", "#$kimlik")
             }
         }
+
+        /**
+         * Yer imi adı birleşik (NFC) Unicode olur: ayrık işaretli "I + ̇"
+         * gibi yazımları bazı PDF okuyucular (Windows) işaretsiz gösterir.
+         */
+        internal fun yerImiAdi(metin: String): String =
+            java.text.Normalizer.normalize(metin.trim(), java.text.Normalizer.Form.NFC)
 
         private val FONT_FACE = Regex("""@font-face\s*\{[^}]*\}""")
 

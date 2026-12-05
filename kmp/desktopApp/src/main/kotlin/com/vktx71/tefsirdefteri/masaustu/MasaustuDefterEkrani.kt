@@ -324,17 +324,40 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
             Komut.AYET_EKLE -> { model.ayetEklemeAcik = true; true }
             Komut.TEFSIR_EKLE -> { model.tefsirEklemeAcik = true; true }
             Komut.TUMUNU_YENIDEN_INDIR -> { model.tumunuYenidenIndirSorusu = true; true }
+            // Araçlar menüsünden biçime özel dışa aktarma: yalnız o biçim seçili açılır (Madde 19)
+            Komut.EPUB_OLUSTUR, Komut.PDF_OLUSTUR, Komut.HTML_OLUSTUR -> {
+                model.istenenBicim = when (komut) {
+                    Komut.EPUB_OLUSTUR -> com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi.EPUB
+                    Komut.PDF_OLUSTUR -> com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi.PDF
+                    else -> com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi.HTML
+                }
+                gorunum = DefterGorunumu.DISA_AKTAR
+                true
+            }
+            // Araçlar > Yönlendirme Taraması: tarama başlar, sonuçlar Defter görünümünde
+            Komut.YONLENDIRME_TARAMASI -> {
+                gorunum = DefterGorunumu.DEFTER
+                kapsam.launch { model.yonlendirmeTaramasiIste(genis = model.genisTarama) }
+                true
+            }
             else -> false
         }
     }
     DisposableEffect(y) {
         y.ekran = { islev(it) }
         y.yerlesimIslevi = { yatay -> duzen = duzen.yonDegistir(if (yatay) PanelYonu.YATAY else PanelYonu.DIKEY) }
+        y.panelSayisiIslevi = { n ->
+            gorunum = DefterGorunumu.OKUMA
+            duzen = duzen.panelSayisiAyarla(n)
+        }
         onDispose {
             y.ekran = null
             y.yerlesimIslevi = null
+            y.panelSayisiIslevi = null
+            y.panelSayisi = 0
         }
     }
+    SideEffect { y.panelSayisi = duzen.paneller.size }
 
     // Durum çubuğu: etkin bölge ekran okuyucuya da duyurulur (Python describe_panel)
     val aktif = duzen.aktif

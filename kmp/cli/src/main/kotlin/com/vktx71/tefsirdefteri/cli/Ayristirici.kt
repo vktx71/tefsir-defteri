@@ -34,6 +34,8 @@ data class KomutTanimi(
     val konumlar: List<Konum> = emptyList(),
     val altKomutlar: List<KomutTanimi> = emptyList(),
     val esAdlar: List<String> = emptyList(),
+    /** Alt komut verilmezse çalışan alt komut ("pin" yalnız başına "pin list"; Python). */
+    val varsayilanAlt: String? = null,
 ) {
     fun altKomut(ad: String): KomutTanimi? = altKomutlar.firstOrNull { it.ad == ad || ad in it.esAdlar }
     fun secenek(ad: String): Secenek? = secenekler.firstOrNull { it.ad == ad }
@@ -103,6 +105,8 @@ object Ayristirici {
             val arg = argv[i++]
             if (!secenekBitti && (arg == "-h" || arg == "--help")) return Ayristirilan.Yardim(zincir.toList())
             if (!secenekBitti && guncel === kok && arg == "--version") return Ayristirilan.Surum
+            // Python'daki üst seviye "--cli" bayrağı kabul edilir; komut satırı zaten CLI kipindedir
+            if (!secenekBitti && guncel === kok && arg == "--cli") continue
             if (!secenekBitti && arg == "--") {
                 secenekBitti = true
                 continue
@@ -145,6 +149,10 @@ object Ayristirici {
             konumlar[k.ad] = arg
         }
 
+        guncel.varsayilanAlt?.let { guncel.altKomut(it) }?.takeIf { guncel.altKomutlar.isNotEmpty() }?.let { alt ->
+            zincir += alt
+            guncel = alt
+        }
         if (guncel.altKomutlar.isNotEmpty()) {
             if (guncel === kok) return Ayristirilan.Yardim(zincir.toList())
             hata("Alt komut belirtin: ${guncel.altKomutlar.joinToString(", ") { it.ad }}")

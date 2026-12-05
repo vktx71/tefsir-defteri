@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import com.vktx71.tefsirdefteri.kaynaklar.kapat
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -53,6 +55,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import com.vktx71.tefsirdefteri.kaynaklar.ayet_sozdizimi_baslik
+import com.vktx71.tefsirdefteri.kaynaklar.ayet_sozdizimi_metni
+import com.vktx71.tefsirdefteri.kaynaklar.tum_sureleri_sec
 import com.vktx71.tefsirdefteri.cekirdek.AyetAyristirici
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
 import com.vktx71.tefsirdefteri.cekirdek.AyristirmaHatasi
@@ -135,11 +142,27 @@ fun AyetSecici(secili: List<AyetRef>, degisti: (List<AyetRef>) -> Unit, modifier
     }
     val sureBasina = remember(secili) { secili.groupBy { it.sure } }
 
+    var yardimAcik by remember { mutableStateOf(false) }
+
     fun hizliEkle() {
-        when (val s = AyetAyristirici.ayristir(hizli)) {
-            is AyristirmaSonucu.Basarili -> { ekle(s.ayetler); hizli = ""; hizliHata = null }
+        // "?" sözdizimi yardımını açar (Python aralık yardımı; Madde 23)
+        if (hizli.trim() == "?") { yardimAcik = true; hizli = ""; return }
+        val g = AyetAyristirici.hizliGiris(hizli)
+        when (val s = g.sonuc) {
+            is AyristirmaSonucu.Basarili -> {
+                if (g.cikar) cikar(s.ayetler) else ekle(s.ayetler)
+                hizli = ""; hizliHata = null
+            }
             is AyristirmaSonucu.Hatali -> hizliHata = s.hata
         }
+    }
+    if (yardimAcik) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { yardimAcik = false },
+            title = { Text(stringResource(Res.string.ayet_sozdizimi_baslik)) },
+            text = { Text(stringResource(Res.string.ayet_sozdizimi_metni), Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { yardimAcik = false }) { Text(stringResource(Res.string.kapat)) } },
+        )
     }
 
     LazyColumn(modifier.fillMaxWidth()) {
@@ -156,6 +179,9 @@ fun AyetSecici(secili: List<AyetRef>, degisti: (List<AyetRef>) -> Unit, modifier
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { hizliEkle() }),
+                        trailingIcon = {
+                            IpucluDugme(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(Res.string.ayet_sozdizimi_baslik), { yardimAcik = true })
+                        },
                         modifier = m,
                     )
                 }
@@ -182,7 +208,14 @@ fun AyetSecici(secili: List<AyetRef>, degisti: (List<AyetRef>) -> Unit, modifier
             SecimOzeti(secili, sureBasina, onSureKaldir = { s -> cikar(sureBasina[s].orEmpty()) }, onTemizle = { degisti(emptyList()) })
         }
         item(key = "sureler-baslik") {
-            BolumBasligi(stringResource(Res.string.sureler_basligi))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Box(Modifier.weight(1f)) { BolumBasligi(stringResource(Res.string.sureler_basligi)) }
+                // 114 surenin tamamı tek dokunuşla (Python "Tümü -> Tümünü Seç")
+                androidx.compose.material3.TextButton(
+                    onClick = { ekle(AyetAyristirici.tumKuran()) },
+                    modifier = Modifier.padding(end = MaterialTheme.bosluk.ekranKenari),
+                ) { Text(stringResource(Res.string.tum_sureleri_sec)) }
+            }
             OutlinedTextField(
                 value = sureArama,
                 onValueChange = { sureArama = it },

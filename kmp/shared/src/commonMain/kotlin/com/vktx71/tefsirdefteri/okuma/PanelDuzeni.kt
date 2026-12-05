@@ -110,6 +110,21 @@ data class PanelDuzeni(
         return copy(paneller = kalan, etkinPanel = etkin)
     }
 
+    /**
+     * Panel sayısını doğrudan [n] yapar (Görünüm > Panel sayısı): fazlası
+     * sondan kapanır, eksikler sona boş panel olarak eklenir. Etkin panel
+     * kalan paneller içinde tutulur.
+     */
+    fun panelSayisiAyarla(n: Int): PanelDuzeni {
+        val hedef = n.coerceIn(1, EN_COK_PANEL)
+        var d = this
+        while (d.paneller.size > hedef) d = d.panelKapat(d.paneller.lastIndex)
+        while (d.paneller.size < hedef) {
+            d = d.copy(paneller = d.paneller + OkumaPaneliDurumu(d.yeniKimlik()))
+        }
+        return d.copy(etkinPanel = d.etkinPanel.coerceIn(0, d.paneller.lastIndex))
+    }
+
     fun panelSec(i: Int): PanelDuzeni = if (i in paneller.indices) copy(etkinPanel = i) else this
 
     /** Paneller arasında döngüsel geçiş (F6 / Shift+F6). */

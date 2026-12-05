@@ -229,5 +229,6 @@ data class DisaAktarmaAyarlari(
     val pdf: PdfAyarlari = PdfAyarlari(),
     val epub: EpubAyarlari = EpubAyarlari(),
     val html: HtmlAyarlari = HtmlAyarlari(),
-    val sonBicim: DisaAktarmaBicimi = DisaAktarmaBicimi.EPUB,
+    /** Son üretilen biçim (Python last_format); hiç üretilmediyse null, ayardaki varsayılan biçimler seçilir. */
+    val sonBicim: DisaAktarmaBicimi? = null,
 )

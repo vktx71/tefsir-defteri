@@ -58,6 +58,15 @@ class KomutYonlendirici {
         acikMenu = (i + yon).mod(n)
     }
 
+    /** Etkin defterin panel sayısı (Görünüm > Panel sayısı; Madde 18); defter kapalıyken 0. */
+    var panelSayisi by mutableStateOf(0)
+
+    /** Panel sayısını doğrudan ayarlar (fazla paneller kapanır, eksikler eklenir). */
+    var panelSayisiIslevi: ((Int) -> Unit)? = null
+
+    /** Dosya > Son Defterler: verilen defteri açar (Madde 14); karşılama gezinmesi bağlar. */
+    var defterAcIslevi: ((okio.Path) -> Unit)? = null
+
     /** Etkin defterin panel yerleşimi yan yana mı (menüdeki seçili durum). */
     var yanYanaMi by mutableStateOf(true)
 
@@ -80,13 +89,22 @@ class KomutYonlendirici {
      * Çıkmadan önce bekleyen kayıtları (okuma düzeni, açık düğümler)
      * gecikmeyi beklemeden diske yazar. Açık defterler bağlar.
      */
-    var kapanisKaydi: suspend () -> Unit = {}
+    var kapanisKaydi: suspend () -> List<String> = { emptyList() }
+
+    /**
+     * Kapanıştaki son kayıt hataları (Python closeEvent sorusu; Madde 27).
+     * Boş değilse çıkış durur, kullanıcıya "yine de çık" sorulur.
+     */
+    var kapanisHatalari by mutableStateOf<List<String>>(emptyList())
+
+    /** "Yine de çık": kayıt hatasına rağmen kapanır. */
+    var zorlaCik: () -> Unit = {}
 
     /** Kayıttan sonra uygulamayı kapatır (pencere bağlar). */
     var cikisYap: () -> Unit = {}
 
     /** Pencerenin üstünde kendi iletişim kutularımızdan biri açık mı. */
-    val pencereAcik: Boolean get() = kisayollarAcik || hakkindaAcik || cikisOnayiAcik
+    val pencereAcik: Boolean get() = kisayollarAcik || hakkindaAcik || cikisOnayiAcik || kapanisHatalari.isNotEmpty()
 
     fun yanYana(yatay: Boolean) {
         yerlesimIslevi?.invoke(yatay)
@@ -107,7 +125,7 @@ class KomutYonlendirici {
         // komut gitmez (görünmeyen panel ya da sekme değişmesin)
         if (pencereAcik) {
             return when (komut) {
-                Komut.GERI -> { kisayollarAcik = false; hakkindaAcik = false; cikisOnayiAcik = false; true }
+                Komut.GERI -> { kisayollarAcik = false; hakkindaAcik = false; cikisOnayiAcik = false; kapanisHatalari = emptyList(); true }
                 Komut.CIKIS -> { cikisIste(); true }
                 Komut.TAM_EKRAN -> kok(komut)
                 else -> true

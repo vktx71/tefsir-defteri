@@ -27,9 +27,33 @@ interface Cikti {
 class SistemCiktisi(
     private val cikis: PrintStream = PrintStream(System.out, true, Charsets.UTF_8),
     private val hataCikisi: PrintStream = PrintStream(System.err, true, Charsets.UTF_8),
+    /** Okuyan taraf kapanınca ("manual | head") çağrılır; varsayılan sessizce 0 ile çıkar (Python BrokenPipe). */
+    private val kirikBoru: () -> Unit = { kotlin.system.exitProcess(0) },
 ) : Cikti {
-    override fun yaz(metin: String) = cikis.println(metin)
+    override fun yaz(metin: String) {
+        cikis.println(metin)
+        // PrintStream kırık boru hatasını yutar; yazmaya devam etmek yerine Python gibi 0 ile çıkılır (Madde 71)
+        if (cikis.checkError()) kirikBoru()
+    }
+
     override fun hata(metin: String) = hataCikisi.println(metin)
+}
+
+/**
+ * Flatpak kum havuzunda /tmp ve /var/tmp süreç kapanınca silinir ve ana
+ * makinede görünmez; oraya defter oluşturulmasın (Python sandbox_gorunmez_yol).
+ * Kum havuzu dışında ya da yol oralarda değilse null.
+ */
+fun flatpakGeciciYolUyarisi(yol: java.io.File, flatpakMi: Boolean = java.io.File("/.flatpak-info").exists()): String? {
+    if (!flatpakMi) return null
+    val cozulmus = runCatching { yol.canonicalFile }.getOrDefault(yol.absoluteFile)
+    for (gizli in listOf(java.io.File("/tmp"), java.io.File("/var/tmp"))) {
+        if (cozulmus == gizli || cozulmus.toPath().startsWith(gizli.toPath())) {
+            return "$yol Flatpak kum havuzuna özel bir geçici dizindir; oraya yazılan proje ana makinede görünmez ve " +
+                "uygulama kapanınca silinir. Ev dizininizin altında bir yol verin."
+        }
+    }
+    return null
 }
 
 /** Belleğe yazan çıktı (testler ve gömülü kullanım). */
@@ -60,10 +84,18 @@ class CliOrtami(
         const val AYAR_DOSYASI = "ayarlar.json"
     }
 
+    /**
+     * Katalog yüklenirken erişilemeyen yerel kaynak uyarılarını alır
+     * (Python: katalog yükleyen her komutta stderr'e "UYARI:"; Madde 69).
+     */
+    var uyariYazici: ((String) -> Unit)? = null
+
     val kaynaklar: TefsirKaynaklari by lazy {
-        kaynaklarKur?.invoke(this) ?: runBlocking {
+        val k = kaynaklarKur?.invoke(this) ?: runBlocking {
             TefsirKaynaklari(fs, onbellekKoku, platform.ayarKlasoru, paketliKatalog())
         }
+        k.uyarilar.forEach { uyariYazici?.invoke("UYARI: $it") }
+        k
     }
 
     /**

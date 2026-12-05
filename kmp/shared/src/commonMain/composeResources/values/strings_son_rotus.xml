@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="disa_aktar_kuyruga_al">İndirme bitince dışa aktar</string>
+    <string name="disa_aktarma_kuyrukta">Dışa aktarma sırada: indirme bitince kendiliğinden başlayacak.</string>
+    <string name="ms_menu_git">Git</string>
+    <string name="ms_menu_git_harf">G</string>
+    <string name="ms_son_defterler">Son defterler</string>
+    <string name="ms_son_defter_yok">Son açılan defter yok</string>
+    <string name="ms_panel_sayisi_baslik">Panel sayısı</string>
+    <string name="ms_panel_sayisi_n">%1$d panel</string>
+    <string name="ms_tema_baslik">Tema</string>
+    <string name="ms_epub_olustur">E-kitap oluştur (EPUB)…</string>
+    <string name="ms_pdf_olustur">PDF oluştur…</string>
+    <string name="ms_html_olustur">HTML olarak dışa aktar…</string>
+    <string name="ms_yonlendirme_taramasi">Yönlendirme taraması…</string>
+    <string name="ms_arac_cubugu">Ana araç çubuğu</string>
+    <string name="ayet_yoneticisi">Ayetleri yönet</string>
+    <string name="uygula">Uygula</string>
+    <string name="ayet_sozdizimi_baslik">Ayet girişi yardımı</string>
+    <string name="ayet_sozdizimi_metni">Ayet eklemek için:\n• 2:255 ya da Bakara 255: tek ayet\n• 2:1-5 ya da 2:1-5,255: aralık ve liste\n• 2 ya da Bakara: surenin tamamı\n• 1; 2:255; 112: birden çok bölüm\n• tümü ya da *: 114 surenin tamamı\n\nÇıkarmak için başa iki tire koyun:\n• --2:4-8: Bakara 4-8 seçimden çıkar\n• --Bakara: Bakara'nın tamamı çıkar\n\n? yazıp Enter'a basmak bu yardımı açar.</string>
+    <string name="tum_sureleri_sec">Tümünü seç (114 sure)</string>
+    <string name="agac_bu_ayeti_listeleme">Bu ayeti listeleme</string>
+    <string name="ms_kapanis_kayit_hatasi_baslik">Son değişiklikler kaydedilemedi</string>
+    <string name="ms_kapanis_kayit_hatasi_metni">Kapanırken şu defterler kaydedilemedi:\n%1$s\n\nVazgeçerseniz uygulama açık kalır, sorunu giderip yeniden deneyebilirsiniz. Yine de çıkarsanız son değişiklikler kaybolur.</string>
+    <string name="yerel_kaynak_uyari_baslik">Bazı yerel kaynaklara erişilemiyor</string>
+    <string name="yerel_kaynak_uyari_metni">Aşağıdaki yerel kaynaklar okunamadı; tefsirleri şimdilik listelerde görünmez. Harici disk bağlı değilse bağlayıp uygulamayı yeniden açın.\n\n%1$s</string>
+</resources>

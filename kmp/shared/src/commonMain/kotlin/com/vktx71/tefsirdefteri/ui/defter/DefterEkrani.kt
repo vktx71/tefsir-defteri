@@ -29,6 +29,9 @@ import com.vktx71.tefsirdefteri.kaynaklar.agac_sure_yok_saymayi_geri_al
 import com.vktx71.tefsirdefteri.kaynaklar.agac_diger_tefsirlerde_yok_say
 import com.vktx71.tefsirdefteri.kaynaklar.agac_diger_tefsirlerde_geri_al
 import com.vktx71.tefsirdefteri.kaynaklar.agac_tefsirde_yok_say
+import com.vktx71.tefsirdefteri.kaynaklar.agac_bu_ayeti_listeleme
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import com.vktx71.tefsirdefteri.kaynaklar.agac_tefsirde_geri_al
 import com.vktx71.tefsirdefteri.kaynaklar.agac_ayeti_cikar
 import com.vktx71.tefsirdefteri.kaynaklar.agac_sureyi_cikar
@@ -156,6 +159,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -724,13 +729,37 @@ private fun AgacMenusu(
 ) {
     Box {
         IpucluDugme(Icons.Outlined.MoreVert, stringResource(Res.string.agac_menu, baslik), { onAcik(true) })
+        // Ayet düğümünde tefsir başına yok sayma satırları "Bu ayeti listeleme" altında toplanır
+        // (Python alt menüsü; Madde 24); başlığa basınca altındakiler açılır ya da kapanır
+        val (altlar, ustler) = agacMenusunuBol(menu)
+        var altAcik by remember(acik) { mutableStateOf(false) }
         DropdownMenu(expanded = acik, onDismissRequest = { onAcik(false) }) {
-            for ((e, etiket) in menu) {
+            for ((e, etiket) in ustler) {
                 DropdownMenuItem(
                     text = { Text(etiket) },
                     onClick = { onAcik(false); onEylem(e) },
                     leadingIcon = { Icon(eylemSimgesi(e), contentDescription = null) },
                 )
+            }
+            if (altlar.isNotEmpty()) {
+                val altBaslik = stringResource(Res.string.agac_bu_ayeti_listeleme)
+                DropdownMenuItem(
+                    text = { Text(altBaslik) },
+                    onClick = { altAcik = !altAcik },
+                    leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
+                    trailingIcon = {
+                        Icon(if (altAcik) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                    },
+                    modifier = Modifier.semantics { if (altAcik) collapse { altAcik = false; true } else expand { altAcik = true; true } },
+                )
+                if (altAcik) for ((e, etiket) in altlar) {
+                    DropdownMenuItem(
+                        text = { Text(etiket) },
+                        onClick = { onAcik(false); onEylem(e) },
+                        leadingIcon = { Icon(eylemSimgesi(e), contentDescription = null) },
+                        modifier = Modifier.padding(start = MaterialTheme.bosluk.l),
+                    )
+                }
             }
         }
     }
@@ -898,4 +927,13 @@ fun yonlendirmeDurumMetni(model: DefterModeli): String {
         YonlendirmeDurumu.IndirmeBekleniyor -> stringResource(Res.string.yonlendirme_sayaci_bekliyor, n)
         else -> stringResource(Res.string.yonlendirme_sayaci, n)
     }
+}
+
+/**
+ * Menüyü ikiye böler: ayet düğümündeki tefsir başına yok sayma satırları
+ * (ikiden çoksa) alt bölüme, kalanlar ana menüye. Saf işlevdir.
+ */
+internal fun <T> agacMenusunuBol(menu: List<Pair<AgacEylemi, T>>): Pair<List<Pair<AgacEylemi, T>>, List<Pair<AgacEylemi, T>>> {
+    val altlar = menu.filter { (e, _) -> e is AgacEylemi.YokSay && e.ayetler != null }
+    return if (altlar.size < 2) emptyList<Pair<AgacEylemi, T>>() to menu else altlar to menu.filterNot { it in altlar }
 }

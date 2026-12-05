@@ -47,3 +47,67 @@ internal object WindowsBasligi {
         }
     }
 }
+
+/**
+ * Windows'ta tam ekranı gerçekten çerçevesiz yapar. Compose'un tam ekranı
+ * Windows'ta süslemeli pencerede başlık çubuğunu ve görev çubuğunu açık
+ * bırakır; burada başlık ve kenarlık biçemleri kaldırılır, pencere bulunduğu
+ * ekranın tamamına yerleştirilir. Çıkışta eski biçem geri verilir.
+ * Windows dışında hiçbir şey yapmaz; hata uygulamaya taşınmaz.
+ */
+internal object WindowsTamEkran {
+    private val windowsMu = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
+
+    @Suppress("FunctionName")
+    private interface User32 : Library {
+        fun GetWindowLongW(hwnd: Pointer, indeks: Int): Int
+        fun SetWindowLongW(hwnd: Pointer, indeks: Int, deger: Int): Int
+        fun MonitorFromWindow(hwnd: Pointer, bayrak: Int): Pointer?
+        fun GetMonitorInfoW(ekran: Pointer, bilgi: IntArray): Boolean
+        fun SetWindowPos(hwnd: Pointer, sonra: Pointer?, x: Int, y: Int, cx: Int, cy: Int, bayraklar: Int): Boolean
+    }
+
+    private val user32: User32? by lazy { if (windowsMu) runCatching { Native.load("user32", User32::class.java) }.getOrNull() else null }
+
+    private const val GWL_STYLE = -16
+    private const val WS_CAPTION = 0x00C00000
+    private const val WS_THICKFRAME = 0x00040000
+    private const val MONITOR_DEFAULTTONEAREST = 2
+    private const val SWP_NOSIZE = 0x0001
+    private const val SWP_NOMOVE = 0x0002
+    private const val SWP_NOZORDER = 0x0004
+    private const val SWP_FRAMECHANGED = 0x0020
+    private const val SWP_SHOWWINDOW = 0x0040
+    private const val SWP_NOOWNERZORDER = 0x0200
+
+    /** Çerçevesi kaldırılmış pencerelerin eski biçemi. */
+    private val eskiBicem = java.util.WeakHashMap<Window, Int>()
+
+    /** Tam ekran biçemi: başlık ve boyutlandırma kenarı çıkarılır (saf, test edilir). */
+    internal fun tamEkranBicemi(bicem: Int): Int = bicem and (WS_CAPTION or WS_THICKFRAME).inv()
+
+    fun uygula(pencere: Window, tamEkran: Boolean) {
+        if (!windowsMu || !pencere.isDisplayable) return
+        runCatching {
+            val u = user32 ?: return
+            val hwnd = Native.getWindowPointer(pencere) ?: return
+            if (tamEkran) {
+                val bicem = u.GetWindowLongW(hwnd, GWL_STYLE)
+                eskiBicem.putIfAbsent(pencere, bicem)
+                u.SetWindowLongW(hwnd, GWL_STYLE, tamEkranBicemi(bicem))
+                val ekran = u.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) ?: return
+                // MONITORINFO: cbSize, rcMonitor (4), rcWork (4), dwFlags = 10 int
+                val bilgi = IntArray(10).also { it[0] = 40 }
+                if (!u.GetMonitorInfoW(ekran, bilgi)) return
+                u.SetWindowPos(
+                    hwnd, null, bilgi[1], bilgi[2], bilgi[3] - bilgi[1], bilgi[4] - bilgi[2],
+                    SWP_FRAMECHANGED or SWP_NOOWNERZORDER or SWP_SHOWWINDOW,
+                )
+            } else {
+                val bicem = eskiBicem.remove(pencere) ?: return
+                u.SetWindowLongW(hwnd, GWL_STYLE, bicem)
+                u.SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_FRAMECHANGED)
+            }
+        }
+    }
+}

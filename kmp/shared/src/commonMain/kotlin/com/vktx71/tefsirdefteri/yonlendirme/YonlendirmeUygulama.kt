@@ -124,8 +124,9 @@ data class TamYonlendirmeSonucu(
     val yokSayilanlar: List<BulunanYonlendirme>,
     /**
      * Yalnız yönlendirme olduğu halde yok sayılmayanlar: hedef ayet bu
-     * tefsirde görünmüyor (önce yönlendirme uygulanmalı) ya da hedefin
-     * kendisi de yalnız yönlendirme (zincir; içerik kaybolurdu).
+     * tefsirde görünmüyor (önce yönlendirme uygulanmalı), hedefin içeriği
+     * kaynakta yok ya da hedefin kendisi de yalnız yönlendirme (zincir;
+     * içerik kaybolurdu).
      */
     val atlananlar: List<BulunanYonlendirme>,
     /**
@@ -154,7 +155,7 @@ fun Defter.tamYonlendirmeleriYokSay(atiflar: List<BulunanYonlendirme>, hedefleri
     if (hedefleriEkle) {
         // Hedef önkoşulu tek adımda: defterde olmayan hedef ayet önce eklenir
         // (yalnız atfı veren tefsirde listelenir), sonra kaynak ayet yok sayılır
-        val eksikHedefli = tamYonlendirmeAdaylari(atiflar).filterNot { yonlendirmeGorunurMu(it) }
+        val eksikHedefli = tamYonlendirmeAdaylari(atiflar).filterNot { yonlendirmeGorunurMu(it) || it.hedefKaynaktaYok }
         if (eksikHedefli.isNotEmpty()) {
             val uygulama = yonlendirmeleriUygula(atiflar, secilenler = eksikHedefli)
             val ic = uygulama.defter.tamYonlendirmeleriYokSay(atiflar, hedefleriEkle = false)
@@ -167,7 +168,7 @@ fun Defter.tamYonlendirmeleriYokSay(atiflar: List<BulunanYonlendirme>, hedefleri
     val atlanan = mutableListOf<BulunanYonlendirme>()
     for (r in adaylar) {
         val zincir = Triple(r.tefsir, r.sure, r.hedefAyet) in tamlar
-        if (yonlendirmeGorunurMu(r) && !zincir) yapilacak += r else atlanan += r
+        if (yonlendirmeGorunurMu(r) && !zincir && !r.hedefKaynaktaYok) yapilacak += r else atlanan += r
     }
     var d = this
     for (r in yapilacak) d = d.yokSay(r.tefsir, r.sure, listOf(r.ayet))

@@ -181,7 +181,7 @@ object IcerikDuzenleyici {
         katalog: KaynakKatalogu,
         okuyucu: IcerikOkuyucu,
         tekrarlariBirlestir: Boolean = true,
-        sureAdi: (Sure) -> String = { it.masaustuAdi },
+        sureAdi: (Sure) -> String = { it.ad },
     ): List<DisaAktarmaOgesi> {
         fun oge(tefsirKimligi: String, ayet: AyetRef): DisaAktarmaOgesi {
             val t = katalog.tefsir(tefsirKimligi)

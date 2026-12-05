@@ -65,6 +65,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
 import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.ayet_yoneticisi
+import com.vktx71.tefsirdefteri.kaynaklar.uygula
 import com.vktx71.tefsirdefteri.kaynaklar.tefsir_yukari
 import com.vktx71.tefsirdefteri.kaynaklar.tefsir_asagi
 import com.vktx71.tefsirdefteri.kaynaklar.tefsir_sira_durumu
@@ -329,15 +331,23 @@ fun DefterOrtakPencereleri(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
         )
     }
     if (model.ayetEklemeAcik) {
+        // Ayet yöneticisi (Python ayah_manager_dialog): defterdeki ayetler seçili açılır;
+        // işareti kaldırılanlar toplu çıkar, yeni seçilenler eklenir (Madde 23)
+        val mevcut = model.defter?.ayetler.orEmpty()
         SecimDiyalogu(
-            baslik = stringResource(Res.string.ayet_ekle),
+            baslik = stringResource(Res.string.ayet_yoneticisi),
             onKapat = { model.ayetEklemeAcik = false },
-            baslangic = emptyList<AyetRef>(),
-            onOnayla = { yeni ->
+            baslangic = mevcut,
+            onayEtiketi = stringResource(Res.string.uygula),
+            onOnayla = { secim ->
+                val fark = AyetFarki.hesapla(mevcut, secim)
                 ekranKapsami.launch {
-                    model.ayetEkle(yeni)
-                    launch { model.otomatikIndir(ayetler = yeni) }
-                    model.yonlendirmeTaramasiIste()
+                    if (fark.cikan.isNotEmpty()) model.ayetleriCikar(fark.cikan)
+                    if (fark.eklenen.isNotEmpty()) {
+                        model.ayetEkle(fark.eklenen)
+                        launch { model.otomatikIndir(ayetler = fark.eklenen) }
+                    }
+                    if (!fark.bos) model.yonlendirmeTaramasiIste()
                 }
             },
         ) { secim, degisti -> AyetSecici(secim, degisti, Modifier.fillMaxSize()) }
@@ -605,6 +615,7 @@ private fun <T> SecimDiyalogu(
     onKapat: () -> Unit,
     baslangic: List<T>,
     onOnayla: (List<T>) -> Unit,
+    onayEtiketi: String? = null,
     secici: @Composable (List<T>, (List<T>) -> Unit) -> Unit,
 ) {
     var secim by remember { mutableStateOf(baslangic) }
@@ -616,7 +627,9 @@ private fun <T> SecimDiyalogu(
                         title = { Text(baslik, modifier = Modifier.semantics { heading() }) },
                         navigationIcon = { IpucluDugme(Icons.Outlined.Close, stringResource(Res.string.kapat), onKapat) },
                         actions = {
-                            TextButton(onClick = { onOnayla(secim); onKapat() }, enabled = secim.isNotEmpty()) { Text(stringResource(Res.string.ekle)) }
+                            TextButton(onClick = { onOnayla(secim); onKapat() }, enabled = secim.isNotEmpty() && secim != baslangic) {
+                                Text(onayEtiketi ?: stringResource(Res.string.ekle))
+                            }
                         },
                     )
                 },
@@ -673,5 +686,18 @@ private fun ListelenmeyenlerBolumu(model: DefterModeli, katalog: com.vktx71.tefs
             { s -> secili = if (s) secili + o.anahtar else secili - o.anahtar },
             aciklama = o.tefsirler.joinToString(", ") { katalog.tefsir(it)?.ad ?: it },
         )
+    }
+}
+
+/** Ayet yöneticisinde eski ve yeni seçimin farkı; saf işlevdir. */
+internal data class AyetFarki(val eklenen: List<AyetRef>, val cikan: List<AyetRef>) {
+    val bos: Boolean get() = eklenen.isEmpty() && cikan.isEmpty()
+
+    companion object {
+        fun hesapla(eski: List<AyetRef>, yeni: List<AyetRef>): AyetFarki {
+            val e = eski.toSet()
+            val y = yeni.toSet()
+            return AyetFarki(yeni.filter { it !in e }.distinct().sorted(), eski.filter { it !in y }.distinct().sorted())
+        }
     }
 }

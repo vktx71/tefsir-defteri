@@ -27,5 +27,5 @@
     <string name="indirme_ayrintilari">التفاصيل</string>
     <string name="indirme_ayrinti_basligi">تفاصيل التنزيل</string>
     <string name="indirme_sorunlu_ozet">انتهى التنزيل: %1$d قسمًا غير موجود في المصدر، و%2$d قسمًا فيه خطأ.</string>
-    <string name="indirme_ilk_ipucu">يجري تنزيل الآيات في الخلفية؛ يمكنك متابعة القراءة. استخدم زر \"التفاصيل\" لمعرفة التفاصيل.</string>
+    <string name="indirme_ilk_ipucu">يجري تنزيل الآيات في الخلفية؛ يمكنك متابعة القراءة. استخدم زر "التفاصيل" لمعرفة التفاصيل.</string>
 </resources>

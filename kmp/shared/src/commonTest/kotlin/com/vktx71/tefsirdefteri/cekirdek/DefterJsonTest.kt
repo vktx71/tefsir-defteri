@@ -49,7 +49,10 @@ class DefterJsonTest {
                 "ayahs", "tafsirs", "tafsir_order", "ignores", "crossref_ignored", "crossref_keywords", "ui_state", "export_settings"),
             kok.keys.toList(),
         )
-        assertEquals(listOf("pdf", "epub", "html", "last_format"), (kok["export_settings"] as JsonObject).keys.toList())
+        // Hiç dışa aktarılmamış defter last_format yazmaz (Python yoksa "epub" sayar); son biçim varsa sonda yazılır
+        assertEquals(listOf("pdf", "epub", "html"), (kok["export_settings"] as JsonObject).keys.toList())
+        val bicimli = Json.parseToJsonElement(DefterJson.yaz(Defter().copy(disaAktarma = DisaAktarmaAyarlari(sonBicim = DisaAktarmaBicimi.HTML)))).jsonObject
+        assertEquals(listOf("pdf", "epub", "html", "last_format"), (bicimli["export_settings"] as JsonObject).keys.toList())
         assertTrue(metin.startsWith("{\n  \"version\": \"1.0\",\n  \"name\": \"\","), metin.take(60))
         assertTrue("\"custom_path\": null" in metin)
         assertTrue("\"ignores\": {}" in metin)
@@ -127,7 +130,7 @@ class DefterJsonTest {
         assertEquals(PdfAyarlari(kapak = true, icindekiler = false, yaziBoyutu = 12), d.disaAktarma.pdf)
         assertEquals(EpubAyarlari(false), d.disaAktarma.epub)
         assertEquals(HtmlAyarlari(true, true), d.disaAktarma.html)
-        assertEquals(DisaAktarmaBicimi.EPUB, d.disaAktarma.sonBicim)
+        assertEquals(null, d.disaAktarma.sonBicim)
         assertFalse("bilinmeyen_alan" in DefterJson.yaz(d))
     }
 

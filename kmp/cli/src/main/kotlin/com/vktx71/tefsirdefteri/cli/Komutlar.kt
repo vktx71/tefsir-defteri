@@ -64,6 +64,10 @@ class Komutlar(
     private val girdi: () -> String? = { readlnOrNull() },
 ) {
     private val fs get() = ortam.fs
+
+    init {
+        if (ortam.uyariYazici == null) ortam.uyariYazici = { cikti.hata(it) }
+    }
     private val json = Json { prettyPrint = true }
 
     fun calistir(a: Argumanlar): Int = when (a.yol.first()) {
@@ -269,20 +273,24 @@ class Komutlar(
             "yok" -> KapakTuru.YOK
             else -> KapakTuru.OTOMATIK // özel resim oluşturduktan sonra işlenir
         }
-        val depo = a.deger("--path")?.let { ortam.depo(dosyaYolu(it)) } ?: ortam.depo()
+        val kokYolu = a.deger("--path")?.let { dosyaYolu(it) } ?: ortam.defterKoku
+        // Flatpak'te /tmp altına yazılan defter süreç bitince kaybolur (Madde 71)
+        flatpakGeciciYolUyarisi(java.io.File(kokYolu.toString()))?.let { throw CliHatasi(it) }
+        val depo = ortam.depo(kokYolu)
         var dosya = depo.olustur(
             ad = a.gerekli("--name"),
             aciklama = a.deger("--description").orEmpty(),
             ayetler = ayetler,
             tefsirler = tefsirler,
-            gruplama = gruplama(a.gerekli("--grouping")),
+            // Verilmezse ayardaki varsayılan gruplama (Python yeni proje varsayılanı; Madde 70)
+            gruplama = a.deger("--grouping")?.let(::gruplama) ?: ortam.ayarlar().varsayilanGruplama,
             kapakTuru = kapakTuru,
         )
         yaz("Proje oluşturuldu: ${dosya.yol}")
         // Python add_recent_project: özel yolda oluşturulan defter de recent ve --project <ad> ile bulunur
         defterKaydet(dosya.yol, disDefter = a.deger("--path") != null)
         yaz("  Ayet sayısı: ${dosya.defter.ayetler.size}, tefsir sayısı: ${dosya.defter.tefsirler.size}")
-        yaz("  Gruplama: ${a.gerekli("--grouping")} bazlı")
+        yaz("  Gruplama: ${gruplamaAdi(dosya.defter.gruplama)} bazlı")
         if (kapakArg != "auto" && kapakArg != "yok") dosya = ozelKapak(depo, dosya, kapakArg)
         if (kapakArg == "auto") otomatikKapakYaz(dosya)
         if (a.bayrak("--no-download")) return 0
@@ -436,7 +444,6 @@ class Komutlar(
                             })
                         }
                     })
-                    k.uyarilar.forEach { cikti.hata("Uyarı: $it") }
                     return 0
                 }
                 if (liste.isEmpty()) {
@@ -447,7 +454,6 @@ class Komutlar(
                         yaz("  ${t.kimlik}  ${t.ad}  [${t.dil}]  ${t.yerelKlasor.orEmpty()}" + (t.hata?.let { "  (HATA: $it)" } ?: ""))
                     }
                 }
-                k.uyarilar.forEach { cikti.hata("Uyarı: $it") }
             }
             "ekle" -> {
                 val f = File(dosyaYolu(a.gerekli("--yerel")).toString())
@@ -513,7 +519,10 @@ class Komutlar(
                 yaz("Sabitlendi: ${ids.joinToString(", ")}")
             }
             "remove" -> {
-                val ids = a.konum("ids").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                // Bilinmeyen ya da sabit olmayan kimlik sessizce başarılı sayılmaz (Python pin remove)
+                val ids = tefsirKimlikleri(a.konum("ids").ifBlank { throw CliHatasi("Tefsir kimliği verin") })
+                val sabitDegil = ids.filter { it !in ayarlar.sabitTefsirler }
+                if (sabitDegil.isNotEmpty()) throw CliHatasi("Zaten sabit değil: ${sabitDegil.joinToString(", ")}")
                 ortam.ayarlariKaydet(ayarlar.copy(sabitTefsirler = ayarlar.sabitTefsirler - ids.toSet()))
                 yaz("Sabitten çıkarıldı: ${ids.joinToString(", ")}")
             }
@@ -585,7 +594,10 @@ class Komutlar(
                 if (!a.bayrak("--no-download")) return indirmeCikisKodu(indir(yeni.ayetler, ids, sessiz = true))
             }
             "remove-tafsirs" -> {
-                val ids = a.gerekli("--tafsirs").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                // Katalogda olmayan kimlik hata verir; defterde olmayan kimlik de bildirilir (Python resolve_tafsir_ids)
+                val ids = tefsirKimlikleri(a.gerekli("--tafsirs"))
+                val defterdeYok = ids.filter { it !in d.tefsirler }
+                if (defterdeYok.isNotEmpty()) throw CliHatasi("Projede olmayan tefsir kimlikleri: ${defterdeYok.joinToString(", ")}")
                 kaydet(d.tefsirCikar(ids))
                 yaz("Çıkarıldı: ${ids.joinToString(", ")}")
             }
@@ -770,6 +782,7 @@ class Komutlar(
         put("snippet", r.parca)
         put("context", r.baglam)
         put("redirect_only", r.tamYonlendirme)
+        put("target_not_in_source", r.hedefKaynaktaYok)
     }
 
     /** --only değeri: sıra numarası, aralık (3-7) ya da kimlik (Python parse_only_spec). */
@@ -861,7 +874,7 @@ class Komutlar(
             } else {
                 for (r in sonuc.yokSayilanlar) yaz("Yok sayıldı: ${r.tefsirAdi}: Sure ${r.sure} Ayet ${r.ayet} (yalnız Ayet ${r.hedefAyet}'e yönlendiriyor)")
                 for (r in sonuc.atlananlar) {
-                    yaz("Atlandı: ${r.tefsirAdi}: Sure ${r.sure} Ayet ${r.ayet} → Ayet ${r.hedefAyet} (hedef ayet bu tefsirde yok ya da o da yalnız yönlendirme)")
+                    yaz("Atlandı: ${r.tefsirAdi}: Sure ${r.sure} Ayet ${r.ayet} → Ayet ${r.hedefAyet} (${if (r.hedefKaynaktaYok) "hedef ayetin tefsiri kaynakta yok" else "hedef ayet bu tefsirde yok ya da o da yalnız yönlendirme"})")
                 }
                 yaz("${sonuc.yokSayilanlar.size} ayet yok sayıldı, ${sonuc.atlananlar.size} ayet atlandı.")
             }
@@ -1075,12 +1088,15 @@ class Komutlar(
             yaz("Önbellek: ${k.onbellek.kok}")
             yaz("  Dosya sayısı: ${k.onbellek.dosyaSayisi()}")
             yaz("  Boyut: ${"%.1f".format(boyut / (1024.0 * 1024.0))} MB")
+            // Python gibi bilgi verildikten sonra başka işlem yapılmaz (Madde 70)
+            return 0
         }
         if (a.bayrak("--clear")) {
             islem = true
             val kalan = k.onbellek.temizle()
             if (kalan > 0) throw CliHatasi("Önbellekteki $kalan dosya silinemedi.")
             yaz("Önbellek temizlendi.")
+            return 0
         }
         if (a.bayrak("--hiza-denetle")) return hizaDenetle(a)
         if (a.bayrak("--temizle-hatali")) {

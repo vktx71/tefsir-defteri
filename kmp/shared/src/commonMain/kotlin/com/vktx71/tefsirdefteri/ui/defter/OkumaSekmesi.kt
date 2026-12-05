@@ -99,6 +99,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.Res
 import com.vktx71.tefsirdefteri.kaynaklar.bolum_bicimlenemedi
 import com.vktx71.tefsirdefteri.kaynaklar.bolumu_indir
 import com.vktx71.tefsirdefteri.kaynaklar.ilk_bolumden_basla
+import com.vktx71.tefsirdefteri.kaynaklar.kapak_onizleme
 import com.vktx71.tefsirdefteri.kaynaklar.icerik_indirilmemis
 import com.vktx71.tefsirdefteri.kaynaklar.icerik_kaynakta_yok
 import com.vktx71.tefsirdefteri.kaynaklar.karsilastirmayi_ac
@@ -155,6 +156,8 @@ fun OkumaSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, onAgaciAc: () 
             aciklama = stringResource(Res.string.okuma_bos_aciklama),
             eylemEtiketi = stringResource(if (ilk != null) Res.string.ilk_bolumden_basla else Res.string.agaci_ac),
             eylem = { if (ilk != null) model.sekmeAc(ilk) else onAgaciAc() },
+            gorsel = kapakOnizlemesi(k, model),
+            gorselAciklamasi = stringResource(Res.string.kapak_onizleme),
         )
         return
     }
@@ -456,10 +459,23 @@ fun OkumaMetni(
             ) {
                 item { Spacer(Modifier.height(MaterialTheme.bosluk.s)) }
                 itemsIndexed(liste) { bi, b ->
-                    val tabanStil = if (b.tur == BlokTuru.BASLIK) baslik else govde
+                    // h1-h6 ayrı boyda; <pre> eş aralıklı (Madde 33)
+                    val tabanStil = when {
+                        b.tur == BlokTuru.BASLIK -> baslik.copy(
+                            fontSize = baslik.fontSize * baslikOlcegi(b.baslikDuzeyi),
+                            lineHeight = baslik.lineHeight * baslikOlcegi(b.baslikDuzeyi),
+                        )
+                        b.onBicimli -> govde.copy(fontFamily = FontFamily.Monospace)
+                        else -> govde
+                    }
                     val stil = tabanStil.copy(
                         textDirection = if (b.sagdanSola) TextDirection.Rtl else TextDirection.Ltr,
-                        textAlign = TextAlign.Start,
+                        textAlign = when (b.hizalama) {
+                            com.vktx71.tefsirdefteri.okuma.Hizalama.ORTA -> TextAlign.Center
+                            com.vktx71.tefsirdefteri.okuma.Hizalama.SON -> TextAlign.End
+                            com.vktx71.tefsirdefteri.okuma.Hizalama.IKI_YANA -> TextAlign.Justify
+                            else -> TextAlign.Start
+                        },
                         fontFamily = if (b.sagdanSola && amiri != null) amiri else tabanStil.fontFamily,
                         // Sağdan sola blok Arapça dil bilgisiyle ve Python gibi geniş satır aralığıyla (line-height: 2)
                         localeList = if (b.sagdanSola) androidx.compose.ui.text.intl.LocaleList("ar") else tabanStil.localeList,
@@ -665,9 +681,14 @@ private fun parcalarAnnotated(
         val stil = SpanStyle(
             fontWeight = if (p.kalin) FontWeight.Bold else null,
             fontStyle = if (p.egik) FontStyle.Italic else null,
-            textDecoration = if (p.altiCizili) TextDecoration.Underline else null,
+            textDecoration = when {
+                p.altiCizili && p.ustuCizili -> TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+                p.altiCizili -> TextDecoration.Underline
+                p.ustuCizili -> TextDecoration.LineThrough
+                else -> null
+            },
             color = p.renk?.let { Color(red = (it shr 16) and 0xFF, green = (it shr 8) and 0xFF, blue = it and 0xFF) } ?: Color.Unspecified,
-            fontFamily = if (p.arapca) amiri else null,
+            fontFamily = if (p.arapca) amiri else if (p.esAralikli) FontFamily.Monospace else null,
             // Ekran okuyucu Arapça ibarede dil değiştirsin; Amiri gövdeye göre küçük kalmasın (Python 1.2em)
             localeList = if (p.arapca) androidx.compose.ui.text.intl.LocaleList("ar") else null,
             fontSize = if (p.arapca) 1.2.em else androidx.compose.ui.unit.TextUnit.Unspecified,
@@ -690,4 +711,17 @@ private fun parcalarAnnotated(
             withStyle(stil) { append(p.metin) }
         }
     }
+}
+
+/**
+ * Başlık düzeyine göre boy çarpanı (titleLarge tabanına göre): h1 en
+ * büyük, h6 gövdeye yakın; düzey bilinmiyorsa (0) h2 sayılır.
+ */
+internal fun baslikOlcegi(duzey: Int): Float = when (duzey) {
+    1 -> 1.3f
+    0, 2 -> 1.15f
+    3 -> 1.0f
+    4 -> 0.92f
+    5 -> 0.85f
+    else -> 0.8f
 }

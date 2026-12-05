@@ -33,6 +33,7 @@ sealed interface AyristirmaSonucu {
  * - "2:255", "2/255", "2 255", "Bakara 255", "Bakara:255"
  * - "2:1-5", "Bakara 1-5", "2:1-5,255" (aralık ve liste)
  * - "2", "2:*", "Bakara" (surenin tamamı)
+ * - "*", "tümü", "hepsi": 114 surenin tamamı
  * - Birden fazla bölüm noktalı virgül ya da satır sonuyla:
  *   "1; 2:255; 112". Virgülden sonra yeni bir sure adı ya da "s:a"
  *   gelirse o da yeni bölüm sayılır: "Bakara 255, Âl-i İmrân 5".
@@ -46,7 +47,27 @@ object AyetAyristirici {
     private val SAYI_PARCASI = Regex("""^\d+(?:\s*[-–—]\s*\d+)?$""")
     private val ARALIK = Regex("""^(\d+)(?:\s*[-–—]\s*(\d+))?$""")
 
+    /** Bütün Kur'an'ı seçen kelimeler (Python "Tümü -> Tümünü Seç"; Madde 23). */
+    private val TUMU = setOf("*", "tümü", "tumu", "hepsi", "all", "الكل")
+
+    /** Hızlı girişin anlamı: ekleme ya da baştaki "--" ile çıkarma (Python "--4-8"). */
+    data class HizliGiris(val cikar: Boolean, val sonuc: AyristirmaSonucu)
+
+    /**
+     * Hızlı giriş kutusu: "--2:4-8" ya da "--Bakara 4-8" seçimden çıkarır;
+     * öteki girişler [ayristir] ile eklenir.
+     */
+    fun hizliGiris(metin: String): HizliGiris {
+        val t = metin.trim()
+        if (t.startsWith("--")) return HizliGiris(true, ayristir(t.removePrefix("--")))
+        return HizliGiris(false, ayristir(t))
+    }
+
+    /** 114 surenin bütün ayetleri. */
+    fun tumKuran(): List<AyetRef> = Sureler.hepsi.flatMap { it.ayetler() }
+
     fun ayristir(metin: String): AyristirmaSonucu {
+        if (metin.trim().lowercase() in TUMU) return AyristirmaSonucu.Basarili(tumKuran())
         val bolumler = bolumlereAyir(metin)
         if (bolumler.isEmpty()) return AyristirmaSonucu.Hatali(AyristirmaHatasi.Bos)
 

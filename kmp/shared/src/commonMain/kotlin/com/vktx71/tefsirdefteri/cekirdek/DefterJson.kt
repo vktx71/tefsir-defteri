@@ -270,7 +270,7 @@ object DefterJson {
                 put("include_toc", x.html.icindekiler)
                 put("embed_font", x.html.yaziTipiGom)
             })
-            put("last_format", x.sonBicim.jsonDegeri)
+            x.sonBicim?.let { put("last_format", it.jsonDegeri) }
         })
     }
 

@@ -291,7 +291,7 @@ fun AyarlarSekmesi(
                     modifier = Modifier.semantics { stateDescription = olcekMetni },
                 )
                 Text(
-                    stringResource(Res.string.okuma_ornek),
+                    com.vktx71.tefsirdefteri.ui.tema.okumaOnizlemesi(stringResource(Res.string.okuma_ornek), a.okumaYaziTipi),
                     style = okumaStili(a.okumaOlcegi, a.okumaYaziTipi),
                     modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari),
                 )

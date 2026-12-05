@@ -50,6 +50,11 @@ data class BulunanYonlendirme(
      * [YonlendirmeTaramasi.tamYonlendirmeMi].
      */
     val tamYonlendirme: Boolean = false,
+    /**
+     * Tarama anında hedef ayetin bu tefsirdeki içeriği kaynakta yok
+     * işaretliydi; yönlendirme yok sayılırsa içerik kaybolur.
+     */
+    val hedefKaynaktaYok: Boolean = false,
 ) {
     val supheli: Boolean get() = supheSebebi != null
     val kaynakAyet: AyetRef get() = AyetRef(sure, ayet)
@@ -107,6 +112,7 @@ class YonlendirmeTaramasi(
         internal fun tamYonlendirmeMi(duz: String, atiflar: List<HamAtif>, hedefler: Set<Int>): Boolean {
             if (atiflar.isEmpty() || hedefler.size != 1 || atiflar.any { it.sebep != null }) return false
             if (HARF.findAll(duz).count() > TAM_YONLENDIRME_EN_COK_HARF) return false
+            if (atiftanOnceTamCumleVar(duz, atiflar.minOf { it.bas })) return false
             val kalan = StringBuilder()
             var son = 0
             for (a in atiflar.sortedBy { it.bas }) {
@@ -115,6 +121,26 @@ class YonlendirmeTaramasi(
             }
             if (son < duz.length) kalan.append(duz, son, duz.length)
             return HARF.findAll(kalan).count() <= TAM_YONLENDIRME_KALAN_HARF
+        }
+
+        private val CUMLE_SONU = Regex("[.!?؟۔।]+(?=[$BOSLUK_SINIFI]|$)")
+
+        /** Bir cümleyi açıklama saymak için gereken en az harf ("Hz." gibi kısaltmalar sayılmaz). */
+        private const val ACIKLAMA_CUMLESI_HARF = 3
+
+        /**
+         * İlk atıftan önce atıf içermeyen, tamamlanmış bir cümle var mı:
+         * "Kandil kandil metni. Ayrıca bkz: 5." gibi gönderme öncesinde
+         * açıklama bulunan içerik yalnız yönlendirme sayılmaz.
+         */
+        internal fun atiftanOnceTamCumleVar(duz: String, ilkAtif: Int): Boolean {
+            val once = duz.substring(0, ilkAtif.coerceIn(0, duz.length))
+            var bas = 0
+            for (m in CUMLE_SONU.findAll(once)) {
+                if (HARF.findAll(once.substring(bas, m.range.first)).count() >= ACIKLAMA_CUMLESI_HARF) return true
+                bas = m.range.last + 1
+            }
+            return false
         }
 
         /** Kitap adını saran tırnak ve ayraçlar (düz, eğik, Arapça). */
@@ -325,6 +351,11 @@ class YonlendirmeTaramasi(
                     Sureler.gecerliMi(oge.ayet.sure, it.hedefAyet) // "bkz: 0" gibi
             }
             val tam = tamYonlendirmeMi(duz, gecerliAtiflar, gecerliAtiflar.map { it.hedefAyet }.toSet())
+            // Hedefin içeriği kaynakta yoksa ayet yok sayılmamalı: açıklama hiçbir yerde kalmaz
+            val hedefYok = tam && gecerliAtiflar.firstOrNull()?.let { a ->
+                okuyucu.oku(oge.kaynak, oge.kaynakTefsir, AyetRef(oge.ayet.sure, a.hedefAyet))
+                    ?.trim() == OnbellekYoneticisi.BULUNAMADI_ISARETI
+            } == true
 
             // Aynı ayette aynı hedefe birden çok atıf "#n" ile ayrılır
             val tekrar = mutableMapOf<Int, Int>()
@@ -344,6 +375,7 @@ class YonlendirmeTaramasi(
                     kimlik = kimlikUret(oge.tefsir, oge.ayet.sure, oge.ayet.ayet, a.hedefAyet, n),
                     supheSebebi = a.sebep,
                     tamYonlendirme = tam,
+                    hedefKaynaktaYok = hedefYok,
                 )
             }
         }

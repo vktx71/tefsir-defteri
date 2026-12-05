@@ -5,7 +5,7 @@
     <string name="uygulama_yonlendirme_aciklama">Bu kelimeler bir defterde ayrıca ayarlanmadıkça bütün defterlerde ve komut satırında kullanılır. Boş bırakılan kaynak taranmaz.</string>
     <string name="onbellek_tasima_eskiyi_sil">Taşıma, eski önbelleği sil</string>
     <string name="onbellek_tasima_eski_kalsin">Taşıma, eski önbellek kalsın</string>
-    <string name="onbellek_degistir_metni">Yeni klasör: %1$s\n\nYalnız uygulamanın \"sources\" alt klasörü işlenir; klasördeki başka dosyalara dokunulmaz.\n\nTaşı: indirilen tefsirler yeni klasöre kopyalanır ve doğrulanır, ayar kaydedilir, en son eski kopya silinir.\n\nTaşıma, eski önbelleği sil: hiçbir dosya taşınmaz, yeni klasör kullanılır ve eski önbellek silinir.\n\nTaşıma, eski önbellek kalsın: hiçbir dosya taşınmaz ve silinmez; Python sürümünün klasörünü kullanmak için bunu seçin.</string>
+    <string name="onbellek_degistir_metni">Yeni klasör: %1$s\n\nYalnız uygulamanın "sources" alt klasörü işlenir; klasördeki başka dosyalara dokunulmaz.\n\nTaşı: indirilen tefsirler yeni klasöre kopyalanır ve doğrulanır, ayar kaydedilir, en son eski kopya silinir.\n\nTaşıma, eski önbelleği sil: hiçbir dosya taşınmaz, yeni klasör kullanılır ve eski önbellek silinir.\n\nTaşıma, eski önbellek kalsın: hiçbir dosya taşınmaz ve silinmez; Python sürümünün klasörünü kullanmak için bunu seçin.</string>
     <string name="onbellek_kopyalaniyor">Önbellek kopyalanıyor</string>
     <string name="yerel_kaynak_kopyalaniyor">Yerel kaynaklar kopyalanıyor</string>
     <string name="onbellek_tasima_tamam">Önbellek taşındı</string>
@@ -17,11 +17,11 @@
     <string name="hc_kunye_yok">Depo kökünde %1$s yok: %2$s</string>
     <string name="hc_kunye_okunamadi">tefsir-kunye.json okunamadı: %1$s</string>
     <string name="hc_kunye_nesne">tefsir-kunye.json bir nesne olmalı</string>
-    <string name="hc_kunye_liste_bos">tefsir-kunye.json içinde \'tefsirler\' listesi boş</string>
-    <string name="hc_kunye_dizin_ad">tefsir-kunye.json tefsir %1$s: \'dizin\' ve \'ad\' zorunlu</string>
+    <string name="hc_kunye_liste_bos">tefsir-kunye.json içinde 'tefsirler' listesi boş</string>
+    <string name="hc_kunye_dizin_ad">tefsir-kunye.json tefsir %1$s: 'dizin' ve 'ad' zorunlu</string>
     <string name="hc_kunye_dizin_disari">tefsir-kunye.json tefsir %1$s: dizin depo içinde olmalı</string>
-    <string name="hc_kunye_kodlama">tefsir-kunye.json: bilinmeyen kodlama \'%1$s\'</string>
-    <string name="hc_kunye_kalip">tefsir-kunye.json: geçersiz dosya_kalibi \'%1$s\'</string>
+    <string name="hc_kunye_kodlama">tefsir-kunye.json: bilinmeyen kodlama '%1$s'</string>
+    <string name="hc_kunye_kalip">tefsir-kunye.json: geçersiz dosya_kalibi '%1$s'</string>
     <string name="hc_kunye_kalip_disari">tefsir-kunye.json: dosya_kalibi depo içinde olmalı</string>
     <string name="hc_defter_json">Defter dosyası JSON olarak okunamadı</string>
     <string name="hc_defter_kok">Defter dosyasının kökü nesne değil</string>
@@ -36,7 +36,7 @@
     <string name="hc_zip_surucu">ZIP içinde sürücülü yol: %1$s</string>
     <string name="hc_gecersiz_hedef">Geçersiz hedef: %1$s</string>
     <string name="hc_hedef_var">Hedef klasör zaten var: %1$s</string>
-    <string name="hc_dizin_depoda_yok">tefsir-kunye.json içindeki \'%1$s\' klasörü depoda yok</string>
+    <string name="hc_dizin_depoda_yok">tefsir-kunye.json içindeki '%1$s' klasörü depoda yok</string>
     <string name="hc_bos_yol">Boş yol</string>
     <string name="hc_derinlik">Klasör derinliği %1$s sınırını aşıyor: %2$s</string>
     <string name="hc_dosya_adi">Geçersiz dosya adı: %1$s</string>

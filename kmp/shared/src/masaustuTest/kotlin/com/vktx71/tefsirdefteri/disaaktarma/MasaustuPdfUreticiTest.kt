@@ -5,6 +5,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
@@ -76,6 +77,21 @@ class MasaustuPdfUreticiTest {
             assertTrue(adlar.any { "255" in it } && adlar.any { "256" in it }, adlar.toString())
             // Yer imi bölümün sayfasına gider
             assertTrue(anahat.children().all { it.findDestinationPage(pdf) != null })
+        }
+    }
+
+    @Test fun pdfYerImleriTurkceHarfleriBirlesikKorur() = runTest {
+        // Ayrık işaretli (NFD) yazım da yer iminde birleşik "İhlâs" olur
+        val nfd = "I\u0307hla\u0302s"
+        val o = listOf(DisaAktarmaOgesi(112, nfd, 1, tefsir = "t2", tefsirAdi = "Elmalılı", dil = "tr", icerik = "<p>Kul hüvallâhü ehad.</p>"))
+        MasaustuPdfUretici().uret(
+            File(klasor, "ihlas.pdf").toOkioPath(), "Şerhler", "", o, PdfTema.ACIK,
+            yaziTipleri = yaziTipleri, secenekler = PdfSecenekleri(dil = "tr"),
+        )
+        Loader.loadPDF(File(klasor, "ihlas.pdf")).use { pdf ->
+            val adlar = assertNotNull(pdf.documentCatalog.documentOutline).children().map { it.title }
+            assertTrue(adlar.any { "İhlâs" in it && "Elmalılı" in it }, adlar.toString())
+            assertEquals("Şerhler", adlar.first())
         }
     }
 

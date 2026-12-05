@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="disa_aktar_kuyruga_al">التصدير عند انتهاء التنزيل</string>
+    <string name="disa_aktarma_kuyrukta">التصدير في قائمة الانتظار: سيبدأ تلقائيًا عند انتهاء التنزيل.</string>
+    <string name="ms_menu_git">انتقال</string>
+    <string name="ms_menu_git_harf">G</string>
+    <string name="ms_son_defterler">الدفاتر الأخيرة</string>
+    <string name="ms_son_defter_yok">لا توجد دفاتر مفتوحة مؤخرًا</string>
+    <string name="ms_panel_sayisi_baslik">عدد اللوحات</string>
+    <string name="ms_panel_sayisi_n">اللوحات: %1$d</string>
+    <string name="ms_tema_baslik">السمة</string>
+    <string name="ms_epub_olustur">إنشاء كتاب إلكتروني (EPUB)…</string>
+    <string name="ms_pdf_olustur">إنشاء PDF…</string>
+    <string name="ms_html_olustur">تصدير بصيغة HTML…</string>
+    <string name="ms_yonlendirme_taramasi">فحص الإحالات…</string>
+    <string name="ms_arac_cubugu">شريط الأدوات الرئيسي</string>
+    <string name="ayet_yoneticisi">إدارة الآيات</string>
+    <string name="uygula">تطبيق</string>
+    <string name="ayet_sozdizimi_baslik">مساعدة إدخال الآيات</string>
+    <string name="ayet_sozdizimi_metni">لإضافة الآيات:\n• 2:255 أو البقرة 255: آية واحدة\n• 2:1-5 أو 2:1-5,255: نطاق وقائمة\n• 2 أو البقرة: السورة كاملة\n• 1; 2:255; 112: عدة أجزاء\n• الكل أو *: السور الـ114 كلها\n\nللحذف ابدأ بشرطتين:\n• --2:4-8 يحذف البقرة 4-8 من التحديد\n• --البقرة يحذف البقرة كاملة\n\nكتابة ? ثم Enter تفتح هذه المساعدة.</string>
+    <string name="tum_sureleri_sec">تحديد الكل (114 سورة)</string>
+    <string name="agac_bu_ayeti_listeleme">عدم إدراج هذه الآية</string>
+    <string name="ms_kapanis_kayit_hatasi_baslik">تعذّر حفظ التغييرات الأخيرة</string>
+    <string name="ms_kapanis_kayit_hatasi_metni">تعذّر حفظ هذه الدفاتر عند الإغلاق:\n%1$s\n\nإذا ألغيت يبقى التطبيق مفتوحًا لتصلح المشكلة وتحاول مرة أخرى. وإذا خرجت على أي حال تضيع التغييرات الأخيرة.</string>
+    <string name="yerel_kaynak_uyari_baslik">تعذّر الوصول إلى بعض المصادر المحلية</string>
+    <string name="yerel_kaynak_uyari_metni">تعذّرت قراءة المصادر المحلية أدناه؛ لن تظهر تفاسيرها في القوائم الآن. إذا كان القرص الخارجي غير موصول فأوصِله ثم أعد فتح التطبيق.\n\n%1$s</string>
+</resources>

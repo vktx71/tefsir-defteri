@@ -73,6 +73,37 @@ class YonlendirmeTaramasiTest {
         assertEquals(defter, sonuc.defter)
     }
 
+    @Test fun gondermeOncesiAciklamaCumlesiOlanAyetTamYonlendirmeSayilmaz() {
+        val tarama = YonlendirmeTaramasi(okuyucu(
+            "001/001/1:2" to "<p>Kandil kandil metni ve بِسْمِ عَرَبِيٌّ. Ayrıca bkz: 5.</p>",
+            "001/001/1:3" to "<p>Hz. Peygamber bu ayetin tefsiri için bkz: 5.</p>",
+            "001/001/1:5" to "<p>Asıl tefsir metni.</p>",
+        ), katalog)
+        val defter = Defter().ayetEkle(listOf(AyetRef(1, 2), AyetRef(1, 3), AyetRef(1, 5))).tefsirEkle(listOf("001-001"))
+        val r = tarama.tara(defter)
+        assertFalse(r.single { it.ayet == 2 }.tamYonlendirme)
+        assertTrue(r.single { it.ayet == 3 }.tamYonlendirme, "kısaltma cümle sayılmaz")
+        val sonuc = defter.tamYonlendirmeleriYokSay(r)
+        assertFalse(sonuc.defter.yokSayildiMi("001-001", 1, 2))
+        assertTrue(sonuc.defter.yokSayildiMi("001-001", 1, 3))
+    }
+
+    @Test fun hedefinTefsiriKaynaktaYoksaYonlendirmeYokSayilmaz() {
+        val tarama = YonlendirmeTaramasi(okuyucu(
+            "001/001/1:4" to "<p>bkz: 6</p>",
+            "001/001/1:6" to OnbellekYoneticisi.BULUNAMADI_ISARETI,
+        ), katalog)
+        val defter = Defter().ayetEkle(listOf(AyetRef(1, 4), AyetRef(1, 6))).tefsirEkle(listOf("001-001"))
+        val r = tarama.tara(defter)
+        assertTrue(r.single().tamYonlendirme && r.single().hedefKaynaktaYok)
+        val sonuc = defter.tamYonlendirmeleriYokSay(r)
+        assertTrue(sonuc.yokSayilanlar.isEmpty())
+        assertEquals(listOf(4), sonuc.atlananlar.map { it.ayet })
+        // Hedef ekleme yolunda da yok sayılmaz
+        assertTrue(Defter().ayetEkle(listOf(AyetRef(1, 4))).tefsirEkle(listOf("001-001"))
+            .tamYonlendirmeleriYokSay(r, hedefleriEkle = true).yokSayilanlar.isEmpty())
+    }
+
     @Test fun turkceAtiflarVeAraKelime() {
         val r = YonlendirmeTaramasi.atiflariBul("Bu ayet için bkz: 5 ve ayrıca bkz. Ayet: 7", "bkz:")
         assertEquals(listOf(5, 7), r.map { it.hedefAyet })

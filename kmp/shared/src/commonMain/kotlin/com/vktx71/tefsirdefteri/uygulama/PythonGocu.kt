@@ -85,7 +85,9 @@ class PythonGocu(private val fs: FileSystem) {
                 "light" -> a = a.copy(tema = TemaSecimi.ACIK)
                 "system" -> a = a.copy(tema = TemaSecimi.SISTEM)
             }
-            when (py.metin("language")) {
+            // Python'da açıkça seçilmiş dil sistem dilinden önce gelir ("tr_TR" gibi yerel adlar da)
+            when (py.metin("language")?.trim()?.lowercase()?.substringBefore('_')?.substringBefore('-')) {
+                "tr" -> a = a.copy(dil = UygulamaDili.TURKCE)
                 "en" -> a = a.copy(dil = UygulamaDili.INGILIZCE)
                 "ar" -> a = a.copy(dil = UygulamaDili.ARAPCA)
             }

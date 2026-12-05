@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -95,13 +96,25 @@ fun BosGorunum(
     eylem: (() -> Unit)? = null,
     /** Kaydırılan içeriğin altına eklenecek boşluk (yüzen düğme açıklamayı örtmesin). */
     altBosluk: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
+    /** Simge yerine gösterilecek görsel (boş okuma panelinde defter kapağı; Madde 33). */
+    gorsel: androidx.compose.ui.graphics.ImageBitmap? = null,
+    gorselAciklamasi: String? = null,
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MaterialTheme.bosluk.xl).padding(bottom = altBosluk),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(ikon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        if (gorsel != null) {
+            androidx.compose.foundation.Image(
+                gorsel,
+                contentDescription = gorselAciklamasi,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.heightIn(max = MaterialTheme.bosluk.kapakOnizleme),
+            )
+        } else {
+            Icon(ikon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
         Text(
             baslik,
             style = MaterialTheme.typography.titleLarge,

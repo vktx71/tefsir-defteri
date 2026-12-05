@@ -121,7 +121,27 @@ object HtmlIsleyici {
         "border-color", "border-style", "border-width", "border-collapse", "border-spacing",
         "width", "max-width", "min-width", "height", "max-height", "min-height",
         "list-style", "list-style-type", "list-style-position", "float", "clear", "display",
+        // Kaynak çerçeve ve kutu stilleri (Python yalnız tehlikeli ifadeyi süzer; Madde 51)
+        "border-radius", "box-shadow", "text-shadow", "box-sizing", "outline", "outline-color", "outline-style", "outline-width",
+        "overflow", "overflow-x", "overflow-y", "overflow-wrap", "word-wrap", "word-break", "hyphens", "tab-size",
+        "table-layout", "caption-side", "empty-cells", "writing-mode", "text-align-last", "text-orientation",
+        "columns", "column-count", "column-gap", "column-rule", "column-width",
+        "page-break-before", "page-break-after", "page-break-inside", "break-before", "break-after", "break-inside",
+        "orphans", "widows",
     )
+
+    /**
+     * Kenarlık, yazı tipi ve metin ailesinin alt özellikleri (border-top-color,
+     * font-feature-settings, text-underline-offset gibi) de korunur; hiçbiri
+     * konum, katman ya da dış kaynak taşımaz.
+     */
+    private val IZINLI_CSS_ONEKLERI = listOf("border-", "font-", "text-", "margin-", "padding-", "list-style-")
+
+    internal fun cssOzelligiIzinliMi(ozellik: String): Boolean =
+        ozellik in IZINLI_CSS || IZINLI_CSS_ONEKLERI.any { o ->
+            val kalan = ozellik.drop(o.length)
+            ozellik.startsWith(o) && kalan.isNotEmpty() && kalan.first() in 'a'..'z' && kalan.all { c -> c in 'a'..'z' || c == '-' }
+        }
 
     /**
      * Kaynaktan gelen HTML'i izin listesine göre arındırır. Etkin içerik
@@ -189,7 +209,7 @@ object HtmlIsleyici {
             if (iki <= 0) return@mapNotNull null
             val ozellik = bildirim.substring(0, iki).trim().lowercase()
             val deger = bildirim.substring(iki + 1).trim()
-            if (ozellik !in IZINLI_CSS || deger.isEmpty()) null else "$ozellik: $deger"
+            if (!cssOzelligiIzinliMi(ozellik) || deger.isEmpty()) null else "$ozellik: $deger"
         }.joinToString("; ")
     }
 

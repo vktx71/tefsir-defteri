@@ -83,7 +83,10 @@ fun UygulamaKoku(k: UygulamaKapsayici) {
                         when (val h = k.hazirlik) {
                             HazirlikDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(Res.string.kaynaklar_hazirlaniyor))
                             is HazirlikDurumu.Hata -> HataGorunumu(h.mesaj, k::hazirla)
-                            HazirlikDurumu.Hazir -> Gezinme(k)
+                            HazirlikDurumu.Hazir -> {
+                                Gezinme(k)
+                                com.vktx71.tefsirdefteri.ui.bilesen.YerelKaynakUyarisi(k)
+                            }
                         }
                         // Açılışta sessiz güncelleme denetimi; yeni sürüm varsa pencere açılır
                         androidx.compose.runtime.LaunchedEffect(Unit) { k.guncelleme.acilistaDenetle() }

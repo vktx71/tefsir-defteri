@@ -31,7 +31,7 @@
     <string name="tasima_dogrulaniyor">Verifying copies</string>
     <string name="tasima_siliniyor">Deleting old folder</string>
     <string name="tasima_tamam">Notebooks moved</string>
-    <string name="tasima_hata">Couldn\'t move: %1$s. Notebooks remain in their old location.</string>
+    <string name="tasima_hata">Couldn't move: %1$s. Notebooks remain in their old location.</string>
     <string name="tasima_kaydediliyor">Saving the new location</string>
     <string name="tasima_temizlik_eksik">Notebooks are in the new location, but %1$d file(s) in the old location could not be deleted or changed during the move. Those files were kept.</string>
     <string name="tasima_temizligi_yeniden_dene">Clean up old copy again</string>
@@ -50,15 +50,15 @@
     <string name="kaynak_tefsir_sayisi">%1$d tafsirs, %2$s</string>
     <string name="yerel_kaynaklar_basligi">Local sources</string>
     <string name="yerel_kaynak_yok">No local sources added yet.</string>
-    <string name="yerel_kaynak_aciklama">The repository root must contain a tefsir-kunye.json file. The selected repository is copied into the app\'s own folder.</string>
+    <string name="yerel_kaynak_aciklama">The repository root must contain a tefsir-kunye.json file. The selected repository is copied into the app's own folder.</string>
     <string name="yerel_kaynak_ekle_klasor">Add from folder</string>
     <string name="yerel_kaynak_ekle_zip">Add from ZIP file</string>
     <string name="yerel_kaynak_ekleniyor">Copying source</string>
     <string name="yerel_kaynak_eklendi">Source added</string>
-    <string name="yerel_kaynak_eklenemedi">Couldn\'t add source: %1$s</string>
+    <string name="yerel_kaynak_eklenemedi">Couldn't add source: %1$s</string>
     <string name="yerel_kaynak_sil">Delete source %1$s</string>
     <string name="yerel_kaynak_sil_baslik">Delete local source?</string>
-    <string name="yerel_kaynak_sil_onay">The source %1$s and the files copied to this device will be deleted. Notebooks containing tafsirs from this source won\'t be able to read them.</string>
+    <string name="yerel_kaynak_sil_onay">The source %1$s and the files copied to this device will be deleted. Notebooks containing tafsirs from this source won't be able to read them.</string>
     <string name="kaynak_uyarisi">Warning: %1$s</string>
     <string name="disa_aktarma_varsayilanlari">Export defaults</string>
     <string name="dil_ve_hakkinda">Language and about</string>
@@ -80,12 +80,12 @@
 
 Move: existing files are copied to the new folder and each one is verified; only then is the setting saved, and finally the old copy is deleted. If anything fails the setting does not change and the old files stay where they are.
 
-Only change the folder: no files are moved. Choose this to use the Python version\'s folder (Tefsir Defteri Projeleri or Tefsir Defteri Kaynaklar).</string>
+Only change the folder: no files are moved. Choose this to use the Python version's folder (Tefsir Defteri Projeleri or Tefsir Defteri Kaynaklar).</string>
     <string name="klasor_yalniz_degistir">Only change the folder</string>
-    <string name="onbellek_mesgul">The running download couldn\'t be stopped; the cache was not changed. Try again when the download finishes.</string>
+    <string name="onbellek_mesgul">The running download couldn't be stopped; the cache was not changed. Try again when the download finishes.</string>
     <string name="onbellek_temizlendi">The cache was cleared.</string>
-    <string name="onbellek_temizleme_eksik">%1$d cache files couldn\'t be deleted. They may be in use by another program.</string>
-    <string name="onbellek_temizleme_hatasi">Couldn\'t clear the cache: %1$s</string>
+    <string name="onbellek_temizleme_eksik">%1$d cache files couldn't be deleted. They may be in use by another program.</string>
+    <string name="onbellek_temizleme_hatasi">Couldn't clear the cache: %1$s</string>
     <string name="onbellek_temizleniyor">Stopping running downloads and clearing the cache…</string>
     <string name="toplu_indir_dugmesi">Download tafsirs in bulk…</string>
     <string name="toplu_indir_aciklama">Downloads all 114 surahs of the selected tafsirs to the cache for offline reading, without creating a notebook.</string>

@@ -10,12 +10,17 @@ class MasaustuKlasorTest {
     @Test fun belgelerKlasoruXdgVeUserDirsIleBulunur() {
         val ev = Files.createTempDirectory("td-ev").toFile()
         try {
-            assertEquals(File("/xdg/Belgelerim"), MasaustuKlasorleri.belgelerKlasoru(mapOf("XDG_DOCUMENTS_DIR" to "/xdg/Belgelerim"), ev.path, false))
+            // Yollar işletim sisteminin mutlak yol biçiminde verilir ("/xdg" Windows'ta mutlak değildir)
+            val xdg = File(ev, "xdg/Belgelerim").absoluteFile
+            assertEquals(xdg, MasaustuKlasorleri.belgelerKlasoru(mapOf("XDG_DOCUMENTS_DIR" to xdg.path), ev.path, false))
+            // Göreli XDG değeri yok sayılır
+            assertEquals(File(ev, "Belgeler"), MasaustuKlasorleri.belgelerKlasoru(mapOf("XDG_DOCUMENTS_DIR" to "goreli/yol"), ev.path, false))
             File(ev, ".config").mkdirs()
             File(ev, ".config/user-dirs.dirs").writeText("XDG_DOCUMENTS_DIR=\"\$HOME/Evraklar\"\n")
             assertEquals(File(ev, "Evraklar"), MasaustuKlasorleri.belgelerKlasoru(emptyMap(), ev.path, false))
             // Windows'ta kayıt defterindeki (OneDrive'a yönlenmiş olabilen) Belgeler kullanılır
-            assertEquals(File("/od/Belgeler"), MasaustuKlasorleri.belgelerKlasoru(emptyMap(), ev.path, true) { "/od/Belgeler" })
+            val od = File(ev, "od/Belgeler").absoluteFile
+            assertEquals(od, MasaustuKlasorleri.belgelerKlasoru(emptyMap(), ev.path, true) { od.path })
             assertEquals(File(ev, "Documents"), MasaustuKlasorleri.belgelerKlasoru(emptyMap(), ev.path, true) { null })
         } finally {
             ev.deleteRecursively()

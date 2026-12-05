@@ -16,6 +16,8 @@ enum class Komut {
     KAYDET, AYET_EKLE, TEFSIR_EKLE,
     SONRAKI_ESLESME, ONCEKI_ESLESME,
     TUMUNU_YENIDEN_INDIR,
+    // Araçlar menüsündeki biçime özel dışa aktarma ve yönlendirme taraması (Madde 19)
+    EPUB_OLUSTUR, PDF_OLUSTUR, HTML_OLUSTUR, YONLENDIRME_TARAMASI,
 }
 
 /**
@@ -92,7 +94,8 @@ object Kisayollar {
         Komut.KAYDET -> "Ctrl+S"
         Komut.SONRAKI_ESLESME -> "F3"
         Komut.ONCEKI_ESLESME -> "Shift+F3"
-        Komut.DEFTERI_KAPAT, Komut.AYET_EKLE, Komut.TEFSIR_EKLE, Komut.TUMUNU_YENIDEN_INDIR -> null
+        Komut.DEFTERI_KAPAT, Komut.AYET_EKLE, Komut.TEFSIR_EKLE, Komut.TUMUNU_YENIDEN_INDIR,
+        Komut.EPUB_OLUSTUR, Komut.PDF_OLUSTUR, Komut.HTML_OLUSTUR, Komut.YONLENDIRME_TARAMASI -> null
     }
 
     /** Alt+harf menü erişim tuşu için harf; harf tuşu değilse null. */

@@ -1,5 +1,5 @@
 <resources>
-    <string name="indirme_bekliyor">Download hasn\'t started yet</string>
+    <string name="indirme_bekliyor">Download hasn't started yet</string>
     <string name="indirme_suruyor">Downloading tafsirs</string>
     <string name="indirme_ilerleme">%1$d / %2$d done</string>
     <string name="indirme_son_oge">Last: %1$s</string>
@@ -10,14 +10,14 @@
     <string name="bulunamayan_basligi">Not found in source (%1$d)</string>
     <string name="hata_alan_basligi">Failed (%1$d)</string>
     <string name="hatalilari_yeniden_dene">Retry %1$d failed verses</string>
-    <string name="sebep_kaynakta_yok">This verse isn\'t in this tafsir</string>
+    <string name="sebep_kaynakta_yok">This verse isn't in this tafsir</string>
     <string name="sebep_baglanti">No internet connection</string>
-    <string name="sebep_sunucuya_ulasilamadi">Couldn\'t reach the server: %1$s</string>
+    <string name="sebep_sunucuya_ulasilamadi">Couldn't reach the server: %1$s</string>
     <string name="sebep_ssl">Secure connection (SSL) error: %1$s</string>
     <string name="sebep_baglanti_hatasi">Connection error: %1$s</string>
-    <string name="sebep_zaman">Server didn\'t respond in time</string>
+    <string name="sebep_zaman">Server didn't respond in time</string>
     <string name="sebep_sunucu">Server error (%1$d)</string>
-    <string name="sebep_icerik">Couldn\'t extract tafsir text from the page</string>
+    <string name="sebep_icerik">Couldn't extract tafsir text from the page</string>
     <string name="sebep_diger">Error: %1$s</string>
     <string name="kutuk_indirilenler">Downloaded (%1$d)</string>
     <string name="kutuk_bulunamayanlar">Not in Source (%1$d)</string>
@@ -27,5 +27,5 @@
     <string name="indirme_ayrintilari">Details</string>
     <string name="indirme_ayrinti_basligi">Download details</string>
     <string name="indirme_sorunlu_ozet">Download finished: %1$d sections not in source, %2$d sections failed.</string>
-    <string name="indirme_ilk_ipucu">Verses are downloading in the background; you can keep reading. Use the \"Details\" button for details.</string>
+    <string name="indirme_ilk_ipucu">Verses are downloading in the background; you can keep reading. Use the "Details" button for details.</string>
 </resources>

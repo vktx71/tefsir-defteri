@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.ms_kapanis_kayit_hatasi_baslik
+import com.vktx71.tefsirdefteri.kaynaklar.ms_kapanis_kayit_hatasi_metni
 import com.vktx71.tefsirdefteri.kaynaklar.defterlere_don
 import com.vktx71.tefsirdefteri.kaynaklar.kaynaklar_hazirlaniyor
 import com.vktx71.tefsirdefteri.kaynaklar.ms_defter_ac
@@ -88,6 +90,16 @@ object Gezinme {
     fun git(y: List<MasaustuRota>, r: MasaustuRota): List<MasaustuRota> =
         if (y.lastOrNull() == r) y else y + r
 
+    /**
+     * Dosya > Son Defterler: açık defterden başkasına geçilir; yığında
+     * karşılamanın üstünde yalnız yeni defter kalır (geri dönüş listeye).
+     */
+    fun defterDegistir(y: List<MasaustuRota>, yol: Path): List<MasaustuRota> {
+        val hedef = MasaustuRota.Defter(yol)
+        if (y.lastOrNull() == hedef) return y
+        return y.takeWhile { it is MasaustuRota.Giris }.ifEmpty { listOf(MasaustuRota.Giris()) } + hedef
+    }
+
     fun geri(y: List<MasaustuRota>): List<MasaustuRota> = if (y.size > 1) y.dropLast(1) else y
 
     /** Sihirbaz yığından çıkar; geri dönüş deftere değil listeye olur. */
@@ -125,7 +137,10 @@ fun MasaustuKoku(
                             when (val h = k.hazirlik) {
                                 HazirlikDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(Res.string.kaynaklar_hazirlaniyor))
                                 is HazirlikDurumu.Hata -> HataGorunumu(h.mesaj, k::hazirla)
-                                HazirlikDurumu.Hazir -> MasaustuGezinme(k, y, ilkDefter)
+                                HazirlikDurumu.Hazir -> {
+                                    MasaustuGezinme(k, y, ilkDefter)
+                                    com.vktx71.tefsirdefteri.ui.bilesen.YerelKaynakUyarisi(k)
+                                }
                             }
                         }
                     }
@@ -158,7 +173,7 @@ private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefte
         y.kapanisKaydi = { oturumlar.hepsiniKaydet() }
         onDispose {
             y.surenIsVar = { false }
-            y.kapanisKaydi = {}
+            y.kapanisKaydi = { emptyList() }
             oturumlar.ayikla(emptyList()).forEach { it.kapat() }
         }
     }
@@ -186,6 +201,10 @@ private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefte
             Komut.GERI -> if (yigin.last() is MasaustuRota.Ayarlar) { yigin = Gezinme.geri(yigin); true } else false
             else -> false
         }
+    }
+    y.defterAcIslevi = { yol ->
+        k.disDefterEkle(yol)
+        yigin = Gezinme.defterDegistir(yigin, yol)
     }
     val geri = { yigin = Gezinme.geri(yigin) }
     when (ust) {
@@ -298,6 +317,21 @@ private fun YardimPencereleri(k: UygulamaKapsayici, y: KomutYonlendirici) {
             text = { Text(stringResource(Res.string.ms_cikis_onay_metni), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = y::cikisiOnayla) { Text(stringResource(Res.string.ms_yine_de_cik)) } },
             dismissButton = { TextButton(onClick = { y.cikisOnayiAcik = false }) { Text(stringResource(Res.string.vazgec)) } },
+        )
+    }
+    if (y.kapanisHatalari.isNotEmpty()) {
+        // Kapanıştaki son kayıt başarısız: kullanıcı ya vazgeçip kaydı yeniden dener ya da yine de çıkar
+        AlertDialog(
+            onDismissRequest = { y.kapanisHatalari = emptyList() },
+            title = { Text(stringResource(Res.string.ms_kapanis_kayit_hatasi_baslik)) },
+            text = {
+                Text(
+                    stringResource(Res.string.ms_kapanis_kayit_hatasi_metni, y.kapanisHatalari.joinToString("\n")),
+                    Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = { TextButton(onClick = { y.kapanisHatalari = emptyList(); y.zorlaCik() }) { Text(stringResource(Res.string.ms_yine_de_cik)) } },
+            dismissButton = { TextButton(onClick = { y.kapanisHatalari = emptyList() }) { Text(stringResource(Res.string.vazgec)) } },
         )
     }
 }

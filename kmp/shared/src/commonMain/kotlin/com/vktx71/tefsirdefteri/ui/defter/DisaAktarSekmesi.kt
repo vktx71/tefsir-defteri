@@ -47,6 +47,12 @@ import com.vktx71.tefsirdefteri.kaynaklar.kapak_gecersiz
 import com.vktx71.tefsirdefteri.kaynaklar.Res
 import com.vktx71.tefsirdefteri.kaynaklar.disa_aktar_indirmeden_sonra
 import com.vktx71.tefsirdefteri.kaynaklar.disa_aktar
+import com.vktx71.tefsirdefteri.kaynaklar.disa_aktar_kuyruga_al
+import com.vktx71.tefsirdefteri.kaynaklar.disa_aktarma_kuyrukta
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import com.vktx71.tefsirdefteri.kaynaklar.eksikleri_indir
 import com.vktx71.tefsirdefteri.kaynaklar.eksik_bolum_uyarisi
 import com.vktx71.tefsirdefteri.kaynaklar.galeriden_sec
@@ -95,21 +101,14 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalResourceApi::class)
+/**
+ * Defterin kapak görseli (otomatik kapağın canlı önizlemesi ya da özel
+ * kapak); dışa aktarma ekranı ve boş okuma paneli kullanır (Madde 33).
+ */
 @Composable
-fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsami: CoroutineScope) {
-    val defter = model.defter ?: return
-    val klasor = model.klasor ?: return
-    val kapsam = rememberCoroutineScope()
-    var bicimler by remember { mutableStateOf(k.ayarlar.varsayilanBicimler) }
-    var pdfTema by remember { mutableStateOf(k.ayarlar.pdfTema) }
-    var birlestir by remember { mutableStateOf(true) }
-    var tamYonlendirmeAtla by remember { mutableStateOf(false) }
-    var gorselHatasi by remember { mutableStateOf<KapakSecimHatasi?>(null) }
-    val anahtar = defterUretimAnahtari(model.yol)
-    val uretim = k.uretimler[anahtar]
-    val sayilar = model.eksikSayilari
-    var eksikOnayi by remember { mutableStateOf<DisaAktarmaIstegi?>(null) }
-    var uzerineYazmaOnayi by remember { mutableStateOf<Pair<DisaAktarmaIstegi, List<okio.Path>>?>(null) }
+fun kapakOnizlemesi(k: UygulamaKapsayici, model: DefterModeli): ImageBitmap? {
+    val defter = model.defter ?: return null
+    val klasor = model.klasor ?: return null
     val kapakResmi by produceState<ImageBitmap?>(null, defter.kapak, defter.guncellenme, defter.ad, defter.aciklama) {
         value = withContext(Dispatchers.IO) {
             // Otomatik kapağın canlı önizlemesi: dışa aktarmada basılacak görselin aynısı
@@ -130,6 +129,29 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
             }
         }
     }
+    return kapakResmi
+}
+
+@Composable
+fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsami: CoroutineScope) {
+    val defter = model.defter ?: return
+    val klasor = model.klasor ?: return
+    val kapsam = rememberCoroutineScope()
+    // Menüden istenen biçim, yoksa defterin son biçimi, yoksa ayardaki varsayılan (Madde 51)
+    var bicimler by remember { mutableStateOf(model.baslangicBicimleri(k.ayarlar.varsayilanBicimler)) }
+    LaunchedEffect(model.istenenBicim) {
+        model.istenenBicim?.let { bicimler = setOf(it); model.istenenBicim = null }
+    }
+    var pdfTema by remember { mutableStateOf(k.ayarlar.pdfTema) }
+    var birlestir by remember { mutableStateOf(true) }
+    var tamYonlendirmeAtla by remember { mutableStateOf(false) }
+    var gorselHatasi by remember { mutableStateOf<KapakSecimHatasi?>(null) }
+    val anahtar = defterUretimAnahtari(model.yol)
+    val uretim = k.uretimler[anahtar]
+    val sayilar = model.eksikSayilari
+    var eksikOnayi by remember { mutableStateOf<DisaAktarmaIstegi?>(null) }
+    var uzerineYazmaOnayi by remember { mutableStateOf<Pair<DisaAktarmaIstegi, List<okio.Path>>?>(null) }
+    val kapakResmi = kapakOnizlemesi(k, model)
     val ciktiKlasoru = klasor / DefterDeposu.DISA_AKTARMA_KLASORU
     val degisme = model.degismeZamani
     val guncelBelgeler by produceState(emptyList<UretilenBelge>(), ciktiKlasoru, degisme, uretim) {
@@ -259,6 +281,11 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
                         bicimler, defter.gruplama, pdfTema, defter.kapak, tekrarlariBirlestir = birlestir,
                         tamYonlendirmeleriAtla = tamYonlendirmeAtla, yonlendirmeKelimeleri = k.ayarlar.yonlendirmeKelimeleri,
                     )
+                    // İndirme sürerken üretim kuyruğa alınır; indirme bitince kendiliğinden başlar
+                    if (model.indirme.suruyor) {
+                        model.kuyruktakiDisaAktarma = istek
+                        return@Button
+                    }
                     ekranKapsami.launch {
                         // Var olan çıktıların üzerine sormadan yazılmaz (Python export_dialog)
                         val varOlan = withContext(Dispatchers.IO) {
@@ -268,11 +295,34 @@ fun DisaAktarSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKapsa
                         else uretimeGec(model, istek, ekranKapsami) { eksikOnayi = it }
                     }
                 },
-                enabled = uretim !is UretimDurumu.Suruyor && !model.indirme.suruyor,
+                enabled = uretim !is UretimDurumu.Suruyor && model.kuyruktakiDisaAktarma == null,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari),
             ) {
                 Icon(Icons.Outlined.FileUpload, contentDescription = null)
-                Text(stringResource(Res.string.disa_aktar), Modifier.padding(start = MaterialTheme.bosluk.s))
+                Text(
+                    stringResource(if (model.indirme.suruyor) Res.string.disa_aktar_kuyruga_al else Res.string.disa_aktar),
+                    Modifier.padding(start = MaterialTheme.bosluk.s),
+                )
+            }
+            model.kuyruktakiDisaAktarma?.let {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { liveRegion = LiveRegionMode.Polite },
+                ) {
+                    Text(stringResource(Res.string.disa_aktarma_kuyrukta), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { model.kuyruktakiDisaAktarma = null }) { Text(stringResource(Res.string.vazgec)) }
+                }
+            }
+            // Kuyruktaki istek indirme bitince olağan akışla (üzerine yazma ve eksik sorusu dahil) üretilir
+            LaunchedEffect(model.indirme.suruyor, model.kuyruktakiDisaAktarma) {
+                val istek = model.kuyruktakiDisaAktarma ?: return@LaunchedEffect
+                if (model.indirme.suruyor) return@LaunchedEffect
+                model.kuyruktakiDisaAktarma = null
+                val varOlan = withContext(Dispatchers.IO) {
+                    runCatching { disaAktarmaHedefleri(defter, ciktiKlasoru, klasor, istek).filter { k.fs.exists(it) } }.getOrDefault(emptyList())
+                }
+                if (varOlan.isNotEmpty()) uzerineYazmaOnayi = istek to varOlan
+                else uretimeGec(model, istek, ekranKapsami) { eksikOnayi = it }
             }
             if (uretim != null) {
                 UretimDurumKarti(

@@ -48,7 +48,7 @@ class KisayolTest {
     }
 
     @Test fun herKomutunMenuEtiketiVar() {
-        for (k in Komut.entries) if (k !in setOf(Komut.DEFTERI_KAPAT, Komut.AYET_EKLE, Komut.TEFSIR_EKLE, Komut.TUMUNU_YENIDEN_INDIR)) assertTrue(Kisayollar.etiket(k) != null, k.name)
+        for (k in Komut.entries) if (k !in setOf(Komut.DEFTERI_KAPAT, Komut.AYET_EKLE, Komut.TEFSIR_EKLE, Komut.TUMUNU_YENIDEN_INDIR, Komut.EPUB_OLUSTUR, Komut.PDF_OLUSTUR, Komut.HTML_OLUSTUR, Komut.YONLENDIRME_TARAMASI)) assertTrue(Kisayollar.etiket(k) != null, k.name)
     }
 
     @Test fun f6AgacVePanellerArasindaDoner() {

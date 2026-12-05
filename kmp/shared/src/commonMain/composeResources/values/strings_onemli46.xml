@@ -9,7 +9,7 @@
     <string name="hc_disa_aktarma_disari">Dışa aktarma dizini proje klasörünün dışını gösteriyor: %1$s</string>
     <string name="hizli_belge_aciklama_alani">Açıklama (kapakta ve başlık sayfasında görünür)</string>
     <string name="hizli_belge_kayit_yeri">Kayıt yeri</string>
-    <string name="hizli_belge_kayit_yeri_sec">Hızlı Belge\'nin kaydedileceği klasörü seçin</string>
+    <string name="hizli_belge_kayit_yeri_sec">Hızlı Belge'nin kaydedileceği klasörü seçin</string>
     <string name="hizli_belge_bulunamayan">%1$d / %2$d bölüm kaynakta bulunamadı; belge üretilmedi. Listeyi inceleyip eksiklerle üretebilirsiniz.</string>
     <string name="kutuk_daha_fazla">… ve %1$d satır daha</string>
     <string name="supheli_atif_sebepli">Şüpheli atıf: %1$s</string>

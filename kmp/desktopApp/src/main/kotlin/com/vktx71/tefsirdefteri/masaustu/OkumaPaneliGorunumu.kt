@@ -104,6 +104,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
 import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.ilk_bolumden_basla
+import com.vktx71.tefsirdefteri.kaynaklar.kapak_onizleme
 import com.vktx71.tefsirdefteri.kaynaklar.bolumu_indir
 import com.vktx71.tefsirdefteri.kaynaklar.icerik_indirilmemis
 import com.vktx71.tefsirdefteri.kaynaklar.icerik_kaynakta_yok
@@ -231,12 +233,17 @@ fun OkumaPaneliGorunumu(
         HorizontalDivider()
         val s = pd.etkinSekme
         if (s == null) {
+            // Boş panelde defter kapağı ve "İlk ayetten başla" (Python boş okuma paneli; Madde 33)
+            val defter = model.defter
+            val ilk = remember(defter) { defter?.let { com.vktx71.tefsirdefteri.okuma.DefterAgaci.okumaSirasi(it).firstOrNull() } }
             BosGorunum(
                 ikon = Icons.AutoMirrored.Outlined.MenuBook,
                 baslik = stringResource(Res.string.ms_panel_bos_baslik),
                 aciklama = stringResource(Res.string.ms_panel_bos_aciklama),
-                eylemEtiketi = null,
-                eylem = null,
+                eylemEtiketi = if (ilk != null) stringResource(Res.string.ilk_bolumden_basla) else null,
+                eylem = ilk?.let { b -> { onDuzen { d -> d.panelSec(indeks).sekmeAc(b, indeks) }; isKapsami.launch { model.eksikseIndir(b) } } },
+                gorsel = com.vktx71.tefsirdefteri.ui.defter.kapakOnizlemesi(k, model),
+                gorselAciklamasi = stringResource(Res.string.kapak_onizleme),
             )
             return@Column
         }
@@ -268,14 +275,17 @@ fun OkumaPaneliGorunumu(
         if (aramaAcik) {
             HorizontalDivider()
         }
-        // Sağ tık menüsü seçim olmadan da "Tümünü seç / Tümünü kopyala" sunar (Madde 35)
+        // Sağ tık menüsü seçim olmadan da "Tümünü seç / Tümünü kopyala" sunar (Madde 35).
+        // Metnin seçim kapsayıcısı sağ tıkı kendi menüsüyle karşıladığından öğeler
+        // ContextMenuDataProvider ile o menüye de eklenir; dış alan boş listeyle yalnız bunları gösterir.
         Box(Modifier.weight(1f).fillMaxWidth()) {
-        androidx.compose.foundation.ContextMenuArea(items = {
+        androidx.compose.foundation.ContextMenuDataProvider(items = {
             listOf(
                 androidx.compose.foundation.ContextMenuItem(tumunuSecEtiketi) { tumuSecili = true },
                 androidx.compose.foundation.ContextMenuItem(tumunuKopyalaEtiketi) { kopyaIstegi++ },
             )
         }) {
+        androidx.compose.foundation.ContextMenuArea(items = { emptyList() }) {
         Box(Modifier.fillMaxSize()) {
             PanelIcerigi(
                 k, model, s, pd.kimlik, pd.olcek, isKapsami,
@@ -288,6 +298,7 @@ fun OkumaPaneliGorunumu(
                     if (etkinEslesme >= n) etkinEslesme = 0
                 },
             )
+        }
         }
         }
         }

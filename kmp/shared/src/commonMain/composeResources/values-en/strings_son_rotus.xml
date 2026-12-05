@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="disa_aktar_kuyruga_al">Export when the download finishes</string>
+    <string name="disa_aktarma_kuyrukta">Export queued: it will start on its own when the download finishes.</string>
+    <string name="ms_menu_git">Go</string>
+    <string name="ms_menu_git_harf">G</string>
+    <string name="ms_son_defterler">Recent notebooks</string>
+    <string name="ms_son_defter_yok">No recent notebooks</string>
+    <string name="ms_panel_sayisi_baslik">Number of panels</string>
+    <string name="ms_panel_sayisi_n">Panels: %1$d</string>
+    <string name="ms_tema_baslik">Theme</string>
+    <string name="ms_epub_olustur">Create e-book (EPUB)…</string>
+    <string name="ms_pdf_olustur">Create PDF…</string>
+    <string name="ms_html_olustur">Export as HTML…</string>
+    <string name="ms_yonlendirme_taramasi">Cross-reference scan…</string>
+    <string name="ms_arac_cubugu">Main toolbar</string>
+    <string name="ayet_yoneticisi">Manage verses</string>
+    <string name="uygula">Apply</string>
+    <string name="ayet_sozdizimi_baslik">Verse entry help</string>
+    <string name="ayet_sozdizimi_metni">To add verses:\n• 2:255 or Baqarah 255: one verse\n• 2:1-5 or 2:1-5,255: range and list\n• 2 or Baqarah: the whole surah\n• 1; 2:255; 112: several parts\n• all or *: all 114 surahs\n\nTo remove, start with two dashes:\n• --2:4-8 removes Baqarah 4-8 from the selection\n• --Baqarah removes the whole of Baqarah\n\nTyping ? and pressing Enter opens this help.</string>
+    <string name="tum_sureleri_sec">Select all (114 surahs)</string>
+    <string name="agac_bu_ayeti_listeleme">Don't list this verse</string>
+    <string name="ms_kapanis_kayit_hatasi_baslik">Last changes couldn't be saved</string>
+    <string name="ms_kapanis_kayit_hatasi_metni">These notebooks couldn't be saved while closing:\n%1$s\n\nIf you cancel, the app stays open so you can fix the problem and try again. If you quit anyway, the last changes are lost.</string>
+    <string name="yerel_kaynak_uyari_baslik">Some local sources can't be reached</string>
+    <string name="yerel_kaynak_uyari_metni">The local sources below couldn't be read; their tafsirs won't appear in the lists for now. If an external drive is disconnected, connect it and reopen the app.\n\n%1$s</string>
+</resources>

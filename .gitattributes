@@ -8,3 +8,6 @@
 *.cmd text eol=crlf
 gradlew text eol=lf
 *.sh text eol=lf
+
+# Masaüstü paketine giren Linux CLI başlatıcısı
+kmp/desktopApp/paket-kaynaklari/common/tefsir-defteri-cli text eol=lf

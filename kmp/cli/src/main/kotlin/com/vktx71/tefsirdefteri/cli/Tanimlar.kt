@@ -19,7 +19,7 @@ object Tanimlar {
             Secenek("--tafsirs", "Tefsir kimlik listesi (virgüllü). Boşsa sabit liste kullanılır"),
             Secenek("--description", "Proje açıklaması", varsayilan = ""),
             Secenek("--path", "Defterlerin kök klasörü (varsayılan: uygulamanın Defterler klasörü)"),
-            Secenek("--grouping", "Gruplama modu", secimler = GRUPLAMA, varsayilan = "tefsir"),
+            Secenek("--grouping", "Gruplama modu (varsayılan: ayarlardaki varsayılan gruplama)", secimler = GRUPLAMA),
             Secenek("--cover", "Kapak: \"auto\", \"yok\" veya resim dosyası yolu", varsayilan = "auto"),
             Secenek("--no-download", "Oluşturduktan sonra indirme yapma", degerAlir = false),
         ),
@@ -51,7 +51,8 @@ object Tanimlar {
     )
 
     private val pin = KomutTanimi(
-        "pin", "Sabit tefsir listesi işlemleri",
+        "pin", "Sabit tefsir listesi işlemleri (yalnız \"pin\": listeler)",
+        varsayilanAlt = "list",
         altKomutlar = listOf(
             KomutTanimi("list", "Sabit tefsirleri göster", listOf(JSON)),
             KomutTanimi("add", "Tefsir sabitle", konumlar = listOf(Konum("ids", "Tefsir kimlik listesi (virgüllü)"))),

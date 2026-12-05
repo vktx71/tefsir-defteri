@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaBicimi
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
 import com.vktx71.tefsirdefteri.cekirdek.ListelenmeyenOge
 import com.vktx71.tefsirdefteri.cekirdek.listelenmeyenleriGeriAl
@@ -80,6 +81,16 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     var kayitHatasi by mutableStateOf<String?>(null)
 
     /**
+     * Son kayıt denemesinin hatası; başarılı kayıt temizler. Ekran bildirimi
+     * [kayitHatasi]'nı sıfırlasa da kalır; kapanışta sorulur (Madde 27).
+     */
+    var sonKayitHatasi: String? = null
+        private set
+
+    /** Daha yeni sürümün yazdığı defter: değişiklik kaydedilmez. */
+    val saltOkunur: Boolean get() = onayli?.saltOkunur == true
+
+    /**
      * Başka yerde değişen defter yüzünden kaydedilemeyen son kullanıcı
      * değişikliği. Defter yeniden okunduktan sonra [cakisaniYenidenUygula]
      * ile güncel hale uygulanabilir; ekran Snackbar eylemiyle sunar.
@@ -140,6 +151,8 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         durum = try {
             val d = k.defterAc(yol)
             onayli = d
+            // Daha yeni sürümün yazdığı defter açılışta hemen bildirilir; düzenleme anını beklemez (Madde 27)
+            if (d.saltOkunur) kayitHatasi = hataMetni(com.vktx71.tefsirdefteri.cekirdek.DefterHatasi.SaltOkunur(yol))
             // Karşılama listesi son açılmaya göre sıralanır (Madde 20)
             k.defterAcildi(yol)
             // Son okuma durumu (sekmeler, etkin sekme, bölme, açık düğümler) geri gelir
@@ -175,9 +188,11 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
             val kayitli = k.defterKaydet(dosya, yeni)
             onayli = kayitli
             durum = EkranDurumu.Dolu(kayitli)
+            sonKayitHatasi = null
             k.defterlerDegisti()
         } catch (e: DefterHatasi.Cakisma) {
             kayitHatasi = hataMetni(e)
+            sonKayitHatasi = kayitHatasi
             bekleyenDegisiklik = donustur
             yukleIc()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -185,6 +200,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
             throw e
         } catch (e: Exception) {
             kayitHatasi = hataMetni(e)
+            sonKayitHatasi = kayitHatasi
             durum = EkranDurumu.Dolu(dosya)
         }
     }
@@ -692,7 +708,28 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
      * güncel hali kullanılır. Önbellekte olmayan bölüm kaldıysa kitap
      * üretilir ama sonuç kartında bu açıkça yazar.
      */
+    /**
+     * Menüden istenen biçim (Araçlar > EPUB / PDF / HTML); dışa aktarma
+     * görünümü açılınca yalnız bu biçim seçili gelir, sonra temizlenir.
+     */
+    var istenenBicim by mutableStateOf<DisaAktarmaBicimi?>(null)
+
+    /**
+     * Arka plan indirmesi sürerken istenen dışa aktarma (Python
+     * queue_export); indirme bitince kendiliğinden üretilir.
+     */
+    var kuyruktakiDisaAktarma by mutableStateOf<DisaAktarmaIstegi?>(null)
+
+    /** Dışa aktarmada ilk seçilecek biçimler: menü isteği > defterin son biçimi > ayar. */
+    fun baslangicBicimleri(varsayilan: Set<DisaAktarmaBicimi>): Set<DisaAktarmaBicimi> =
+        disaAktarmaBaslangicBicimleri(istenenBicim, defter?.disaAktarma?.sonBicim, varsayilan)
+
     suspend fun disaAktar(istek: DisaAktarmaIstegi, onceIndir: Boolean) {
+        // Son üretilen biçim defterde hatırlanır (Python last_format); salt okunur defter değişmez
+        val ilk = DisaAktarmaBicimi.entries.firstOrNull { it in istek.bicimler }
+        if (ilk != null && onayli?.saltOkunur == false && defter?.disaAktarma?.sonBicim != ilk) {
+            degistir { it.copy(disaAktarma = it.disaAktarma.copy(sonBicim = ilk)) }
+        }
         if (onceIndir) {
             disaAktarmaBekliyor = true
             val ozet = try {
@@ -911,4 +948,15 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
         return YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog, k.ayarlar.yonlendirmeKelimeleri)
             .kaynakKelimeleri(d.tefsirSirasi.ifEmpty { d.tefsirler }, d.yonlendirmeKelimeleri)
     }
+}
+
+/** Dışa aktarmada ilk seçilecek biçimler: menü isteği > defterin son biçimi > ayardaki varsayılan. */
+internal fun disaAktarmaBaslangicBicimleri(
+    istenen: DisaAktarmaBicimi?,
+    son: DisaAktarmaBicimi?,
+    varsayilan: Set<DisaAktarmaBicimi>,
+): Set<DisaAktarmaBicimi> = when {
+    istenen != null -> setOf(istenen)
+    son != null -> setOf(son)
+    else -> varsayilan
 }

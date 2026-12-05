@@ -6,9 +6,9 @@
     <string name="sihirbazi_kapat">Close wizard</string>
     <string name="defter_ad_etiketi">Notebook name</string>
     <string name="defter_ad_aciklama">Example: On Ayat al-Kursi</string>
-    <string name="defter_ad_bos">Notebook name can\'t be empty</string>
+    <string name="defter_ad_bos">Notebook name can't be empty</string>
     <string name="defter_aciklama_etiketi">Description</string>
     <string name="istege_bagli">Optional; shown under the name on the cover</string>
     <string name="olustur_ve_indir">Create and download</string>
-    <string name="defter_olusturulamadi">Couldn\'t create notebook: %1$s</string>
+    <string name="defter_olusturulamadi">Couldn't create notebook: %1$s</string>
 </resources>

@@ -1,8 +1,8 @@
 <resources>
     <string name="ayristirma_bos">Enter a verse</string>
-    <string name="ayristirma_sure_yok">No surah named \"%1$s\" found</string>
-    <string name="ayristirma_belirsiz">\"%1$s\" matches more than one surah: %2$s</string>
-    <string name="ayristirma_bicim">Couldn\'t understand: %1$s</string>
+    <string name="ayristirma_sure_yok">No surah named "%1$s" found</string>
+    <string name="ayristirma_belirsiz">"%1$s" matches more than one surah: %2$s</string>
+    <string name="ayristirma_bicim">Couldn't understand: %1$s</string>
     <string name="ayristirma_gecersiz_ayet">Surah %1$s has %2$d verses</string>
     <string name="hizli_ayet_etiketi">Quick add verse</string>
     <string name="hizli_ayet_aciklama">Example: Bakara 255, 2:255 or 2:1-5</string>

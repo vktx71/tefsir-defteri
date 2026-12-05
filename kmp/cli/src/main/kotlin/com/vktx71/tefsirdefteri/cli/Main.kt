@@ -51,7 +51,14 @@ class CliUygulamasi(
     }
 }
 
+/** Ctrl+C (SIGINT) çıkış kodu; Python KeyboardInterrupt gibi 128 + 2. */
+const val KESINTI_KODU = 130
+
 fun main(args: Array<String>) {
+    // Ctrl+C: JVM kapanış kancalarını çalıştırıp 130 ile çıkar (Python KeyboardInterrupt; Madde 71)
+    runCatching {
+        sun.misc.Signal.handle(sun.misc.Signal("INT")) { exitProcess(KESINTI_KODU) }
+    }
     val kod = CliUygulamasi(SistemCiktisi()).calistir(args.toList())
     // Ktor ve OkHttp iş parçacıkları süreci açık tutmasın
     exitProcess(kod)

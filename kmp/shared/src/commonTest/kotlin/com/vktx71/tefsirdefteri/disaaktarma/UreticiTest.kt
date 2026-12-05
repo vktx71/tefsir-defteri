@@ -55,7 +55,8 @@ class IcerikDuzenleyiciTest {
         val o = Ornek.ogeler(birlestir = false)
         assertEquals(listOf("001-001", "001-001", "001-001", "005-002", "005-002", "005-002"), o.map { it.tefsir })
         assertEquals(listOf(1, 2, 3, 1, 2, 3), o.map { it.ayet })
-        assertEquals("Fatiha", o[0].sureAdi)
+        // Çıktı başlıklarında Türkçe yazım (İhlâs, Fâtiha); Windows doğrulama bulgusu
+        assertEquals("Fâtiha", o[0].sureAdi)
         assertEquals("Beydavi Tefsiri", o[0].tefsirAdi)
         assertEquals("ar", o[3].dil)
     }
@@ -107,9 +108,9 @@ class HtmlUreticiTest {
         assertTrue("""<meta name="description" content="Açıklama &amp; not">""" in html)
         assertTrue("data:font/ttf;base64,AQID" in html)
         assertTrue("""<div class="toc">""" in html)
-        assertTrue("""<a href="#section_0">Fatiha - Ayet 1 - Beydavi Tefsiri</a>""" in html)
+        assertTrue("""<a href="#section_0">Fâtiha - Ayet 1 - Beydavi Tefsiri</a>""" in html)
         // Başlık belgenin dilinde kalır; kaynağın dili ve yönü yalnız içeriği sarar
-        assertTrue("""<div class="section" id="section_2"><h2>Fatiha - Ayet 1 - Tefsir et-Taberi</h2><div lang="ar" dir="rtl">""" in html, html)
+        assertTrue("""<div class="section" id="section_2"><h2>Fâtiha - Ayet 1 - Tefsir et-Taberi</h2><div lang="ar" dir="rtl">""" in html, html)
         assertTrue("""<html lang="tr">""" in html)
         assertTrue("Bu tefsirde ilgili ayet bulunmamaktadır." in html)
         assertTrue(html.trimEnd().endsWith("</html>"))

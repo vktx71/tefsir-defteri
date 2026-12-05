@@ -61,8 +61,8 @@ class OnemliAyarTest {
         val s = assertNotNull(PythonGocu(fs).gocEt(py, kmp, sistemDili = UygulamaDili.INGILIZCE))
         val a = s.ayarlar
         assertEquals(TemaSecimi.KOYU, a.tema)
-        // Python yalnız Türkçedir; "tr" sistem dilini ezmez
-        assertEquals(UygulamaDili.INGILIZCE, a.dil)
+        // Python'da açıkça yazılmış "tr" İngilizce sistem dilinde de korunur
+        assertEquals(UygulamaDili.TURKCE, a.dil)
         assertFalse(a.guncellemeleriDenetle)
         assertEquals(PdfTema.entries.last(), a.pdfTema)
         assertEquals("/onb", a.onbellekKlasoru)
@@ -75,6 +75,15 @@ class OnemliAyarTest {
         assertTrue(fs.exists(kmp / YerelKaynaklar.KAYIT_DOSYASI))
         // İkinci açılışta göç yinelenmez
         assertNull(PythonGocu(fs).gocEt(py, kmp))
+    }
+
+    @Test fun pythondaDilYoksaSistemDiliKullanilir() {
+        val py = "/py2".toPath()
+        fs.createDirectories(py)
+        fs.write(py / "settings.json") { writeUtf8("""{"theme":"light"}""") }
+        assertEquals(UygulamaDili.INGILIZCE, assertNotNull(PythonGocu(fs).gocEt(py, "/kmp2".toPath(), sistemDili = UygulamaDili.INGILIZCE)).ayarlar.dil)
+        fs.write(py / "settings.json") { writeUtf8("""{"language":"tr_TR"}""") }
+        assertEquals(UygulamaDili.TURKCE, assertNotNull(PythonGocu(fs).gocEt(py, "/kmp3".toPath(), sistemDili = UygulamaDili.INGILIZCE)).ayarlar.dil)
     }
 
     @Test fun pythonYoksaGocYapilmaz() {

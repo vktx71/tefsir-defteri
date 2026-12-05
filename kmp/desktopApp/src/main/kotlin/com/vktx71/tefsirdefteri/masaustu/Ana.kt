@@ -163,18 +163,26 @@ fun main(args: Array<String>) {
         val kapanisKapsami = rememberCoroutineScope()
         var kapaniyor by remember { mutableStateOf(false) }
         // Çıkışta okuma düzeni gecikmeyi beklemeden yazılır; disk takılırsa çıkış en çok birkaç saniye bekler
+        yonlendirici.zorlaCik = { exitApplication() }
         yonlendirici.cikisYap = {
             if (!kapaniyor) {
                 kapaniyor = true
                 kapanisKapsami.launch {
-                    withTimeoutOrNull(KAPANIS_KAYDI_SURESI) {
-                        runCatching { yonlendirici.kapanisKaydi() }
-                        // Son pencere durumu çıkmadan diske yazılır (gecikmeli kayıt beklenmez)
+                    // Son kayıt hatası sessizce yutulmaz: kullanıcıya sorulur (Madde 27)
+                    val hatalar = withTimeoutOrNull(KAPANIS_KAYDI_SURESI) {
+                        val defterHatalari = runCatching { yonlendirici.kapanisKaydi() }
+                            .getOrElse { listOf(it.message ?: it.toString()) }
+                        // Son pencere durumu çıkmadan diske yazılır (gecikmeli kayıt beklenmez); pencere kaydı soru gerektirmez
                         pencereKaydi.guncel(pencereDurumu)?.let { yeni ->
                             if (yeni != k.ayarlar.pencere) runCatching { k.ayarlariKaydet(k.ayarlar.copy(pencere = yeni)) }
                         }
+                        defterHatalari
+                    }.orEmpty()
+                    if (hatalar.isEmpty()) exitApplication()
+                    else {
+                        kapaniyor = false
+                        yonlendirici.kapanisHatalari = hatalar
                     }
-                    exitApplication()
                 }
             }
         }
@@ -257,10 +265,17 @@ fun main(args: Array<String>) {
             },
         ) {
             PencereBaglantilari(platform)
+            // Windows'ta F11 tam ekranı başlık çubuğu olmadan bütün ekranı kaplar
+            LaunchedEffect(pencereDurumu.placement) {
+                val tam = pencereDurumu.placement == WindowPlacement.Fullscreen
+                // AWT tam ekran geçişini bitirsin; çerçeve ondan sonra kaldırılır
+                if (tam) delay(120)
+                WindowsTamEkran.uygula(window, tam)
+            }
             // Dil değişince menü de yeniden kurulur
             PencereTemasi(k)
             // Menü çubuğu Compose içinde çizilir; tema ve dil değişimini kendiliğinden izler
-            MasaustuKoku(k, yonlendirici, acilacak, ustCubuk = { if (!yonlendirici.okumaModu) MenuCubugu(yonlendirici) })
+            MasaustuKoku(k, yonlendirici, acilacak, ustCubuk = { if (!yonlendirici.okumaModu) MenuCubugu(yonlendirici, k) })
         }
         }
     }

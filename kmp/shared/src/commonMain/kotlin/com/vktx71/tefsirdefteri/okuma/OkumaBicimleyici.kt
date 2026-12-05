@@ -32,7 +32,14 @@ data class OkumaParcasi(
     val alt: Boolean = false,
     /** Sayfa içi bağlantının hedefi (`href="#hedef"` içindeki "hedef"). */
     val baglanti: String? = null,
+    /** Eş aralıklı yazı (`<code>`, `<pre>`, `<kbd>`, `<samp>`, `<tt>`; Madde 33). */
+    val esAralikli: Boolean = false,
+    /** Üstü çizili (`<s>`, `<strike>`, `<del>`, `text-decoration: line-through`). */
+    val ustuCizili: Boolean = false,
 )
+
+/** Bloğun yatay hizası (`text-align`, `align`, `<center>`). */
+enum class Hizalama { BASLANGIC, ORTA, SON, IKI_YANA }
 
 /** [CIZGI] `<hr>` ayırıcı; [GORSEL] gömülü `data:image` görseli. */
 enum class BlokTuru { PARAGRAF, BASLIK, ALINTI, LISTE, TABLO, CIZGI, GORSEL }
@@ -79,6 +86,12 @@ data class OkumaBlogu(
     val gorselAlt: String = "",
     /** Blokta tanımlı sayfa içi çapalar (`id`, `<a name>`); bağlantılar bunlara kaydırır. */
     val capalar: List<String> = emptyList(),
+    /** Başlık düzeyi (`<h1>` 1 ... `<h6>` 6); başlık değilse 0. */
+    val baslikDuzeyi: Int = 0,
+    /** Kaynağın verdiği hiza; yoksa yazı yönüne göre başlangıç. */
+    val hizalama: Hizalama? = null,
+    /** `<pre>` bloğu: satır başı girintileri ve satır sonları korunur, eş aralıklı çizilir. */
+    val onBicimli: Boolean = false,
 ) {
     /** Satır başı öneki (liste işareti ve boşluk); ekran ve arama aynı öneki kullanır. */
     val onEk: String get() = madde?.let { "$it " } ?: ""
@@ -95,11 +108,12 @@ data class OkumaBlogu(
     override fun equals(other: Any?): Boolean =
         other is OkumaBlogu && parcalar == other.parcalar && tur == other.tur && sagdanSola == other.sagdanSola &&
             zemin == other.zemin && tablo == other.tablo && madde == other.madde && girinti == other.girinti &&
-            gorselAlt == other.gorselAlt && capalar == other.capalar &&
+            gorselAlt == other.gorselAlt && capalar == other.capalar && baslikDuzeyi == other.baslikDuzeyi &&
+            hizalama == other.hizalama && onBicimli == other.onBicimli &&
             (gorsel?.contentEquals(other.gorsel ?: return false) ?: (other.gorsel == null))
 
     override fun hashCode(): Int =
-        listOf(parcalar, tur, sagdanSola, zemin, tablo, madde, girinti, gorselAlt, capalar, gorsel?.contentHashCode()).hashCode()
+        listOf(parcalar, tur, sagdanSola, zemin, tablo, madde, girinti, gorselAlt, capalar, gorsel?.contentHashCode(), baslikDuzeyi, hizalama, onBicimli).hashCode()
 }
 
 /**
@@ -147,6 +161,25 @@ object OkumaBicimleyici {
     const val EN_DERIN = 256
     private val KALIN_STIL = Regex("font-weight\\s*:\\s*(bold|[6-9]00)", RegexOption.IGNORE_CASE)
     private val EGIK_STIL = Regex("font-style\\s*:\\s*italic", RegexOption.IGNORE_CASE)
+    private val CIZGILI_STIL = Regex("text-decoration(?:-line)?\\s*:[^;]*line-through", RegexOption.IGNORE_CASE)
+    private val HIZA_STIL = Regex("(?:^|;)\\s*text-align\\s*:\\s*(left|right|center|justify|start|end)", RegexOption.IGNORE_CASE)
+    private val ES_ARALIKLI_ETIKETLER = setOf("code", "kbd", "samp", "tt", "pre")
+    private val CIZGILI_ETIKETLER = setOf("s", "strike", "del")
+
+    /** `<mark>` vurgusunun zemini (0xAARRGGBB): açık temada sarı, koyu temada koyu sarı. */
+    const val VURGU_ZEMINI_ACIK = 0xFFFFF59D.toInt()
+    const val VURGU_ZEMINI_KOYU = 0xFF5C4D00.toInt()
+
+    /** Hiza değeri; sağdan sola blokta "left/right" mantıksal başlangıç ve sona çevrilir. */
+    internal fun hizaCoz(deger: String?, sagdanSola: Boolean): Hizalama? = when (deger?.trim()?.lowercase()) {
+        "center", "middle" -> Hizalama.ORTA
+        "justify" -> Hizalama.IKI_YANA
+        "start" -> Hizalama.BASLANGIC
+        "end" -> Hizalama.SON
+        "left" -> if (sagdanSola) Hizalama.SON else Hizalama.BASLANGIC
+        "right" -> if (sagdanSola) Hizalama.BASLANGIC else Hizalama.SON
+        else -> null
+    }
 
     /**
      * Miras kalan biçim. [zemin] satır içi öğenin zemini, [blokZemin] en
@@ -172,6 +205,12 @@ object OkumaBicimleyici {
         val ust: Boolean = false,
         val alt: Boolean = false,
         val baglanti: String? = null,
+        val esAralikli: Boolean = false,
+        val ustuCizili: Boolean = false,
+        val onBicimli: Boolean = false,
+        val baslikDuzeyi: Int = 0,
+        /** Ham hiza ("left", "center"...); yön bilinince [hizaCoz] ile çözülür. */
+        val hiza: String? = null,
     )
 
     /**
@@ -203,13 +242,19 @@ object OkumaBicimleyici {
             val bekleyenCapalar = mutableListOf<String>()
 
             fun bitir() {
-                val birlesik = birlestir(parcalar).let(::kenarBosluklariniKirp)
+                val onBicimli = blokBicimi.onBicimli
+                val birlesik = if (onBicimli) onBicimliKirp(birlestir(parcalar, onBicimli = true))
+                else birlestir(parcalar).let(::kenarBosluklariniKirp)
                 if (birlesik.isNotEmpty()) {
                     val tur = blokBicimi.blokTuru.takeIf { it != BlokTuru.TABLO } ?: BlokTuru.PARAGRAF
                     val girinti = if (tur == BlokTuru.LISTE || tur == BlokTuru.ALINTI) blokBicimi.girinti.coerceAtLeast(1) else blokBicimi.girinti
+                    val yon = blokBicimi.yon ?: yonu(birlesik, dilRtl)
                     bloklar += OkumaBlogu(
-                        birlesik, tur, blokBicimi.yon ?: yonu(birlesik, dilRtl), blokBicimi.blokZemin,
+                        birlesik, tur, yon, blokBicimi.blokZemin,
                         madde = bekleyenMadde, girinti = girinti, capalar = bekleyenCapalar.toList(),
+                        baslikDuzeyi = if (tur == BlokTuru.BASLIK) blokBicimi.baslikDuzeyi.coerceIn(1, 6) else 0,
+                        hizalama = hizaCoz(blokBicimi.hiza, yon),
+                        onBicimli = onBicimli,
                     )
                     bekleyenMadde = null
                     bekleyenCapalar.clear()
@@ -228,7 +273,10 @@ object OkumaBicimleyici {
                 if (metin.isEmpty()) return
                 val renk = okunurRenk(b)
                 fun parca(m: String, arapca: Boolean, ceviri: Boolean = false) =
-                    OkumaParcasi(m, b.kalin, b.egik, b.alti, renk, arapca, b.zemin, ceviri, b.ust, b.alt, b.baglanti)
+                    OkumaParcasi(
+                        m, b.kalin, b.egik, b.alti, renk, arapca, b.zemin, ceviri, b.ust, b.alt, b.baglanti,
+                        esAralikli = b.esAralikli && !arapca, ustuCizili = b.ustuCizili,
+                    )
                 var son = 0
                 for (m in HtmlIsleyici.ARAPCA.findAll(metin)) {
                     if (m.range.first > son) parcalar += parca(metin.substring(son, m.range.first), b.arapcaDil)
@@ -356,13 +404,24 @@ object OkumaBicimleyici {
             val lang = n.attr("lang").ifEmpty { n.attr("xml:lang") }.lowercase().substringBefore('-')
             val dilRtl = lang.takeIf { it.isNotEmpty() }?.let { it in SAGDAN_SOLA_DILLER }
             val yon = yonCoz(n.attr("dir"), stil) ?: dilRtl
+            // <mark> kendi zemini yoksa vurgu rengini alır
+            val isaretZemini = if (ad == "mark" && zemin == null) (if (koyu) VURGU_ZEMINI_KOYU else VURGU_ZEMINI_ACIK) else null
+            val hiza = if (blok || ad == "td" || ad == "th") {
+                HIZA_STIL.find(stil)?.groupValues?.get(1) ?: n.attr("align").takeIf { it.isNotBlank() } ?: if (ad == "center") "center" else null
+            } else null
             return b.copy(
+                esAralikli = b.esAralikli || ad in ES_ARALIKLI_ETIKETLER,
+                ustuCizili = b.ustuCizili || ad in CIZGILI_ETIKETLER || CIZGILI_STIL.containsMatchIn(stil),
+                onBicimli = b.onBicimli || ad == "pre",
+                baslikDuzeyi = if (ad in BASLIKLAR) ad[1].digitToInt() else b.baslikDuzeyi,
+                // Hiza blok boyunca miras kalır; alt blok kendi hizasını verirse o geçerli
+                hiza = hiza ?: b.hiza,
                 kalin = b.kalin || ad in KALIN_ETIKETLER || ad in BASLIKLAR || KALIN_STIL.containsMatchIn(stil),
                 egik = b.egik || ad in EGIK_ETIKETLER || EGIK_STIL.containsMatchIn(stil),
                 alti = b.alti || ad in ALTI_CIZILI_ETIKETLER,
                 renk = renkCoz(stil, n.attr("color")) ?: b.renk,
                 // Blok öğesinin zemini kutunun zeminidir; içindeki satır içi zemin sıfırlanır
-                zemin = if (blok) null else zemin ?: b.zemin,
+                zemin = if (blok) null else zemin ?: isaretZemini ?: b.zemin,
                 blokZemin = if (blok) zemin ?: b.blokZemin else b.blokZemin,
                 yon = if (blok || ad == "td" || ad == "th") yon ?: b.yon else b.yon,
                 arapcaDil = if (dilRtl != null) dilRtl else b.arapcaDil,
@@ -591,12 +650,13 @@ object OkumaBicimleyici {
     private val ONEMLI = Regex("!\\s*important", RegexOption.IGNORE_CASE)
 
     /** Aynı biçimli komşu parçaları birleştirir, art arda boşlukları teke indirir. */
-    private fun birlestir(parcalar: List<OkumaParcasi>): List<OkumaParcasi> {
+    private fun birlestir(parcalar: List<OkumaParcasi>, onBicimli: Boolean = false): List<OkumaParcasi> {
         val sonuc = mutableListOf<OkumaParcasi>()
         for (p in parcalar) {
             val onceki = sonuc.lastOrNull()
             var metin = p.metin
-            if (onceki != null && (onceki.metin.endsWith(" ") || onceki.metin.endsWith("\n"))) metin = metin.trimStart(' ')
+            // <pre> içinde satır başı girintisi ve ardışık boşluklar korunur (Madde 33)
+            if (!onBicimli && onceki != null && (onceki.metin.endsWith(" ") || onceki.metin.endsWith("\n"))) metin = metin.trimStart(' ')
             if (metin.isEmpty()) continue
             if (onceki != null && onceki.copy(metin = "") == p.copy(metin = "")) {
                 sonuc[sonuc.lastIndex] = onceki.copy(metin = onceki.metin + metin)
@@ -605,6 +665,17 @@ object OkumaBicimleyici {
             }
         }
         return sonuc
+    }
+
+    /** `<pre>` bloğunda yalnız baştaki ve sondaki boş satırlar atılır; satır içi girinti kalır. */
+    private fun onBicimliKirp(parcalar: List<OkumaParcasi>): List<OkumaParcasi> {
+        val l = parcalar.toMutableList()
+        while (l.isNotEmpty() && l.first().metin.isBlank() && '\n' in l.first().metin) l.removeAt(0)
+        while (l.isNotEmpty() && l.last().metin.isBlank()) l.removeAt(l.lastIndex)
+        if (l.isEmpty()) return l
+        l[0] = l[0].copy(metin = l[0].metin.trimStart('\n', '\r'))
+        l[l.lastIndex] = l.last().copy(metin = l.last().metin.trimEnd())
+        return l.filter { it.metin.isNotEmpty() }
     }
 
     private fun kenarBosluklariniKirp(parcalar: List<OkumaParcasi>): List<OkumaParcasi> {

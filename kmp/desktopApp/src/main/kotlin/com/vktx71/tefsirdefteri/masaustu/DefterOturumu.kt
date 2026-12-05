@@ -51,7 +51,7 @@ class DefterOturumu(val k: UygulamaKapsayici, val yol: Path, kapsam: CoroutineSc
 
     /** Okuma düzenini ve açık düğümleri gecikmeyi beklemeden diske yazar. */
     suspend fun kaydet() {
-        if (model.defter == null) return
+        if (model.defter == null || model.saltOkunur) return
         // Kaydedilmemiş ad ve açıklama defter kapanırken kaybolmaz (Madde 13)
         if (model.bilgiTaslagiVar) runCatching { model.bilgiTaslaginiKaydet() }
         val d = duzen ?: return
@@ -86,7 +86,12 @@ class DefterOturumlari(private val yeniOturum: (Path) -> DefterOturumu) {
     fun isVar(k: UygulamaKapsayici): Boolean =
         acik.values.any { it.isVar } || k.uretimler.values.any { it is UretimDurumu.Suruyor }
 
-    suspend fun hepsiniKaydet() {
-        for (o in acik.values.toList()) runCatching { o.kaydet() }
+    /**
+     * Açık defterlerin son düzenini yazar; kaydedilemeyen defterlerin
+     * "ad: hata" satırlarını döndürür (kapanışta kullanıcıya sorulur).
+     */
+    suspend fun hepsiniKaydet(): List<String> = acik.values.toList().mapNotNull { o ->
+        val hata = runCatching { o.kaydet() }.exceptionOrNull()?.let { it.message ?: it.toString() } ?: o.model.sonKayitHatasi
+        hata?.let { "${o.model.defter?.ad ?: o.yol.name}: $it" }
     }
 }

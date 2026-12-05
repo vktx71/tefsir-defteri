@@ -19,13 +19,13 @@
     <string name="aramayi_temizle">Clear search</string>
     <string name="uretim_suruyor">Generating files</string>
     <string name="uretim_bitti">Files ready</string>
-    <string name="uretim_hata">Couldn\'t generate files</string>
+    <string name="uretim_hata">Couldn't generate files</string>
     <string name="yuzde">%1$d percent</string>
     <string name="bildirim_basligi">%1$s is ready</string>
     <string name="bildirim_metni">%1$d files generated</string>
     <string name="kaynaklar_hazirlaniyor">Preparing tafsir sources</string>
     <string name="dosya_acilamadi">No app found to open this file</string>
-    <string name="paylasilamadi">Couldn\'t start sharing</string>
+    <string name="paylasilamadi">Couldn't start sharing</string>
     <string name="bilinmeyen_hata">Unknown error</string>
     <string name="bicim_en_az_bir">At least one format must stay selected</string>
     <string name="uretilen_belgeler">Generated documents</string>

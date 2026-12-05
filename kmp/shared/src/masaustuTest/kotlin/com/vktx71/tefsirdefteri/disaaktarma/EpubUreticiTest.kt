@@ -65,7 +65,7 @@ class EpubUreticiTest {
         assertEquals(listOf("cover_page", "title_page", "nav"), sira.take(3))
         assertTrue(sira.drop(3).all { it.startsWith("chapter_") })
         val nav = g.metin("EPUB/nav.xhtml")
-        assertTrue("<a href=\"chapter_0001.xhtml\">Fatiha - Ayet 1 - Beydavi Tefsiri</a>" in nav)
+        assertTrue("<a href=\"chapter_0001.xhtml\">Fâtiha - Ayet 1 - Beydavi Tefsiri</a>" in nav)
         assertTrue("İçindekiler" in nav)
         assertTrue("Ayet 2-3" in g.metin("EPUB/toc.ncx"))
         assertTrue("Açıklama &amp; not" in g.metin("EPUB/title_page.xhtml"))
