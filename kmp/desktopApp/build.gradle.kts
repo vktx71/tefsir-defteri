@@ -140,37 +140,36 @@ afterEvaluate {
 }
 
 // Türkçe Windows'ta jpackage, WiX kimliklerini (ICON_, cprogId) yerel dile göre küçültür ("ıcon_")
-// ve candle CNDL0014 ile durur. jpackage JVM'i İngilizce yerelle çalışsın diye görev süresince
-// JAVA_TOOL_OPTIONS'a user.language=en ve user.country=US eklenir (Gradle çocuk sürecin ortamını
-// System.getenv()'den kurar). Compose bağımsız değişkenleri @dosya ile verdiğinden -J bayrağı kullanılamaz.
+// ve candle CNDL0014 ile durur. Compose jpackage'ı @dosya ile çağırdığından -J bayrağı verilemez;
+// jpackage'ın JVM'i yereli yalnız JAVA_TOOL_OPTIONS ortam değişkeninden alabilir. Gradle çocuk
+// süreçlerin ortamını daemon sürecinin ortamından kurar; bu yüzden görev süresince değişken,
+// Gradle'ın kendi ProcessEnvironment hizmetiyle daemon'un gerçek (yerel) ortamına yazılır
+// (Windows'taki büyük/küçük harfe duyarsız ortam haritası da güncellenir). Görev bitince eski
+// değer geri konur. org.gradle.jvmargs'taki user.language=en daemon'un kendisini de İngilizce tutar.
 if (System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) {
+    val ortamHizmeti = (project as org.gradle.api.internal.project.ProjectInternal)
+        .services.get(org.gradle.internal.nativeintegration.ProcessEnvironment::class.java)
+    val ad = "JAVA_TOOL_OPTIONS"
+    val ingilizce = "-Duser.language=en -Duser.country=US"
     tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-        // Görev bitince (başarısız olsa da sonraki görevde) eski değer geri yazılır
-        val ad = "JAVA_TOOL_OPTIONS"
-        val ingilizce = "-Duser.language=en -Duser.country=US"
-        fun ortamiYaz(deger: String?) {
-            val ortam = System.getenv()
-            val alan = ortam.javaClass.getDeclaredField("m").apply { isAccessible = true }
-            @Suppress("UNCHECKED_CAST")
-            val m = alan.get(ortam) as MutableMap<String, String>
-            if (deger == null) m.remove(ad) else m[ad] = deger
-        }
+        var eski: String? = null
+        fun yaz(deger: String?): Boolean = (
+            if (deger == null) ortamHizmeti.maybeRemoveEnvironmentVariable(ad)
+            else ortamHizmeti.maybeSetEnvironmentVariable(ad, deger)
+            ).isSuccess
         doFirst {
-            val eski = System.getenv(ad)
-            if (eski != null && ingilizce in eski) ortamiYaz(eski.replace(ingilizce, "").trim().ifEmpty { null })
-            val su = System.getenv(ad).orEmpty()
-            if ("user.language" !in su) {
-                runCatching { ortamiYaz("$su $ingilizce".trim()) }.onFailure {
-                    logger.warn(
-                        "jpackage İngilizce yerele alınamadı ($it). Türkçe Windows'ta MSI/EXE için önce " +
-                            "'set JAVA_TOOL_OPTIONS=$ingilizce' çalıştırın.",
-                    )
-                }
+            eski = System.getenv(ad)
+            val temel = eski.orEmpty().replace(ingilizce, "").trim()
+            val yeni = "$temel $ingilizce".trim()
+            if (!yaz(yeni) || System.getenv(ad) != yeni) {
+                throw GradleException(
+                    "jpackage İngilizce yerele alınamadı. Türkçe Windows'ta MSI/EXE için önce " +
+                        "'set JAVA_TOOL_OPTIONS=$ingilizce' çalıştırıp Gradle'ı --no-daemon ile başlatın.",
+                )
             }
         }
-        doLast {
-            val su = System.getenv(ad) ?: return@doLast
-            if (ingilizce in su) runCatching { ortamiYaz(su.replace(ingilizce, "").trim().ifEmpty { null }) }
-        }
+        doLast { yaz(eski) }
     }
+    // Görev başarısız olursa doLast koşmaz; Gradle her derlemede daemon ortamını istemcininkiyle
+    // yeniden kurduğundan değişken sonraki derlemeye taşınmaz.
 }

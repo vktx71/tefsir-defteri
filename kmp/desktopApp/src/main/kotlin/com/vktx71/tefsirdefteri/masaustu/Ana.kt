@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.masaustu
 
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -271,6 +272,9 @@ fun main(args: Array<String>) {
                 // AWT tam ekran geçişini bitirsin; çerçeve ondan sonra kaldırılır
                 if (tam) delay(120)
                 WindowsTamEkran.uygula(window, tam)
+                // Biçem değişince çerçeve yeniden boyanır; kenarda eski zemin kalmasın
+                window.contentPane.revalidate()
+                window.repaint()
             }
             // Dil değişince menü de yeniden kurulur
             PencereTemasi(k)
@@ -310,6 +314,13 @@ internal class PencereKaydedici(private var sonSerbest: PencereKaydi) {
 @Composable
 private fun FrameWindowScope.PencereTemasi(k: UygulamaKapsayici) {
     val koyu = k.ayarlar.tema.koyuMu()
+    val zemin = com.vktx71.tefsirdefteri.ui.tema.markaSemasi(koyu, k.ayarlar.yuksekKontrast).background
+    // AWT zemini varsayılan açık gridir; Windows'ta DPI yuvarlamasıyla tam ekranda altta ve sağda
+    // 1-2 piksellik şerit olarak görünür. Pencere ve içerik zemini tema zeminine eşitlenir.
+    DisposableEffect(window, zemin) {
+        PencereZemini.uygula(window, zemin.toArgb())
+        onDispose { }
+    }
     DisposableEffect(window, koyu) {
         WindowsBasligi.uygula(window, koyu)
         // Pencere henüz ekranda değilse yerel tutamağı yoktur; açılınca yeniden denenir

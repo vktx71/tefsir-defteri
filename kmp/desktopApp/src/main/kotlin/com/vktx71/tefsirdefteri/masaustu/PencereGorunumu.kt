@@ -49,6 +49,25 @@ internal object WindowsBasligi {
 }
 
 /**
+ * AWT pencere zeminini tema zeminine eşitler. Swing'in varsayılan açık gri
+ * zemini, Compose yüzeyinin örtmediği kenar piksellerinde (DPI ölçeklemesi,
+ * tam ekran geçişi) görünmesin diye pencere, kök bölme, katmanlı bölme ve
+ * içerik bölmesi aynı renge boyanır.
+ */
+internal object PencereZemini {
+    fun uygula(pencere: Window, argb: Int) {
+        val renk = java.awt.Color(argb, true).let { java.awt.Color(it.red, it.green, it.blue) }
+        pencere.background = renk
+        (pencere as? javax.swing.RootPaneContainer)?.let { k ->
+            k.rootPane.background = renk
+            k.layeredPane.background = renk
+            k.contentPane.background = renk
+        }
+        pencere.repaint()
+    }
+}
+
+/**
  * Windows'ta tam ekranı gerçekten çerçevesiz yapar. Compose'un tam ekranı
  * Windows'ta süslemeli pencerede başlık çubuğunu ve görev çubuğunu açık
  * bırakır; burada başlık ve kenarlık biçemleri kaldırılır, pencere bulunduğu
