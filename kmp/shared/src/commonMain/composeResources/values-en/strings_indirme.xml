@@ -19,9 +19,11 @@
     <string name="sebep_sunucu">Server error (%1$d)</string>
     <string name="sebep_icerik">Couldn't extract tafsir text from the page</string>
     <string name="sebep_diger">Error: %1$s</string>
-    <string name="kutuk_indirilenler">Downloaded (%1$d)</string>
+    <string name="kutuk_indirilenler">Ready (%1$d)</string>
     <string name="kutuk_bulunamayanlar">Not in Source (%1$d)</string>
     <string name="kutuk_hatalar">Errors (%1$d)</string>
+    <string name="indirme_tamamlandi_sayili">Download complete: %1$d / %2$d ready</string>
+    <string name="indirme_basarili_ozet">Download complete: %1$d sections ready.</string>
     <string name="kutuk_bos">No items in this list yet.</string>
     <string name="onbellek_taraniyor">Scanning the cache to find sections to download…</string>
     <string name="indirme_ayrintilari">Details</string>

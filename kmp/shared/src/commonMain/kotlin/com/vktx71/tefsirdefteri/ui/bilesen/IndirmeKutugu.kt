@@ -10,7 +10,8 @@ import com.vktx71.tefsirdefteri.cekirdek.OgeSonucu
 enum class KutukSekmesi { INDIRILENLER, BULUNAMAYANLAR, HATALAR }
 
 /**
- * İndirme sürerken canlı dolan üç liste: indirilenler, kaynakta
+ * İndirme sürerken canlı dolan üç liste: hazır olanlar (indirilen ya da
+ * önbellekte bulunan), kaynakta
  * bulunamayanlar ve hata alanlar. Öğe sonuçları geldikçe eklenir; ekran
  * yalnız tamamlanınca değil, indirme sürerken de bunları gösterir.
  */
@@ -25,7 +26,7 @@ class IndirmeKutugu {
 
     fun ekle(oge: IndirmeOgesi, sonuc: OgeSonucu) {
         when (sonuc) {
-            OgeSonucu.Indirildi -> _indirilenler += oge
+            OgeSonucu.Indirildi, OgeSonucu.Onbellekte -> _indirilenler += oge
             is OgeSonucu.Bulunamadi -> _bulunamayanlar += BasarisizOge(oge, sonuc.sebep)
             is OgeSonucu.Hata -> _hatalar += BasarisizOge(oge, sonuc.sebep)
         }
@@ -53,6 +54,9 @@ class IndirmeKutugu {
         KutukSekmesi.BULUNAMAYANLAR -> _bulunamayanlar.size
         KutukSekmesi.HATALAR -> _hatalar.size
     }
+
+    /** Üç listedeki öğelerin toplamı; ilerleme başlığındaki "biten" sayısıyla aynıdır. */
+    val toplam: Int get() = _indirilenler.size + _bulunamayanlar.size + _hatalar.size
 
     /** Sorunlu öğe var mı (kaynakta yok ya da hata). */
     val sorunVar: Boolean get() = _bulunamayanlar.isNotEmpty() || _hatalar.isNotEmpty()

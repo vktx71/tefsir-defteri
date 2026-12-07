@@ -222,6 +222,7 @@ class Komutlar(
                 n++
                 val (isaret, sebep) = when (sonuc) {
                     OgeSonucu.Indirildi -> "indi" to null
+                    OgeSonucu.Onbellekte -> "önb " to null
                     is OgeSonucu.Bulunamadi -> "yok " to sonuc.sebep
                     is OgeSonucu.Hata -> "HATA" to sonuc.sebep
                 }

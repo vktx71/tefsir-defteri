@@ -426,12 +426,23 @@ class AndroidPlatformHizmetleri(private val uygulama: Application) : PlatformHiz
 
     override fun diliUygula(dil: UygulamaDili) {
         if (Build.VERSION.SDK_INT >= 33) {
-            // Android zaten bu dildeyse dokunulmaz; "sistem varsayılanı" seçimi sabitlenmesin
-            if (androidDili() == dil) return
-            uygulama.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(dil.etiket)
+            // Elle seçilen dil sabitlenir; uygulamaya özel dil zaten buysa dokunulmaz
+            val lm = uygulama.getSystemService(LocaleManager::class.java)
+            if (!lm.applicationLocales.isEmpty && androidDili() == dil) return
+            lm.applicationLocales = LocaleList.forLanguageTags(dil.etiket)
         } else {
             Locale.setDefault(Locale.forLanguageTag(dil.etiket))
             kopru?.etkinlik?.recreate()
+        }
+    }
+
+    override fun sistemDiliniUygula(dil: UygulamaDili) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Uygulamaya özel dil temizlenir: Android sistem dilini izler
+            val lm = uygulama.getSystemService(LocaleManager::class.java)
+            if (!lm.applicationLocales.isEmpty) lm.applicationLocales = LocaleList.getEmptyLocaleList()
+        } else {
+            diliUygula(dil)
         }
     }
 
@@ -455,7 +466,9 @@ class AndroidPlatformHizmetleri(private val uygulama: Application) : PlatformHiz
             }
         }
         val dil = androidDili() ?: return
-        if (dil != k.ayarlar.dil) k.ayarlariDegistir(k.ayarlar.copy(dil = dil))
+        // Uygulamaya özel dil boşsa Android sistem dilini izliyordur: "Sistem dili" seçili görünür
+        val sistemden = lm.applicationLocales.isEmpty
+        k.platformDiliniEsitle(dil, sistemden)
     }
 
     /** API 33 öncesinde etkinliğin bağlamına seçili dili uygular. */

@@ -190,6 +190,7 @@ private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefte
     val ust = yigin.last()
     SideEffect {
         y.defterAcik = ust is MasaustuRota.Defter
+        if (ust !is MasaustuRota.Giris || ust.sekme != GirisSekmesi.DEFTERLER) y.defterlerBos = false
         if (ust !is MasaustuRota.Defter) y.baslik = "Tefsir Defteri"
     }
     y.gezinme = { komut ->
@@ -215,6 +216,7 @@ private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefte
             onDefterAc = { yigin = Gezinme.git(yigin, MasaustuRota.Defter(it)) },
             onYeniDefter = { yigin = Gezinme.git(yigin, MasaustuRota.Sihirbaz) },
             onDisaridanAc = disaridanAc,
+            onBosDurum = { y.defterlerBos = it },
         )
         MasaustuRota.Sihirbaz -> SihirbazRotasi(
             k,
@@ -242,16 +244,21 @@ private fun KarsilamaEkrani(
     onDefterAc: (Path) -> Unit,
     onYeniDefter: () -> Unit,
     onDisaridanAc: () -> Unit,
+    onBosDurum: (Boolean) -> Unit = {},
 ) {
     Row(Modifier.fillMaxSize()) {
         NavigationRail(
             header = {
-                ExtendedFloatingActionButton(
-                    onClick = onYeniDefter,
-                    icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                    text = { Text(stringResource(Res.string.yeni_defter)) },
-                    modifier = Modifier.padding(MaterialTheme.bosluk.s),
-                )
+                // Defterler sekmesinin kendi "Yeni defter" düğmesi (ya da boş durumdaki tek ana düğmesi) vardır;
+                // raydaki düğme yalnız öteki sekmelerde görünür ki aynı düğme ekranda tekrarlanmasın
+                if (sekme != GirisSekmesi.DEFTERLER) {
+                    ExtendedFloatingActionButton(
+                        onClick = onYeniDefter,
+                        icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                        text = { Text(stringResource(Res.string.yeni_defter)) },
+                        modifier = Modifier.padding(MaterialTheme.bosluk.s),
+                    )
+                }
             },
             modifier = Modifier.fillMaxHeight(),
         ) {
@@ -270,7 +277,7 @@ private fun KarsilamaEkrani(
         VerticalDivider()
         Box(Modifier.weight(1f).fillMaxSize()) {
             when (sekme) {
-                GirisSekmesi.DEFTERLER -> DefterlerSekmesiRotasi(k, onDefterAc, onYeniDefter, onDisaridanAc = onDisaridanAc)
+                GirisSekmesi.DEFTERLER -> DefterlerSekmesiRotasi(k, onDefterAc, onYeniDefter, onDisaridanAc = onDisaridanAc, onBosDurum = onBosDurum)
                 GirisSekmesi.HIZLI_BELGE -> HizliBelgeSekmesi(k)
                 GirisSekmesi.AYARLAR -> AyarlarSekmesi(k)
             }

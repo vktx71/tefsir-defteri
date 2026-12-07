@@ -208,10 +208,14 @@ fun DefterlerSekmesiRotasi(
     onYeniDefter: () -> Unit,
     /** Masaüstü: dosya seçiciyle klasör dışındaki bir defteri açar; null ise düğme gösterilmez. */
     onDisaridanAc: (() -> Unit)? = null,
+    /** Hiç defter olmadığı (boş durum ekranı) bilgisi; masaüstü araç çubuğundaki tekrar düğmeyi gizler. */
+    onBosDurum: (Boolean) -> Unit = {},
 ) {
     val model = remember(k) { DefterlerModeli(k) }
     val kapsam = rememberCoroutineScope()
     LaunchedEffect(k.defterlerSurumu, k.etkinDepolama) { model.yukle() }
+    val bos = defterYok(model.durum)
+    LaunchedEffect(bos) { onBosDurum(bos) }
     DefterlerSekmesi(
         durum = model.durum,
         uretimDurumu = { k.uretimler[defterUretimAnahtari(it)] },
@@ -256,6 +260,10 @@ private suspend fun kapakKucukResmi(k: UygulamaKapsayici, o: DefterOzeti): Image
     }
 }
 
+/** Liste yüklendi ve hiç defter yok: boş durum ekranı tek "Yeni defter" düğmesiyle görünür. */
+internal fun defterYok(durum: EkranDurumu<List<DefterOzeti>>): Boolean =
+    durum is EkranDurumu.Dolu && durum.veri.isEmpty()
+
 @Composable
 fun DefterlerSekmesi(
     durum: EkranDurumu<List<DefterOzeti>>,
@@ -295,11 +303,14 @@ fun DefterlerSekmesi(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onYeni,
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text(stringResource(Res.string.yeni_defter)) },
-            )
+            // Hiç defter yokken boş durumdaki tek ana düğme yeter; yüzen düğme gizlenir
+            if (!defterYok(durum)) {
+                ExtendedFloatingActionButton(
+                    onClick = onYeni,
+                    icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                    text = { Text(stringResource(Res.string.yeni_defter)) },
+                )
+            }
         },
     ) { ic ->
         Box(Modifier.padding(ic).fillMaxSize()) {
@@ -313,8 +324,6 @@ fun DefterlerSekmesi(
                         aciklama = stringResource(Res.string.defterler_bos_aciklama),
                         eylemEtiketi = stringResource(Res.string.yeni_defter),
                         eylem = onYeni,
-                        // Büyük yazıda uzayan açıklama sağ alttaki yüzen düğmenin altında kalmasın
-                        altBosluk = androidx.compose.ui.unit.Dp(96f),
                     )
                 } else {
                     LazyVerticalGrid(

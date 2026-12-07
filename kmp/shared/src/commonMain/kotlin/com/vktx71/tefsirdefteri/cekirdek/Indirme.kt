@@ -46,6 +46,8 @@ sealed interface IndirmeSebebi {
 /** Tek öğenin sonucu; masaüstündeki RESULT_DOWNLOADED, NOT_FOUND, ERROR. İptal özetteki iptalEdildi ile bildirilir. */
 sealed interface OgeSonucu {
     data object Indirildi : OgeSonucu
+    /** İndirme başlarken önbellekte hazırdı; ağa gidilmedi ama ilerlemede sayılır. */
+    data object Onbellekte : OgeSonucu
     data class Bulunamadi(val sebep: IndirmeSebebi = IndirmeSebebi.KaynaktaYok) : OgeSonucu
     data class Hata(val sebep: IndirmeSebebi) : OgeSonucu
 }
@@ -184,6 +186,8 @@ class IndirmeYoneticisi(
                 OnbellekHali.HAZIR -> {
                     onbellekte++
                     kalan--
+                    // İlerlemede sayılan her öğe dinleyiciye de bildirilir: kütükteki sayılar başlıkla tutar
+                    ogeBitti(oge, OgeSonucu.Onbellekte)
                 }
             }
         }
@@ -218,6 +222,7 @@ class IndirmeYoneticisi(
                         kilit.withLock {
                             when (sonuc) {
                                 OgeSonucu.Indirildi -> indirilen++
+                                OgeSonucu.Onbellekte -> onbellekte++
                                 is OgeSonucu.Bulunamadi -> bulunamayanlar += BasarisizOge(oge, sonuc.sebep)
                                 is OgeSonucu.Hata -> hataAlanlar += BasarisizOge(oge, sonuc.sebep)
                             }

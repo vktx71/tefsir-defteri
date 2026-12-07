@@ -219,8 +219,9 @@ fun AyarlarSekmesi(
     val a = k.ayarlar
     fun degistir(yeni: com.vktx71.tefsirdefteri.uygulama.UygulamaAyarlari) = k.ayarlariDegistir(yeni)
     // Dil diske yazılınca etkinleşir; yazılamazsa eski dil kalır ve uyarı görünür
-    fun diliDegistir(dil: UygulamaDili) {
-        if (dil != a.dil) kapsam.launch { k.ayarlariKaydet(k.ayarlar.copy(dil = dil)) }
+    // null: "Sistem dili"
+    fun diliDegistir(dil: UygulamaDili?) {
+        kapsam.launch { k.diliSec(dil) }
     }
     var tasinacak by remember { mutableStateOf<DepolamaYeri?>(null) }
     var onbellekOnayi by remember { mutableStateOf(false) }
@@ -252,6 +253,16 @@ fun AyarlarSekmesi(
                         OutlinedButton(onClick = k::ayarKaydiniYenidenDene) { Text(stringResource(Res.string.yeniden_dene)) }
                     }
                 }
+                // --- Uygulama dili --- (her platformda ekranın en üstünde; seçim anında uygulanır)
+                BolumBasligi(stringResource(Res.string.uygulama_dili))
+                Column(Modifier.selectableGroup()) {
+                    SecimSatiri(stringResource(Res.string.dil_secenek_sistem), a.dilSistemden, { diliDegistir(null) })
+                    SecimSatiri(stringResource(Res.string.dil_secenek_tr), !a.dilSistemden && a.dil == UygulamaDili.TURKCE, { diliDegistir(UygulamaDili.TURKCE) })
+                    SecimSatiri(stringResource(Res.string.dil_secenek_en), !a.dilSistemden && a.dil == UygulamaDili.INGILIZCE, { diliDegistir(UygulamaDili.INGILIZCE) })
+                    SecimSatiri(stringResource(Res.string.dil_secenek_ar), !a.dilSistemden && a.dil == UygulamaDili.ARAPCA, { diliDegistir(UygulamaDili.ARAPCA) })
+                }
+                Text(stringResource(Res.string.dil_notu), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
+                HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
                 // --- Görünüm ---
                 BolumBasligi(stringResource(Res.string.gorunum_basligi))
                 Text(stringResource(Res.string.tema_basligi), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { heading() })
@@ -283,7 +294,12 @@ fun AyarlarSekmesi(
                 val olcekMetni = stringResource(Res.string.okuma_olcek_degeri, (a.okumaOlcegi * 100).roundToInt())
                 ListItem(
                     headlineContent = { Text(stringResource(Res.string.okuma_yazi_boyutu)) },
-                    supportingContent = { Text(olcekMetni) },
+                    supportingContent = {
+                        Column {
+                            Text(olcekMetni)
+                            Text(stringResource(Res.string.okuma_olcek_aciklama), style = MaterialTheme.typography.bodySmall)
+                        }
+                    },
                     trailingContent = {
                         FlowRow {
                             IpucluDugme(Icons.Outlined.TextDecrease, stringResource(Res.string.yazi_kucult), { degistir(a.olcekDegistir(-1)) }, etkin = a.okumaOlcegi > com.vktx71.tefsirdefteri.uygulama.UygulamaAyarlari.EN_KUCUK_OLCEK)
@@ -400,16 +416,9 @@ fun AyarlarSekmesi(
                     pdfTemaHepGorunur = true,
                 )
 
-                // --- Dil ve hakkında ---
+                // --- Hakkında ---
                 HorizontalDivider(Modifier.padding(vertical = MaterialTheme.bosluk.m))
-                BolumBasligi(stringResource(Res.string.dil_ve_hakkinda))
-                Text(stringResource(Res.string.uygulama_dili), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari).semantics { heading() })
-                Column(Modifier.selectableGroup()) {
-                    SecimSatiri(stringResource(Res.string.dil_secenek_tr), a.dil == UygulamaDili.TURKCE, { diliDegistir(UygulamaDili.TURKCE) })
-                    SecimSatiri(stringResource(Res.string.dil_secenek_en), a.dil == UygulamaDili.INGILIZCE, { diliDegistir(UygulamaDili.INGILIZCE) })
-                    SecimSatiri(stringResource(Res.string.dil_secenek_ar), a.dil == UygulamaDili.ARAPCA, { diliDegistir(UygulamaDili.ARAPCA) })
-                }
-                Text(stringResource(Res.string.dil_notu), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
+                BolumBasligi(stringResource(Res.string.hakkinda_basligi))
                 Column(Modifier.padding(MaterialTheme.bosluk.ekranKenari).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs)) {
                     Text(stringResource(Res.string.uygulama_adi), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(Res.string.surum, k.platform.surum), style = MaterialTheme.typography.bodyLarge)

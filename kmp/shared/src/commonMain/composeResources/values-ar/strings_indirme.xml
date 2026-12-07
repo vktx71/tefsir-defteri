@@ -19,9 +19,11 @@
     <string name="sebep_sunucu">خطأ في الخادم (%1$d)</string>
     <string name="sebep_icerik">تعذّر استخراج نص التفسير من الصفحة</string>
     <string name="sebep_diger">خطأ: %1$s</string>
-    <string name="kutuk_indirilenler">المُنزَّلة (%1$d)</string>
+    <string name="kutuk_indirilenler">جاهزة (%1$d)</string>
     <string name="kutuk_bulunamayanlar">غير موجودة في المصدر (%1$d)</string>
     <string name="kutuk_hatalar">الأخطاء (%1$d)</string>
+    <string name="indirme_tamamlandi_sayili">اكتمل التنزيل: %1$d / %2$d جاهزة</string>
+    <string name="indirme_basarili_ozet">اكتمل التنزيل: %1$d قسمًا جاهزًا.</string>
     <string name="kutuk_bos">لا توجد عناصر في هذه القائمة بعد.</string>
     <string name="onbellek_taraniyor">يجري فحص الذاكرة المؤقتة لتحديد الأقسام المطلوب تنزيلها…</string>
     <string name="indirme_ayrintilari">التفاصيل</string>

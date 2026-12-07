@@ -43,6 +43,14 @@ data class PanelDuzeni(
         const val EN_BUYUK_OLCEK = DefterJson.EN_BUYUK_PANEL_OLCEGI
         const val OLCEK_ADIMI = 0.1f
 
+        /**
+         * Panelde gösterilen yazı yüzdesi: Ayarlar'daki okuma yazı boyutu ile
+         * panelin kendi çarpanının çarpımı. Yeni panelin çarpanı 1 olduğundan
+         * yeni panel Ayarlar'daki yüzdeyi gösterir; iki yerde farklı sayı çıkmaz.
+         */
+        fun gorunenYuzde(uygulamaOlcegi: Float, panelOlcegi: Float): Int =
+            kotlin.math.round(uygulamaOlcegi * panelOlcegi * 100).toInt()
+
         private fun ayni(a: OkumaSekmesi, b: OkumaSekmesi) = a.ayet == b.ayet && a.tefsir == b.tefsir
 
         /**

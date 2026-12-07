@@ -136,9 +136,11 @@ class CokluPanelArayuzTest {
         assertFalse(metinVar("ICERIK-3-$b"))
         assertTrue(metinVar("1/1"))
 
-        // Panele özel yazı boyutu
+        // Panele özel yazı boyutu; panel gerçek boyutu (Ayarlar'daki boyut × panel çarpanı) gösterir
+        val ayarYuzdesi = com.vktx71.tefsirdefteri.okuma.PanelDuzeni.gorunenYuzde(kap.ayarlar.okumaOlcegi, 1f)
+        assertTrue(metinVar("$ayarYuzdesi%"))
         runOnIdle { y.calistir(Komut.YAZI_BUYUT) }
-        waitUntil(timeoutMillis = 10_000) { metinVar("110%") }
+        waitUntil(timeoutMillis = 10_000) { metinVar("${com.vktx71.tefsirdefteri.okuma.PanelDuzeni.gorunenYuzde(kap.ayarlar.okumaOlcegi, 1.1f)}%") }
 
         // Ctrl+T: üçüncü, boş panel
         runOnIdle { y.calistir(Komut.PANEL_EKLE) }

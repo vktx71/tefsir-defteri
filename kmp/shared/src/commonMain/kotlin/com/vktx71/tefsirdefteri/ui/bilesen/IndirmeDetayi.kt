@@ -38,7 +38,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.indirme_iptal_ediliyor
 import com.vktx71.tefsirdefteri.kaynaklar.indirme_bekliyor
 import com.vktx71.tefsirdefteri.kaynaklar.indirme_ilerleme
 import com.vktx71.tefsirdefteri.kaynaklar.indirme_son_oge
-import com.vktx71.tefsirdefteri.kaynaklar.indirme_tamamlandi
+import com.vktx71.tefsirdefteri.kaynaklar.indirme_tamamlandi_sayili
 import com.vktx71.tefsirdefteri.kaynaklar.iptal
 import com.vktx71.tefsirdefteri.kaynaklar.kapat
 import com.vktx71.tefsirdefteri.kaynaklar.kutuk_bos
@@ -79,7 +79,8 @@ fun ColumnScope.IndirmeDetayIcerigi(
         val metin = when {
             isi.taraniyor -> stringResource(Res.string.onbellek_taraniyor)
             durum is IndirmeDurumu.Suruyor -> stringResource(Res.string.indirme_ilerleme, durum.biten, durum.toplam)
-            durum is IndirmeDurumu.Bitti -> stringResource(Res.string.indirme_tamamlandi)
+            // Bitince başlık sekmelerdeki sayılardan kurulur: "hazır" sayısı ile toplam sekmelerle birebir tutar
+            durum is IndirmeDurumu.Bitti -> stringResource(Res.string.indirme_tamamlandi_sayili, kutuk.sayi(KutukSekmesi.INDIRILENLER), kutuk.toplam)
             durum is IndirmeDurumu.IptalEdildi -> stringResource(Res.string.indirme_iptal_ayrinti, durum.biten, durum.toplam)
             durum is IndirmeDurumu.Hata -> durum.mesaj
             else -> stringResource(Res.string.indirme_bekliyor)

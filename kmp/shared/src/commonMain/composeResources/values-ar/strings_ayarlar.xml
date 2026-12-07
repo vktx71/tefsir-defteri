@@ -13,6 +13,7 @@
     <string name="pdf_tema_koyu">داكن</string>
     <string name="pdf_tema_ikisi">كلاهما (ملفان منفصلان)</string>
     <string name="okuma_yazi_boyutu">حجم خط القراءة</string>
+    <string name="okuma_olcek_aciklama">الحجم الابتدائي لكل لوحات القراءة. زرّا التكبير والتصغير في اللوحة يغيّران تلك اللوحة وحدها انطلاقًا من هذا الحجم.</string>
     <string name="okuma_olcek_degeri">%1$d٪</string>
     <string name="okuma_ornek">يظهر نص القراءة بهذا الحجم. بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</string>
     <string name="okuma_yazi_tipi">خط القراءة</string>
@@ -63,6 +64,8 @@
     <string name="disa_aktarma_varsayilanlari">إعدادات التصدير الافتراضية</string>
     <string name="dil_ve_hakkinda">اللغة وحول التطبيق</string>
     <string name="uygulama_dili">لغة التطبيق</string>
+    <string name="dil_secenek_sistem">لغة النظام</string>
+    <string name="hakkinda_basligi">حول التطبيق</string>
     <string name="dil_secenek_tr">Türkçe</string>
     <string name="dil_secenek_en">English</string>
     <string name="dil_secenek_ar">العربية</string>

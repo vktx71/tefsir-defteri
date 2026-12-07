@@ -1,0 +1,11 @@
+# Tefsir Defteri — ilk kullanım deneyimim
+
+**İlk açılış ve ayarlar.** Bu ortamda uygulama İngilizce ve koyu temayla açıldı. Boş ekrandaki açıklamadan defterin ne işe yaradığını ve nereden başlayacağımı anladım. Ayarlar’da açık temaya geçip koyuya döndüm. Okuma yazısını yüzde 115’ten 120’ye çıkarınca değişikliği İngilizce ve Arapça örnek metinde hemen gördüm. Üst menülerde komutların yanında kısayolların yazması, özellikle tam ekran okumayı bulmamı kolaylaştırdı.
+
+**Defter ve indirme.** Üç adımda “astra” adlı defteri oluşturdum. Hızlı girişe `1/2` yazıp Fâtiha’nın ikinci ayetini ekledim ve Celaleyn Tefsiri’ni seçtim. İndirme sırasında ilerlemeyi gördüm. Bitince ağaçta ayete tıklayarak Türkçe tefsiri okudum. Boş paneldeki “Start from first verse” düğmesi de okumaya nereden başlayacağımı gösteriyordu.
+
+**Panel, sekme ve arama.** Ayete sağ tıklayıp aynı metni ikinci panelde açtım. Ctrl+F ile “allah” yazınca etkin panelde dört eşleşme bulundu, ilki vurgulandı. F11 iki paneli koruyup ağacı ve menüleri gizledi. Çıkış tuşunu ekranda görmek rahattı. Sekmelerde ise takıldım. Boş paneldeki açıklamadan, ağaçta tıkladığım her ayetin yeni sekme açacağını düşündüm. İki ayetli defterde ikinci ayete tıklayınca mevcut sekmenin içeriği değişti ve sayaç 1/1 kaldı. İlk ayetin üç nokta menüsünden “Open in new tab” seçince iki sekmeyi birlikte gördüm. Açıklamada bu komutun adı geçseydi iki ayeti nasıl açık tutacağımı baştan bilirdim.
+
+**Dışa aktarma ve Hızlı Belge.** Defterden EPUB ve HTML’yi tek işlemde ürettim. Dosya adlarını, boyutlarını ve açma düğmelerini birlikte görmek işime yaradı. Biçimleri seçtiğimde dışa aktarma düğmesi ekranın dışındaydı. Düğmeye ulaşmak için kapak ayarlarını da geçmem gerekti. Hızlı Belge’deki gibi düğmenin altta sabit durmasını isterdim. Hızlı Belge’de Fâtiha 1 ile Beydavi Tefsiri’ni seçtim. Ad alanını boş bıraktığımda “Fatiha 1.pdf” oluştu.
+
+**Komut satırı.** Yalnızca `--help` ve `manual` içindeki örneklerle ayrı bir defter oluşturdum. `new --no-download` sonrasında `project download` bir ayetin indirildiğini ve hata sayısının sıfır olduğunu bildirdi. `export` HTML dosyasını yazıp tam yolunu gösterdi. Defteri masaüstü listesinden de açabildim. İlk yardım ekranında indirme komutunu aradım. Bunun `project download` olduğunu kılavuzdan öğrendim. Ana yardımda `project` satırına bu örneğin eklenmesi yeterli olur.

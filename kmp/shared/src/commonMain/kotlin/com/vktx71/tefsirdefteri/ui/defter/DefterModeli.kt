@@ -659,9 +659,17 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     val indirmeSorunuGosterilecek: Boolean
         get() = !indirmeSorunuKapatildi && indirme.durum is IndirmeDurumu.Bitti && indirme.kutuk.sorunVar
 
+    /**
+     * Son indirme sorunsuz bitti: şerit sessizce kaybolmaz, "N bölüm hazır"
+     * tamamlanma bildirimini kullanıcı kapatana dek gösterir.
+     */
+    val indirmeBasariGosterilecek: Boolean
+        get() = !indirmeSorunuKapatildi && indirme.durum is IndirmeDurumu.Bitti && !indirme.kutuk.sorunVar && indirme.kutuk.toplam > 0
+
     /** Üstteki indirme şeridi görünür mü (Dışa Aktar sekmesi dışında). */
     val indirmeSeridiGorunur: Boolean
-        get() = indirme.suruyor || indirmeSorunuGosterilecek || (eksikBolumSayisi > 0 && !eksikUyarisiKapatildi)
+        get() = indirme.suruyor || indirmeSorunuGosterilecek || indirmeBasariGosterilecek ||
+            (eksikBolumSayisi > 0 && !eksikUyarisiKapatildi)
 
     /**
      * Canlı eksik sayısı: son denetimdeki eksiklerden arka plandaki

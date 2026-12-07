@@ -284,7 +284,8 @@ private fun AnaAracCubugu(y: KomutYonlendirici) {
         modifier = Modifier.semantics { contentDescription = baslik },
     ) {
         val boy = Modifier.size(36.dp)
-        IpucluDugme(Icons.Outlined.Add, stringResource(Res.string.yeni_defter), { y.calistir(Komut.YENI_DEFTER) }, boy)
+        // Hiç defter yokken karşılamadaki tek ana düğme yeter (Ctrl+N ve Dosya menüsü yine çalışır)
+        if (!y.defterlerBos) IpucluDugme(Icons.Outlined.Add, stringResource(Res.string.yeni_defter), { y.calistir(Komut.YENI_DEFTER) }, boy)
         IpucluDugme(Icons.Outlined.FolderOpen, stringResource(Res.string.ms_defter_ac), { y.calistir(Komut.DEFTER_AC) }, boy)
         IpucluDugme(Icons.Outlined.Save, stringResource(Res.string.ms_kaydet), { y.calistir(Komut.KAYDET) }, boy, etkin = d)
         IpucluDugme(Icons.Outlined.FileUpload, stringResource(Res.string.sekme_disa_aktar), { y.calistir(Komut.DISA_AKTAR) }, boy, etkin = d)

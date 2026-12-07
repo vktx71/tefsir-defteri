@@ -13,6 +13,7 @@
     <string name="pdf_tema_koyu">Dark</string>
     <string name="pdf_tema_ikisi">Both (two separate files)</string>
     <string name="okuma_yazi_boyutu">Reading text size</string>
+    <string name="okuma_olcek_aciklama">The starting size for every reading panel. A panel's own enlarge and shrink buttons change only that panel relative to this size.</string>
     <string name="okuma_olcek_degeri">%1$d percent</string>
     <string name="okuma_ornek">Reading text appears at this size. بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</string>
     <string name="okuma_yazi_tipi">Reading font</string>
@@ -63,6 +64,8 @@
     <string name="disa_aktarma_varsayilanlari">Export defaults</string>
     <string name="dil_ve_hakkinda">Language and about</string>
     <string name="uygulama_dili">App language</string>
+    <string name="dil_secenek_sistem">System language</string>
+    <string name="hakkinda_basligi">About</string>
     <string name="dil_secenek_tr">Türkçe (Turkish)</string>
     <string name="dil_secenek_en">English</string>
     <string name="dil_secenek_ar">العربية (Arabic)</string>

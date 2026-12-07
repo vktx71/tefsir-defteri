@@ -22,7 +22,7 @@
     <string name="yok_sayildi">متجاهَل</string>
     <string name="yok_sayildi_aciklama">تم تجاهل هذه الآية؛ لن تدخل في الكتاب المصدَّر.</string>
     <string name="okuma_bos_baslik">اختر آية لقراءتها</string>
-    <string name="okuma_bos_aciklama">المس تفسير آية في الشجرة أو ابدأ من الآية الأولى في الدفتر. تظهر الآيات التي تفتحها تبويباتٍ في الأعلى.</string>
+    <string name="okuma_bos_aciklama">انقر تفسير آية في الشجرة أو ابدأ من الآية الأولى في الدفتر. النقر العادي يفتحه في التبويب الحالي. لفتح تبويب ثانٍ أو لوحة أخرى انقر الصف بالزر الأيمن أو استخدم قائمة النقاط الثلاث واختر «فتح في تبويب جديد» أو «فتح في لوحة جديدة».</string>
     <string name="ilk_bolumden_basla">البدء من الآية الأولى</string>
     <string name="sekmeyi_kapat">إغلاق التبويب</string>
     <string name="karsilastirmayi_ac">مقارنة جنبًا إلى جنب</string>
@@ -48,9 +48,10 @@
     <string name="kapak_basligi">الغلاف</string>
     <string name="kapak_otomatik">غلاف تلقائي</string>
     <string name="kapak_otomatik_aciklama">يُعدّ من اسم الدفتر ووصفه</string>
-    <string name="kapak_galeri">صورة مختارة من المعرض</string>
+    <string name="kapak_galeri">صورة مخصصة</string>
     <string name="kapak_yok">بلا غلاف</string>
     <string name="galeriden_sec">اختيار صورة من المعرض</string>
+    <string name="dosyadan_gorsel_sec">اختيار صورة من ملف</string>
     <string name="gorsel_kaydedilemedi">تعذّر حفظ الصورة في الدفتر</string>
     <string name="kapak_onizleme">صورة الغلاف المختارة</string>
     <string name="cikti_klasoru">تُحفظ الملفات في: %1$s</string>

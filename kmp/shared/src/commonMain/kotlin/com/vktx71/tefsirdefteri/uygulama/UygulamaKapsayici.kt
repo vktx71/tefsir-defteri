@@ -160,8 +160,11 @@ class UygulamaKapsayici(
     val ilkAcilis: Boolean = !fs.exists(platform.ayarKlasoru / AYAR_DOSYASI)
 
     var ayarlar by mutableStateOf(
-        if (ilkAcilis) UygulamaAyarlari(dil = DilEslesmesi.ilkAcilisDili(platform.sistemDilEtiketleri()))
-        else ayarDeposu.oku(),
+        if (ilkAcilis) UygulamaAyarlari(dil = DilEslesmesi.ilkAcilisDili(platform.sistemDilEtiketleri()), dilSistemden = true)
+        else ayarDeposu.oku().let { a ->
+            // "Sistem dili" seçiliyse dil her açılışta sistemden yeniden bulunur
+            if (a.dilSistemden) a.copy(dil = DilEslesmesi.ilkAcilisDili(platform.sistemDilEtiketleri())) else a
+        },
     )
         private set
 
@@ -251,6 +254,7 @@ class UygulamaKapsayici(
     fun ayarlariDegistir(yeni: UygulamaAyarlari) {
         ayarlar = yeni.copy(
             dil = ayarlar.dil,
+            dilSistemden = ayarlar.dilSistemden,
             depolamaYeri = ayarlar.depolamaYeri,
             defterKlasoru = ayarlar.defterKlasoru,
             onbellekKlasoru = ayarlar.onbellekKlasoru,
@@ -285,8 +289,34 @@ class UygulamaKapsayici(
             if (ayarlar == yeni) ayarlar = eski
             return false
         }
-        if (yeni.dil != eski.dil) platform.diliUygula(yeni.dil)
+        if (yeni.dilSistemden && !eski.dilSistemden) platform.sistemDiliniUygula(yeni.dil)
+        else if (yeni.dil != eski.dil || (!yeni.dilSistemden && eski.dilSistemden)) platform.diliUygula(yeni.dil)
         return true
+    }
+
+    /**
+     * Platformun kendi dil ayarı (Android 13+) değişti: ayar dosyasındaki
+     * dil ona uydurulur. Platform dili zaten uygulanmış olduğundan
+     * [PlatformHizmetleri.diliUygula] çağrılmaz.
+     */
+    fun platformDiliniEsitle(dil: UygulamaDili, sistemden: Boolean) {
+        if (ayarlar.dil == dil && ayarlar.dilSistemden == sistemden) return
+        ayarlar = ayarlar.copy(dil = dil, dilSistemden = sistemden)
+        kapsam.launch { ayarlariDiskeYaz() }
+    }
+
+    /**
+     * Ayarlar'daki dil seçimi: null "Sistem dili"dir (dil sistemden bulunur
+     * ve sonraki açılışlarda da sistemi izler), değilse elle seçilen dil.
+     */
+    suspend fun diliSec(dil: UygulamaDili?): Boolean {
+        val yeni = if (dil == null) {
+            ayarlar.copy(dil = DilEslesmesi.ilkAcilisDili(platform.sistemDilEtiketleri()), dilSistemden = true)
+        } else {
+            ayarlar.copy(dil = dil, dilSistemden = false)
+        }
+        if (yeni == ayarlar) return true
+        return ayarlariKaydet(yeni)
     }
 
     /** Ayar ekranındaki "yeniden dene": bellekteki son ayarları yeniden yazar. */

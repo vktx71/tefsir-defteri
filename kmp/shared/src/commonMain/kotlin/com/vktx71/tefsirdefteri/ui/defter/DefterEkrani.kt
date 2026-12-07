@@ -16,7 +16,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import com.vktx71.tefsirdefteri.okuma.AgacEylemi
 import com.vktx71.tefsirdefteri.okuma.AyetOzeti
-import com.vktx71.tefsirdefteri.ui.bilesen.sagTiklama
+import com.vktx71.tefsirdefteri.ui.bilesen.sagTiklamaKonumlu
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.getString
 import com.vktx71.tefsirdefteri.kaynaklar.agac_menu
@@ -731,37 +735,51 @@ private fun AgacMenusu(
 ) {
     Box {
         IpucluDugme(Icons.Outlined.MoreVert, stringResource(Res.string.agac_menu, baslik), { onAcik(true) })
-        // Ayet düğümünde tefsir başına yok sayma satırları "Bu ayeti listeleme" altında toplanır
-        // (Python alt menüsü; Madde 24); başlığa basınca altındakiler açılır ya da kapanır
-        val (altlar, ustler) = agacMenusunuBol(menu)
-        var altAcik by remember(acik) { mutableStateOf(false) }
-        DropdownMenu(expanded = acik, onDismissRequest = { onAcik(false) }) {
-            for ((e, etiket) in ustler) {
+        AgacMenuListesi(menu, acik, onAcik, onEylem)
+    }
+}
+
+/**
+ * Ağaç satırının bağlam menüsü. Bağlı olduğu (anchor) kutunun altında
+ * açılır; sağ tıkta bu kutu imlecin konumuna konur.
+ */
+@Composable
+private fun AgacMenuListesi(
+    menu: List<Pair<AgacEylemi, String>>,
+    acik: Boolean,
+    onAcik: (Boolean) -> Unit,
+    onEylem: (AgacEylemi) -> Unit,
+) {
+    // Ayet düğümünde tefsir başına yok sayma satırları "Bu ayeti listeleme" altında toplanır
+    // (Python alt menüsü; Madde 24); başlığa basınca altındakiler açılır ya da kapanır
+    val (altlar, ustler) = agacMenusunuBol(menu)
+    var altAcik by remember(acik) { mutableStateOf(false) }
+    DropdownMenu(expanded = acik, onDismissRequest = { onAcik(false) }) {
+        for ((e, etiket) in ustler) {
+            DropdownMenuItem(
+                text = { Text(etiket) },
+                onClick = { onAcik(false); onEylem(e) },
+                leadingIcon = { Icon(eylemSimgesi(e), contentDescription = null) },
+            )
+        }
+        if (altlar.isNotEmpty()) {
+            val altBaslik = stringResource(Res.string.agac_bu_ayeti_listeleme)
+            DropdownMenuItem(
+                text = { Text(altBaslik) },
+                onClick = { altAcik = !altAcik },
+                leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
+                trailingIcon = {
+                    Icon(if (altAcik) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                },
+                modifier = Modifier.semantics { if (altAcik) collapse { altAcik = false; true } else expand { altAcik = true; true } },
+            )
+            if (altAcik) for ((e, etiket) in altlar) {
                 DropdownMenuItem(
                     text = { Text(etiket) },
                     onClick = { onAcik(false); onEylem(e) },
                     leadingIcon = { Icon(eylemSimgesi(e), contentDescription = null) },
+                    modifier = Modifier.padding(start = MaterialTheme.bosluk.l),
                 )
-            }
-            if (altlar.isNotEmpty()) {
-                val altBaslik = stringResource(Res.string.agac_bu_ayeti_listeleme)
-                DropdownMenuItem(
-                    text = { Text(altBaslik) },
-                    onClick = { altAcik = !altAcik },
-                    leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
-                    trailingIcon = {
-                        Icon(if (altAcik) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
-                    },
-                    modifier = Modifier.semantics { if (altAcik) collapse { altAcik = false; true } else expand { altAcik = true; true } },
-                )
-                if (altAcik) for ((e, etiket) in altlar) {
-                    DropdownMenuItem(
-                        text = { Text(etiket) },
-                        onClick = { onAcik(false); onEylem(e) },
-                        leadingIcon = { Icon(eylemSimgesi(e), contentDescription = null) },
-                        modifier = Modifier.padding(start = MaterialTheme.bosluk.l),
-                    )
-                }
             }
         }
     }
@@ -786,25 +804,39 @@ private fun AgacSatirGorunumu(
 ) {
     val girinti = MaterialTheme.bosluk.girinti * s.derinlik
     var menuAcik by remember { mutableStateOf(false) }
+    // Sağ tıkla açılan menünün imleç konumu (satıra göre piksel); null ise menü üç nokta düğmesinde açılır
+    var imlecKonumu by remember { mutableStateOf<Offset?>(null) }
     // Menu tuşu (Shift+F10) odaklı satırın bağlam menüsünü açar
     LaunchedEffect(menuIstendi) {
         if (menuIstendi) {
-            if (eylemler.isNotEmpty()) menuAcik = true
+            if (eylemler.isNotEmpty()) { imlecKonumu = null; menuAcik = true }
             onMenuIstegiAlindi()
         }
     }
+    val menuyuAc: (Offset) -> Unit = { k -> if (eylemler.isNotEmpty()) { imlecKonumu = k; menuAcik = true } }
     val menu = eylemler.map { it to eylemEtiketi(it, tefsirAdi) }
     val ozelEylemler = menu.map { (e, etiket) -> CustomAccessibilityAction(etiket) { onEylem(e); true } }
     val menuDugmesi: @Composable () -> Unit = {
         Box(if (tekDurak) Modifier.focusProperties { canFocus = false } else Modifier) {
-            AgacMenusu(s.baslik, menu, menuAcik, { menuAcik = it }, onEylem)
+            AgacMenusu(s.baslik, menu, menuAcik && imlecKonumu == null, { menuAcik = it; if (it) imlecKonumu = null }, onEylem)
         }
     }
     val durakModu = Modifier
         .then(if (tekDurak) Modifier.focusProperties { canFocus = false } else Modifier)
-        .then(if (klavyeOdagi) Modifier.border(2.dp, MaterialTheme.colorScheme.primary) else Modifier)
+        .then(
+            // Bağlam menüsü açıkken işlem yapılan satır kalın kenarlıkla belli olur
+            when {
+                menuAcik -> Modifier.border(3.dp, MaterialTheme.colorScheme.tertiary)
+                klavyeOdagi -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary)
+                else -> Modifier
+            },
+        )
     // Seçili satırın bütün yazı ve simgeleri kabın kendi rengini alır (yüksek kontrastta da okunur)
-    val zemin = if (etkin) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    val zemin = when {
+        etkin -> MaterialTheme.colorScheme.secondaryContainer
+        menuAcik -> MaterialTheme.colorScheme.surfaceContainerHighest
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
     val yazi = MaterialTheme.colorScheme.kapUstuRengi(zemin)
     val renkler = ListItemDefaults.colors(
         containerColor = zemin,
@@ -814,6 +846,7 @@ private fun AgacSatirGorunumu(
         trailingIconColor = yazi,
     )
     val sekme = s.sekme
+    Box {
     if (sekme == null) {
         val durum = stringResource(if (s.acik) Res.string.dugum_acik else Res.string.dugum_kapali)
         ListItem(
@@ -823,7 +856,7 @@ private fun AgacSatirGorunumu(
             trailingContent = if (menu.isNotEmpty()) menuDugmesi else null,
             colors = renkler,
             modifier = durakModu
-                .sagTiklama { if (menu.isNotEmpty()) menuAcik = true }
+                .sagTiklamaKonumlu(menuyuAc)
                 .clickable(onClickLabel = stringResource(if (s.acik) Res.string.dali_kapat else Res.string.dali_ac)) { onTiklandi(); onDugum() }
                 .semantics {
                     stateDescription = durum
@@ -858,7 +891,7 @@ private fun AgacSatirGorunumu(
             },
             colors = renkler,
             modifier = durakModu
-                .sagTiklama { if (menu.isNotEmpty()) menuAcik = true }
+                .sagTiklamaKonumlu(menuyuAc)
                 .clickable(onClickLabel = okuEtiketi) { onTiklandi(); onYaprak(sekme, AcmaYeri.ETKIN_SEKME) }
                 .semantics {
                     selected = etkin
@@ -870,6 +903,13 @@ private fun AgacSatirGorunumu(
                 }
                 .padding(start = girinti),
         )
+    }
+        // Sağ tık menüsü: sıfır boyutlu bağlantı kutusu imlecin konumuna konur, menü onun hemen altında açılır
+        imlecKonumu?.let { k ->
+            Box(Modifier.offset { IntOffset(k.x.roundToInt(), k.y.roundToInt()) }) {
+                AgacMenuListesi(menu, menuAcik, { menuAcik = it; if (!it) imlecKonumu = null }, onEylem)
+            }
+        }
     }
 }
 

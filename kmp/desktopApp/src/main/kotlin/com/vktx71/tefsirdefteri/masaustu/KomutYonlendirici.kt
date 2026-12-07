@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 class KomutYonlendirici {
     var baslik by mutableStateOf("Tefsir Defteri")
     var defterAcik by mutableStateOf(false)
+    /** Karşılamada hiç defter yok: boş durumdaki tek ana düğme yeter, araç çubuğundaki "Yeni defter" gizlenir. */
+    var defterlerBos by mutableStateOf(false)
     var hakkindaAcik by mutableStateOf(false)
 
     /** Yardım > Güncellemeleri Denetle; null ise (mağaza paketi) menüde görünmez. */

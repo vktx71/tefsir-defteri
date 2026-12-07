@@ -211,6 +211,7 @@ open class MasaustuPlatformHizmetleri(
 
     /** Masaüstünde defter ve önbellek klasörü Ayarlar'dan seçilir. */
     override val klasorSecilebilir: Boolean get() = true
+    override val gorselDosyadanSecilir: Boolean get() = true
 
     @Volatile private var ekKokler: List<Path> = emptyList()
 

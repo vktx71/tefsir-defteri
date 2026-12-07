@@ -38,7 +38,6 @@ import com.vktx71.tefsirdefteri.cekirdek.DisaAktarmaAyarlari
 import com.vktx71.tefsirdefteri.cekirdek.PdfAyarlari
 import com.vktx71.tefsirdefteri.kaynaklar.bicim_ayarlari_basligi
 import com.vktx71.tefsirdefteri.kaynaklar.disa_aktarma_icindekiler_ekle
-import com.vktx71.tefsirdefteri.kaynaklar.disa_aktarma_kapak_ekle
 import com.vktx71.tefsirdefteri.kaynaklar.disa_aktarma_yazi_tipi_gom
 import com.vktx71.tefsirdefteri.kaynaklar.disa_aktarma_yazi_tipi_gom_aciklama
 import com.vktx71.tefsirdefteri.kaynaklar.pdf_yazi_boyutu
@@ -106,8 +105,10 @@ fun DisaAktarmaSecenekleri(
 
 /**
  * Defterin biçim bazlı dışa aktarma ayarları (`.tdp` `export_settings`):
- * PDF kapak, içindekiler ve yazı boyutu; EPUB kapak; HTML içindekiler ve
- * yazı tipi gömme. Yalnız seçili biçimlerin ayarları görünür. Python
+ * PDF içindekiler ve yazı boyutu; HTML içindekiler ve yazı tipi gömme.
+ * Kapak burada değil, ekrandaki tek kapak seçiminde (otomatik, özel,
+ * kapaksız) belirlenir; biçim bazlı kapak bayrakları ona göre yazılır.
+ * Yalnız seçili biçimlerin ayarları görünür. Python
  * sürümündeki Proje Ayarları penceresinin PDF, EPUB ve HTML sekmeleri.
  */
 @Composable
@@ -119,13 +120,8 @@ fun BicimAyarlari(
     Column {
         if (DisaAktarmaBicimi.PDF in bicimler) {
             BolumBasligi(stringResource(Res.string.bicim_ayarlari_basligi, bicimAdi(DisaAktarmaBicimi.PDF)))
-            IsaretSatiri(stringResource(Res.string.disa_aktarma_kapak_ekle), ayarlar.pdf.kapak, { degisti(ayarlar.copy(pdf = ayarlar.pdf.copy(kapak = it))) })
             IsaretSatiri(stringResource(Res.string.disa_aktarma_icindekiler_ekle), ayarlar.pdf.icindekiler, { degisti(ayarlar.copy(pdf = ayarlar.pdf.copy(icindekiler = it))) })
             YaziBoyutuSecici(ayarlar.pdf.yaziBoyutu) { degisti(ayarlar.copy(pdf = ayarlar.pdf.yaziBoyutuyla(it))) }
-        }
-        if (DisaAktarmaBicimi.EPUB in bicimler) {
-            BolumBasligi(stringResource(Res.string.bicim_ayarlari_basligi, bicimAdi(DisaAktarmaBicimi.EPUB)))
-            IsaretSatiri(stringResource(Res.string.disa_aktarma_kapak_ekle), ayarlar.epub.kapak, { degisti(ayarlar.copy(epub = ayarlar.epub.copy(kapak = it))) })
         }
         if (DisaAktarmaBicimi.HTML in bicimler) {
             BolumBasligi(stringResource(Res.string.bicim_ayarlari_basligi, bicimAdi(DisaAktarmaBicimi.HTML)))

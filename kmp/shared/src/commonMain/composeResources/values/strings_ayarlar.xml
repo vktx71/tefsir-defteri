@@ -13,6 +13,7 @@
     <string name="pdf_tema_koyu">Koyu</string>
     <string name="pdf_tema_ikisi">İkisi birden (iki ayrı dosya)</string>
     <string name="okuma_yazi_boyutu">Okuma yazı boyutu</string>
+    <string name="okuma_olcek_aciklama">Bütün okuma panellerinin başlangıç boyutu. Paneldeki büyüt ve küçült düğmeleri yalnız o paneli bu boyuttan büyütür ya da küçültür.</string>
     <string name="okuma_olcek_degeri">Yüzde %1$d</string>
     <string name="okuma_ornek">Okuma metni bu boyutta görünür. بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</string>
     <string name="okuma_yazi_tipi">Okuma yazı tipi</string>
@@ -63,6 +64,8 @@
     <string name="disa_aktarma_varsayilanlari">Dışa aktarma varsayılanları</string>
     <string name="dil_ve_hakkinda">Dil ve hakkında</string>
     <string name="uygulama_dili">Uygulama dili</string>
+    <string name="dil_secenek_sistem">Sistem dili</string>
+    <string name="hakkinda_basligi">Hakkında</string>
     <string name="dil_secenek_tr">Türkçe</string>
     <string name="dil_secenek_en">English (İngilizce)</string>
     <string name="dil_secenek_ar">العربية (Arapça)</string>

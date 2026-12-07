@@ -43,6 +43,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.indirme_ilk_ipucu
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.vktx71.tefsirdefteri.kaynaklar.indirme_sorunlu_ozet
+import com.vktx71.tefsirdefteri.kaynaklar.indirme_basarili_ozet
 import com.vktx71.tefsirdefteri.kaynaklar.vazgec
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.ui.bilesen.IndirmeDurumu
@@ -129,6 +130,22 @@ fun EksikIndirmeUyarisi(model: DefterModeli, onIndir: () -> Unit, modifier: Modi
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
                     FilledTonalButton(onClick = { model.indirmeDetayiAcik = true }) {
+                        Text(stringResource(Res.string.indirme_ayrintilari))
+                    }
+                    TextButton(onClick = { model.indirmeSorunuKapatildi = true }, colors = kapUstuMetinDugmesiRenkleri()) {
+                        Text(stringResource(Res.string.kapat))
+                    }
+                }
+            } else if (model.indirmeBasariGosterilecek && (eksik == 0 || model.eksikUyarisiKapatildi)) {
+                // Sorunsuz bitiş de görünür biçimde bildirilir; kullanıcı kapatana dek kalır (sayfa kendiliğinden kaymaz)
+                Text(
+                    stringResource(Res.string.indirme_basarili_ozet, model.indirme.kutuk.toplam),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                    TextButton(onClick = { model.indirmeDetayiAcik = true }, colors = kapUstuMetinDugmesiRenkleri()) {
                         Text(stringResource(Res.string.indirme_ayrintilari))
                     }
                     TextButton(onClick = { model.indirmeSorunuKapatildi = true }, colors = kapUstuMetinDugmesiRenkleri()) {

@@ -22,7 +22,7 @@
     <string name="yok_sayildi">Yok sayıldı</string>
     <string name="yok_sayildi_aciklama">Bu ayet yok sayıldı; dışa aktarılan kitaba girmez.</string>
     <string name="okuma_bos_baslik">Okumak için bir ayet seçin</string>
-    <string name="okuma_bos_aciklama">Ağaçtan bir ayetin tefsirine dokunun ya da defterin ilk ayetinden başlayın. Açtığınız ayetler üstte sekme olur.</string>
+    <string name="okuma_bos_aciklama">Ağaçtan bir ayetin tefsirine tıklayın ya da defterin ilk ayetinden başlayın. Normal tıklama bölümü açık olan sekmede açar. İkinci bir sekme ya da panel için satıra sağ tıklayın veya üç nokta menüsünden “Yeni sekmede aç” ya da “Yeni panelde aç” seçeneğini kullanın.</string>
     <string name="ilk_bolumden_basla">İlk ayetten başla</string>
     <string name="sekmeyi_kapat">Sekmeyi kapat</string>
     <string name="sekmeyi_kapat_adli">%1$s sekmesini kapat</string>
@@ -49,9 +49,10 @@
     <string name="kapak_basligi">Kapak</string>
     <string name="kapak_otomatik">Otomatik kapak</string>
     <string name="kapak_otomatik_aciklama">Defter adı ve açıklamasıyla hazırlanır</string>
-    <string name="kapak_galeri">Galeriden seçilen görsel</string>
+    <string name="kapak_galeri">Özel görsel</string>
     <string name="kapak_yok">Kapaksız</string>
     <string name="galeriden_sec">Galeriden görsel seç</string>
+    <string name="dosyadan_gorsel_sec">Dosyadan görsel seç</string>
     <string name="gorsel_kaydedilemedi">Görsel deftere kaydedilemedi</string>
     <string name="kapak_onizleme">Seçilen kapak görseli</string>
     <string name="cikti_klasoru">Dosyalar şuraya yazılır: %1$s</string>

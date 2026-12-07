@@ -53,6 +53,12 @@ data class UygulamaAyarlari(
     val varsayilanGruplama: Gruplama = Gruplama.TEFSIRE_GORE,
     val pdfTema: PdfTema = PdfTema.ACIK,
     val dil: UygulamaDili = UygulamaDili.TURKCE,
+    /**
+     * Arayüz dili sistemden mi gelir ("Sistem dili" seçeneği). Doğruysa
+     * [dil] her açılışta sistem dillerinden yeniden bulunur; elle dil
+     * seçilince yanlış olur.
+     */
+    val dilSistemden: Boolean = false,
     /** Kullanıcının sabitlediği tefsir kimlikleri; seçicide listenin en üstünde, sabitleme sırasıyla. */
     val sabitTefsirler: List<String> = emptyList(),
     /** Masaüstü pencere durumu; mobilde kullanılmaz. */

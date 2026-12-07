@@ -145,7 +145,6 @@ import com.vktx71.tefsirdefteri.ui.defter.sekmeEtiketi
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.ui.tema.koyuMu
 import com.vktx71.tefsirdefteri.uygulama.UygulamaKapsayici
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -593,7 +592,8 @@ private fun PanelAracCubugu(
                 { onDuzen { it.olcekDegistir(indeks, -1) } }, etkin = pd.olcek > PanelDuzeni.EN_KUCUK_OLCEK,
             )
             // Görünen metin kısa, ekran okuyucu tam açıklamayı duyar
-            val yuzde = "${(pd.olcek * 100).roundToInt()}%"
+            // Gerçek okuma boyutu gösterilir (Ayarlar'daki boyut × panelin çarpanı); yeni panel Ayarlar'la aynı yüzdeyi gösterir
+            val yuzde = "${PanelDuzeni.gorunenYuzde(k.ayarlar.okumaOlcegi, pd.olcek)}%"
             val olcekAciklamasi = stringResource(Res.string.ms_panel_olcegi, yuzde)
             Text(
                 yuzde,

@@ -68,6 +68,12 @@ interface PlatformHizmetleri {
     val klasorSecilebilir: Boolean get() = false
 
     /**
+     * Görsel seçici bir dosya penceresi mi (masaüstü). Yanlışsa galeri
+     * seçicisidir (Android); düğme metni buna göre değişir.
+     */
+    val gorselDosyadanSecilir: Boolean get() = false
+
+    /**
      * Depolama köklerine ek olarak dosya açma ve paylaşmaya izinli
      * klasörler: seçilmiş defter klasörü ve dışarıdan açılmış defterlerin
      * klasörleri. Kapsayıcı her değişiklikte günceller.
@@ -124,6 +130,13 @@ interface PlatformHizmetleri {
     suspend fun kaynakDeposuSec(tur: KaynakSecimTuru, hedefKlasor: Path): Path?
 
     fun diliUygula(dil: UygulamaDili)
+
+    /**
+     * "Sistem dili" seçildi: [dil] sistem dillerinden bulunan dildir.
+     * Android 13+ uygulamaya özel dili temizler ki sistem dili izlensin;
+     * öteki platformlarda [diliUygula] ile aynıdır.
+     */
+    fun sistemDiliniUygula(dil: UygulamaDili) = diliUygula(dil)
 
     /** Uygulama içi güncelleme denetimi yapılır mı (mağaza ve MSIX paketinde güncellemeyi mağaza yönetir). */
     val guncellemeDenetlenebilir: Boolean get() = true

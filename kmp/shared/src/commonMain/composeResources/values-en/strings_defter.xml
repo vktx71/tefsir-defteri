@@ -22,7 +22,7 @@
     <string name="yok_sayildi">Ignored</string>
     <string name="yok_sayildi_aciklama">This verse is ignored; it won't be included in the exported book.</string>
     <string name="okuma_bos_baslik">Select a verse to read</string>
-    <string name="okuma_bos_aciklama">Tap a verse's tafsir in the tree, or start from the notebook's first verse. Verses you open appear as tabs at the top.</string>
+    <string name="okuma_bos_aciklama">Click a verse's tafsir in the tree, or start from the notebook's first verse. A normal click opens it in the current tab. For a second tab or panel, right-click the row or use the three-dot menu and choose “Open in new tab” or “Open in new panel”.</string>
     <string name="ilk_bolumden_basla">Start from first verse</string>
     <string name="sekmeyi_kapat">Close tab</string>
     <string name="karsilastirmayi_ac">Compare side by side</string>
@@ -48,9 +48,10 @@
     <string name="kapak_basligi">Cover</string>
     <string name="kapak_otomatik">Automatic cover</string>
     <string name="kapak_otomatik_aciklama">Made from the notebook name and description</string>
-    <string name="kapak_galeri">Image from gallery</string>
+    <string name="kapak_galeri">Custom image</string>
     <string name="kapak_yok">No cover</string>
     <string name="galeriden_sec">Choose image from gallery</string>
+    <string name="dosyadan_gorsel_sec">Choose image from file</string>
     <string name="gorsel_kaydedilemedi">Couldn't save image to notebook</string>
     <string name="kapak_onizleme">Selected cover image</string>
     <string name="cikti_klasoru">Files are saved to: %1$s</string>
