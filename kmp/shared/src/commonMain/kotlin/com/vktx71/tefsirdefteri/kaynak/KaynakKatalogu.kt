@@ -44,6 +44,8 @@ data class KaynakTanimi(
     val icerikSecici: String? = null,
     val iframeGerekli: Boolean = false,
     val iframeAdi: String? = null,
+    /** iframe içeriğinin çekilebileceği ek alan adları ("iframe_allowed_hosts"). */
+    val iframeEkAdlari: List<String> = emptyList(),
     val jsonIcerikYolu: String? = null,
     val jsonAyetYolu: String? = null,
     val sayfali: Boolean = false,
@@ -154,6 +156,8 @@ data class KaynakKatalogu(
                 icerikSecici = o.metin("content_selector"),
                 iframeGerekli = o.mantik("requires_iframe_extraction") ?: false,
                 iframeAdi = o.metin("iframe_name"),
+                iframeEkAdlari = (o["iframe_allowed_hosts"] as? JsonArray)
+                    ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()?.takeIf { a -> a.isNotEmpty() } }.orEmpty(),
                 jsonIcerikYolu = o.metin("json_content_path"),
                 jsonAyetYolu = o.metin("json_verses_path"),
                 sayfali = o.mantik("paginated") ?: false,

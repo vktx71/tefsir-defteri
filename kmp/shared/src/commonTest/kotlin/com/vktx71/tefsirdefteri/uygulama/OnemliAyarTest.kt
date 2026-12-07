@@ -6,6 +6,10 @@ import com.vktx71.tefsirdefteri.cekirdek.DefterHatasi
 import com.vktx71.tefsirdefteri.cekirdek.Sureler
 import com.vktx71.tefsirdefteri.disaaktarma.PdfTema
 import com.vktx71.tefsirdefteri.kaynak.TefsirTanimi
+import com.vktx71.tefsirdefteri.kaynaklar.Res
+import com.vktx71.tefsirdefteri.kaynaklar.hc_hedef_yazilamiyor
+import com.vktx71.tefsirdefteri.kaynaklar.hc_klasor_olusturulamadi
+import com.vktx71.tefsirdefteri.kaynaklar.hc_kopyalanamadi
 import com.vktx71.tefsirdefteri.kaynak.YerelKaynaklar
 import com.vktx71.tefsirdefteri.ui.YerelMetinler
 import com.vktx71.tefsirdefteri.ui.giris.DefterOzeti
@@ -77,6 +81,59 @@ class OnemliAyarTest {
         assertNull(PythonGocu(fs).gocEt(py, kmp))
     }
 
+    /** Carbon O-4: son açılma zamanları ve sahiplik kaydı alınır; ayarsız Python'un varsayılan proje klasörü bulunur. */
+    @Test fun pythonSonAcilmaVeSahiplikGocEder() {
+        val py = "/pyz".toPath()
+        val kmp = "/kmpz".toPath()
+        fs.createDirectories(py)
+        fs.createDirectories("/belge/Tefsir Defteri Projeleri/Kursi".toPath())
+        fs.write("/belge/Tefsir Defteri Projeleri/Kursi/Kursi.tdp".toPath()) { writeUtf8("{}") }
+        fs.createDirectories("/dis".toPath())
+        fs.write("/dis/eski.tdp".toPath()) { writeUtf8("{}") }
+        fs.write(py / "recent_projects.json") {
+            writeUtf8("""{"projects":[{"path":"/belge/Tefsir Defteri Projeleri/Kursi/Kursi.tdp","last_opened":"2026-12-06T21:55:00.123456+00:00"},
+                {"path":"/dis/eski.tdp","last_opened":"2026-12-01T10:00:00"}]}""")
+        }
+        fs.write(py / "owned_projects.json") { writeUtf8("""{"projects":{"abc":"/belge/Tefsir Defteri Projeleri/Kursi"}}""") }
+        val s = assertNotNull(PythonGocu(fs).gocEt(py, kmp, pythonVarsayilanProjeKlasoru = "/belge/Tefsir Defteri Projeleri".toPath()))
+        assertEquals("/belge/Tefsir Defteri Projeleri", s.ayarlar.defterKlasoru)
+        assertEquals(listOf("/dis/eski.tdp"), s.ayarlar.disDefterler)
+        assertEquals(
+            mapOf(
+                "/belge/Tefsir Defteri Projeleri/Kursi/Kursi.tdp" to kotlin.time.Instant.parse("2026-12-06T21:55:00.123456Z").toEpochMilliseconds(),
+                "/dis/eski.tdp" to kotlin.time.Instant.parse("2026-12-01T10:00:00Z").toEpochMilliseconds(),
+            ),
+            s.ayarlar.sonAcilmalar,
+        )
+        assertTrue(fs.exists(kmp / "owned_projects.json"))
+        assertNull(PythonGocu.acilmaZamani("bozuk"))
+    }
+
+    /** Astra: yerel kaynak kayıtları kopyalanamazsa göç bitmiş sayılmaz, sonraki açılışta yeniden denenir. */
+    @Test fun yerelKaynakKopyasiBasarisizsaYenidenDenenir() {
+        var bozuk = true
+        val hatali = object : okio.ForwardingFileSystem(fs) {
+            override fun sink(file: okio.Path, mustCreate: Boolean): okio.Sink {
+                if (bozuk && file.name == YerelKaynaklar.KAYIT_DOSYASI) throw okio.IOException("disk")
+                return super.sink(file, mustCreate)
+            }
+        }
+        val py = "/pyy".toPath()
+        val kmp = "/kmpy".toPath()
+        fs.createDirectories(py)
+        fs.write(py / "settings.json") { writeUtf8("""{"theme":"dark"}""") }
+        fs.write(py / YerelKaynaklar.KAYIT_DOSYASI) { writeUtf8("""{"100":{"base_path":"/depo"}}""") }
+        val ilk = assertNotNull(PythonGocu(hatali).gocEt(py, kmp))
+        assertFalse(ilk.yerelKaynakKaydiAlindi)
+        assertTrue(fs.exists(kmp / "ayarlar.json"))
+        assertTrue(fs.exists(kmp / PythonGocu.BEKLEYEN_YEREL))
+        // Sonraki açılış: ayarlar yeniden göç etmez, yalnız yerel kayıtlar alınır
+        bozuk = false
+        assertNull(PythonGocu(hatali).gocEt(py, kmp))
+        assertTrue(fs.exists(kmp / YerelKaynaklar.KAYIT_DOSYASI))
+        assertFalse(fs.exists(kmp / PythonGocu.BEKLEYEN_YEREL))
+    }
+
     @Test fun pythondaDilYoksaSistemDiliKullanilir() {
         val py = "/py2".toPath()
         fs.createDirectories(py)
@@ -101,6 +158,30 @@ class OnemliAyarTest {
 
     @Test fun cekirdekHatasiSablonlaCevrilir() {
         assertEquals("Could not copy: a.txt (2)", YerelMetinler.bicimle("Could not copy: %1\$s (%2\$d)", listOf("a.txt", "2")))
+    }
+
+    /** Opus Ö3: taşıma hatası iç içe ve ham İngilizce parça olmadan çevrilir. */
+    @Test fun tasimaHatasiTamamenYerellestirilir() {
+        YerelMetinler.sablonlariAyarla(mapOf(
+            Res.string.hc_kopyalanamadi to "Couldn't copy: %1\$s",
+            Res.string.hc_klasor_olusturulamadi to "Couldn't create folder: %1\$s",
+            Res.string.hc_hedef_yazilamiyor to "Can't write to the target folder: %1\$s",
+        ))
+        try {
+            val ham = DefterTasiyici.nedenMetni(okio.IOException("failed to create directory: /m/USB"))
+            assertEquals("Couldn't copy: Couldn't create folder: /m/USB", YerelMetinler.cevir("Kopyalanamadı: $ham"))
+            assertEquals("Can't write to the target folder: /m", YerelMetinler.cevir("Hedef klasöre yazılamıyor: /m"))
+        } finally {
+            YerelMetinler.sablonlariAyarla(emptyMap())
+        }
+    }
+
+    /** Carbon O-1: dışa aktarmada sure adı belge dilindedir. */
+    @Test fun disaAktarmaSureAdiBelgeDilinde() {
+        val bakara = assertNotNull(Sureler.bul(2))
+        assertEquals("البقرة", belgeSureAdi("ar")(bakara))
+        assertEquals("Al-Baqarah", belgeSureAdi("en")(bakara))
+        assertEquals(bakara.ad, belgeSureAdi("tr")(bakara))
     }
 
     @Test fun sureAdlariArayuzDilindeVeAramadaBulunur() {

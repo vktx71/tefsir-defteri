@@ -68,7 +68,8 @@ data class TasimaGunlugu(
 /**
  * Defter klasörünü bir depolama kökünden ötekine güvenli taşır.
  *
- * Sıra: (1) her dosya hedef kökteki hazırlık klasörüne kopyalanır ve
+ * Sıra: (1) her dosya hedefin içinde bu işlem için yeni açılan, benzersiz
+ * adlı hazırlık klasörüne kopyalanır ve
  * boyutu ile SHA-256 özeti kaynağınkiyle karşılaştırılır; (2) doğrulanmış
  * kopyalar hedefe atomik taşımayla yerleştirilir, hedefte aynı adlı dosya
  * varsa üzerine yazılmaz; (3) yeni yer ayara kalıcı olarak yazılır;
@@ -85,8 +86,37 @@ class DefterTasiyici(private val fs: FileSystem, private val gunlukYolu: Path) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     companion object {
-        /** Hedef kökte, defter klasörünün yanında duran hazırlık klasörü. */
+        /**
+         * Hazırlık klasörü adının öneki. Klasör hedefin içinde açılır (aynı
+         * dosya sistemi ve yazma izni hedefinkiyle aynıdır; üst klasör
+         * yazılamasa da olur) ve adı her taşımada rastgele bir ekle
+         * benzersizdir. Var olan bir klasör asla hazırlık olarak kullanılmaz.
+         */
         const val HAZIRLIK_KLASORU = ".tefsir-defteri-tasima"
+
+        /** Hazırlık klasörünün adı bu işlemin açtığı biçimde mi (önek + rastgele ek). */
+        internal fun hazirlikAdiMi(ad: String): Boolean =
+            ad.startsWith("$HAZIRLIK_KLASORU-") && ad.length > HAZIRLIK_KLASORU.length + 1
+
+        /**
+         * Dosya sistemi istisnasını yerelleştirilebilir Türkçe nedene çevirir;
+         * Java'nın ham İngilizce iletisi kullanıcıya gösterilmez.
+         */
+        fun nedenMetni(e: Throwable): String {
+            val ileti = e.message.orEmpty()
+            val tur = e::class.simpleName.orEmpty()
+            val yol = Regex("(?:failed to create directory|failed to create|failed to delete|failed to move)[^:]*: (.+)\$")
+                .find(ileti)?.groupValues?.get(1)?.trim()
+            return when {
+                tur.contains("AccessDenied") || ileti.contains("Permission denied", true) || ileti.contains("Access is denied", true) ||
+                    ileti.contains("Read-only file system", true) ->
+                    "Yazma izni yok: ${yol ?: ileti.substringBefore(" (").substringBefore(":").ifBlank { "?" }}"
+                ileti.contains("No space left", true) || ileti.contains("not enough space", true) -> "Diskte yeterli yer yok"
+                tur.contains("NoSuchFile") || tur.contains("FileNotFound") -> "Dosya bulunamadı: ${ileti.substringBefore(" (")}"
+                yol != null -> "Klasör oluşturulamadı: $yol"
+                else -> "Dosya işlemi başarısız oldu"
+            }
+        }
     }
 
     /**
@@ -107,16 +137,25 @@ class DefterTasiyici(private val fs: FileSystem, private val gunlukYolu: Path) {
             ilerleme(TasimaIlerlemesi(TasimaIlerlemesi.Asama.TAMAMLANDI, 0, 0))
             return TasimaSonucu.Tamamlandi
         }
-        val kayitlar = manifestCikar(kaynak)
+        val kayitlar = manifestCikar(kaynak).filterNot { k -> k.yol.split('/', '\\').any { hazirlikAdiMi(it) } }
         for (k in kayitlar) {
             if (fs.exists(hedef / k.yol)) throw TasimaHatasi("Hedefte aynı adlı dosya var: ${hedef / k.yol}")
         }
         val toplam = kayitlar.sumOf { it.boyut }
-        val hazirlik = (hedef.parent ?: hedef) / HAZIRLIK_KLASORU
+        // Hazırlık hedefin içinde, bu işleme özgü yeni bir klasör: üst klasörün
+        // yazılabilirliği gerekmez, yerleştirme aynı dosya sisteminde kalır ve
+        // önceden var olan (başkasına ait) bir klasöre hiç dokunulmaz.
+        val hazirlik = try {
+            fs.createDirectories(hedef)
+            hazirlikAc(hedef)
+        } catch (e: TasimaHatasi) {
+            throw e
+        } catch (e: Exception) {
+            throw TasimaHatasi("Hedef klasöre yazılamıyor: $hedef", e)
+        }
         var gunluk = TasimaGunlugu(kaynak.toString(), hedef.toString(), hazirlik.toString(), yeniYer, GunlukAsamasi.KOPYALANIYOR, kayitlar)
 
         try {
-            if (fs.exists(hazirlik)) fs.deleteRecursively(hazirlik)
             gunluguYaz(gunluk)
             kopyalaVeDogrula(kaynak, hazirlik, kayitlar, toplam, ilerleme)
             gunluk = gunluk.copy(asama = GunlukAsamasi.YERLESTIRILIYOR)
@@ -129,7 +168,7 @@ class DefterTasiyici(private val fs: FileSystem, private val gunlukYolu: Path) {
         } catch (e: Throwable) {
             withContext(NonCancellable) { geriAl(gunluk) }
             if (e is CancellationException) throw e
-            throw e as? TasimaHatasi ?: TasimaHatasi("Kopyalanamadı: ${e.message}", e)
+            throw e as? TasimaHatasi ?: TasimaHatasi("Kopyalanamadı: ${nedenMetni(e)}", e)
         }
         gunluk = gunluk.copy(asama = GunlukAsamasi.AYAR_KAYDEDILDI)
         // Ayar artık yeni yeri gösteriyor; günlük yazılamasa da veri iki yerde de sağlam
@@ -236,7 +275,43 @@ class DefterTasiyici(private val fs: FileSystem, private val gunlukYolu: Path) {
             son.parent?.let { fs.createDirectories(it) }
             fs.atomicMove(kaynakKopya, son)
         }
-        runCatching { fs.deleteRecursively(hazirlik) }
+        hazirligiTemizle(hazirlik, kayitlar)
+    }
+
+    /**
+     * Yeni, benzersiz adlı hazırlık klasörü açar. Ad zaten varsa (çok düşük
+     * olasılık) başka ad denenir; var olan klasör hiçbir zaman kullanılmaz.
+     */
+    private fun hazirlikAc(hedef: Path): Path {
+        repeat(8) {
+            val aday = hedef / "$HAZIRLIK_KLASORU-${Random.nextLong().toULong().toString(16)}"
+            if (fs.metadataOrNull(aday) == null) {
+                fs.createDirectory(aday, mustCreate = true)
+                return aday
+            }
+        }
+        throw TasimaHatasi("Hedef klasöre yazılamıyor: $hedef")
+    }
+
+    /**
+     * Hazırlık klasöründen yalnız bu taşımanın listesindeki ve özeti tutan
+     * dosyaları siler, sonra boş kalan klasörleri kaldırır. Listede olmayan
+     * (başkasına ait) dosyaya dokunulmaz; eski sürümlerin sabit adlı
+     * klasöründe de yalnız kendi dosyalarımız silinir.
+     */
+    private fun hazirligiTemizle(hazirlik: Path, kayitlar: List<TasimaKaydi>) {
+        if (fs.metadataOrNull(hazirlik)?.isDirectory != true) return
+        // Benzersiz adlı klasörü bu işlem yeni açtı (mustCreate): içi tümüyle bizimdir,
+        // yarım kalmış kopyalarla birlikte silinebilir
+        if (hazirlikAdiMi(hazirlik.name)) {
+            runCatching { fs.deleteRecursively(hazirlik) }
+            return
+        }
+        for (k in kayitlar) {
+            val p = hazirlik / k.yol
+            runCatching { if (ayniMi(p, k)) fs.delete(p, mustExist = false) }
+        }
+        runCatching { bosKlasorleriSil(hazirlik) }
     }
 
     /**
@@ -254,8 +329,7 @@ class DefterTasiyici(private val fs: FileSystem, private val gunlukYolu: Path) {
                 }
                 bosKlasorleriSil(hedef)
             }
-            val hazirlik = g.hazirlik.toPath()
-            if (fs.exists(hazirlik)) fs.deleteRecursively(hazirlik)
+            hazirligiTemizle(g.hazirlik.toPath(), g.dosyalar)
             fs.delete(gunlukYolu, mustExist = false)
         } catch (_: IOException) {
             // Kök erişilemiyor: günlük durur, sonraki açılışta yeniden denenir

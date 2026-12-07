@@ -94,8 +94,8 @@ compose.desktop {
                 packageName = "tefsir-defteri"
                 debPackageVersion = uygulamaSurumu
                 rpmPackageVersion = uygulamaSurumu.replace('-', '.')
-                appCategory = "Office"
-                menuGroup = "Office;Education;"
+                appCategory = "Education"
+                menuGroup = "Education;Literature;"
                 shortcut = true
                 iconFile.set(project.file("simgeler/tefsir-defteri.png"))
             }

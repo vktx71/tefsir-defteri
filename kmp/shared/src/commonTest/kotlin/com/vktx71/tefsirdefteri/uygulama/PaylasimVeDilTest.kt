@@ -22,6 +22,9 @@ class PaylasimVeDilTest {
         assertNull(PaylasimDenetimi.izinliKok(telefon / "Defterler", izinli))
         assertFalse(PaylasimDenetimi.altindaMi("/a/Defterler/../../b".toPath(normalize = false), "/a/Defterler".toPath()))
         assertTrue(PaylasimDenetimi.altindaMi("/a/Defterler/x".toPath(), "/a/Defterler".toPath()))
+        // Carbon Ö-3: yerel kaynak silme denetimi; aynı önekli kullanıcı klasörü uygulama kopyası sayılmaz
+        assertFalse(PaylasimDenetimi.altindaMi("/v/yerel-kaynaklar-arsivim".toPath(), "/v/yerel-kaynaklar".toPath()))
+        assertTrue(PaylasimDenetimi.altindaMi("/v/yerel-kaynaklar/101".toPath(), "/v/yerel-kaynaklar".toPath()))
     }
 
     @Test fun androidDiliTekKaynak() {
@@ -33,5 +36,15 @@ class PaylasimVeDilTest {
         assertEquals(UygulamaDili.TURKCE, DilEslesmesi.androidDili(emptyList(), listOf("de-DE")))
         assertEquals(UygulamaDili.TURKCE, DilEslesmesi.androidDili(listOf("fr"), listOf("en")))
         assertEquals(UygulamaDili.TURKCE, DilEslesmesi.ilkDesteklenen(listOf("tr_TR")))
+    }
+
+    /** Carbon O-5: elle yazılan yolda "~" genişler, göreli yol reddedilir. */
+    @Test fun elleYazilanYolCozulur() {
+        assertEquals("/home/ali/Defterler".toPath(), elleYazilanYol("~/Defterler", "/home/ali"))
+        assertEquals("/home/ali".toPath(), elleYazilanYol(" ~ ", "/home/ali"))
+        assertEquals("/a/c".toPath(), elleYazilanYol("/a/b/../c", "/home/ali"))
+        assertNull(elleYazilanYol("defterler", "/home/ali"))
+        assertNull(elleYazilanYol("~/x", null))
+        assertNull(elleYazilanYol("   ", "/home/ali"))
     }
 }

@@ -113,7 +113,15 @@ object Ayristirici {
             }
             // Alt komut seçimi: seçenekler alt komuta aittir
             if (guncel.altKomutlar.isNotEmpty()) {
-                if (arg.startsWith("-") && !secenekBitti) hata("Önce komut verilmeli, seçenek değil: $arg")
+                if (arg.startsWith("-") && !secenekBitti) {
+                    // Varsayılan alt komutu olan komutta seçenek o alt komuta aittir ("pin --json" = "pin list --json")
+                    val varsayilan = guncel.varsayilanAlt?.let { guncel.altKomut(it) }
+                        ?: hata("Önce komut verilmeli, seçenek değil: $arg")
+                    zincir += varsayilan
+                    guncel = varsayilan
+                    i--
+                    continue
+                }
                 val alt = guncel.altKomut(arg)
                     ?: hata("Bilinmeyen komut: '$arg' (seçenekler: ${guncel.altKomutlar.joinToString(", ") { it.ad }})")
                 zincir += alt

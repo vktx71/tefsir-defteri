@@ -566,7 +566,7 @@ class UygulamaKapsayici(
                         val kaydet: suspend (Path) -> Boolean = { h -> klasorAyariniKaydet(tur, h) }
                         // Önbellekte yalnız uygulamanın "sources" alt klasörü taşınır ya da silinir;
                         // aynı klasördeki başka dosyalara dokunulmaz (Python cache_move_dialog)
-                        val alt: (Path) -> Path = { if (tur == KlasorTuru.ONBELLEK) it / ONBELLEK_ALT_KLASORU else it }
+                        val alt: (Path) -> Path = { tasinanAltKlasor(tur, it) }
                         val sonuc = if (!tasi) {
                             fs.createDirectories(hedef)
                             if (!kaydet(hedef)) throw TasimaHatasi("Klasör seçimi kaydedilemedi")
@@ -590,12 +590,17 @@ class UygulamaKapsayici(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                TasimaDurumu.Hata(e.message ?: e::class.simpleName.orEmpty())
+                // Ham (İngilizce) dosya sistemi iletisi gösterilmez; yerelleştirilebilir neden yazılır
+                TasimaDurumu.Hata((e as? TasimaHatasi)?.message ?: DefterTasiyici.nedenMetni(e))
             } finally {
                 defterlerDegisti()
             }
         }
     }
+
+    /** Taşıyıcıya verilen klasör: önbellekte yalnız "sources" alt klasörü, defterde kökün kendisi. */
+    private fun tasinanAltKlasor(tur: KlasorTuru, kok: Path): Path =
+        if (tur == KlasorTuru.ONBELLEK) kok / ONBELLEK_ALT_KLASORU else kok
 
     /**
      * Eski önbelleğin "sources" klasörünü siler (Python "Taşıma, eski
@@ -654,6 +659,10 @@ class UygulamaKapsayici(
         katalogSurumu++
     }
 
+    /** Günlükteki taşıma hedefinden ayara yazılacak kök (önbellekte "sources" üst klasörü). */
+    internal fun gunlukHedefKoku(tur: KlasorTuru, hedef: Path): Path =
+        if (tur == KlasorTuru.ONBELLEK && hedef.name == ONBELLEK_ALT_KLASORU) hedef.parent ?: hedef else hedef
+
     /** Süreç klasör taşıması sırasında sonlandıysa günlüğe göre geri alır ya da temizliği bitirir. */
     private fun yarimKalanKlasorTasimalariniTamamla() {
         val bekleyen = klasorTasiyicilari.filterValues { it.bekleyenGunluk() != null }
@@ -664,8 +673,10 @@ class UygulamaKapsayici(
                     depolamaKilidi.ozel {
                         withContext(Dispatchers.IO) {
                             t.yarimKalaniTamamla(
-                                ayarYeniMi = { g -> klasorYolu(tur).toString() == g.hedef },
-                                ayariUygula = { g -> klasorAyariniKaydet(tur, g.hedef.toPath()) },
+                                // Günlükteki hedef taşınan alt klasördür (önbellekte <kök>/sources);
+                                // ayar ise kökü tutar: karşılaştırma ve geri yazma buna göre
+                                ayarYeniMi = { g -> tasinanAltKlasor(tur, klasorYolu(tur)).toString() == g.hedef },
+                                ayariUygula = { g -> klasorAyariniKaydet(tur, gunlukHedefKoku(tur, g.hedef.toPath())) },
                             )
                         }
                     }

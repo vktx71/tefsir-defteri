@@ -129,4 +129,11 @@
     <string name="sekmeyi_sonraki_panele_tasi">نقل علامة التبويب إلى اللوحة التالية</string>
     <string name="sekmeyi_onceki_panele_tasi">نقل علامة التبويب إلى اللوحة السابقة</string>
     <string name="panel_ekle_android">إضافة لوحة</string>
+    <string name="hc_hedef_yazilamiyor">تعذّرت الكتابة في المجلد الهدف: %1$s</string>
+    <string name="hc_yazma_izni_yok">لا يوجد إذن بالكتابة: %1$s</string>
+    <string name="hc_disk_dolu">لا توجد مساحة كافية على القرص</string>
+    <string name="hc_dosya_bulunamadi">الملف غير موجود: %1$s</string>
+    <string name="hc_klasor_olusturulamadi">تعذّر إنشاء المجلد: %1$s</string>
+    <string name="hc_dosya_islemi">فشلت عملية الملف</string>
+    <string name="klasor_elle_gecersiz">اكتب مسارًا كاملًا (مثل ‎/home/name/Notebooks أو ‎~/Notebooks)؛ لا تُقبل المسارات النسبية.</string>
 </resources>

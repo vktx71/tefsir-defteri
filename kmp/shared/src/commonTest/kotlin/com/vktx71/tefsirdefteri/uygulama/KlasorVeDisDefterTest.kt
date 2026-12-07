@@ -83,6 +83,41 @@ class KlasorVeDisDefterTest {
         assertTrue(fs.exists(d.yol))
     }
 
+    /**
+     * Carbon Ö-1: önbellek taşıması "ayar kaydedildi" aşamasında kesildiyse
+     * açılışta ayar "<kök>/sources" ile ezilmez, yeni kök korunur ve eski
+     * kopyanın temizliği biter.
+     */
+    @Test fun yarimKalanOnbellekTasimasiAyariBozmaz() = runTest {
+        val eski = "/veri-eski/onbellek/sources".toPath()
+        val yeni = "/belgeler/Onbellek".toPath()
+        fs.createDirectories(eski)
+        fs.createDirectories(eski / "001")
+        fs.write(eski / "001/a.htm") { writeUtf8("x") }
+        fs.createDirectories(yeni / "sources/001")
+        fs.write(yeni / "sources/001/a.htm") { writeUtf8("x") }
+        AyarDeposu(fs, platform.ayarKlasoru / "ayarlar.json").yaz(UygulamaAyarlari(onbellekKlasoru = yeni.toString()))
+        val kayit = TasimaKaydi("001/a.htm", 1, "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881")
+        val g = TasimaGunlugu(eski.toString(), (yeni / "sources").toString(), (yeni / "sources/.tefsir-defteri-tasima-ab").toString(),
+            DepolamaYeri.TELEFON, GunlukAsamasi.AYAR_KAYDEDILDI, listOf(kayit))
+        fs.write(platform.ayarKlasoru / "klasor-tasima-onbellek.json") {
+            writeUtf8(kotlinx.serialization.json.Json.encodeToString(TasimaGunlugu.serializer(), g))
+        }
+        val k = UygulamaKapsayici(fs, platform, backgroundScope)
+        testScheduler.advanceUntilIdle()
+        bekle { !fs.exists(platform.ayarKlasoru / "klasor-tasima-onbellek.json") }
+        assertEquals(yeni.toString(), diskAyarlari().onbellekKlasoru)
+        assertEquals(yeni, k.onbellekKoku)
+        assertTrue(fs.exists(yeni / "sources/001/a.htm"))
+        assertFalse(fs.exists(eski / "001/a.htm"))
+    }
+
+    @Test fun gunlukHedefindenOnbellekKokuCikarilir() = runTest {
+        val k = UygulamaKapsayici(fs, platform, backgroundScope)
+        assertEquals("/a/b".toPath(), k.gunlukHedefKoku(UygulamaKapsayici.KlasorTuru.ONBELLEK, "/a/b/sources".toPath()))
+        assertEquals("/a/b/sources".toPath(), k.gunlukHedefKoku(UygulamaKapsayici.KlasorTuru.DEFTER, "/a/b/sources".toPath()))
+    }
+
     @Test fun disDefterListelenirIzinVerilirVeBozukDefterSilinir() = runTest {
         val k = UygulamaKapsayici(fs, platform, backgroundScope)
         // Python'dan kalan, işaretçisiz dış defter

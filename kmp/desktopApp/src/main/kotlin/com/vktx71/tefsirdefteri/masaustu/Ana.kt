@@ -195,6 +195,7 @@ fun main(args: Array<String>) {
             } else if (!ac && tamMi) {
                 pencereDurumu.placement = oncekiYerlesim
             }
+            yonlendirici.tamEkran = ac
         }
         yonlendirici.kok = { komut ->
             when (komut) {
@@ -209,8 +210,8 @@ fun main(args: Array<String>) {
                     }
                     true
                 }
-                // Esc tam ekran okuma modundan çıkar
-                Komut.GERI -> if (yonlendirici.okumaModu) {
+                // Esc tam ekran okuma modundan ya da (defter kapalıyken) tam ekrandan çıkar
+                Komut.GERI -> if (yonlendirici.okumaModu || yonlendirici.tamEkran) {
                     yonlendirici.okumaModu = false
                     tamEkranaGec(false)
                     true
@@ -269,6 +270,7 @@ fun main(args: Array<String>) {
             // Windows'ta F11 tam ekranı başlık çubuğu olmadan bütün ekranı kaplar
             LaunchedEffect(pencereDurumu.placement) {
                 val tam = pencereDurumu.placement == WindowPlacement.Fullscreen
+                yonlendirici.tamEkran = tam
                 // AWT tam ekran geçişini bitirsin; çerçeve ondan sonra kaldırılır
                 if (tam) delay(120)
                 WindowsTamEkran.uygula(window, tam)

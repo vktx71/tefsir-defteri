@@ -1,6 +1,7 @@
 package com.vktx71.tefsirdefteri.ui.giris
 
 import com.vktx71.tefsirdefteri.ui.bilesen.buyukYaziMi
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -170,8 +171,10 @@ class AyarlarModeli(private val k: UygulamaKapsayici) {
                         // yerinde bağlanan kullanıcı klasörüne (uygulama klasörü dışı) dokunulmaz
                         withContext(kotlinx.coroutines.NonCancellable) {
                             runCatching { k.fs.deleteRecursively(hedef) }
-                            val kopyaKoku = k.yerelKaynakKoku.toString()
-                            if (kok !in oncekiler && kok.toString().startsWith(kopyaKoku)) runCatching { k.fs.deleteRecursively(kok) }
+                            // Dizin sınırıyla denetlenir: "yerel-kaynaklar-arsivim" gibi aynı önekli kullanıcı klasörü silinmez
+                            if (kok !in oncekiler && com.vktx71.tefsirdefteri.uygulama.PaylasimDenetimi.altindaMi(kok, k.yerelKaynakKoku)) {
+                                runCatching { k.fs.deleteRecursively(kok) }
+                            }
                         }
                         throw e
                     }
@@ -193,7 +196,7 @@ class AyarlarModeli(private val k: UygulamaKapsayici) {
             val yol = k.kaynaklar.yerelKaynaklar.kayitlar()[kimlik]
             k.kaynaklar.yerelKaynakSil(kimlik)
             // Yalnız uygulamanın kendi kopyası silinir; kullanıcının başka yerdeki deposuna dokunulmaz
-            if (yol != null && yol.toString().startsWith(k.yerelKaynakKoku.toString())) {
+            if (yol != null && com.vktx71.tefsirdefteri.uygulama.PaylasimDenetimi.altindaMi(yol, k.yerelKaynakKoku)) {
                 runCatching { k.fs.deleteRecursively(yol) }
             }
         }
@@ -322,7 +325,10 @@ fun AyarlarSekmesi(
                 if (k.platform.depolamaYeriSecilebilir && k.secilenDepolamaYok) {
                     Text(stringResource(Res.string.depolama_secili_yok), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = MaterialTheme.bosluk.ekranKenari))
                 }
-                TasimaGorunumu(k.tasima, k.tasimaKonusu, onTemizligiYenidenDene = k::tasimaTemizliginiYenidenDene)
+                // Masaüstünde sonuç, işlemi başlatan klasör satırının altında gösterilir
+                // (Opus Ö3: ileti görünür alanın dışında kalmasın)
+                val satirdaGosterilir = k.platform.klasorSecilebilir && k.tasimaKonusu != UygulamaKapsayici.TasimaKonusu.YEREL_KAYNAK
+                if (!satirdaGosterilir) TasimaGorunumu(k.tasima, k.tasimaKonusu, onTemizligiYenidenDene = k::tasimaTemizliginiYenidenDene)
                 if (k.platform.klasorSecilebilir) {
                     // Masaüstü: defter ve önbellek klasörü seçilir, içerik güvenle taşınır
                     val klasorSecBasligi = stringResource(Res.string.klasor_sec)
@@ -332,6 +338,12 @@ fun AyarlarSekmesi(
                             onSec = { kapsam.launch { k.platform.klasorSec(klasorSecBasligi)?.let { klasorDegisimi = tur to it } } },
                             onVarsayilan = { klasorDegisimi = tur to null },
                             onElleYol = { klasorDegisimi = tur to it },
+                            sonuc = {
+                                val konu = if (tur == UygulamaKapsayici.KlasorTuru.ONBELLEK) UygulamaKapsayici.TasimaKonusu.ONBELLEK else UygulamaKapsayici.TasimaKonusu.DEFTER
+                                if (satirdaGosterilir && k.tasimaKonusu == konu) {
+                                    TasimaGorunumu(k.tasima, k.tasimaKonusu, onTemizligiYenidenDene = k::tasimaTemizliginiYenidenDene, gorunureGetir = true)
+                                }
+                            },
                         )
                     }
                 } else {
@@ -481,6 +493,8 @@ private fun KlasorSatiri(
     onVarsayilan: () -> Unit,
     /** Klavyeyle yazılan yol (Python yol alanına elle yazma). */
     onElleYol: (okio.Path) -> Unit,
+    /** Bu klasörün taşıma sonucu; düğmelerin hemen altında çizilir. */
+    sonuc: @Composable () -> Unit = {},
 ) {
     val ad = stringResource(if (tur == UygulamaKapsayici.KlasorTuru.DEFTER) Res.string.klasor_defter else Res.string.klasor_onbellek)
     val yol = k.klasorYolu(tur).toString()
@@ -501,11 +515,21 @@ private fun KlasorSatiri(
         }
         // Elle yol girişi: yazılan yol uygulanınca aynı onay penceresi açılır
         var elle by remember(yol) { mutableStateOf(yol) }
-        val uygula = { elle.trim().takeIf { it.isNotEmpty() && it != yol }?.let { onElleYol(it.toPath()) }; Unit }
+        var gecersiz by remember(yol) { mutableStateOf(false) }
+        val uygula = {
+            elle.trim().takeIf { it.isNotEmpty() && it != yol }?.let { m ->
+                val p = com.vktx71.tefsirdefteri.uygulama.elleYazilanYol(m, k.platform.evKlasoru)
+                gecersiz = p == null
+                if (p != null && p.toString() != yol) onElleYol(p)
+            }
+            Unit
+        }
         androidx.compose.material3.OutlinedTextField(
-            elle, { elle = it },
+            elle, { elle = it; gecersiz = false },
             label = { Text(stringResource(Res.string.klasor_elle_yol, ad)) },
             singleLine = true,
+            isError = gecersiz,
+            supportingText = if (gecersiz) { { Text(stringResource(Res.string.klasor_elle_gecersiz)) } } else null,
             enabled = etkin,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { uygula() }),
@@ -514,6 +538,7 @@ private fun KlasorSatiri(
         TextButton(onClick = uygula, enabled = etkin && elle.trim().let { it.isNotEmpty() && it != yol }) {
             Text(stringResource(Res.string.klasor_elle_uygula))
         }
+        sonuc()
     }
 }
 
@@ -538,11 +563,22 @@ private fun OnbellekTemizlemeGorunumu(suruyor: Boolean, sonuc: UygulamaKapsayici
 }
 
 @Composable
-private fun TasimaGorunumu(d: TasimaDurumu?, konu: UygulamaKapsayici.TasimaKonusu, onTemizligiYenidenDene: () -> Unit) {
+private fun TasimaGorunumu(
+    d: TasimaDurumu?,
+    konu: UygulamaKapsayici.TasimaKonusu,
+    onTemizligiYenidenDene: () -> Unit,
+    /** Sonuç değişince kaydırma alanında görünür yere getirilsin mi. */
+    gorunureGetir: Boolean = false,
+) {
     if (d == null) return
     val defter = konu == UygulamaKapsayici.TasimaKonusu.DEFTER
+    val getirici = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    if (gorunureGetir) {
+        val sonucTuru = d !is TasimaDurumu.Suruyor
+        androidx.compose.runtime.LaunchedEffect(d::class, sonucTuru) { runCatching { getirici.bringIntoView() } }
+    }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        Modifier.fillMaxWidth().then(if (gorunureGetir) Modifier.bringIntoViewRequester(getirici) else Modifier).padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
     ) {
         when (d) {

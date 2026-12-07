@@ -216,7 +216,7 @@ class DefterDeposu(
     /** Kök altındaki defter dosyaları (işaretçisi olan klasörlerdeki .tdp). */
     fun listele(): List<Path> {
         if (!fs.exists(kok)) return emptyList()
-        return fs.list(kok).filter { fs.metadataOrNull(it)?.isDirectory == true }.mapNotNull { klasor ->
+        return fs.list(kok).filter { fs.metadataOrNull(it)?.isDirectory == true && !it.name.startsWith(".tefsir-defteri-tasima") }.mapNotNull { klasor ->
             val tdpler = fs.list(klasor).filter { it.name.endsWith(".${DefterJson.UZANTI}") }
             val isaretli = isaretciTdp(klasor)
             tdpler.firstOrNull { it.name == isaretli } ?: tdpler.firstOrNull()

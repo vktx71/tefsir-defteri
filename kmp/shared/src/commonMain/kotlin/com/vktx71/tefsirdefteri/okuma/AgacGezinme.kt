@@ -9,6 +9,12 @@ package com.vktx71.tefsirdefteri.okuma
 object AgacGezinme {
     enum class Tus { YUKARI, ASAGI, SAG, SOL, BAS, SON, ETKINLESTIR, MENU }
 
+    /**
+     * Fiziksel Sağ/Sol okunun ağaç tuşu: soldan sağa düzende Sağ açar (SAG),
+     * sağdan sola (Arapça arayüz) düzende Sol açar; dal okunun yönüyle uyumlu.
+     */
+    fun yatayTus(ileri: Boolean, sagdanSola: Boolean): Tus = if (ileri != sagdanSola) Tus.SAG else Tus.SOL
+
     sealed interface Sonuc {
         /** Odak [indeks] satırına geçer. */
         data class Git(val indeks: Int) : Sonuc

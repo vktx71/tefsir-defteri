@@ -34,6 +34,9 @@ enum class KaynakSecimTuru { KLASOR, ZIP }
 interface PlatformHizmetleri {
     val surum: String
 
+    /** Kullanıcının ev klasörü (elle yazılan yolda "~" genişletmesi); bilinmiyorsa null. */
+    val evKlasoru: String? get() = null
+
     /** Uygulamanın kendi ayar dosyaları. */
     val ayarKlasoru: Path
 

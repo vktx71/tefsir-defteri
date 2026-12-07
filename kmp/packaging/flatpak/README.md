@@ -1,11 +1,20 @@
-# KMP masaüstü sürümü için Flatpak taslağı
+# KMP masaüstü sürümünün Flatpak paketi
 
 Bu klasör Tefsir Defteri'nin Kotlin Multiplatform masaüstü sürümünü
-(`kmp/desktopApp`) Flatpak olarak paketlemek için hazırlanmış bir
-taslaktır. Python sürümünün Flatpak dosyaları (`packaging/flatpak/`)
-değiştirilmedi; bu paket ayrı bir kimlikle
-(`io.github.vktx71.TefsirDefteri.Kmp`) kurulur ve iki sürüm yan yana
-çalışabilir.
+(`kmp/desktopApp`) Flatpak olarak paketler. İki kullanım vardır:
+
+- **Yerel yan yana kurulum** (`kur.sh`): taslak kimlik
+  `io.github.vktx71.TefsirDefteri.Kmp` ile kurulur; Python sürümünün
+  Flatpak'ı yerinde kalır, iki sürüm yan yana çalışabilir.
+- **Yayın** (`.github/workflows/flatpak-yayin.yml`, `v*` etiketi):
+  `yayin_hazirla.sh` aynı dosyalardan nihai kimlikli
+  (`io.github.vktx71.TefsirDefteri`) manifesti üretir ve
+  `packaging/flatpak/depo_uret.sh` onu `TD_MANIFEST` ile derleyip
+  imzalar. Depoyu eklemiş Python kullanıcıları `flatpak update` ile
+  KMP'ye geçer; aynı kum havuzundaki Python ayarları
+  (`~/.var/app/io.github.vktx71.TefsirDefteri/config/tefsir-defteri`)
+  ilk açılışta göç eder. Taslak kimlikle kurulan pakette Python
+  ayarları görünmez; orada göç beklenmez.
 
 Dosyalar: `io.github.vktx71.TefsirDefteri.Kmp.yml` manifest,
 `tefsir-defteri-kmp.sh` paket içi başlatıcı, `.desktop` menü girdisi,
@@ -39,13 +48,25 @@ cd kmp
 flatpak run io.github.vktx71.TefsirDefteri.Kmp
 ```
 
-Ayarlar ve önbellek sandbox içinde
-`~/.var/app/io.github.vktx71.TefsirDefteri.Kmp/` altında durur. Defterler
-ve dışa aktarılan belgeler kullanıcının Belgeler klasöründe,
+Ayarlar, hata günlüğü ve yerel kaynak kopyaları sandbox içinde
+`~/.var/app/<kimlik>/` altında durur. Defterler ve dışa aktarılan
+belgeler kullanıcının Belgeler klasöründe,
 `Belgeler/Tefsir Defteri/Defterler/<defter>/exports/` altındadır; EPUB ya
 da PDF dosyası dosya yöneticisinden bulunup e-kitap okuyucusuna veya
-telefona aktarılabilir. Önceki bir kurulumda sandbox içinde defter varsa
-yerleri değiştirilmez.
+telefona aktarılabilir. Başlatıcı Belgeler klasörünü `xdg-user-dir`,
+`~/.config/user-dirs.dirs`, sonra var olan `~/Belgeler` ya da
+`~/Documents` sırasıyla arar ve yalnız yazılabilir olanı seçer;
+bulunamazsa defterler sandbox içinde kalır. Önceki bir kurulumda sandbox
+içinde defter varsa yerleri değiştirilmez.
+
+Önbellek (indirilen tefsirler) için konum kesin değildir: önceki
+kurulumdan dolu bir önbellek yoksa ve Belgeler yazılabiliyorsa
+`Belgeler/Tefsir Defteri Kaynaklar` seçilir, değilse sandbox içindeki
+önbellek klasörü kullanılır. Gerçek konum Ayarlar > Depolama'da görünür.
+
+Komut satırı: `flatpak run <kimlik> --cli <komut> ...` paketteki konsol
+başlatıcısını çalıştırır (örnek: `--cli --version`, `--cli export ...`);
+göreli yollar komutun çağrıldığı klasöre göre çözülür.
 
 ## İzinler
 
@@ -53,7 +74,11 @@ yerleri değiştirilmez.
   üzerinden çalışır.
 - Ağ: tefsir içeriği kaynak sitelerden indirilir.
 - Belgeler klasörü okunur ve yazılır: defterler ve dışa aktarılan
-  belgeler burada durur.
+  belgeler burada durur. Ayarlar'da defter ya da önbellek klasörü
+  değiştirilirken yalnız Belgeler altı seçilmelidir; İndirilenler ve
+  Resimler salt okunur, ev dizininin geri kalanı görünmez. Taşıma
+  hazırlığı hedefin içinde yapıldığından doğrudan "Belgeler" ya da bir
+  USB belleğin kökü de seçilebilir.
 - İndirilenler ve Resimler klasörleri salt okunur: kapak görseli ve yerel
   kaynak deposu seçimi için. Swing dosya seçicisi portal kullanmadığından
   seçici yalnız bu klasörleri ve Belgeler'i görür.
@@ -79,6 +104,6 @@ yüzden gönderimden önce şu yollardan biri seçilmelidir:
   Gradle bağımlılıkları `flatpak-builder-tools` içindeki Gradle
   üreticisiyle çevrimdışı kaynak listesine dönüştürülür.
 
-Ayrıca: uygulama kimliğinin son hali (Python sürümünün yerini alacaksa
-`io.github.vktx71.TefsirDefteri`), metainfo'daki ekran görüntüleri ve
-sürüm notları.
+Ayrıca: metainfo'daki ekran görüntüleri. Her sürümde metainfo'ya yeni
+`<release>` eklenmelidir; yayın iş akışı sürümün `kmp/gradle.properties`
+ile aynı olmasını denetler.

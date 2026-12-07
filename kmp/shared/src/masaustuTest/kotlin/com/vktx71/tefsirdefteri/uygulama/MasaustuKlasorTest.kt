@@ -46,4 +46,25 @@ class MasaustuKlasorTest {
             ev.deleteRecursively()
         }
     }
+
+    /** Opus O2 / Neon orta 1: TEFSIR_DEFTERI_VERI yalnız defter kökünü değiştirir, yazılamıyorsa yok sayılır. */
+    @Test fun veriDegiskeniYalnizDefterKokunuDegistirir() {
+        val ev = Files.createTempDirectory("td-ev").toFile()
+        try {
+            val belge = File(ev, "Baska/Defterlerim")
+            val ortam = mapOf("XDG_DOCUMENTS_DIR" to File(ev, "Belgeler").path, "XDG_CACHE_HOME" to File(ev, ".cache").path,
+                "XDG_DATA_HOME" to File(ev, ".local/share").path, "XDG_CONFIG_HOME" to File(ev, ".config").path,
+                "TEFSIR_DEFTERI_VERI" to belge.path)
+            val k = MasaustuKlasorleri.bul(ortam, ev.path, windows = false, windowsBelgeler = { null }, yazilabilir = { true })
+            assertEquals(belge.path, k.defter.toString())
+            assertEquals(File(ev, ".local/share/tefsir-defteri-kmp").path, k.veri.toString())
+            // Yazılamayan yol: değişken yok sayılır, varsayılan defter kökü kalır
+            val izinsiz = MasaustuKlasorleri.bul(ortam, ev.path, windows = false, windowsBelgeler = { null }, yazilabilir = { it != belge })
+            assertEquals(File(ev, "Belgeler/${MasaustuKlasorleri.BELGELER_DEFTER}").path, izinsiz.defter.toString())
+            val hicbiri = MasaustuKlasorleri.bul(ortam, ev.path, windows = false, windowsBelgeler = { null }, yazilabilir = { false })
+            assertEquals(hicbiri.veri, hicbiri.defter)
+        } finally {
+            ev.deleteRecursively()
+        }
+    }
 }

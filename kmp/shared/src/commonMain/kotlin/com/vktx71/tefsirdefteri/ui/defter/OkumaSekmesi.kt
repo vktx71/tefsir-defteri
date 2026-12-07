@@ -410,9 +410,6 @@ fun OkumaMetni(
     val yerlesimler = remember(liste) { HashMap<Int, androidx.compose.ui.text.TextLayoutResult>() }
     val capaBloklari = remember(liste) { liste.withIndex().flatMap { (bi, b) -> b.capalar.map { it to bi } }.toMap() }
     val kaydirmaKapsami = rememberCoroutineScope()
-    val baglantiyaGit: (String) -> Unit = { hedef ->
-        capaBloklari[hedef]?.let { bi -> kaydirmaKapsami.launch { listeDurumuRef?.animateScrollToItem(bi + 1) } }
-    }
     val guncelSayiBildirimi by rememberUpdatedState(onEslesmeSayisi)
     LaunchedEffect(eslesmeler) { guncelSayiBildirimi(eslesmeler.size) }
     // Sekmeye dönülünce kaldığı yerden sürer (Madde 34); konum sekme anahtarıyla saklanır
@@ -426,7 +423,13 @@ fun OkumaMetni(
                 .collect { (oge, kayma) -> hafiza.yaz(konumAnahtari, com.vktx71.tefsirdefteri.okuma.KaydirmaHafizasi.Konum(oge, kayma)) }
         }
     }
-    listeDurumuRef = listeDurumu
+    // Sayfa içi bağlantı (#dipnot) yalnız bu panelin listesini kaydırır; çoklu
+    // panelde her panel kendi listesini yakalar (dosya düzeyinde ortak durum yok)
+    val guncelListe by rememberUpdatedState(listeDurumu)
+    val guncelCapalar by rememberUpdatedState(capaBloklari)
+    val baglantiyaGit: (String) -> Unit = remember {
+        { hedef -> guncelCapalar[hedef]?.let { bi -> kaydirmaKapsami.launch { guncelListe.animateScrollToItem(bi + 1) } } }
+    }
     val etkin = eslesmeler.getOrNull(etkinEslesme)
     LaunchedEffect(etkin) {
         if (etkin == null) return@LaunchedEffect
@@ -545,7 +548,6 @@ private sealed interface BicimDurumu {
 private fun blokMetni(b: OkumaBlogu): String = b.duzMetin
 
 /** Son çizilen okuma listesinin durumu; bağlantı tıklaması kaydırmak için kullanır. */
-private var listeDurumuRef: LazyListState? = null
 
 /** Bloğun düz metninde çeviriyazı parçalarının aralıkları (aramada atlanır). */
 internal fun ceviriAraliklari(b: OkumaBlogu): List<IntRange> {

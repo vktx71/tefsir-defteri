@@ -44,7 +44,7 @@ data class MasaustuKlasorleri(val ayar: Path, val onbellek: Path, val veri: Path
          * Önceki sürümün eski yerinde içerik varsa o yer korunur.
          * TEFSIR_DEFTERI_KOK verilirse hepsi onun altına kurulur
          * (taşınabilir kullanım ve testler); TEFSIR_DEFTERI_VERI yalnız
-         * defter kökünü değiştirir (Flatpak).
+         * defter kökünü değiştirir (Flatpak) ve yalnız yazılabiliyorsa.
          */
         fun bul(
             ortam: Map<String, String> = System.getenv(),
@@ -54,8 +54,11 @@ data class MasaustuKlasorleri(val ayar: Path, val onbellek: Path, val veri: Path
             yazilabilir: (File) -> Boolean = ::yazilabilirMi,
         ): MasaustuKlasorleri =
             temelKlasorler(ortam, ev, windows, windowsBelgeler, yazilabilir).let { k ->
+                // Yalnız defter kökü değişir; hata günlüğü ve yerel kaynak kopyaları uygulama
+                // veri klasöründe kalır. Yazılamayan yol (Flatpak'te izinsiz klasör) yok sayılır.
                 ortam["TEFSIR_DEFTERI_VERI"]?.takeIf { it.isNotBlank() }
-                    ?.let { File(it).absoluteFile.toOkioPath() }?.let { v -> k.copy(veri = v, defter = v) } ?: k
+                    ?.let { File(it).absoluteFile }?.takeIf(yazilabilir)
+                    ?.let { v -> k.copy(defter = v.toOkioPath()) } ?: k
             }
 
         private fun temelKlasorler(
@@ -161,6 +164,7 @@ open class MasaustuPlatformHizmetleri(
     val klasorler: MasaustuKlasorleri = MasaustuKlasorleri.bul(),
 ) : PlatformHizmetleri {
     override val ayarKlasoru: Path get() = klasorler.ayar
+    override val evKlasoru: String? get() = System.getProperty("user.home")
     override val onbellekKlasoru: Path get() = klasorler.onbellek
     override val yerelKaynakKlasoru: Path get() = klasorler.veri / "yerel-kaynaklar"
 
@@ -193,6 +197,8 @@ open class MasaustuPlatformHizmetleri(
             PythonGocu(fs).gocEt(
                 pythonAyar, ayarKlasoru, onbellekKlasoru,
                 DilEslesmesi.ilkAcilisDili(sistemDilEtiketleri()),
+                // Python'un varsayılan proje klasörü (settings.json'da yazmıyorsa)
+                pythonVarsayilanProjeKlasoru = File(MasaustuKlasorleri.belgelerKlasoru(ortam, ev, windows), "Tefsir Defteri Projeleri").toOkioPath(),
             )
         }.getOrNull()
     }

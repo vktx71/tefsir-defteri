@@ -327,7 +327,7 @@ class Komutlar(
         }
         for ((tdp, d) in defterler) {
             if (d == null) yaz("(okunamadı)  $tdp")
-            else yaz("${d.ad}  $tdp  ${d.guncellenme.take(10)}")
+            else yaz("${d.ad}  $tdp  ${yerelTarih(d.guncellenme)}")
         }
         return 0
     }
@@ -1167,4 +1167,19 @@ fun sebepMetni(s: IndirmeSebebi): String = when (s) {
     is IndirmeSebebi.SunucuHatasi -> "sunucu hatası (HTTP ${s.durumKodu})"
     IndirmeSebebi.IcerikAyiklanamadi -> "içerik ayıklanamadı"
     is IndirmeSebebi.Diger -> s.ayrinti
+}
+
+/**
+ * Defterdeki UTC zaman damgasının ("2026-12-06T21:55:00Z") kullanıcının
+ * saat dilimindeki tarihi (Opus Ç6: gece yarısından sonra oluşturulan
+ * defter bir önceki günle listeleniyordu). Ayrıştırılamazsa ilk 10 karakter.
+ */
+internal fun yerelTarih(iso: String, bolge: java.time.ZoneId = java.time.ZoneId.systemDefault()): String = try {
+    java.time.OffsetDateTime.parse(iso).atZoneSameInstant(bolge).toLocalDate().toString()
+} catch (_: Exception) {
+    try {
+        java.time.Instant.parse(iso).atZone(bolge).toLocalDate().toString()
+    } catch (_: Exception) {
+        iso.take(10)
+    }
 }

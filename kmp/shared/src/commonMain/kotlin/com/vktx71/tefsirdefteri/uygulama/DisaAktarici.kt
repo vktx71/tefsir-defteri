@@ -211,7 +211,10 @@ class DisaAktarici(
             d = d.tamYonlendirmeleriYokSay(atiflar).defter
             iptalDenetimi()
         }
-        val ogeler = IcerikDuzenleyici.duzenle(d, kaynaklar.katalog, kaynaklar.icerikOkuyucu(), istek.tekrarlariBirlestir)
+        val ogeler = IcerikDuzenleyici.duzenle(
+            d, kaynaklar.katalog, kaynaklar.icerikOkuyucu(), istek.tekrarlariBirlestir,
+            sureAdi = belgeSureAdi(istek.belgeDili),
+        )
         val ozet = IcerikOzeti.hesapla(ogeler)
         if (!istek.eksikIcerigeIzin && !ozet.tam) throw EksikIcerikHatasi(ozet)
         val metinler = DisaAktarmaMetinleri.dilIcin(istek.belgeDili)
@@ -327,4 +330,14 @@ class DisaAktarici(
         if (klasor != null) OtomatikKapak.kaydet(fs, klasor, png)
         return uretici.hazirla(KapakKaynagi.Bayt(png))
     }
+}
+
+/**
+ * Belge dilinde sure adı (Carbon O-1): Arapça ve İngilizce kitabın başlık,
+ * içindekiler ve PDF yer imlerinde sure adı Türkçe kalmasın.
+ */
+internal fun belgeSureAdi(belgeDili: String): (com.vktx71.tefsirdefteri.cekirdek.Sure) -> String = when (belgeDili) {
+    "ar" -> { s -> s.arapcaAd }
+    "en" -> { s -> s.ingilizceAd }
+    else -> { s -> s.ad }
 }

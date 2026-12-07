@@ -22,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
@@ -193,7 +196,7 @@ internal fun MenuCubugu(y: KomutYonlendirici, k: UygulamaKapsayici? = null) {
                     MenuOgesi(Res.string.yazi_buyut, Komut.YAZI_BUYUT, y, kapat, etkin = d)
                     MenuOgesi(Res.string.yazi_kucult, Komut.YAZI_KUCULT, y, kapat, etkin = d)
                     MenuOgesi(Res.string.ms_agaci_goster_gizle, Komut.AGACI_AC_KAPA, y, kapat, etkin = d)
-                    MenuOgesi(if (y.okumaModu) Res.string.ms_tam_ekrandan_cik else Res.string.ms_tam_ekran, Komut.TAM_EKRAN, y, kapat)
+                    MenuOgesi(if (y.tamEkrandaMi) Res.string.ms_tam_ekrandan_cik else Res.string.ms_tam_ekran, Komut.TAM_EKRAN, y, kapat)
                 }
                 UstMenu(3, Res.string.ms_menu_git, harfler[3], y) { kapat ->
                     MenuOgesi(Res.string.ms_sonraki_panel, Komut.SONRAKI_BOLGE, y, kapat, etkin = d)
@@ -223,14 +226,10 @@ internal fun MenuCubugu(y: KomutYonlendirici, k: UygulamaKapsayici? = null) {
                     MenuOgesi(Res.string.ms_kisayollar, Komut.KISAYOLLAR, y, kapat)
                     if (y.guncellemeDenetle != null) {
                         val guncelle = stringResource(Res.string.ms_guncellemeleri_denetle)
-                        DropdownMenuItem(text = { Text(guncelle) }, onClick = { kapat(); y.guncellemeDenetle?.invoke() }, modifier = KOMPAKT_SATIR)
+                        KompaktOge(guncelle, onClick = { kapat(); y.guncellemeDenetle?.invoke() })
                     }
                     val hakkinda = stringResource(Res.string.ms_hakkinda)
-                    DropdownMenuItem(
-                        text = { Text(hakkinda) },
-                        onClick = { kapat(); y.hakkindaAcik = true },
-                        modifier = KOMPAKT_SATIR,
-                    )
+                    KompaktOge(hakkinda, onClick = { kapat(); y.hakkindaAcik = true })
                 }
                 Spacer(Modifier.weight(1f))
                 AnaAracCubugu(y)
@@ -245,6 +244,32 @@ private const val PANEL_SECENEKLERI = com.vktx71.tefsirdefteri.okuma.PanelDuzeni
 
 /** Menü satırı yüksekliği: Material'ın 48 dp'lik satırı uzun menüyü küçük ekrana sığdırmaz. */
 private val KOMPAKT_SATIR = Modifier.height(32.dp)
+
+/**
+ * Sıkı menü öğesi: tek satırlık metinde satır 32 dp'dir; metin dar menüde
+ * ya da büyük yazıda iki satıra kırılırsa satır içeriğe göre büyür, alt
+ * satır kırpılmaz (Opus O5: "Okuma panelini kapat", "Ağacı göster ya da
+ * gizle").
+ */
+@Composable
+internal fun KompaktOge(
+    metin: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    var cokSatir by remember(metin) { mutableStateOf(false) }
+    DropdownMenuItem(
+        text = { Text(metin, onTextLayout = { if (it.lineCount > 1 || it.hasVisualOverflow) cokSatir = true }) },
+        onClick = onClick,
+        enabled = enabled,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        modifier = (if (cokSatir) Modifier.heightIn(min = 32.dp) else KOMPAKT_SATIR).then(modifier),
+    )
+}
 
 /**
  * Menü çubuğunun sağındaki ana araç çubuğu (Python Ana Araç Çubuğu; Madde 19):
@@ -387,8 +412,8 @@ private fun MenuOgesi(
 ) {
     val metin = stringResource(ad)
     val kisayol = if (kisayolGoster) Kisayollar.etiket(komut) else null
-    DropdownMenuItem(
-        text = { Text(metin) },
+    KompaktOge(
+        metin,
         trailingIcon = kisayol?.let {
             {
                 Row {
@@ -399,7 +424,7 @@ private fun MenuOgesi(
         },
         enabled = etkin,
         onClick = { kapat(); y.calistir(komut) },
-        modifier = KOMPAKT_SATIR.semantics { contentDescription = if (kisayol != null) "$metin, $kisayol" else metin },
+        modifier = Modifier.semantics { contentDescription = if (kisayol != null) "$metin, $kisayol" else metin },
     )
 }
 
@@ -407,15 +432,15 @@ private fun MenuOgesi(
 @Composable
 private fun SecimOgesi(metin: String, secili: Boolean, etkin: Boolean, onClick: () -> Unit) {
     val durum = stringResource(Res.string.seciliMetni)
-    DropdownMenuItem(
-        text = { Text(metin) },
+    KompaktOge(
+        metin,
         leadingIcon = {
             if (secili) Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
             else Spacer(Modifier.size(18.dp))
         },
         enabled = etkin,
         onClick = onClick,
-        modifier = KOMPAKT_SATIR.semantics {
+        modifier = Modifier.semantics {
             role = Role.RadioButton
             selected = secili
             if (secili) stateDescription = durum

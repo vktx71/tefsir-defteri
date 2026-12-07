@@ -43,7 +43,7 @@ object Tanimlar {
         altKomutlar = listOf(
             KomutTanimi("listele", "Yerel kaynakları göster", listOf(JSON)),
             KomutTanimi(
-                "ekle", "Yerel depo ekle (klasör ya da ZIP; uygulamanın klasörüne kopyalanır)",
+                "ekle", "Yerel depo ekle (klasör yerinde bağlanır, taşınmamalı; ZIP uygulamanın klasörüne açılır)",
                 listOf(Secenek("--yerel", "Kökünde tefsir-kunye.json bulunan depo dizini ya da ZIP dosyası", zorunlu = true)),
             ),
             KomutTanimi("sil", "Yerel kaynağı kayıttan çıkar", konumlar = listOf(Konum("id", "Kaynak kimliği (örn. 100)"))),

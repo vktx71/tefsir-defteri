@@ -26,6 +26,29 @@ class KomutYonlendirici {
      */
     var okumaModu by mutableStateOf(false)
 
+    /**
+     * Pencere tam ekran mı (F11). Defter kapalıyken F11 okuma modu olmadan
+     * yalnız pencereyi tam ekran yapar; menü etiketi ve Esc buna bakar.
+     */
+    var tamEkran by mutableStateOf(false)
+
+    /** Görünüm menüsündeki etiket "Tam ekrandan çık" mı. */
+    val tamEkrandaMi: Boolean get() = okumaModu || tamEkran
+
+    /**
+     * Esc'yi pencere komutundan (tam ekrandan çıkış) önce kullanacak açık
+     * yerel öğeler: panel arama çubuğu, "tümünü seç". En son eklenen önce
+     * denenir; true dönen Esc'yi tüketir (Neon: tam ekranda Esc önce aramayı
+     * kapatır).
+     */
+    private val escIsleyicileri = mutableListOf<() -> Boolean>()
+
+    /** Esc işleyicisi ekler; dönen işlev onu kaldırır. */
+    fun escIsleyicisiEkle(isleyici: () -> Boolean): () -> Unit {
+        escIsleyicileri += isleyici
+        return { escIsleyicileri.remove(isleyici) }
+    }
+
     /** Açık üst menünün sırası (Alt erişim tuşları ve Sol/Sağ ok dolaşımı); null kapalı. */
     var acikMenu by mutableStateOf<Int?>(null)
 
@@ -131,6 +154,7 @@ class KomutYonlendirici {
                 else -> true
             }
         }
+        if (komut == Komut.GERI && escIsleyicileri.asReversed().any { it() }) return true
         if (ekran?.invoke(komut) == true) return true
         if (gezinme(komut)) return true
         if (kok(komut)) return true

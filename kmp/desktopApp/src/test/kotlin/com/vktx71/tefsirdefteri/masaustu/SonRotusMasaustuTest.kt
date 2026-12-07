@@ -63,4 +63,49 @@ class SonRotusMasaustuTest {
         assertTrue(y.calistir(Komut.GERI))
         assertTrue(y.kapanisHatalari.isEmpty())
     }
+
+    // Neon orta 2: tam ekranda açık arama Esc ile önce kapanır, tam ekran sürer
+    @Test fun tamEkrandaEscOnceYerelOgeyiKapatir() {
+        val y = KomutYonlendirici()
+        y.okumaModu = true
+        var cikildi = false
+        y.kok = { k -> if (k == Komut.GERI && y.okumaModu) { y.okumaModu = false; cikildi = true; true } else false }
+        var aramaAcik = true
+        val kaldir = y.escIsleyicisiEkle { if (aramaAcik) { aramaAcik = false; true } else false }
+        assertTrue(y.calistir(Komut.GERI))
+        assertTrue(!aramaAcik && !cikildi && y.okumaModu)
+        // Arama kapalıyken ikinci Esc tam ekrandan çıkar
+        assertTrue(y.calistir(Komut.GERI))
+        assertTrue(cikildi && !y.okumaModu)
+        kaldir()
+        cikildi = false
+        y.okumaModu = true
+        assertTrue(y.calistir(Komut.GERI))
+        assertTrue(cikildi)
+    }
+
+    // Carbon Kü-1: defter kapalıyken F11 tam ekranında menü etiketi "Tam ekrandan çık"
+    @Test fun defterKapalikenTamEkranEtiketi() {
+        val y = KomutYonlendirici()
+        assertTrue(!y.tamEkrandaMi)
+        y.tamEkran = true
+        assertTrue(y.tamEkrandaMi && !y.okumaModu)
+    }
+
+    // Opus Ç1 / Carbon K-1: Flatpak metainfo sürümü uygulamanın sürümüyle aynı, kategoriler .desktop ile aynı
+    @Test fun flatpakMetainfoSurumuVeKategorileriUyumlu() {
+        var kok = java.io.File(System.getProperty("user.dir")).absoluteFile
+        while (!java.io.File(kok, "gradle.properties").isFile || !java.io.File(kok, "packaging/flatpak").isDirectory) kok = kok.parentFile
+        val surum = java.io.File(kok, "gradle.properties").readLines().first { it.startsWith("tefsirdefteri.surum=") }.substringAfter('=').trim()
+        val meta = java.io.File(kok, "packaging/flatpak/io.github.vktx71.TefsirDefteri.Kmp.metainfo.xml").readText()
+        val ilkSurum = Regex("<release version=\"([^\"]+)\"").find(meta)?.groupValues?.get(1)
+        assertEquals(surum, ilkSurum)
+        val masaustu = java.io.File(kok, "packaging/flatpak/io.github.vktx71.TefsirDefteri.Kmp.desktop").readLines()
+            .first { it.startsWith("Categories=") }.substringAfter('=').split(';').filter { it.isNotBlank() }.toSet()
+        val metaKategoriler = Regex("<category>([^<]+)</category>").findAll(meta).map { it.groupValues[1] }.toSet()
+        assertEquals(masaustu, metaKategoriler)
+        // JAVA_TOOL_OPTIONS her açılışta stderr'e yazar; manifestte kullanılmaz
+        val manifest = java.io.File(kok, "packaging/flatpak/io.github.vktx71.TefsirDefteri.Kmp.yml").readText()
+        assertTrue("JAVA_TOOL_OPTIONS" !in manifest.lines().filterNot { it.trimStart().startsWith("#") }.joinToString("\n"))
+    }
 }

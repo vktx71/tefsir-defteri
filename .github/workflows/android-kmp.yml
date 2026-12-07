@@ -3,7 +3,8 @@
 # Uc is vardir ve sirlar yalniz ortadakine verilir:
 #   test    her degisiklikte (push, cekme istegi, elle tetikleme) birim
 #           testleri ve debug derlemesi; imzasiz, sir gormez.
-#   imza    yalniz android-v* etiketi itildiginde, "android-yayin" GitHub
+#   imza    yalniz android-v* ya da v* (ortak masaustu+Android yayini)
+#           etiketi itildiginde, "android-yayin" GitHub
 #           Environment'i icinde calisir; etiketin commit'i korumali main
 #           dalinda olmali. Izin: contents: read.
 #   yayin   imzali APK'yi is ciktisindan alip GitHub Release'e ekler; sir
@@ -11,7 +12,7 @@
 #
 # Depo ayari (bir kez, GitHub arayuzunden):
 #   Settings > Environments > android-yayin
-#     - Deployment branches and tags: yalniz "android-v*" etiket kurali
+#     - Deployment branches and tags: yalniz "android-v*" ve "v*" etiket kurallari
 #     - Required reviewers: yayin onayi verecek kisi
 #     - Environment secrets: ANDROID_KEYSTORE_BASE64, ANDROID_STORE_PASSWORD,
 #       ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (depo duzeyindeki ayni adli
@@ -23,9 +24,13 @@
 # Beklenen imza sertifikasinin SHA-256 ozeti kmp/androidApp/imza-sertifikasi.sha256
 # dosyasindadir; farkli anahtarla imzalanan APK yayinlanmaz.
 #
-# Masaustu surumu v* etiketleriyle yayinlanir ve uygulama ici guncelleyici
-# releases/latest adresine bakar. Android yayini bu yuzden ayri etiket
-# (android-v0.1.0 gibi) alir ve hicbir zaman "latest" isaretlenmez.
+# Ortak yayin: v* etiketi (v0.17.1) itildiginde ayni etiketle Windows
+# (windows-yayin.yml) ve Flatpak (flatpak-yayin.yml) de derlenir; imzali
+# APK o ortak Release'e eklenir. Release henuz yoksa taslak acilir, onu
+# Windows akisi kendi dosyalarini dogruladiktan sonra gorunur yapar
+# (masaustu guncelleyicisi releases/latest'e bakar). Yalniz Android
+# duzeltmesi icin android-v* etiketi (android-v0.17.2 gibi) ayri yayin
+# acar ve hicbir zaman "latest" isaretlenmez.
 #
 # Action'lar tam commit kimligine sabitlidir; yorumdaki surum bilgi icindir.
 
@@ -39,6 +44,7 @@ on:
       - '.github/workflows/android-kmp.yml'
     tags:
       - 'android-v*'
+      - 'v*'
   pull_request:
     paths:
       - 'kmp/**'
@@ -97,7 +103,7 @@ jobs:
     needs: test
     # Yalniz etiket itilince; cekme istegi, dal itmesi ve elle tetikleme
     # bu ise hic girmez, sirlar o ref'lerin Gradle koduna verilmez.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/android-v')
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/android-v') || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: android-yayin
@@ -118,27 +124,35 @@ jobs:
         env:
           ETIKET: ${{ github.ref_name }}
         run: |
-          if ! printf '%s' "${ETIKET}" | grep -Eq '^android-v[0-9]+(\.[0-9]+)*$'; then
-            echo "::error::Gecersiz etiket bicimi (beklenen: android-v0.1.0)."
+          if ! printf '%s' "${ETIKET}" | grep -Eq '^(android-)?v[0-9]+(\.[0-9]+)*$'; then
+            echo "::error::Gecersiz etiket bicimi (beklenen: v0.17.1 ya da android-v0.17.1)."
             exit 1
           fi
           if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
             echo "::error::Etiketin commit'i korumali main dalinda degil; yayin yapilmaz."
             exit 1
           fi
-          surum="$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' androidApp/build.gradle.kts)"
-          if [ "android-v${surum}" != "${ETIKET}" ]; then
-            echo "::error::Etiket ${ETIKET}, uygulama surumu ${surum}; androidApp/build.gradle.kts icindeki versionName'i guncelleyin."
+          # Surum tek kaynaktan gelir (kmp/gradle.properties); versionCode
+          # ondan hesaplanir (ana*10000 + ara*100 + yama), surum buyudukce buyur.
+          surum="$(sed -n 's/^tefsirdefteri\.surum=\(.*\)$/\1/p' gradle.properties)"
+          if [ "v${surum}" != "${ETIKET#android-}" ]; then
+            echo "::error::Etiket ${ETIKET}, uygulama surumu ${surum}; kmp/gradle.properties icindeki tefsirdefteri.surum'u guncelleyin."
             exit 1
           fi
-          kod="$(sed -nE 's/^\s*versionCode = ([0-9]+).*/\1/p' androidApp/build.gradle.kts)"
-          onceki="$(git tag -l 'android-v*' --sort=-v:refname | grep -vxF "${ETIKET}" | head -1 || true)"
-          if [ -n "${onceki}" ]; then
-            onceki_kod="$(git show "${onceki}:kmp/androidApp/build.gradle.kts" | sed -nE 's/^\s*versionCode = ([0-9]+).*/\1/p')"
-            if [ -z "${kod}" ] || [ -z "${onceki_kod}" ] || [ "${kod}" -le "${onceki_kod}" ]; then
-              echo "::error::versionCode ${kod:-yok}, onceki yayin ${onceki} icin ${onceki_kod:-yok}; yeni yayinin versionCode'u buyuk olmali."
-              exit 1
-            fi
+          kod_hesapla() { printf '%s' "$1" | awk -F. '{ printf "%d", $1*10000 + $2*100 + $3 }'; }
+          kod="$(kod_hesapla "${surum}")"
+          # Daha once yayinlanmis en buyuk versionCode (ayni surumun ikiz etiketi haric)
+          enbuyuk=0; enbuyuk_etiket=""
+          for t in $(git tag -l 'android-v*' 'v*'); do
+            [ "${t#android-}" = "${ETIKET#android-}" ] && continue
+            s="$(git show "${t}:kmp/gradle.properties" 2>/dev/null | sed -n 's/^tefsirdefteri\.surum=\(.*\)$/\1/p')"
+            [ -n "${s}" ] || continue
+            k="$(kod_hesapla "${s}")"
+            if [ "${k}" -gt "${enbuyuk}" ]; then enbuyuk="${k}"; enbuyuk_etiket="${t}"; fi
+          done
+          if [ "${kod}" -le "${enbuyuk}" ]; then
+            echo "::error::versionCode ${kod}, onceki yayin ${enbuyuk_etiket} icin ${enbuyuk}; surumu yukseltin."
+            exit 1
           fi
 
       - name: JDK 21
@@ -198,7 +212,7 @@ jobs:
             echo "::error::APK beklenen dagitim sertifikasiyla imzalanmamis (beklenen ${beklenen}, bulunan ${gercek:-yok})."
             exit 1
           fi
-          surum="$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' androidApp/build.gradle.kts)"
+          surum="$(sed -n 's/^tefsirdefteri\.surum=\(.*\)$/\1/p' gradle.properties)"
           ad="TefsirDefteri-android-${surum}.apk"
           mkdir -p cikti
           cp "${apk}" "cikti/${ad}"
@@ -237,9 +251,19 @@ jobs:
           SURUM: ${{ needs.imza.outputs.surum }}
         run: |
           if ! gh release view "${ETIKET}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release create "${ETIKET}" --repo "${GITHUB_REPOSITORY}" \
-              --title "Tefsir Defteri Android ${SURUM}" \
-              --notes "Android 8.0 ve ustu icin imzali dagitim paketi. Kurulum: https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/android.html" \
-              --latest=false --verify-tag
+            case "${ETIKET}" in
+              android-v*)
+                gh release create "${ETIKET}" --repo "${GITHUB_REPOSITORY}" \
+                  --title "Tefsir Defteri Android ${SURUM}" \
+                  --notes "Android 8.0 ve ustu icin imzali dagitim paketi. Kurulum: https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/android.html" \
+                  --latest=false --verify-tag
+                ;;
+              *)
+                # Ortak yayin: taslak acilir; Windows akisi kendi dosyalarini
+                # dogrulayinca gorunur yapar
+                gh release create "${ETIKET}" --repo "${GITHUB_REPOSITORY}" \
+                  --title "Tefsir Defteri ${SURUM}" --generate-notes --draft --verify-tag
+                ;;
+            esac
           fi
           gh release upload "${ETIKET}" --repo "${GITHUB_REPOSITORY}" --clobber cikti/*

@@ -47,4 +47,12 @@ class AgacGezinmeTest {
         assertEquals(3, AgacGezinme.odagiKoru(satirlar, "yok", 9))
         assertEquals(-1, AgacGezinme.odagiKoru(emptyList(), "y1", 0))
     }
+
+    /** Carbon Kü-2: sağdan sola arayüzde Sol oku dalı açar, Sağ oku kapatır. */
+    @Test fun sagdanSolaDuzendeYatayOklarCevrilir() {
+        kotlin.test.assertEquals(AgacGezinme.Tus.SAG, AgacGezinme.yatayTus(ileri = true, sagdanSola = false))
+        kotlin.test.assertEquals(AgacGezinme.Tus.SOL, AgacGezinme.yatayTus(ileri = false, sagdanSola = false))
+        kotlin.test.assertEquals(AgacGezinme.Tus.SOL, AgacGezinme.yatayTus(ileri = true, sagdanSola = true))
+        kotlin.test.assertEquals(AgacGezinme.Tus.SAG, AgacGezinme.yatayTus(ileri = false, sagdanSola = true))
+    }
 }

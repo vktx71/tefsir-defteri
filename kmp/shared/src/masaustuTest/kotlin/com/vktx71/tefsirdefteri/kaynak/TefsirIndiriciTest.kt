@@ -83,6 +83,44 @@ class TefsirIndiriciTest {
         assertIs<IndiriciYaniti.Hata>(indir("001", "002", 112, 2))
     }
 
+    private fun kayitliSayfa(ad: String): ByteArray =
+        checkNotNull(javaClass.getResourceAsStream("/kayitli-sayfalar/$ad")) { ad }.use { it.readBytes() }
+
+    @Test fun ilgisizKucukCerceveliGercekTefsirSitesiSayfasiIner() = runTest {
+        // Kayıtlı gerçek sayfa (Celâleyn, Bakara 255): tefsir metni sayfanın
+        // kendisinde, yanında 1x1 "Bislam" çerçevesi var. SolTefsir aranmaz.
+        val adres = "http://www.tefsirsitesi.com/Veri/Tefsir/T002/Turkce/002/255.htm"
+        ag.koy(adres, HttpYaniti(200, kayitliSayfa("tefsirsitesi-T002-002-255.htm")))
+        val m = metin(indir("001", "002", 2, 255))
+        assertTrue("Bislam" in m && "255 / 002" in m, m.take(200))
+        assertEquals(listOf(adres), ag.istekler, "ilgisiz çerçeve indirilmemeli")
+        // Aynı sayfa başka ayet için gelirse başlık denetimi saklamaz
+        ag.koy("http://www.tefsirsitesi.com/Veri/Tefsir/T002/Turkce/002/256.htm", HttpYaniti(200, kayitliSayfa("tefsirsitesi-T002-002-255.htm")))
+        assertIs<IndiriciYaniti.Hata>(indir("001", "002", 2, 256))
+    }
+
+    @Test fun islamilimleriCercevesiTefsirSitesindenAlinir() = runTest {
+        // Kayıtlı gerçek sayfa: islamilimleri.com'un SolTefsir çerçevesi artık
+        // tefsirsitesi.com'u gösteriyor; katalogdaki ek alan adı izni ile iner.
+        ag.koy("http://islamilimleri.com/Tefsir/Tefsir/002/T002/Turkce/255.htm",
+            HttpYaniti(200, kayitliSayfa("islamilimleri-T002-002-255.htm")))
+        ag.koy("http://www.tefsirsitesi.com/Veri/Tefsir/T002/Turkce/002/255.htm",
+            HttpYaniti(200, kayitliSayfa("tefsirsitesi-T002-002-255.htm")))
+        val m = metin(indir("002", "002", 2, 255))
+        assertTrue("255 / 002" in m, m.take(200))
+        // Ek izin yalnız katalogda adı geçen alan adı için: başka siteye çerçeve iner değil
+        ag.metin("http://islamilimleri.com/Tefsir/Tefsir/002/T002/Turkce/254.htm",
+            """<html><body><iframe name="SolTefsir" src="http://kotu.example.com/x.htm"></iframe></body></html>""")
+        ag.metin("http://kotu.example.com/x.htm", "<p>yabancı</p>")
+        assertIs<IndiriciYaniti.Hata>(indir("002", "002", 2, 254))
+        assertFalse(ag.istekler.any { "kotu.example.com" in it })
+    }
+
+    @Test fun katalogEkCerceveAlanAdiniOkur() {
+        assertEquals(listOf("www.tefsirsitesi.com"), masaustuKatalogu().kaynak("002")!!.iframeEkAdlari)
+        assertEquals(emptyList(), masaustuKatalogu().kaynak("001")!!.iframeEkAdlari)
+    }
+
     @Test fun yanlisAdliCerceveSaklanmaz() = runTest {
         // Çerçeve var ama aranan ad değil: sarmalayıcı sayfa tefsir sayılmaz
         ag.metin("http://www.tefsirsitesi.com/Veri/Tefsir/T001/Turkce/001/002.htm",

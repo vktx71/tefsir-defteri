@@ -296,12 +296,14 @@ class TefsirIndirici(
                 if (icerik == OnbellekYoneticisi.BULUNAMADI_ISARETI) return IndiriciYaniti.Yok
             } else {
                 icerik = cozumle(bayt, kaynak)
-                // Tefsir Sitesi'nin bazı sayfaları metni çerçevesiz, doğrudan
-                // basar. Böyle sayfa yalnız başlığı istenen ayeti ve sureyi
-                // gösteriyorsa ("001 / 112 - İhlâs Sûresi") tefsir sayılır;
-                // bakım ya da arıza sayfası saklanmaz.
+                // Tefsir Sitesi'nin çoğu sayfası metni çerçevesiz, doğrudan
+                // basar; yanında tefsirle ilgisiz 1x1 bir çerçeve ("Bislam")
+                // bulunabilir. Çerçeve yolu yalnız adı verilen çerçeve (SolTefsir)
+                // sayfada varsa izlenir. Çerçevesiz sayfa yalnız başlığı istenen
+                // ayeti ve sureyi gösteriyorsa ("255 / 002 - Bakara Sûresi")
+                // tefsir sayılır; bakım ya da arıza sayfası saklanmaz.
                 if (icerik.isNotEmpty() && kaynak.iframeGerekli) {
-                    icerik = if (cerceveVarMi(icerik)) iframeIcerigi(icerik, kaynak, ham.adres)
+                    icerik = if (cerceveVarMi(icerik, kaynak.iframeAdi)) iframeIcerigi(icerik, kaynak, ham.adres)
                     else icerik.takeIf { cercevesizSayfaAyetinMi(it, sure, ayet) }
                 } else if (icerik.isNotEmpty()) {
                     if (bulunamadiIsaretiVar(kaynak, icerik)) return IndiriciYaniti.Yok
@@ -330,11 +332,19 @@ class TefsirIndirici(
         return Regex("(?<!\\d)0*$ayet\\s*/\\s*0*$sure(?!\\d)").containsMatchIn(baslik)
     }
 
-    /** Sayfada herhangi bir iframe var mı (çerçeveli sarmalayıcı sayfa mı). */
-    private fun cerceveVarMi(html: String): Boolean = Html.ayristir(html).select("iframe").isNotEmpty()
+    /**
+     * Sayfa çerçeveli sarmalayıcı mı: çerçeve adı verilmişse yalnız o adlı
+     * iframe, verilmemişse herhangi bir iframe aranır. İlgisiz küçük
+     * çerçeveler (sayaç, reklam) sayfayı sarmalayıcı yapmaz.
+     */
+    private fun cerceveVarMi(html: String, ad: String?): Boolean {
+        val cerceveler = Html.ayristir(html).select("iframe")
+        return if (ad.isNullOrEmpty()) cerceveler.isNotEmpty() else cerceveler.any { it.attr("name") == ad }
+    }
 
     /**
-     * iframe içeriğini kaynağın kendi alan adından çeker. Göreli adres,
+     * iframe içeriğini kaynağın kendi alan adından (ve katalogda
+     * "iframe_allowed_hosts" ile verilen ek alan adlarından) çeker. Göreli adres,
      * sayfanın yönlendirmelerden sonraki nihai adresine ([sayfaAdresi])
      * göre çözülür (belgede <base href> varsa ona göre). Sayfada çerçeve
      * olduğu halde beklenen çerçeve yoksa ya da indirilemezse null
@@ -346,8 +356,11 @@ class TefsirIndirici(
         val ad = kaynak.iframeAdi
         val iframe = belge.select("iframe").firstOrNull { ad.isNullOrEmpty() || it.attr("name") == ad }
         val src = iframe?.attr("src")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val izinliler = AgKorumasi.izinliAdlar(kaynak.adresKalibi)
-        if (izinliler.isEmpty()) return null
+        val kendi = AgKorumasi.izinliAdlar(kaynak.adresKalibi)
+        if (kendi.isEmpty()) return null
+        // Katalogda açıkça izin verilen ek alan adları (islamilimleri.com'un
+        // SolTefsir çerçevesi tefsirsitesi.com sayfasını gösterir)
+        val izinliler = (kendi + kaynak.iframeEkAdlari).distinct()
         val hedef = try {
             val taban = belge.selectFirst("base[href]")?.attr("href")?.trim()?.takeIf { it.isNotEmpty() }
                 ?.let { AgKorumasi.birlestir(sayfaAdresi, it) } ?: sayfaAdresi

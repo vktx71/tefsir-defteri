@@ -494,6 +494,7 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
                             onDuzen = { donustur -> duzen = donustur(duzen) },
                             onPanelOdaklandi = { i -> odak = i; if (duzen.etkinPanel != i) duzen = duzen.panelSec(i) },
                             isKapsami = kapsam,
+                            escKaydi = y::escIsleyicisiEkle,
                         )
                         DefterGorunumu.DISA_AKTAR -> DisaAktarSekmesiRotasi(k, model, ekranKapsami = kapsam)
                         DefterGorunumu.DEFTER -> DefterBilgiSekmesiRotasi(k, model, ekranKapsami = kapsam)
@@ -521,6 +522,7 @@ private fun OkumaAlani(
     onDuzen: ((PanelDuzeni) -> PanelDuzeni) -> Unit,
     onPanelOdaklandi: (Int) -> Unit,
     isKapsami: kotlinx.coroutines.CoroutineScope,
+    escKaydi: ((() -> Boolean) -> (() -> Unit))? = null,
 ) {
     val panel: @Composable (Int, Modifier) -> Unit = { i, m ->
         val pd = duzen.paneller[i]
@@ -541,6 +543,7 @@ private fun OkumaAlani(
             aramaIstegi = aramaIstegi(pd.kimlik),
             eslesmeIstegi = eslesmeIstegi(pd.kimlik),
             panelSayisi = duzen.paneller.size,
+            escKaydi = escKaydi,
         )
     }
     val kimlikler = duzen.paneller.map { it.kimlik }

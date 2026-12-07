@@ -92,8 +92,11 @@ Kaynak, tefsir ve sure listeleri. `tafsirs` için `--source`, `--pinned`,
 `--language` süzgeçleri vardır. Hepsi `--json` destekler.
 
 ### kaynak listele | ekle --yerel <klasör|zip> | sil <kimlik>
-Yerel kaynak depoları. `ekle`, depoyu uygulamanın klasörüne kopyalar
-(masaüstü arayüzündeki gibi); asıl klasör değiştirilmez.
+Yerel kaynak depoları. `ekle` bir klasör verilirse onu **yerinde bağlar**:
+kopya alınmaz, klasörün yolu kaydedilir; klasör silinir ya da taşınırsa
+kaynağa erişilemez. ZIP verilirse arşiv uygulamanın klasörüne açılır ve
+asıl ZIP'e gerek kalmaz. `sil` yalnız uygulamanın açtığı kopyayı siler,
+yerinde bağlanan kullanıcı klasörüne dokunmaz.
 
 Depo, ayet ayet HTML dosyası tutar ve kökünde `tefsir-kunye.json` künyesi
 bulunur:

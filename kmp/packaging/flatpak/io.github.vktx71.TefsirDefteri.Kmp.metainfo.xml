@@ -37,16 +37,16 @@
   </description>
 
   <categories>
-    <category>Office</category>
     <category>Education</category>
+    <category>Literature</category>
   </categories>
 
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="0.1.0" date="2026-12-03">
+    <release version="0.17.1" date="2026-12-07">
       <description>
-        <p>First desktop draft of the Kotlin Multiplatform edition.</p>
+        <p>First release of the Kotlin Multiplatform edition, replacing the Python edition.</p>
       </description>
     </release>
   </releases>

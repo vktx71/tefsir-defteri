@@ -111,4 +111,23 @@ class AyristiriciTest {
         assertEquals(2, CliUygulamasi(e, ortamYok).calistir(listOf("export", "--format", "epub")))
         assertTrue("--project" in e.hatalar)
     }
+
+    /** Carbon Kü-4: "pin --json" varsayılan alt komuta ("pin list --json") gider. */
+    @Test fun varsayilanAltKomutaSecenekVerilebilir() {
+        val a = calistir("pin", "--json")
+        assertEquals(listOf("pin", "list"), a.yol)
+        assertTrue(a.bayrak("--json"))
+        assertEquals(listOf("pin", "list"), calistir("pin").yol)
+        // Varsayılan alt komutu olmayan komutta eski hata sürer
+        assertTrue("Önce komut" in hata("project", "--json").message.orEmpty())
+    }
+
+    /** Opus Ç6: "recent" tarihi kullanıcının saat dilimindedir. */
+    @Test fun recentTarihiYerelSaatte() {
+        val istanbul = java.time.ZoneId.of("Europe/Istanbul")
+        assertEquals("2026-12-07", yerelTarih("2026-12-06T21:55:00Z", istanbul))
+        assertEquals("2026-12-06", yerelTarih("2026-12-06T21:55:00Z", java.time.ZoneOffset.UTC))
+        assertEquals("2026-12-07", yerelTarih("2026-12-06T21:55:00.123456Z", istanbul))
+        assertEquals("bozuk-tari", yerelTarih("bozuk-tarih", istanbul))
+    }
 }

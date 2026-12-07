@@ -23,6 +23,11 @@ object MetinArayici {
         'û', 'Û', 'ù', 'ú', 'Ù', 'Ú' -> 'u'
         'ê', 'Ê', 'è', 'é', 'È', 'É' -> 'e'
         'ô', 'Ô', 'ò', 'ó', 'Ò', 'Ó' -> 'o'
+        // Arapça yazım farkları (Opus Ç10): hemzeli ve medli elifler elif,
+        // elif maksure ye, te merbuta he sayılır ("احمد" "أحمد"yi bulur)
+        'أ', 'إ', 'آ', 'ٱ' -> 'ا'
+        'ى' -> 'ي'
+        'ة' -> 'ه'
         else -> c.lowercaseChar()
     }
 

@@ -22,17 +22,9 @@ fi
 # 1) Compose Desktop dağıtımı (jar'lar ve küçültülmüş Java çalışma ortamı)
 ( cd "$KMP" && ./gradlew :desktopApp:createReleaseDistributable )
 
-# 1b) Duman testi: bozuk (sınıfsız) bir dağıtım sessizce pakete girmesin.
-# Ana sınıf jar'larda bulunmalı, Türkçe tarih için yerel veri modülü
-# çalışma ortamında olmalı.
+# 1b) Duman testi: bozuk (sınıfsız) bir dağıtım sessizce pakete girmesin
 [ -x "$DAGITIM/bin/tefsir-defteri" ] || hata "Dağıtım bulunamadı: $DAGITIM"
-ANA_SINIF="com/vktx71/tefsirdefteri/masaustu/AnaKt.class"
-BULUNDU=0
-for j in "$DAGITIM"/lib/app/*.jar; do
-    if unzip -l "$j" 2>/dev/null | grep -q "$ANA_SINIF"; then BULUNDU=1; break; fi
-done
-[ "$BULUNDU" = 1 ] || hata "Ana sınıf ($ANA_SINIF) jar'larda yok; dağıtım bozuk. Aynı anda başka bir Gradle derlemesi çalışmadığından emin olup yeniden deneyin."
-grep -q "jdk.localedata" "$DAGITIM/lib/runtime/release" || hata "Java çalışma ortamında jdk.localedata yok; tarih Türkçe görünmez."
+"$KMP/packaging/dagitim_denetle.sh" "$DAGITIM" || hata "Dağıtım denetimi geçmedi. Aynı anda başka bir Gradle derlemesi çalışmadığından emin olup yeniden deneyin."
 
 # 2) Flatpak derlemesi ve kullanıcı kurulumu
 flatpak install --user -y flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08

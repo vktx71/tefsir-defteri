@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vktx71.tefsirdefteri.kaynaklar.*
@@ -178,10 +179,27 @@ fun OkumaPaneliGorunumu(
     /** F3 / Shift+F3 isteği (sayaç, yön); arama kapalıysa açar, açıksa eşleşmeler arasında gezer. */
     eslesmeIstegi: Pair<Int, Int> = 0 to 1,
     panelSayisi: Int = 1,
+    /**
+     * Pencere Esc'sini önce bu panele verir (KomutYonlendirici.escIsleyicisiEkle):
+     * arama çubuğu açıkken ya da tümü seçiliyken Esc tam ekrandan çıkmadan önce onu kapatır.
+     */
+    escKaydi: ((() -> Boolean) -> (() -> Unit))? = null,
 ) {
     var aramaAcik by remember { mutableStateOf(false) }
     // Ctrl+A: tembel listede ekran dışı paragraflar dahil bütün bölüm seçili sayılır (Madde 35)
     var tumuSecili by remember { mutableStateOf(false) }
+    if (escKaydi != null && (aramaAcik || tumuSecili)) {
+        androidx.compose.runtime.DisposableEffect(escKaydi) {
+            val kaldir = escKaydi {
+                when {
+                    aramaAcik -> { aramaAcik = false; runCatching { odak.requestFocus() }; true }
+                    tumuSecili -> { tumuSecili = false; true }
+                    else -> false
+                }
+            }
+            onDispose { kaldir() }
+        }
+    }
     var kopyaIstegi by remember { mutableIntStateOf(0) }
     var aramaOdakta by remember { mutableStateOf(false) }
     var sorgu by remember { mutableStateOf(TextFieldValue("")) }
@@ -208,7 +226,8 @@ fun OkumaPaneliGorunumu(
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent(PointerEventPass.Initial)
-                        if (e.type == PointerEventType.Press) { onOdaklandi(); tumuSecili = false }
+                        // Sağ tık seçimi bozmaz: "Tümünü seç"ten sonra bağlam menüsünden kopyalanabilsin (Carbon O-2)
+                        if (e.type == PointerEventType.Press) { onOdaklandi(); if (!e.buttons.isSecondaryPressed) tumuSecili = false }
                     }
                 }
             }

@@ -497,6 +497,7 @@ fun AgacPaneli(
         DefterAgaci.satirlar(defter, model.agacGruplamasi, model.acikDugumler, model.agacArama, model.agacYokSayilanlariGoster, tefsirAdi)
     }
     val etkin = model.sekmeler.getOrNull(model.etkinSekme)
+    val sagdanSola = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     Column(Modifier.fillMaxSize()) {
         // Başlık ve hızlı ekleme düğmeleri (Python ağaç üst çubuğu): okumadan ayrılmadan ayet ya da tefsir eklenir
         Row(
@@ -597,8 +598,9 @@ fun AgacPaneli(
                 val t = when {
                     e.key == Key.DirectionUp -> AgacGezinme.Tus.YUKARI
                     e.key == Key.DirectionDown -> AgacGezinme.Tus.ASAGI
-                    e.key == Key.DirectionRight -> AgacGezinme.Tus.SAG
-                    e.key == Key.DirectionLeft -> AgacGezinme.Tus.SOL
+                    // Sağdan sola arayüzde dal oku sola bakar; açma ve kapatma yönü de çevrilir (Carbon Kü-2)
+                    e.key == Key.DirectionRight -> AgacGezinme.yatayTus(ileri = true, sagdanSola = sagdanSola)
+                    e.key == Key.DirectionLeft -> AgacGezinme.yatayTus(ileri = false, sagdanSola = sagdanSola)
                     e.key == Key.MoveHome -> AgacGezinme.Tus.BAS
                     e.key == Key.MoveEnd -> AgacGezinme.Tus.SON
                     e.key == Key.Enter || e.key == Key.NumPadEnter || e.key == Key.Spacebar -> AgacGezinme.Tus.ETKINLESTIR

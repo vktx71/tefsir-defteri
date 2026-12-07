@@ -31,10 +31,10 @@ finish-args:
   - --filesystem=xdg-documents
   - --filesystem=xdg-download:ro
   - --filesystem=xdg-pictures:ro
-  # Ekran okuyucu (AT-SPI)
+  # Erişilebilirlik veri yolu. Not: Compose Desktop'ın Linux'ta AT-SPI
+  # köprüsü yoktur; izin ileride eklenecek köprü için durur, bugün ekran
+  # okuyucu arayüzü okuyamaz.
   - --talk-name=org.a11y.Bus
-  # Java'nın yazı tipi ve önbellek dosyaları uygulama alanında kalsın
-  - --env=JAVA_TOOL_OPTIONS=-Djava.util.prefs.userRoot=/var/config/java-prefs
 
 modules:
   - name: tefsir-defteri-kmp
@@ -42,7 +42,12 @@ modules:
     build-commands:
       - mkdir -p /app/lib/tefsir-defteri
       - cp -a tefsir-defteri/. /app/lib/tefsir-defteri/
+      # Java tercihleri uygulama alanında kalsın. JAVA_TOOL_OPTIONS her açılışta
+      # stderr'e "Picked up ..." yazdığından ayar jpackage başlatıcısına verilir.
+      - printf 'java-options=-Djava.util.prefs.userRoot=/var/config/java-prefs\n' >> /app/lib/tefsir-defteri/lib/app/tefsir-defteri.cfg
       - install -Dm755 tefsir-defteri-kmp.sh /app/bin/tefsir-defteri-kmp
+      - install -Dm644 LICENSE /app/share/licenses/io.github.vktx71.TefsirDefteri.Kmp/LICENSE
+      - install -Dm644 OFL.txt /app/share/licenses/io.github.vktx71.TefsirDefteri.Kmp/Amiri-OFL.txt
       - install -Dm644 io.github.vktx71.TefsirDefteri.Kmp.desktop /app/share/applications/io.github.vktx71.TefsirDefteri.Kmp.desktop
       - install -Dm644 io.github.vktx71.TefsirDefteri.Kmp.metainfo.xml /app/share/metainfo/io.github.vktx71.TefsirDefteri.Kmp.metainfo.xml
       - install -Dm644 io.github.vktx71.TefsirDefteri.Kmp.mime.xml /app/share/mime/packages/io.github.vktx71.TefsirDefteri.Kmp.xml
@@ -62,3 +67,7 @@ modules:
         path: io.github.vktx71.TefsirDefteri.Kmp.mime.xml
       - type: file
         path: ../../../resources/io.github.vktx71.TefsirDefteri.svg
+      - type: file
+        path: ../../../LICENSE
+      - type: file
+        path: ../../../resources/fonts/OFL.txt

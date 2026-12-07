@@ -35,4 +35,13 @@ class MetinAramaTest {
         assertEquals(2, MetinArayici.komsu(0, 3, -1))
         assertEquals(0, MetinArayici.komsu(0, 0, 1))
     }
+
+    /** Opus Ç10: elif-hemze, elif maksure ve te merbuta yazım farkları eşlenir. */
+    @Test fun arapcaYazimFarklariEslenir() {
+        val bloklar = listOf("قال أحمد: إن الصلاة على الهدى")
+        kotlin.test.assertEquals(1, com.vktx71.tefsirdefteri.ui.defter.MetinArayici.bul(bloklar, "احمد").size)
+        kotlin.test.assertEquals(1, com.vktx71.tefsirdefteri.ui.defter.MetinArayici.bul(bloklar, "الصلاه").size)
+        kotlin.test.assertEquals(1, com.vktx71.tefsirdefteri.ui.defter.MetinArayici.bul(bloklar, "الهدي").size)
+        kotlin.test.assertEquals(1, com.vktx71.tefsirdefteri.ui.defter.MetinArayici.bul(bloklar, "ان").count { it.bas == bloklar[0].indexOf("إن") })
+    }
 }
