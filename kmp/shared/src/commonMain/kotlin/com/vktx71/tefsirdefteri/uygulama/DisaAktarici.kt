@@ -269,6 +269,7 @@ class DisaAktarici(
                             fs, hedef, defter.ad, defter.aciklama, ogeler, yaziTipleri,
                             HtmlSecenekleri(
                                 defter.disaAktarma.html.icindekiler, defter.disaAktarma.html.yaziTipiGom, istek.belgeDili,
+                                kapak = kapak,
                             ),
                             iptalDenetimi,
                         )

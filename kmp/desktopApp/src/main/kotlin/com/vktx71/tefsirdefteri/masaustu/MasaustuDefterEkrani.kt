@@ -184,7 +184,9 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
     LaunchedEffect(defter.ayetler, defter.tefsirler, indirmeBitti) { model.eksikleriDenetle() }
     val indirmeSuruyor = model.indirme.suruyor
-    LaunchedEffect(indirmeSuruyor, model.kapsamSurumu) { kapsam.launch { model.yonlendirmeTaramasiIste() } }
+    LaunchedEffect(indirmeSuruyor, model.kapsamSurumu, defter.ayetler, defter.tefsirler, k.katalogSurumu) {
+        kapsam.launch { model.taramaKapsamiDegisti() }
+    }
 
     val yenidenUygulaEtiketi = stringResource(Res.string.degisikligi_yeniden_uygula)
     LaunchedEffect(model.kayitHatasi) {

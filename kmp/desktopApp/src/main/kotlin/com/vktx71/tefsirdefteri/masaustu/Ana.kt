@@ -161,6 +161,9 @@ fun main(args: Array<String>) {
         }
         val yonlendirici = remember { KomutYonlendirici() }
         var oncekiYerlesim by remember { mutableStateOf(WindowPlacement.Floating) }
+        // Tam ekrandan önceki konum ve boyut: çıkışta pencere bunlara açıkça geri konur
+        var oncekiKonum by remember { mutableStateOf<androidx.compose.ui.window.WindowPosition?>(null) }
+        var oncekiBoyut by remember { mutableStateOf<androidx.compose.ui.unit.DpSize?>(null) }
         val kapanisKapsami = rememberCoroutineScope()
         var kapaniyor by remember { mutableStateOf(false) }
         // Çıkışta okuma düzeni gecikmeyi beklemeden yazılır; disk takılırsa çıkış en çok birkaç saniye bekler
@@ -191,9 +194,15 @@ fun main(args: Array<String>) {
             val tamMi = pencereDurumu.placement == WindowPlacement.Fullscreen
             if (ac && !tamMi) {
                 oncekiYerlesim = pencereDurumu.placement
+                oncekiKonum = pencereDurumu.position
+                oncekiBoyut = pencereDurumu.size
                 pencereDurumu.placement = WindowPlacement.Fullscreen
             } else if (!ac && tamMi) {
                 pencereDurumu.placement = oncekiYerlesim
+                if (oncekiYerlesim == WindowPlacement.Floating) {
+                    oncekiBoyut?.let { pencereDurumu.size = it }
+                    oncekiKonum?.let { pencereDurumu.position = it }
+                }
             }
             yonlendirici.tamEkran = ac
         }
@@ -274,9 +283,14 @@ fun main(args: Array<String>) {
                 // AWT tam ekran geçişini bitirsin; çerçeve ondan sonra kaldırılır
                 if (tam) delay(120)
                 WindowsTamEkran.uygula(window, tam)
-                // Biçem değişince çerçeve yeniden boyanır; kenarda eski zemin kalmasın
-                window.contentPane.revalidate()
-                window.repaint()
+                // Biçem değişince çerçeve yeniden boyanır; kenarda eski zemin kalmasın.
+                // Çıkışta AWT kenar payları (başlık çubuğu) ancak bir sonraki olay turunda
+                // güncellenir; yerleşim iki kez (hemen ve kısa bir beklemeyle) yeniden kurulur
+                PencereYenileme.yenile(window)
+                if (!tam) {
+                    delay(150)
+                    PencereYenileme.yenile(window, boyutuDurt = true)
+                }
             }
             // Dil değişince menü de yeniden kurulur
             PencereTemasi(k)

@@ -333,7 +333,8 @@ private fun BilgiAdimi(model: SihirbazModeli) {
     val aciklamaSiniri = com.vktx71.tefsirdefteri.cekirdek.DefterJson.EN_UZUN_ACIKLAMA
     IcerikSutunu {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(MaterialTheme.bosluk.ekranKenari),
+            // Alt düğme çubuğunun üstünde son öğe (Gözat, kapak önizlemesi) tam görünene dek kaydırılabilir
+            Modifier.verticalScroll(rememberScrollState()).padding(MaterialTheme.bosluk.ekranKenari).padding(bottom = MaterialTheme.bosluk.xl),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.l),
         ) {
             var dokunuldu by remember { mutableStateOf(false) }
@@ -375,8 +376,12 @@ private fun BilgiAdimi(model: SihirbazModeli) {
                         model.ozelKlasor ?: stringResource(Res.string.sihirbaz_konum_varsayilan),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
-                        OutlinedButton(onClick = { kapsam.launch { model.klasorSec(secBasligi) } }) { Text(stringResource(Res.string.gozat)) }
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.padding(vertical = MaterialTheme.bosluk.xs),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(onClick = { kapsam.launch { model.klasorSec(secBasligi) } }) { Text(stringResource(Res.string.gozat), maxLines = 1) }
                         if (model.ozelKlasor != null) {
                             androidx.compose.material3.TextButton(onClick = { model.ozelKlasor = null }) { Text(stringResource(Res.string.klasor_varsayilana_don)) }
                         }

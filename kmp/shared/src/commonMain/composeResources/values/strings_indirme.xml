@@ -5,7 +5,7 @@
     <string name="indirme_son_oge">Son: %1$s</string>
     <string name="indirme_tamamlandi">İndirme tamamlandı</string>
     <string name="indirme_iptal_edildi">İndirme yarıda kesildi</string>
-    <string name="indirilen_basligi">Hazır olanlar (%1$d)</string>
+    <string name="indirilen_basligi">Son işlemde hazır olanlar (%1$d)</string>
     <string name="indirilen_satiri">%1$s: %2$d ayet</string>
     <string name="bulunamayan_basligi">Kaynakta bulunamayanlar (%1$d)</string>
     <string name="hata_alan_basligi">Hata alanlar (%1$d)</string>
@@ -20,7 +20,7 @@
     <string name="sebep_icerik">Sayfadan tefsir metni çıkarılamadı</string>
     <string name="sebep_diger">Hata: %1$s</string>
     <string name="kutuk_indirilenler">Hazır (%1$d)</string>
-    <string name="kutuk_bulunamayanlar">Kaynakta Olmayanlar (%1$d)</string>
+    <string name="kutuk_bulunamayanlar">Kaynakta yok (%1$d)</string>
     <string name="kutuk_hatalar">Hatalar (%1$d)</string>
     <string name="indirme_tamamlandi_sayili">İndirme tamamlandı: %1$d / %2$d hazır</string>
     <string name="indirme_basarili_ozet">İndirme tamamlandı: %1$d bölüm hazır.</string>

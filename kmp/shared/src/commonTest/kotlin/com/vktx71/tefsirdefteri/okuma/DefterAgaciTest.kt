@@ -19,7 +19,24 @@ class DefterAgaciTest {
     @Test fun ayeteGoreKapaliAgacYalnizSureleriGosterir() {
         val s = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, emptySet(), "", tefsirAdi = ::ad)
         assertEquals(listOf("Fâtiha", "Bakara"), s.map { it.baslik })
-        assertEquals(listOf(4, 2), s.map { it.altSayisi })
+        // Sure satırı benzersiz ayet sayısını gösterir (tefsir x ayet değil)
+        assertEquals(listOf(2, 1), s.map { it.altSayisi })
+        assertTrue(s.none { it.altTefsirSayisi })
+    }
+
+    @Test fun ayetSatiriTefsirSayisiniGosterir() {
+        val s = DefterAgaci.satirlar(defter, Gruplama.AYETE_GORE, setOf("surah|1", "surah|2"), "", tefsirAdi = ::ad)
+        val ayetler = s.filter { it.tur == AgacSatirTuru.AYET }
+        assertEquals(listOf(2, 2, 2), ayetler.map { it.altSayisi })
+        assertTrue(ayetler.all { it.altTefsirSayisi })
+        // Üç ayetli Fâtiha: sure satırında 3 ayet
+        val uc = Defter(ad = "F").ayetEkle((1..3).map { AyetRef(1, it) }).tefsirEkle(listOf("A", "B"))
+        val f = DefterAgaci.satirlar(uc, Gruplama.AYETE_GORE, emptySet(), "", tefsirAdi = ::ad).single()
+        assertEquals(3, f.altSayisi)
+        // Tefsire göre: tefsir ve sure satırları ayet sayar
+        val t = DefterAgaci.satirlar(uc, Gruplama.TEFSIRE_GORE, setOf("tafsir|A"), "", tefsirAdi = ::ad)
+        assertEquals(3, t.first().altSayisi)
+        assertTrue(t.none { it.altTefsirSayisi })
     }
 
     @Test fun ayeteGoreAcikDugumlerYapraklariGosterir() {

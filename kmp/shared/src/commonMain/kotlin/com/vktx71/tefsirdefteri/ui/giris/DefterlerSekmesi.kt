@@ -512,11 +512,20 @@ private fun KapakKucukResmi(o: DefterOzeti, resim: ImageBitmap?) {
             Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (o.kapak.tur == com.vktx71.tefsirdefteri.cekirdek.KapakTuru.OTOMATIK && resim != null) {
+            // Şablonun orta alanı açık krem renktedir: tema ne olursa olsun koyu mürekkep rengi
+            // kullanılır; yazı tezhip çerçevesinin içinde kalsın diye iç boşluk bırakılır
             Text(
                 o.ad, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.padding(4.dp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    lineHeight = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
+                ),
+                color = KAPAK_MUREKKEBI,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
             )
         }
     }
 }
+
+/** Otomatik kapak şablonunun krem orta alanında okunaklı koyu mürekkep rengi. */
+private val KAPAK_MUREKKEBI = androidx.compose.ui.graphics.Color(0xFF3A2A12)

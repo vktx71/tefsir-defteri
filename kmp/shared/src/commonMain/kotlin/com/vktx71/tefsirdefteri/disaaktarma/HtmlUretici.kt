@@ -13,6 +13,12 @@ data class HtmlSecenekleri(
     val yaziTipiGom: Boolean = true,
     /** Belgenin (başlık, içindekiler) dili; null ise metinlerin dili. */
     val dil: String? = null,
+    /**
+     * Kapak görseli (otomatik ya da özel); verilirse başlığın üstüne
+     * base64 veri adresiyle gömülür, dosya çevrimdışı da kapağıyla açılır.
+     * Kapaksız defterde null'dır.
+     */
+    val kapak: KapakGorseli? = null,
 )
 
 /**
@@ -68,7 +74,7 @@ class HtmlUretici(private val metinler: DisaAktarmaMetinleri = DisaAktarmaMetinl
         cikti: (String) -> Unit,
     ) {
         val dil = DilBilgisi.kod(secenekler.dil ?: metinler.dil).ifEmpty { "tr" }
-        cikti(baslik(ad, aciklama, if (secenekler.yaziTipiGom) yaziTipleri else emptyList(), dil))
+        cikti(baslik(ad, aciklama, if (secenekler.yaziTipiGom) yaziTipleri else emptyList(), dil, secenekler.kapak))
         if (secenekler.icindekilerDahil && ogeler.isNotEmpty()) {
             cikti("\n")
             cikti(icindekilerHtml(ogeler.mapIndexed { i, o -> metinler.baslik(o) to "section_$i" }))
@@ -106,7 +112,10 @@ class HtmlUretici(private val metinler: DisaAktarmaMetinleri = DisaAktarmaMetinl
         return "<div class=\"toc\">\n<h2>${kacis(metinler.icindekiler)}</h2>\n<ul>\n$ogeler\n</ul>\n</div>"
     }
 
-    private fun baslik(ad: String, aciklama: String, yaziTipleri: List<YaziTipi>, dil: String): String {
+    private fun baslik(ad: String, aciklama: String, yaziTipleri: List<YaziTipi>, dil: String, kapak: KapakGorseli? = null): String {
+        val kapakHtml = if (kapak != null) {
+            "<div class=\"cover\"><img src=\"${kapak.veriAdresi()}\" class=\"cover-image\" alt=\"${kacis(metinler.kapak)}\"/></div>\n"
+        } else ""
         val guvenliAd = kacis(ad)
         val guvenliAciklama = kacis(aciklama)
         val aciklamaMeta = if (guvenliAciklama.isNotEmpty()) "\n<meta name=\"description\" content=\"$guvenliAciklama\">" else ""
@@ -177,10 +186,12 @@ h2 {
     font-size: 1.1em;
     margin-bottom: 1.5em;
 }
+.cover { text-align: center; margin: 0 0 2em; }
+.cover .cover-image { max-width: 100%; max-height: 80vh; height: auto; }
 </style>
 </head>
 <body>
-<h1 dir="auto">$guvenliAd</h1>$aciklamaHtml"""
+$kapakHtml<h1 dir="auto">$guvenliAd</h1>$aciklamaHtml"""
     }
 }
 

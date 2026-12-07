@@ -54,3 +54,17 @@ distributions {
         }
     }
 }
+
+// Windows başlatıcısı (tefsir-defteri.bat) her jar'ı CLASSPATH satırına tek tek yazar; uzun kurulum
+// yolunda satır cmd.exe'nin 8191 karakter sınırını aşıp "The input line is too long" verir.
+// Satır lib klasörünün jokerine çevrilir; uzunluk jar sayısından ve yoldan bağımsız kalır.
+tasks.named<CreateStartScripts>("startScripts") {
+    doLast {
+        val bat = windowsScript
+        val satirlar = bat.readLines().map { satir ->
+            if (satir.startsWith("set CLASSPATH=")) "set CLASSPATH=%APP_HOME%\\lib\\*" else satir
+        }
+        check(satirlar.any { it == "set CLASSPATH=%APP_HOME%\\lib\\*" }) { "Windows başlatıcısında CLASSPATH satırı bulunamadı" }
+        bat.writeText(satirlar.joinToString("\r\n", postfix = "\r\n"))
+    }
+}

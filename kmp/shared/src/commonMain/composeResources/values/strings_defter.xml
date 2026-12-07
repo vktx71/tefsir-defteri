@@ -13,6 +13,7 @@
     <string name="agac_bos">Aramaya uyan ayet yok</string>
     <string name="dugum_acik">Açık</string>
     <string name="dugum_kapali">Kapalı</string>
+    <string name="dugum_alt_tefsir_sayisi">%1$d tefsir</string>
     <string name="dugum_alt_sayisi">%1$d ayet</string>
     <string name="oku_etiketi">Oku</string>
     <string name="okunuyor">Okunuyor</string>
@@ -38,11 +39,11 @@
     <string name="icerik_kaynakta_yok">Bu tefsirde ilgili ayet bulunmuyor</string>
     <string name="bolumu_indir">Bu ayeti indir</string>
     <string name="disa_aktar">Dışa aktar</string>
-    <string name="eksik_bolum_uyarisi">%2$d ayetten %1$d tanesi henüz indirilmedi. İndirilmeyen ayetler kitapta boş görünür.</string>
+    <string name="eksik_bolum_uyarisi">%2$d bölümden %1$d tanesi henüz indirilmedi. İndirilmeyen bölümler kitapta boş görünür.</string>
     <string name="eksikleri_indir">Eksikleri indir</string>
     <string name="eksikler_indiriliyor">Eksik ayetler indiriliyor: %1$d / %2$d</string>
     <string name="disa_aktar_eksik_baslik">İndirilmemiş ayetler var</string>
-    <string name="disa_aktar_eksik_aciklama">%2$d ayetten %1$d tanesi henüz indirilmedi. Bunlar indirilmeden dışa aktarılırsa kitapta boş görünür.</string>
+    <string name="disa_aktar_eksik_aciklama">%2$d bölümden %1$d tanesi henüz indirilmedi. Bunlar indirilmeden dışa aktarılırsa kitapta boş görünür.</string>
     <string name="disa_aktar_eksik_once_indir">Önce eksikleri indir, sonra dışa aktar</string>
     <string name="disa_aktar_eksik_atla">Eksikleri atlayarak devam et</string>
     <string name="disa_aktar_indirmeden_sonra">Eksikler indirilince dışa aktarma kendiliğinden başlayacak.</string>
@@ -144,4 +145,6 @@
     <string name="disa_aktarma_yazi_tipi_gom">Arapça yazı tipini göm</string>
     <string name="disa_aktarma_yazi_tipi_gom_aciklama">Amiri yazı tipi dosyaya gömülür; dosya büyür ama her cihazda aynı görünür.</string>
     <string name="pdf_yazi_boyutu">Yazı boyutu: %1$d punto</string>
+    <string name="okuma_bos_aciklama_dokunmatik">Ağaçtan bir ayetin tefsirine dokunun ya da defterin ilk ayetinden başlayın. Dokunmak bölümü açık olan sekmede açar. İkinci bir sekme ya da panel için satırın üç nokta menüsünden “Yeni sekmede aç” ya da “Yeni panelde aç” seçeneğini kullanın.</string>
+    <string name="bolme_sigmadi">Ekran yan yana iki panel için çok dar; bölüm tek panelde açıldı. Daha geniş görünüm için cihazı yan çevirin ya da ağacı kapatın.</string>
 </resources>

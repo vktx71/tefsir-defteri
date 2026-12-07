@@ -24,6 +24,9 @@
     "language": "tr",
     "requires_iframe_extraction": true,
     "iframe_name": "SolTefsir",
+    "iframe_allowed_hosts": [
+      "www.tefsirsitesi.com"
+    ],
     "file_extensions": [
       ".htm",
       ".html"

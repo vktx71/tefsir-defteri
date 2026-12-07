@@ -5,7 +5,7 @@
     <string name="indirme_son_oge">الأخير: %1$s</string>
     <string name="indirme_tamamlandi">اكتمل التنزيل</string>
     <string name="indirme_iptal_edildi">توقّف التنزيل قبل اكتماله</string>
-    <string name="indirilen_basligi">الجاهزة (%1$d)</string>
+    <string name="indirilen_basligi">الجاهزة في آخر عملية (%1$d)</string>
     <string name="indirilen_satiri">%1$s: عدد الآيات %2$d</string>
     <string name="bulunamayan_basligi">غير الموجودة في المصدر (%1$d)</string>
     <string name="hata_alan_basligi">التي حدث فيها خطأ (%1$d)</string>
@@ -20,7 +20,7 @@
     <string name="sebep_icerik">تعذّر استخراج نص التفسير من الصفحة</string>
     <string name="sebep_diger">خطأ: %1$s</string>
     <string name="kutuk_indirilenler">جاهزة (%1$d)</string>
-    <string name="kutuk_bulunamayanlar">غير موجودة في المصدر (%1$d)</string>
+    <string name="kutuk_bulunamayanlar">ليست في المصدر (%1$d)</string>
     <string name="kutuk_hatalar">الأخطاء (%1$d)</string>
     <string name="indirme_tamamlandi_sayili">اكتمل التنزيل: %1$d / %2$d جاهزة</string>
     <string name="indirme_basarili_ozet">اكتمل التنزيل: %1$d قسمًا جاهزًا.</string>

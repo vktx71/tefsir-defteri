@@ -24,8 +24,8 @@ import org.jsoup.helper.W3CDom
  *
  * - Arapça: Amiri gömülür; ICU ile çift yönlü metin bölünür ve harfler
  *   bitişik biçimlerine çevrilir.
- * - Latin metin de Amiri ile basılır; PDF'in yerleşik yazı tipleri
- *   Türkçe harfleri (ğ, ş, ı) taşımaz.
+ * - Latin metin gömülü DejaVu Serif ile basılır; Türkçe harfler sistemin
+ *   yazı tiplerine veya PDF'in yerleşik Latin kodlamasına bağımlı değildir.
  * - Koyu tema: sayfa zemini @page ile boyanır, bölümler normal akışta kalır;
  *   renkler ortak [KontrastKoruma] süzgecinden geçer.
  * - Güvenlik: yalnız `data:` adresleri yüklenir; içerikteki ağ ya da
@@ -91,6 +91,12 @@ class MasaustuPdfUretici(
                     b.useUnicodeBidiSplitter(ICUBidiSplitter.ICUBidiSplitterFactory())
                     b.useUnicodeBidiReorderer(ICUBidiReorderer())
                     b.defaultTextDirection(BaseRendererBuilder.TextDirection.LTR)
+                    for ((dosya, agirlik) in listOf("DejaVuSerif.ttf" to 400, "DejaVuSerif-Bold.ttf" to 700)) {
+                        val bayt = requireNotNull(javaClass.getResourceAsStream("/fonts/$dosya")) {
+                            "Paketlenmiş PDF yazı tipi bulunamadı: $dosya"
+                        }.use { it.readBytes() }
+                        b.useFont({ ByteArrayInputStream(bayt) }, LATIN_AILE, agirlik, BaseRendererBuilder.FontStyle.NORMAL, true)
+                    }
                     for (y in yaziTipleri) {
                         val agirlik = if (y.agirlik == "bold") 700 else 400
                         val bayt = y.bayt
@@ -103,6 +109,7 @@ class MasaustuPdfUretici(
                     b.run()
                 }
                 ensureActive()
+                sondakiBosSayfalariAt(gecici)
                 yayimla(gecici, hedef)
             } finally {
                 if (gecici.exists()) gecici.delete()
@@ -118,6 +125,7 @@ class MasaustuPdfUretici(
 
         /** Göreli adresler bu kökten çözülür; hiçbiri açılmaz. */
         const val BELGE_KOKENI = "https://tefsirdefteri.invalid/"
+        private const val LATIN_AILE = "DejaVu Serif"
 
         /**
          * PDF okuyucunun yan panelindeki içindekiler (/Outlines): her bölüm
@@ -163,8 +171,12 @@ class MasaustuPdfUretici(
          */
         fun masaustuIcinHazirla(html: String, koyu: Boolean): String {
             val ek = buildString {
-                append("\nbody { font-family: \"${YaziTipi.AILE}\", serif; }\n")
+                append("\nbody { font-family: \"$LATIN_AILE\", \"${YaziTipi.AILE}\", serif; }\n")
+                // Arapça bölümlerde Amiri önce gelir; içindeki Türkçe harfler (ı, İ) DejaVu'dan basılır
+                append("[lang=\"ar\"], [dir=\"rtl\"] { font-family: \"${YaziTipi.AILE}\", \"$LATIN_AILE\", serif; }\n")
                 append(".cover-page .cover-image { max-height: 16cm; }\n")
+                // Son bölümün alt boşluğu ya da sondaki boş paragraf yeni boş sayfa açmasın
+                append(".section:last-child { margin-bottom: 0; page-break-after: auto; }\n")
                 if (koyu) {
                     // Eski tablolu HTML verilirse de sayfa başlığı tekrar etsin
                     append("table.koyu-sayfa { -fs-table-paginate: paginate; }\n")
@@ -174,6 +186,39 @@ class MasaustuPdfUretici(
             val sade = FONT_FACE.replace(html, "")
             val i = sade.indexOf("</style>")
             return if (i < 0) sade else sade.substring(0, i) + ek + sade.substring(i)
+        }
+
+        /**
+         * Belgenin sonunda metni ve görseli olmayan sayfaları atar (sondaki
+         * kenar boşluğu ya da boş paragraf bazen ayrı beyaz sayfa açar).
+         */
+        internal fun sondakiBosSayfalariAt(dosya: File) {
+            org.apache.pdfbox.Loader.loadPDF(dosya).use { pdf ->
+                var degisti = false
+                while (pdf.numberOfPages > 1) {
+                    val n = pdf.numberOfPages
+                    val sayfa = pdf.getPage(n - 1)
+                    val metin = org.apache.pdfbox.text.PDFTextStripper().apply { startPage = n; endPage = n }.getText(pdf)
+                    val gorselVar = sayfa.resources?.xObjectNames?.any() == true
+                    if (metin.isNotBlank() || gorselVar) break
+                    pdf.removePage(n - 1)
+                    degisti = true
+                }
+                if (degisti) {
+                    val ara = File(dosya.parentFile, dosya.name + ".kirp")
+                    try {
+                        pdf.save(ara)
+                    } catch (e: Exception) {
+                        ara.delete()
+                        throw e
+                    }
+                    pdf.close()
+                    if (!ara.renameTo(dosya)) {
+                        ara.copyTo(dosya, overwrite = true)
+                        ara.delete()
+                    }
+                }
+            }
         }
 
         private fun geciciDosya(hedef: File): File {

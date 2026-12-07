@@ -29,7 +29,7 @@
     <string name="tam_yonlendirmeleri_atla">Yalnız başka ayete yönlendiren bölümleri çıkarma</string>
     <string name="tam_yonlendirmeleri_atla_aciklama">Birlikte tefsir edilen ayetlerde yalnız "6. ayete bakınız" gibi bir yönlendirmeden ibaret bölümler kitaba alınmaz. Hedef ayet aynı tefsirde kitapta değilse bölüm korunur; defter değişmez.</string>
     <string name="tam_yonlendirmeleri_atla_sihirbaz">İndirme ve ilk yönlendirme taramasından sonra yalnız başka ayete yönlendiren ayetler atfı veren tefsirde kendiliğinden yok sayılır; hedef ayet defterde yoksa eklenir.</string>
-    <string name="tumunu_yeniden_indir_menu">Projedeki tüm ayet tefsirlerini yeniden indir…</string>
+    <string name="tumunu_yeniden_indir_menu">Defterdeki tüm ayet tefsirlerini yeniden indir…</string>
     <string name="tumunu_yeniden_indir_baslik">Tümünü yeniden indir</string>
     <string name="tumunu_yeniden_indir_sorusu">%1$d ayetin %2$d tefsirdeki metinleri kaynaktan yeniden indirilsin mi? Yenisi inmeyen bölümler eski haliyle kalır.</string>
     <string name="tumunu_yeniden_indir_evet">Yeniden indir</string>

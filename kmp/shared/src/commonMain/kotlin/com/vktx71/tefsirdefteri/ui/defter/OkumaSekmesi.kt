@@ -106,6 +106,8 @@ import com.vktx71.tefsirdefteri.kaynaklar.karsilastirmayi_ac
 import com.vktx71.tefsirdefteri.kaynaklar.sekmeyi_kapat_adli
 import com.vktx71.tefsirdefteri.kaynaklar.karsilastirmayi_kapat
 import com.vktx71.tefsirdefteri.kaynaklar.okuma_bos_aciklama
+import com.vktx71.tefsirdefteri.kaynaklar.okuma_bos_aciklama_dokunmatik
+import com.vktx71.tefsirdefteri.ui.tema.dokunmatikPlatform
 import com.vktx71.tefsirdefteri.kaynaklar.okuma_bos_baslik
 import com.vktx71.tefsirdefteri.kaynaklar.onceki_bolum
 import com.vktx71.tefsirdefteri.kaynaklar.sag_panel
@@ -144,7 +146,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun OkumaSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, onAgaciAc: () -> Unit) {
+fun OkumaSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, onAgaciAc: () -> Unit, onBolmeSigmadi: () -> Unit = {}) {
     val defter = model.defter ?: return
     val tefsirAdi: (String) -> String = { k.kaynaklar.katalog.tefsir(it)?.ad ?: it }
 
@@ -153,7 +155,7 @@ fun OkumaSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, onAgaciAc: () 
         BosGorunum(
             ikon = Icons.AutoMirrored.Outlined.MenuBook,
             baslik = stringResource(Res.string.okuma_bos_baslik),
-            aciklama = stringResource(Res.string.okuma_bos_aciklama),
+            aciklama = stringResource(if (dokunmatikPlatform) Res.string.okuma_bos_aciklama_dokunmatik else Res.string.okuma_bos_aciklama),
             eylemEtiketi = stringResource(if (ilk != null) Res.string.ilk_bolumden_basla else Res.string.agaci_ac),
             eylem = { if (ilk != null) model.sekmeAc(ilk) else onAgaciAc() },
             gorsel = kapakOnizlemesi(k, model),
@@ -168,7 +170,12 @@ fun OkumaSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, onAgaciAc: () 
         val yaziOlcegi = LocalDensity.current.fontScale * k.ayarlar.okumaOlcegi
         val genis = Yerlesim.ikiPanelSigarMi(maxWidth, yaziOlcegi)
         // Sığmayan karşılaştırma kapatılır; ağaçtaki "karşılaştırma panelinde aç" eylemi görünmeyen panele gitmesin
-        LaunchedEffect(genis) { if (!genis && model.ikinciSekme != null) model.bolmeyiDegistir() }
+        LaunchedEffect(genis, model.ikinciSekme) {
+            if (!genis && model.ikinciSekme != null) {
+                model.bolmeyiDegistir()
+                onBolmeSigmadi()
+            }
+        }
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SekmeCubugu(model, tefsirAdi, Modifier.weight(1f))
@@ -272,15 +279,36 @@ private fun OkumaPaneli(
         // Büyük yazıda ve yatay ekranda üst kontroller okuma alanını yutmasın:
         // panelin en çok %40'ını alır, sığmayan kısmı kendi içinde kaydırılır
         val ustSinir = maxHeight * UST_KONTROL_EN_COK_ORANI
+        val kisa = maxHeight < KISA_PANEL_YUKSEKLIGI
         Column(Modifier.fillMaxSize()) {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.heightIn(max = ustSinir)) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.bosluk.l, vertical = MaterialTheme.bosluk.s)) {
+            // Yatay telefonda (kısa yükseklik) düğme satırı hiç kesilmez: yalnız başlık ve
+            // açıklama kendi içinde kaydırılır, düğmeler her zaman tam yükseklikte kalır
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.heightIn(max = maxOf(ustSinir, UST_KONTROL_EN_AZ))) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.l, vertical = if (kisa) MaterialTheme.bosluk.xs else MaterialTheme.bosluk.s)) {
+                Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
                     Text(
                         listOfNotNull(panelAdi, "${DefterAgaci.sureAdi(s.ayet.sure)} ${s.ayet.ayet}").joinToString(": "),
                         style = MaterialTheme.typography.titleMedium,
+                        maxLines = if (kisa) 1 else Int.MAX_VALUE,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
                     )
-                    Text(com.vktx71.tefsirdefteri.ui.secim.tefsirTamAdiSaglayici(k.kaynaklar.katalog)(s.tefsir), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        com.vktx71.tefsirdefteri.ui.secim.tefsirTamAdiSaglayici(k.kaynaklar.katalog)(s.tefsir),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (kisa) 1 else Int.MAX_VALUE,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (yokSayildi) {
+                        Text(
+                            stringResource(Res.string.yok_sayildi_aciklama),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
                     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                         IpucluDugme(Icons.AutoMirrored.Outlined.NavigateBefore, stringResource(Res.string.onceki_bolum), { model.komsuyaGec(-1, sagPanel) }, etkin = model.komsuVarMi(-1, sagPanel))
                         IpucluDugme(Icons.AutoMirrored.Outlined.NavigateNext, stringResource(Res.string.sonraki_bolum), { model.komsuyaGec(1, sagPanel) }, etkin = model.komsuVarMi(1, sagPanel))
@@ -299,14 +327,6 @@ private fun OkumaPaneli(
                             if (aramaAcik) aramaIstegi++
                         }, etkin = icerik is IcerikDurumu.Metin)
                         IpucluDugme(Icons.Outlined.ContentCopy, stringResource(Res.string.tumunu_kopyala), { kopyaIstegi++ }, etkin = icerik is IcerikDurumu.Metin)
-                    }
-                    if (yokSayildi) {
-                        Text(
-                            stringResource(Res.string.yok_sayildi_aciklama),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
                     }
                 }
             }
@@ -356,6 +376,10 @@ private fun OkumaPaneli(
 
 /** Okuma panelinin üst kontrollerine (başlık, araç düğmeleri) ayrılan en büyük yükseklik oranı. */
 private const val UST_KONTROL_EN_COK_ORANI = 0.4f
+/** Düğme satırı (48 dp) ve tek satırlık başlık her zaman sığsın. */
+private val UST_KONTROL_EN_AZ = 96.dp
+/** Bu yükseklikten kısa okuma panelinde (yatay telefon) başlıklar tek satıra iner. */
+private val KISA_PANEL_YUKSEKLIGI = 360.dp
 
 /**
  * Tefsir metni: yerli Compose metni; Arapça Amiri ile sağdan sola, diğerleri soldan sağa. Masaüstü panelleri de kullanır.

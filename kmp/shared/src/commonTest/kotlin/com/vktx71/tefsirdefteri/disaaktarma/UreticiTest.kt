@@ -184,4 +184,17 @@ class PdfHtmlUreticiTest {
         assertEquals(PdfTema.ACIK, PdfTema.ayardan("bilinmeyen"))
         assertEquals(PdfTema.IKISI, PdfTema.ayardan("both"))
     }
+
+    @Test fun htmlKapakGorseliGomulurKapaksizdaEklenmez() {
+        val ogeler = listOf(DisaAktarmaOgesi(1, "Fâtiha", 1, tefsir = "t1", tefsirAdi = "T", dil = "tr", icerik = "<p>metin</p>"))
+        val kapak = KapakGorseli(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47), "png", "image/png")
+        val kapakli = HtmlUretici().uret("D", "", ogeler, secenekler = HtmlSecenekleri(kapak = kapak))
+        assertTrue("<img src=\"data:image/png;base64,iVBORw==\"" in kapakli, "kapak gömülmedi")
+        assertTrue(kapakli.indexOf("class=\"cover\"") < kapakli.indexOf("<h1"), "kapak başlıktan önce gelmeli")
+        // Ağ ya da dosya adresi yok: çevrimdışı çalışır
+        assertFalse(Regex("""src="(?!data:)""").containsMatchIn(kapakli))
+        val kapaksiz = HtmlUretici().uret("D", "", ogeler, secenekler = HtmlSecenekleri(kapak = null))
+        assertFalse("<img" in kapaksiz)
+        assertFalse("class=\"cover\"" in kapaksiz)
+    }
 }

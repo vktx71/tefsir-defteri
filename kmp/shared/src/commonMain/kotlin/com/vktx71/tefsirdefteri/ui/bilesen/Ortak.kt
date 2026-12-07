@@ -100,8 +100,14 @@ fun BosGorunum(
     gorsel: androidx.compose.ui.graphics.ImageBitmap? = null,
     gorselAciklamasi: String? = null,
 ) {
+    // Kısa alanda (dar telefon, yüksek büyütme, açık indirme şeridi) görsel küçülür ve
+    // içerik kaydırılır; eylem düğmesine her boyutta ulaşılır
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+    val gorselSiniri = minOf(MaterialTheme.bosluk.kapakOnizleme, maxHeight * 0.3f)
+    val kisa = maxHeight < androidx.compose.ui.unit.Dp(360f)
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MaterialTheme.bosluk.xl).padding(bottom = altBosluk),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(if (kisa) MaterialTheme.bosluk.m else MaterialTheme.bosluk.xl).padding(bottom = altBosluk),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.m, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -110,7 +116,7 @@ fun BosGorunum(
                 gorsel,
                 contentDescription = gorselAciklamasi,
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                modifier = Modifier.heightIn(max = MaterialTheme.bosluk.kapakOnizleme),
+                modifier = Modifier.heightIn(max = gorselSiniri),
             )
         } else {
             Icon(ikon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -125,6 +131,7 @@ fun BosGorunum(
         if (eylemEtiketi != null && eylem != null) {
             Button(onClick = eylem, modifier = Modifier.padding(top = MaterialTheme.bosluk.s)) { Text(eylemEtiketi) }
         }
+    }
     }
 }
 

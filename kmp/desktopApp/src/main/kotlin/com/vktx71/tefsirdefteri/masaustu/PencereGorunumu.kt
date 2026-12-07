@@ -125,8 +125,37 @@ internal object WindowsTamEkran {
             } else {
                 val bicem = eskiBicem.remove(pencere) ?: return
                 u.SetWindowLongW(hwnd, GWL_STYLE, bicem)
-                u.SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_FRAMECHANGED)
+                u.SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_FRAMECHANGED or SWP_SHOWWINDOW)
             }
         }
     }
 }
+
+/**
+ * Tam ekrandan çıkışta pencerenin boş ya da kırpık kalmaması için AWT
+ * yerleşimini ve Compose yüzeyini baştan kurar. [boyutuDurt] verilirse
+ * boyut bir piksel değiştirilip geri alınır: Windows'ta biçem geri
+ * verildikten sonra AWT kenar paylarını ve Compose çizim yüzeyini ancak
+ * gerçek bir boyut olayıyla yeniler.
+ */
+internal object PencereYenileme {
+    fun yenile(pencere: Window, boyutuDurt: Boolean = false) {
+        if (!pencere.isDisplayable) return
+        runCatching {
+            if (boyutuDurt && pencere is java.awt.Frame && pencere.extendedState == java.awt.Frame.NORMAL) {
+                val r = pencere.bounds
+                pencere.setSize(r.width, r.height + 1)
+                pencere.bounds = r
+            }
+            pencere.invalidate()
+            pencere.validate()
+            (pencere as? javax.swing.RootPaneContainer)?.let { k ->
+                k.rootPane.revalidate()
+                k.contentPane.revalidate()
+                k.rootPane.repaint()
+            }
+            pencere.repaint()
+        }
+    }
+}
+

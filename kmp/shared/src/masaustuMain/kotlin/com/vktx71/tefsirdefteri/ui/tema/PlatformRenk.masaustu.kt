@@ -7,3 +7,5 @@ actual val dinamikRenkDestekleniyor: Boolean = false
 
 @Composable
 actual fun platformRenkSemasi(koyu: Boolean, dinamik: Boolean): ColorScheme? = null
+
+actual val dokunmatikPlatform: Boolean = false

@@ -80,14 +80,6 @@ fun EksikIndirmeUyarisi(model: DefterModeli, onIndir: () -> Unit, modifier: Modi
                     ipucu = false
                 }
             }
-            if (ipucu && suruyor) {
-                Text(
-                    stringResource(Res.string.indirme_ilk_ipucu),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
             if (durum is IndirmeDurumu.Suruyor) {
                 val iptalEdiliyor = model.indirme.iptalIstendi
                 Text(
@@ -118,6 +110,15 @@ fun EksikIndirmeUyarisi(model: DefterModeli, onIndir: () -> Unit, modifier: Modi
                     TextButton(onClick = { model.indirmeDetayiAcik = true }, colors = kapUstuMetinDugmesiRenkleri()) {
                         Text(stringResource(Res.string.indirme_ayrintilari))
                     }
+                }
+                // İpucu düğmelerin altında durur: kapanınca İptal ve Ayrıntılar yerinden kaymaz
+                if (ipucu) {
+                    Text(
+                        stringResource(Res.string.indirme_ilk_ipucu),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
             } else if (model.indirmeSorunuGosterilecek) {
                 // Tüm eksikler kaynakta yok çıksa da sonuç sessizce kaybolmaz

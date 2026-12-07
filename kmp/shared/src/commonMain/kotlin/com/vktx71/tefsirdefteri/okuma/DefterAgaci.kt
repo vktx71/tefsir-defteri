@@ -33,8 +33,12 @@ data class AgacSatiri(
     val acik: Boolean,
     val sekme: OkumaSekmesi? = null,
     val yokSayildi: Boolean = false,
-    /** Kapalı düğümde altındaki yaprak sayısı. */
+    /**
+     * Kapalı düğümde altındaki sayı: [altTefsirSayisi] doğruysa tefsir
+     * sayısı (ayete göre gruplamada ayet satırı), değilse benzersiz ayet sayısı.
+     */
     val altSayisi: Int = 0,
+    val altTefsirSayisi: Boolean = false,
     /** Düğümün suresi; tefsir düğümünde 0. */
     val sure: Int = 0,
     /** Ayete göre gruplamada ayet düğümünün ayeti. */
@@ -155,12 +159,12 @@ object DefterAgaci {
                     if (sureUyanlar.isEmpty()) continue
                     val sk = sureAnahtari(sure)
                     val sAcik = aramaVar || sk in acik
-                    sonuc += AgacSatiri(sk, 0, AgacSatirTuru.SURE, sureAdi(sure), true, sAcik, altSayisi = sureUyanlar.values.sumOf { it.size }, sure = sure)
+                    sonuc += AgacSatiri(sk, 0, AgacSatirTuru.SURE, sureAdi(sure), true, sAcik, altSayisi = sureUyanlar.size, sure = sure)
                     if (!sAcik) continue
                     for ((a, ts) in sureUyanlar) {
                         val ak = ayetAnahtari(sure, a.ayet)
                         val aAcik = aramaVar || ak in acik
-                        sonuc += AgacSatiri(ak, 1, AgacSatirTuru.AYET, "${sureAdi(sure)} ${a.ayet}", true, aAcik, altSayisi = ts.size, sure = sure, ayet = a)
+                        sonuc += AgacSatiri(ak, 1, AgacSatirTuru.AYET, "${sureAdi(sure)} ${a.ayet}", true, aAcik, altSayisi = ts.size, altTefsirSayisi = true, sure = sure, ayet = a)
                         if (aAcik) ts.forEach { t -> sonuc += yaprak(a, t, 2, tefsirAdi(t)) }
                     }
                 }

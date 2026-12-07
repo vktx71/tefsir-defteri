@@ -77,6 +77,7 @@ import com.vktx71.tefsirdefteri.ui.bilesen.SecimSatiri
 import com.vktx71.tefsirdefteri.ui.bilesen.buyukYaziMi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -175,6 +176,7 @@ import com.vktx71.tefsirdefteri.cekirdek.OkumaSekmesi
 import com.vktx71.tefsirdefteri.kaynaklar.Res
 import com.vktx71.tefsirdefteri.kaynaklar.agac_ayete_gore
 import com.vktx71.tefsirdefteri.kaynaklar.agac_basligi
+import com.vktx71.tefsirdefteri.kaynaklar.bolme_sigmadi
 import com.vktx71.tefsirdefteri.kaynaklar.agac_bos
 import com.vktx71.tefsirdefteri.kaynaklar.agac_tefsire_gore
 import com.vktx71.tefsirdefteri.kaynaklar.agaci_ac
@@ -186,6 +188,7 @@ import com.vktx71.tefsirdefteri.kaynaklar.defterlere_don
 import com.vktx71.tefsirdefteri.kaynaklar.dugum_acik
 import com.vktx71.tefsirdefteri.kaynaklar.dugum_kapali
 import com.vktx71.tefsirdefteri.kaynaklar.dugum_alt_sayisi
+import com.vktx71.tefsirdefteri.kaynaklar.dugum_alt_tefsir_sayisi
 import com.vktx71.tefsirdefteri.kaynaklar.oku_etiketi
 import com.vktx71.tefsirdefteri.kaynaklar.okunuyor
 import com.vktx71.tefsirdefteri.kaynaklar.sag_panelde_ac
@@ -249,7 +252,8 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
     val defter = model.defter ?: return
     val kapsam = rememberCoroutineScope()
     var sekme by rememberSaveable { mutableStateOf(DefterSekmesi.OKUMA) }
-    val dar = LocalPencere.current == PencereSinifi.DAR
+    val pencere = LocalPencere.current
+    val dar = pencere == PencereSinifi.DAR
     // Tablet ya da geniş ekran yan tutulunca ağaç açık, dik tutulunca kapalı
     // başlar; döndürünce bu varsayılana döner, düğmeyle her an açılıp kapanır.
     val yatay = LocalYatayPencere.current
@@ -266,7 +270,10 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
     // indirme bitince; indirme sürerken istek bekletilir. Tarama ekran
     // kapsamında koşar ki sekme değişince yarıda kalmasın.
     val indirmeSuruyor = model.indirme.suruyor
-    LaunchedEffect(indirmeSuruyor, model.kapsamSurumu) { kapsam.launch { model.yonlendirmeTaramasiIste() } }
+    // Ayet, tefsir ya da kaynak kataloğu değişince süren tarama eski kapsamda takılı kalmaz; baştan başlar
+    LaunchedEffect(indirmeSuruyor, model.kapsamSurumu, defter.ayetler, defter.tefsirler, k.katalogSurumu) {
+        kapsam.launch { model.taramaKapsamiDegisti() }
+    }
 
     // Okuma durumu (sekmeler, etkin sekme, bölme, açık düğümler) defterle
     // saklanır; sık değişiklikte diske bir kez yazılsın diye gecikmeli.
@@ -276,6 +283,7 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
     }
 
     val yenidenUygulaEtiketi = stringResource(Res.string.degisikligi_yeniden_uygula)
+    val bolmeSigmadiMetni = stringResource(Res.string.bolme_sigmadi)
     LaunchedEffect(model.kayitHatasi) {
         val hata = model.kayitHatasi ?: return@LaunchedEffect
         model.kayitHatasi = null
@@ -319,7 +327,9 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
         }
         kapsam.launch { model.eksikseIndir(s) }
         sekme = DefterSekmesi.OKUMA
+        // Okumaya geçilir: çekmece kapanır; orta genişlikte yeni panel sığsın diye ağaç paneli daralır
         if (dar) kapsam.launch { cekmece.close() }
+        else if (yer == AcmaYeri.YENI_PANEL && pencere != PencereSinifi.GENIS) panelAcik = false
     }
     val agac: @Composable () -> Unit = {
         AgacPaneli(
@@ -395,7 +405,8 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
             },
             contentWindowInsets = WindowInsets(0),
         ) { ic ->
-            Column(Modifier.padding(ic).fillMaxSize().semantics { paneTitle = defter.ad }) {
+            // Tam ekran okumada üst çubuk yok; sekme satırı durum çubuğunun altına iner
+            Column(Modifier.padding(ic).then(if (okumaModu) Modifier.statusBarsPadding() else Modifier).fillMaxSize().semantics { paneTitle = defter.ad }) {
                 // Dışa Aktar sekmesinin kendi eksik kartı var; orada tekrarlanmaz
                 val uyariGorunur = sekme != DefterSekmesi.DISA_AKTAR && model.indirmeSeridiGorunur && !okumaModu
                 if (uyariGorunur) {
@@ -404,7 +415,10 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
                 IndirmeDetayiIletisimi(model, onYenidenDene = { kapsam.launch { model.yenidenDene() } })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (sekme) {
-                        DefterSekmesi.OKUMA -> OkumaSekmesiRotasi(k, model, onAgaciAc = { if (dar) kapsam.launch { cekmece.open() } else panelAcik = true })
+                        DefterSekmesi.OKUMA -> OkumaSekmesiRotasi(
+                            k, model, onAgaciAc = { if (dar) kapsam.launch { cekmece.open() } else panelAcik = true },
+                            onBolmeSigmadi = { kapsam.launch { bildirim.showSnackbar(bolmeSigmadiMetni) } },
+                        )
                         DefterSekmesi.DISA_AKTAR -> DisaAktarSekmesiRotasi(k, model, ekranKapsami = kapsam)
                         DefterSekmesi.DEFTER -> DefterBilgiSekmesiRotasi(k, model, ekranKapsami = kapsam)
                     }
@@ -432,13 +446,20 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
     }
 
     if (dar) {
-        ModalNavigationDrawer(
-            drawerState = cekmece,
-            drawerContent = {
-                ModalDrawerSheet(MaterialTheme.bosluk.yanPanelGenisligi()) { agac() }
-            },
-            content = govde,
-        )
+        // Çekmece açılınca klavye kendiliğinden açılmasın
+        val klavye = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        LaunchedEffect(cekmece.targetValue) { if (cekmece.targetValue == DrawerValue.Open) klavye?.hide() }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Dik telefonda ağaç kullanılabilir genişlikte açılır (ekranın %85'i, en çok 360 dp)
+            val cekmeceGenisligi = minOf(maxWidth * CEKMECE_ORANI, CEKMECE_EN_COK)
+            ModalNavigationDrawer(
+                drawerState = cekmece,
+                drawerContent = {
+                    ModalDrawerSheet(Modifier.width(cekmeceGenisligi)) { agac() }
+                },
+                content = govde,
+            )
+        }
     } else {
         govde()
     }
@@ -504,15 +525,16 @@ fun AgacPaneli(
     val sagdanSola = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     Column(Modifier.fillMaxSize()) {
         // Başlık ve hızlı ekleme düğmeleri (Python ağaç üst çubuğu): okumadan ayrılmadan ayet ya da tefsir eklenir
-        Row(
-            Modifier.fillMaxWidth().padding(start = MaterialTheme.bosluk.l, end = MaterialTheme.bosluk.s, top = MaterialTheme.bosluk.s, bottom = MaterialTheme.bosluk.s),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        ) {
+        // Dar çekmecede başlık harf harf kırılmasın: sığmazsa düğmeler alt satıra iner.
+        // Başlık odaklanabilir ilk öğedir; çekmece açılınca odak arama kutusuna gidip klavyeyi açmaz.
+        val baslikMetni: @Composable (Modifier) -> Unit = { m ->
             Text(
                 stringResource(Res.string.agac_basligi),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).semantics { heading() },
+                modifier = m.semantics { heading() }.focusable(),
             )
+        }
+        val ustDugmeler: @Composable () -> Unit = {
             IpucluDugme(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.agac_ayet_ekle), { model.ayetEklemeAcik = true })
             IpucluDugme(Icons.Outlined.LibraryAdd, stringResource(Res.string.agac_tefsir_ekle), { model.tefsirEklemeAcik = true })
             // Yok sayılan bölümler varsayılan gizlidir; bu düğmeyle gösterilir (Madde 41)
@@ -521,6 +543,20 @@ fun AgacPaneli(
                 stringResource(if (model.agacYokSayilanlariGoster) Res.string.agac_yok_sayilanlari_gizle else Res.string.agac_yok_sayilanlari_goster),
                 { model.agacYokSayilanlariGoster = !model.agacYokSayilanlariGoster },
             )
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val kenar = Modifier.padding(start = MaterialTheme.bosluk.l, end = MaterialTheme.bosluk.s, top = MaterialTheme.bosluk.s, bottom = MaterialTheme.bosluk.s)
+            if (maxWidth >= AGAC_BASLIK_TEK_SATIR) {
+                Row(Modifier.fillMaxWidth().then(kenar), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    baslikMetni(Modifier.weight(1f))
+                    ustDugmeler()
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().then(kenar)) {
+                    baslikMetni(Modifier.fillMaxWidth())
+                    Row(Modifier.align(androidx.compose.ui.Alignment.End)) { ustDugmeler() }
+                }
+            }
         }
         OutlinedTextField(
             value = model.agacArama,
@@ -851,7 +887,7 @@ private fun AgacSatirGorunumu(
         val durum = stringResource(if (s.acik) Res.string.dugum_acik else Res.string.dugum_kapali)
         ListItem(
             headlineContent = { Text(s.baslik) },
-            supportingContent = if (!s.acik) { { Text(stringResource(Res.string.dugum_alt_sayisi, s.altSayisi)) } } else null,
+            supportingContent = if (!s.acik) { { Text(stringResource(if (s.altTefsirSayisi) Res.string.dugum_alt_tefsir_sayisi else Res.string.dugum_alt_sayisi, s.altSayisi)) } } else null,
             leadingContent = { Icon(if (s.acik) Icons.Outlined.ExpandMore else Icons.AutoMirrored.Outlined.ArrowRight, contentDescription = null) },
             trailingContent = if (menu.isNotEmpty()) menuDugmesi else null,
             colors = renkler,
@@ -979,3 +1015,9 @@ internal fun <T> agacMenusunuBol(menu: List<Pair<AgacEylemi, T>>): Pair<List<Pai
     val altlar = menu.filter { (e, _) -> e is AgacEylemi.YokSay && e.ayetler != null }
     return if (altlar.size < 2) emptyList<Pair<AgacEylemi, T>>() to menu else altlar to menu.filterNot { it in altlar }
 }
+
+/** Dik telefonda ağaç çekmecesi ekran genişliğinin bu oranıyla açılır. */
+private const val CEKMECE_ORANI = 0.85f
+private val CEKMECE_EN_COK = 360.dp
+/** Ağaç başlığı ile üç düğmenin tek satıra sığdığı en dar genişlik. */
+private val AGAC_BASLIK_TEK_SATIR = 300.dp

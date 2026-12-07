@@ -31,7 +31,8 @@ YAYIN_ADRESI="https://vktx71.github.io/tefsir-defteri-depo"
 VARSAYILAN_ANAHTAR="BB470DC19243F9A163D4AC9696C8ECE6E12D017D"
 
 BURASI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MANIFEST="${BURASI}/${UYGULAMA_KIMLIGI}.yml"
+# TD_MANIFEST: yayinlanacak manifest (CI, KMP surumunu kmp/packaging/flatpak/yayin_hazirla.sh ile uretip verir)
+MANIFEST="${TD_MANIFEST:-${BURASI}/${UYGULAMA_KIMLIGI}.yml}"
 DEPO_DIZINI="${BURASI}/.depo"
 DERLEME_DIZINI="${BURASI}/.derleme"
 DURUM_DIZINI="${BURASI}/.durum"

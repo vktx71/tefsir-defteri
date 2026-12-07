@@ -16,7 +16,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,7 +56,7 @@ import org.jetbrains.compose.resources.stringResource
  * kutusunda (Android) gösterilir; kendi kaydırmasını yapar.
  * Tamamlandığında sorunlu öğe varsa ilgili sekme kendiliğinden açılır.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ColumnScope.IndirmeDetayIcerigi(
     isi: IndirmeIsi,
@@ -98,9 +97,10 @@ fun ColumnScope.IndirmeDetayIcerigi(
             if (isi.iptalIstendi) Text(stringResource(Res.string.indirme_iptal_ediliyor), style = MaterialTheme.typography.bodyMedium)
         }
     }
-    PrimaryTabRow(selectedTabIndex = sekme.ordinal) {
+    // Dar ekranda sekme adı kelime ortasından bölünmesin: tek satır, sığmazsa satır kaydırılır
+    androidx.compose.material3.PrimaryScrollableTabRow(selectedTabIndex = sekme.ordinal, edgePadding = MaterialTheme.bosluk.xs) {
         for (s in KutukSekmesi.entries) {
-            Tab(selected = s == sekme, onClick = { sekme = s }, text = { Text(kutukSekmeAdi(s, kutuk.sayi(s))) })
+            Tab(selected = s == sekme, onClick = { sekme = s }, text = { Text(kutukSekmeAdi(s, kutuk.sayi(s)), maxLines = 1, softWrap = false) })
         }
     }
     val bos = kutuk.sayi(sekme) == 0

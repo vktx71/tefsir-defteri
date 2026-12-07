@@ -16,3 +16,5 @@ actual fun platformRenkSemasi(koyu: Boolean, dinamik: Boolean): ColorScheme? {
     val ctx = LocalContext.current
     return if (koyu) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
 }
+
+actual val dokunmatikPlatform: Boolean = true

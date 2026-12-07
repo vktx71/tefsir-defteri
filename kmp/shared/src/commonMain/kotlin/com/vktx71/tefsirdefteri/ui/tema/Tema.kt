@@ -27,6 +27,9 @@ expect fun platformRenkSemasi(koyu: Boolean, dinamik: Boolean): ColorScheme?
 /** Platform dinamik rengi destekliyor mu; Ayarlar'da anahtarı göstermek için. */
 expect val dinamikRenkDestekleniyor: Boolean
 
+/** Dokunmatik (Android) platform mu; yardım metinleri sağ tık yerine dokunmayı anlatır. */
+expect val dokunmatikPlatform: Boolean
+
 fun markaSemasi(koyu: Boolean, yuksekKontrast: Boolean): ColorScheme = when {
     koyu && yuksekKontrast -> KaranlikYuksekKontrastSema
     koyu -> KaranlikSema

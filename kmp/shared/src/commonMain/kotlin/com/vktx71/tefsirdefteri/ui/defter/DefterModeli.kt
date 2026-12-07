@@ -40,6 +40,9 @@ import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeAyetiniDegistir
 import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeYokSaymayiDegistir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -134,6 +137,15 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     /** Elle başlatılan taramada genişletilmiş tarama; arka plan taraması hep dar tarar. */
     var genisTarama by mutableStateOf(false)
     private var taramaSuruyor = false
+    /**
+     * Her taramada artar; eski (iptal edilmiş ya da kapsamı değişmiş)
+     * taramanın geç gelen ilerleme bildirimi güncel durumu ezemez.
+     */
+    internal var taramaKusagi = 0
+        private set
+    /** Taranan kapsam (ayetler, tefsirler, katalog); değişince süren tarama baştan başlar. */
+    private var taranaKapsam: Any? = null
+    private var taramaIsi: kotlinx.coroutines.Job? = null
     private var taramaBekliyor = false
     private var bekleyenGenis = false
 
@@ -831,6 +843,9 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
             if (taramaBekliyor) yonlendirme = YonlendirmeDurumu.IndirmeBekleniyor
         } finally {
             taramaSuruyor = false
+            // Geç kalan ilerleme bildirimleri artık durumu değiştiremez
+            taramaKusagi++
+            taramaIsi = null
             if (yonlendirme is YonlendirmeDurumu.Suruyor) yonlendirme = YonlendirmeDurumu.Bosta
         }
         if (yonlendirme == YonlendirmeDurumu.Bosta) bekleyenTamYonlendirmeleriUygula()
@@ -839,21 +854,55 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     /** Elle tarama (Defter sekmesindeki düğme); genişletilmiş tarama seçimine uyar. */
     suspend fun yonlendirmeTara() = yonlendirmeTaramasiIste(genis = genisTarama)
 
+    /** Taramanın kapsamı: ayet, tefsir ya da kaynak kataloğu değişince farklı olur. */
+    private fun taramaKapsami(d: com.vktx71.tefsirdefteri.cekirdek.Defter): Any =
+        Triple(d.ayetler, d.tefsirSirasi.ifEmpty { d.tefsirler }, k.katalogSurumu)
+
+    /** Yalnız güncel kuşağın ilerlemesi gösterilir; eski taramanın bildirimi yok sayılır. */
+    internal fun taramaIlerlemesi(kusak: Int, taranan: Int, toplam: Int) {
+        if (kusak == taramaKusagi && taramaSuruyor) yonlendirme = YonlendirmeDurumu.Suruyor(taranan, toplam)
+    }
+
     private suspend fun taramaYap(genis: Boolean) {
         val d = defter ?: return
-        yonlendirme = YonlendirmeDurumu.Suruyor(0, 0)
-        yonlendirme = withContext(Dispatchers.Default) {
-            try {
+        val kusak = ++taramaKusagi
+        taranaKapsam = taramaKapsami(d)
+        yonlendirme = YonlendirmeDurumu.Suruyor(0, d.ayetler.size)
+        val sonuc: YonlendirmeDurumu? = kotlinx.coroutines.supervisorScope {
+            val is_ = async(Dispatchers.Default) {
                 val tarayici = YonlendirmeTaramasi(k.kaynaklar.icerikOkuyucu(), k.kaynaklar.katalog, k.ayarlar.yonlendirmeKelimeleri)
-                val sonuc = tarayici.tara(d, ilerleme = { t, n -> yonlendirme = YonlendirmeDurumu.Suruyor(t, n) }, genisTarama = genis)
-                yonlendirmeSonuclari = sonuc
+                // Tarama engelleyici bir döngüdür; iptal her ilerleme adımında denetlenir
+                tarayici.tara(d, ilerleme = { t, n -> ensureActive(); taramaIlerlemesi(kusak, t, n) }, genisTarama = genis)
+            }
+            taramaIsi = is_
+            try {
+                yonlendirmeSonuclari = is_.await()
                 YonlendirmeDurumu.Bosta
             } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
+                // Yalnız bu tarama iptal edildiyse (kapsam değişti) yeniden taranır; istek iptalse yukarı iletilir
+                currentCoroutineContext().ensureActive()
+                taramaBekliyor = true
+                null
             } catch (e: Exception) {
                 YonlendirmeDurumu.Hata(hataMetni(e))
+            } finally {
+                taramaIsi = null
             }
         }
+        if (sonuc != null && kusak == taramaKusagi) yonlendirme = sonuc
+    }
+
+    /**
+     * Defter kapsamı ya da kaynak kataloğu değişti: eski kapsamla süren
+     * tarama durdurulur, ilerleme sıfırlanır ve tarama yeni kapsamla
+     * baştan istenir. Eski ilerleme (ör. "16 ayetten 8") ekranda kalmaz.
+     */
+    suspend fun taramaKapsamiDegisti() {
+        val d = defter ?: return
+        if (taramaSuruyor && taranaKapsam != taramaKapsami(d)) {
+            taramaIsi?.cancel()
+        }
+        yonlendirmeTaramasiIste()
     }
 
     /** Listelenecek atıflar: yok sayılanlar yalnız istenirse gösterilir. */

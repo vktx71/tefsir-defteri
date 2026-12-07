@@ -137,4 +137,55 @@ class MasaustuPdfUreticiTest {
         assertFalse("font/ttf;base64" in hazir)
         assertTrue("font-family: \"Amiri\"" in hazir)
     }
+
+    @Test fun turkceVeArapcaMetinPdfdeEksiksizCikar() = runTest {
+        val turkce = "Arapların hatiplerine en kısa, İstanbul, şığçöü ĞŞÇÖÜ"
+        val kisaOgeler = listOf(
+            DisaAktarmaOgesi(1, "Fâtiha", 1, tefsir = "t1", tefsirAdi = "Beydâvî", dil = "tr", icerik = "<p>$turkce</p>"),
+            DisaAktarmaOgesi(1, "Fâtiha", 2, tefsir = "t2", tefsirAdi = "Taberî", dil = "ar",
+                icerik = "<p>الحمد لله رب العالمين</p><p>Arapça bölümde Türkçe: ılık İzmir</p>"),
+        )
+        for (dil in listOf("tr", "ar")) {
+            val ad = "harf-$dil.pdf"
+            MasaustuPdfUretici().uret(
+                File(klasor, ad).toOkioPath(), "Kısa İçerik", "şığ", kisaOgeler, PdfTema.ACIK,
+                yaziTipleri = yaziTipleri, secenekler = PdfSecenekleri(dil = dil),
+            )
+            Loader.loadPDF(File(klasor, ad)).use { pdf ->
+                val metin = PDFTextStripper().getText(pdf)
+                assertFalse('#' in metin, "PDF metninde # var ($dil): $metin")
+                assertFalse('\uFFFD' in metin, "PDF metninde U+FFFD var ($dil)")
+                for (k in listOf("Arapların", "hatiplerine", "kısa", "İstanbul", "şığçöü", "ĞŞÇÖÜ", "ılık", "İzmir")) {
+                    assertTrue(k in metin, "'$k' PDF metninde yok ($dil): $metin")
+                }
+                val fontlar = pdf.pages.flatMap { p -> p.resources.fontNames.map { p.resources.getFont(it).name } }
+                assertTrue(fontlar.any { "DejaVu" in it }, "Latin yazı tipi gömülmemiş: $fontlar")
+                assertTrue(fontlar.any { "Amiri" in it }, "Amiri gömülmemiş: $fontlar")
+            }
+        }
+    }
+
+    @Test fun sondakiBosSayfaAtilir() = runTest {
+        val dosya = File(klasor, "kapakli.pdf")
+        val png = java.io.ByteArrayOutputStream().also { o ->
+            javax.imageio.ImageIO.write(java.awt.image.BufferedImage(600, 900, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", o)
+        }.toByteArray()
+        val kapak = KapakGorseli(png, "png", "image/png")
+        MasaustuPdfUretici().uret(
+            dosya.toOkioPath(), "Kapaklı", "", ogeler.take(1), PdfTema.ACIK, kapak = kapak,
+            yaziTipleri = yaziTipleri, secenekler = PdfSecenekleri(dil = "tr"),
+        )
+        Loader.loadPDF(dosya).use { pdf ->
+            val n = pdf.numberOfPages
+            val son = PDFTextStripper().apply { startPage = n; endPage = n }.getText(pdf)
+            assertTrue(son.isNotBlank(), "son sayfa boş")
+        }
+        // Elle eklenen boş sayfalar da atılır
+        org.apache.pdfbox.pdmodel.PDDocument().use { d ->
+            repeat(3) { d.addPage(org.apache.pdfbox.pdmodel.PDPage()) }
+            d.save(File(klasor, "bos.pdf"))
+        }
+        MasaustuPdfUretici.sondakiBosSayfalariAt(File(klasor, "bos.pdf"))
+        Loader.loadPDF(File(klasor, "bos.pdf")).use { assertEquals(1, it.numberOfPages) }
+    }
 }
