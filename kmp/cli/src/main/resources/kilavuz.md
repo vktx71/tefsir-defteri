@@ -52,14 +52,15 @@ tırnaksız virgüllü listeyi diziye çevirir.
     tefsir-defteri new --name "Âyete'l-Kürsî" --ayahs "2:255;112" --tafsirs "001-001,001-006"
 
 Windows kurulumunda komut PATH'e eklenmez; kurulum klasöründeki
-`app\resources\tefsir-defteri-cli.bat` dosyasını tam yoluyla çağırın.
+`tefsir-defteri-cli.bat` dosyasını (`tefsir-defteri.exe` ile aynı yerde)
+tam yoluyla çağırın.
 Satır sonundaki `\` Linux kabuğuna özgüdür; cmd'de `^`, PowerShell'de
 ters tırnak kullanılır.
 
-    set TD="%LOCALAPPDATA%\Programs\Tefsir Defteri\app\resources\tefsir-defteri-cli.bat"
+    set TD="%LOCALAPPDATA%\Programs\Tefsir Defteri\tefsir-defteri-cli.bat"
     %TD% tafsirs --language tr
 
-    $td = "$env:LOCALAPPDATA\Programs\Tefsir Defteri\app\resources\tefsir-defteri-cli.bat"
+    $td = "$env:LOCALAPPDATA\Programs\Tefsir Defteri\tefsir-defteri-cli.bat"
     & $td new --name "Ayetel Kursi" --ayahs "2:255" --tafsirs "001-001,001-006"
 
 Betik önce paketle gelen Java'yı, sonra `JAVA_HOME`, en son PATH'teki

@@ -124,6 +124,14 @@ tasks.matching { it.name == "prepareAppResources" }.withType<Sync>().configureEa
 tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }.configureEach {
     doLast {
         outputs.files.asFileTree.matching { include("**/resources/tefsir-defteri-cli") }.forEach { it.setExecutable(true, false) }
+        // Windows: .bat kurulum klasörünün köküne de konur (tefsir-defteri.exe'nin yanına);
+        // kullanıcı app\resources altını aramadan komut satırından çağırabilsin. MSI/EXE bu görüntüden üretilir.
+        if (System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) {
+            outputs.files.asFileTree.matching { include("**/app/resources/tefsir-defteri-cli.bat") }.forEach { bat ->
+                val kok = bat.parentFile.parentFile.parentFile
+                bat.copyTo(kok.resolve(bat.name), overwrite = true)
+            }
+        }
     }
 }
 

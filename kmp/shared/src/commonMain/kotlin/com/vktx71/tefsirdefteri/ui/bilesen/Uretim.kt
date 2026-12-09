@@ -39,6 +39,9 @@ import com.vktx71.tefsirdefteri.kaynaklar.yuzde
 import com.vktx71.tefsirdefteri.ui.tema.bosluk
 import com.vktx71.tefsirdefteri.uygulama.UretimDurumu
 import okio.Path
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -91,7 +94,17 @@ fun UretimDurumKarti(
                             Text(d.name, modifier = Modifier.padding(start = MaterialTheme.bosluk.s))
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
+                    // Kart bitince uzayabilir (dosya düğmeleri, uyarılar); Paylaş ve Kapat
+                    // kaydırılabilir kapta görünür alana getirilir, alt kenarda kesik kalmaz
+                    val gorunur = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                    LaunchedEffect(durum) {
+                        kotlinx.coroutines.delay(400)
+                        runCatching { gorunur.bringIntoView() }
+                    }
+                    FlowRow(
+                        Modifier.bringIntoViewRequester(gorunur),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s),
+                    ) {
                         Button(onClick = { onPaylas(durum.dosyalar) }) {
                             Icon(Icons.Outlined.Share, contentDescription = null)
                             Text(stringResource(Res.string.paylas), modifier = Modifier.padding(start = MaterialTheme.bosluk.s))

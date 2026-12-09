@@ -129,6 +129,49 @@ class MasaustuPdfUreticiTest {
         for (y in yollar) assertTrue(File(y.toString()).readBytes().copyOfRange(0, 5).decodeToString() == "%PDF-")
     }
 
+    /**
+     * Gerçek Beydavî (Tefsir Sitesi) HTML'i satır içi `font-family: Verdana`,
+     * `<font face="Verdana">` ve `font:` kısaltması taşır; Taberî Arapçadır.
+     * Kaynağın yazı tipi adları gömülü zinciri bozarsa "ı", "ş" "#" olur.
+     */
+    @Test fun kaynakYaziTipiAyarlariTurkceHarfleriBozmaz() = runTest {
+        val beydavi = """<h1><font face="Verdana"><span style="font-size: 16.0pt; color: red">BEYDÂVÎ TEFSİRİ: </span></font></h1>
+<p class="MsoNormal" align="center" style="text-align: center; line-height: 23pt" dir="ltr"><b>
+<span style="font-size: 13pt; line-height: 115%; font-family: &quot;Verdana&quot;; color: blue">Envâru't - Tenzîl</span></b></p>
+<p class="MsoNormal" dir="ltr"><font face="Verdana"><span style="font-size: 13pt; color: red">Şâfiî İğneada</span></font></p>
+<p class="MsoNormal" style="text-align: justify; text-indent: 33pt" dir="ltr">
+<span style="font-size: 10pt; font-family: Verdana">Öz Arapların hatiplerine en kısa <span style="color: blue">sûresi</span>nin
+bir benzerini getirmeleri için meydan okudu.</span>
+<span style="font: italic 10pt Tahoma">ğüşıöç</span></p>"""
+        val taberi = """<p dir="rtl" style="font-family: 'Traditional Arabic'"><span lang="AR-SA" style="font-size: 16pt">الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ</span></p>"""
+        val o = listOf(
+            DisaAktarmaOgesi(1, "Fâtiha", 2, tefsir = "001-001", tefsirAdi = "Beydavi", dil = "tr", icerik = beydavi),
+            DisaAktarmaOgesi(1, "Fâtiha", 2, tefsir = "005-001", tefsirAdi = "Taberî", dil = "ar", icerik = taberi),
+        )
+        MasaustuPdfUretici().uret(
+            File(klasor, "bt.pdf").toOkioPath(), "Beydavi Taberi", "", o, PdfTema.ACIK,
+            yaziTipleri = yaziTipleri, secenekler = PdfSecenekleri(dil = "tr"),
+        )
+        Loader.loadPDF(File(klasor, "bt.pdf")).use { pdf ->
+            val metin = PDFTextStripper().getText(pdf)
+            assertFalse("#" in metin, "yedek yazı tipine düşülmüş: $metin")
+            for (s in listOf("Arapların", "kısa", "Şâfiî", "İğneada", "ğüşıöç", "TEFSİRİ")) assertTrue(s in metin, "eksik: $s")
+            assertTrue("الحمد" in metin.replace(Regex("[\\u064B-\\u0652\\u0670]"), "") || "ﺍﻟﺤﻤﺪ" in metin || metin.any { it in '\u0600'..'\u06FF' || it in '\uFE70'..'\uFEFF' }, "Arapça metin yok")
+        }
+    }
+
+    @Test fun kaynakYaziTipiBildirimleriCikarilir() {
+        val belge = org.jsoup.Jsoup.parse(
+            """<body><p style="font-family: Verdana; color: red">a</p><span style="font: 10pt Tahoma">b</span>""" +
+                """<font face="Arial">c</font><b style="font-size: 12pt; font-weight: bold">d</b></body>""",
+        )
+        MasaustuPdfUretici.yaziTipiZinciriniKoru(belge)
+        assertEquals("color: red", belge.selectFirst("p")!!.attr("style"))
+        assertFalse(belge.selectFirst("span")!!.hasAttr("style"))
+        assertFalse(belge.selectFirst("font")!!.hasAttr("face"))
+        assertEquals("font-size: 12pt; font-weight: bold", belge.selectFirst("b")!!.attr("style"))
+    }
+
     @Test fun fontFaceVeriAdresleriCikarilir() {
         val html = PdfHtmlUretici().uret("D", "", ogeler, PdfTema.ACIK, yaziTipleri = yaziTipleri)
         assertTrue("@font-face" in html)

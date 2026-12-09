@@ -104,7 +104,7 @@ class MasaustuPdfUretici(
                     }
                     // Yalnız gömülü veri adresleri; ağ ve dosya erişimi kapalı
                     b.useUriResolver { _, uri -> uri?.takeIf { it.startsWith("data:") } }
-                    b.withW3cDocument(W3CDom().fromJsoup(Jsoup.parse(xhtml).also(::yerImleriEkle)), BELGE_KOKENI)
+                    b.withW3cDocument(W3CDom().fromJsoup(Jsoup.parse(xhtml).also(::yaziTipiZinciriniKoru).also(::yerImleriEkle)), BELGE_KOKENI)
                     b.toStream(cikis)
                     b.run()
                 }
@@ -151,6 +151,29 @@ class MasaustuPdfUretici(
             for (h in basliklar) {
                 val kimlik = h.parent()?.id() ?: continue
                 kok.appendElement("bookmark").attr("name", yerImiAdi(h.text())).attr("href", "#$kimlik")
+            }
+        }
+
+        private val YAZI_TIPI_BILDIRIMI = Regex("""(?i)(^|;)\s*font(-family)?\s*:[^;]*""")
+
+        /**
+         * Kaynak HTML'in yazı tipi ayarlarını çıkarır. Kaynaklar satır içi
+         * `font-family: "Traditional Arabic"`, `font: 14px Tahoma` ya da
+         * `<font face>` taşır; OpenHTMLToPDF bu adları tanımadığında
+         * zincirdeki gömülü yazı tiplerine değil yerleşik Times'a (WinAnsi)
+         * düşer ve "ı", "ş" gibi harfler "#" olur. Seçim yalnız belge
+         * stilindeki zincirle yapılsın: Latin için DejaVu Serif, Arapça için
+         * Amiri; her harf kapsayan ilk yazı tipinden basılır.
+         */
+        internal fun yaziTipiZinciriniKoru(belge: org.jsoup.nodes.Document) {
+            for (e in belge.body().select("[style]")) {
+                val yeni = YAZI_TIPI_BILDIRIMI.replace(e.attr("style"), "$1").trim(' ', ';')
+                if (yeni.isEmpty()) e.removeAttr("style") else e.attr("style", yeni)
+            }
+            belge.body().select("font[face]").removeAttr("face")
+            // İçerik içinde kalmış stil blokları da zinciri bozmasın
+            for (st in belge.body().select("style")) {
+                st.html(Regex("(?i)font(-family)?\\s*:[^;}]*;?").replace(st.html(), ""))
             }
         }
 

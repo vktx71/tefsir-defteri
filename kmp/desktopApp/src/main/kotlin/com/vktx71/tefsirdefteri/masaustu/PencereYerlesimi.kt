@@ -17,7 +17,8 @@ data class EkranAlani(val x: Int, val y: Int, val genislik: Int, val yukseklik: 
  *
  * İlk açılışta pencere 1280x820'yi ve ekranın çalışma alanının %90'ını
  * aşmaz, ortalanır (1280x720 dizüstü ekranlarında da başlık çubuğu ve alt
- * kenar görünür kalır). Kayıtlı durum varsa pencerenin ortasını içeren
+ * kenar görünür kalır). Çalışma alanı 820'den kısa ekranlarda ilk açılış
+ * büyütülmüştür. Kayıtlı durum varsa pencerenin ortasını içeren
  * ekrana, yoksa (ekran sökülmüş) birincil ekrana uydurulur: boyut çalışma
  * alanını aşmaz, pencere alanın tamamen içinde kalır.
  */
@@ -35,7 +36,11 @@ object PencereYerlesimi {
         if (kayit == null) {
             val g = minOf(VARSAYILAN_GENISLIK, (birincil.genislik * EN_COK_ORAN).toInt())
             val y = minOf(VARSAYILAN_YUKSEKLIK, (birincil.yukseklik * EN_COK_ORAN).toInt())
-            return PencereKaydi(birincil.x + (birincil.genislik - g) / 2, birincil.y + (birincil.yukseklik - y) / 2, g, y)
+            // Çalışma alanı varsayılan yükseklikten kısaysa (1280x720 dizüstü) pencere büyütülmüş açılır:
+            // %90'lık pencerede başlık ve alt düğme şeritleri içeriği (Gözat, Paylaş/Kapat) örtüyordu.
+            // Kayan boyut yine %90'dır; büyütme kaldırılınca pencere ekrana sığar.
+            val kucukEkran = birincil.yukseklik < VARSAYILAN_YUKSEKLIK
+            return PencereKaydi(birincil.x + (birincil.genislik - g) / 2, birincil.y + (birincil.yukseklik - y) / 2, g, y, buyutulmus = kucukEkran)
         }
         val hedef = alanlar.firstOrNull { it.icerir(kayit.x + kayit.genislik / 2, kayit.y + kayit.yukseklik / 2) } ?: birincil
         val g = kayit.genislik.coerceIn(minOf(EN_KUCUK_GENISLIK, hedef.genislik), hedef.genislik)

@@ -119,6 +119,11 @@ fun MasaustuKoku(
     ustCubuk: @Composable () -> Unit = {},
 ) {
     val a = k.ayarlar
+    // Yığın dil sağlayıcısının üstünde tutulur: dil değişince ağaç yeniden kurulur
+    // (key(dil)), ama açık ekran (ör. Ayarlar) yerinde kalır
+    val yigin = remember {
+        mutableStateOf(listOfNotNull(MasaustuRota.Giris(), ilkDefter?.let { MasaustuRota.Defter(it) }))
+    }
     UygulamaTemasi(secim = a.tema, dinamikRenk = false, yuksekKontrast = a.yuksekKontrast, genisEkran = true) {
         DilSaglayici(a.dil) {
             // Sağ tık menüsü koyu temada koyu açılır (Madde 35)
@@ -138,7 +143,7 @@ fun MasaustuKoku(
                                 HazirlikDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(Res.string.kaynaklar_hazirlaniyor))
                                 is HazirlikDurumu.Hata -> HataGorunumu(h.mesaj, k::hazirla)
                                 HazirlikDurumu.Hazir -> {
-                                    MasaustuGezinme(k, y, ilkDefter)
+                                    MasaustuGezinme(k, y, yigin)
                                     com.vktx71.tefsirdefteri.ui.bilesen.YerelKaynakUyarisi(k)
                                 }
                             }
@@ -152,10 +157,8 @@ fun MasaustuKoku(
 }
 
 @Composable
-private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, ilkDefter: Path?) {
-    var yigin by remember {
-        mutableStateOf(listOfNotNull(MasaustuRota.Giris(), ilkDefter?.let { MasaustuRota.Defter(it) }))
-    }
+private fun MasaustuGezinme(k: UygulamaKapsayici, y: KomutYonlendirici, yiginDurumu: androidx.compose.runtime.MutableState<List<MasaustuRota>>) {
+    var yigin by yiginDurumu
     // Defter oturumları yığınla yaşar; üstüne Ayarlar ya da sihirbaz açılınca işler sürer
     val oturumlar = remember(k) { DefterOturumlari { DefterOturumu(k, it) } }
     val kapanisKapsami = rememberCoroutineScope()

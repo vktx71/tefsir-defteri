@@ -14,7 +14,8 @@ class PencereYerlesimiTest {
         val p = PencereYerlesimi.hesapla(listOf(dizustu), null)
         assertTrue(p.genislik <= 1280 * 0.9 && p.yukseklik <= 680 * 0.9, p.toString())
         assertTrue(p.x >= 0 && p.y >= 0 && p.x + p.genislik <= 1280 && p.y + p.yukseklik <= 680, p.toString())
-        assertEquals(false, p.buyutulmus)
+        // Küçük ekranda ilk açılış büyütülmüş: içerik ve alt düğmeler kesilmez
+        assertEquals(true, p.buyutulmus)
     }
 
     @Test fun ilkAcilisGenisEkrandaVarsayilanBoyutVeOrtali() {
