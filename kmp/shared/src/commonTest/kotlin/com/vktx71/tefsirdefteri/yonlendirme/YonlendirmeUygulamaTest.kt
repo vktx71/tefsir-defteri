@@ -78,4 +78,18 @@ class YonlendirmeUygulamaTest {
         assertTrue(d.yokSayilmayanYonlendirmeler(listOf(r)).isEmpty())
         assertFalse(d.yonlendirmeYokSaymayiDegistir(r).yonlendirmeYokSayildiMi(r.kimlik))
     }
+
+    @Test fun kaynakAyetGizlemeYalnizAtifVerenTefsirdeVeGeriAlinir() {
+        val r = atif("B", 5)
+        assertFalse(AyetRef(2, 5) in defter.ayetler)
+        val d = defter.kaynakAyetGizlemeyiDegistir(r)
+        assertTrue(d.kaynakAyetGizliMi(r))
+        assertTrue(d.yokSayildiMi("B", 2, 1))
+        assertFalse(d.yokSayildiMi("A", 2, 1))
+        assertFalse(d.yonlendirmeYokSayildiMi(r.kimlik))
+        assertEquals(defter.ayetler, d.ayetler)
+        val geri = d.kaynakAyetGizlemeyiDegistir(r)
+        assertFalse(geri.kaynakAyetGizliMi(r))
+        assertTrue(geri.yokSayilanlar.isEmpty())
+    }
 }

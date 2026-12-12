@@ -2,6 +2,7 @@ package com.vktx71.tefsirdefteri.cli
 
 import com.vktx71.tefsirdefteri.cekirdek.AyetAyristirici
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
+import com.vktx71.tefsirdefteri.cekirdek.SayiEki
 import com.vktx71.tefsirdefteri.cekirdek.AyristirmaHatasi
 import com.vktx71.tefsirdefteri.cekirdek.Defter
 import com.vktx71.tefsirdefteri.cekirdek.DefterDeposu
@@ -873,7 +874,7 @@ class Komutlar(
                     put("skipped", JsonArray(sonuc.atlananlar.map { atifJson(it, false) }))
                 })
             } else {
-                for (r in sonuc.yokSayilanlar) yaz("Yok sayıldı: ${r.tefsirAdi}: Sure ${r.sure} Ayet ${r.ayet} (yalnız Ayet ${r.hedefAyet}'e yönlendiriyor)")
+                for (r in sonuc.yokSayilanlar) yaz("Yok sayıldı: ${r.tefsirAdi}: Sure ${r.sure} Ayet ${r.ayet} (yalnız Ayet ${SayiEki.yonelme(r.hedefAyet)} yönlendiriyor)")
                 for (r in sonuc.atlananlar) {
                     yaz("Atlandı: ${r.tefsirAdi}: Sure ${r.sure} Ayet ${r.ayet} → Ayet ${r.hedefAyet} (${if (r.hedefKaynaktaYok) "hedef ayetin tefsiri kaynakta yok" else "hedef ayet bu tefsirde yok ya da o da yalnız yönlendirme"})")
                 }

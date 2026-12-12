@@ -38,6 +38,7 @@ import com.vktx71.tefsirdefteri.yonlendirme.yokSayilmayanYonlendirmeler
 import com.vktx71.tefsirdefteri.yonlendirme.cozulmemisYonlendirmeSayisi
 import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeAyetiniDegistir
 import com.vktx71.tefsirdefteri.yonlendirme.yonlendirmeYokSaymayiDegistir
+import com.vktx71.tefsirdefteri.yonlendirme.kaynakAyetGizlemeyiDegistir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.async
@@ -937,6 +938,9 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
 
     /** "Yok say / Yok saymayı geri al". */
     suspend fun yonlendirmeyiYokSay(r: BulunanYonlendirme) = degistir { it.yonlendirmeYokSaymayiDegistir(r) }
+
+    /** "Bu ayeti bu tefsirde gizle / Gizlemeyi geri al" (kaynak ayet, atfı veren tefsirde). */
+    suspend fun kaynakAyetGizlemeyiDegistir(r: BulunanYonlendirme) = degistir { it.kaynakAyetGizlemeyiDegistir(r) }
 
     /** Son taramada içeriği yalnız yönlendirmeden ibaret, henüz yok sayılmamış ayet sayısı. */
     val tamYonlendirmeSayisi: Int

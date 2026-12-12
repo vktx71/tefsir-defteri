@@ -129,7 +129,7 @@
     <string name="tefsir_yukari">%1$s tefsirini yukarı taşı</string>
     <string name="tefsir_asagi">%1$s tefsirini aşağı taşı</string>
     <string name="tefsir_sira_durumu">Sıra %1$d / %2$d</string>
-    <string name="tam_yonlendirmeleri_yok_say">Yalnız yönlendirme olan ayetleri yok say (%1$d)</string>
+    <string name="tam_yonlendirmeleri_yok_say">Yalnız yönlendirmeden ibaret ayetlerin hepsini gizle (%1$d)</string>
     <string name="tam_yonlendirme_aciklama">İçeriği yalnız başka bir ayete yönlendirmeden ibaret olan ayetler (örneğin birlikte tefsir edilen ayetlerde "6. ayete bakınız") atfı veren tefsirde tek seferde yok sayılır. Hedef ayet defterde yoksa önce eklenir (yalnız atfı veren tefsirde listelenir) ve arka planda indirilir.</string>
     <string name="tam_yonlendirme_sonuc">%1$d ayet yok sayıldı, %2$d ayet atlandı (hedef ayet de yalnız yönlendirme).</string>
     <string name="tam_yonlendirme_isaret">Bu ayetin içeriği yalnız bu yönlendirmeden ibaret</string>
@@ -147,4 +147,8 @@
     <string name="pdf_yazi_boyutu">Yazı boyutu: %1$d punto</string>
     <string name="okuma_bos_aciklama_dokunmatik">Ağaçtan bir ayetin tefsirine dokunun ya da defterin ilk ayetinden başlayın. Dokunmak bölümü açık olan sekmede açar. İkinci bir sekme ya da panel için satırın üç nokta menüsünden “Yeni sekmede aç” ya da “Yeni panelde aç” seçeneğini kullanın.</string>
     <string name="bolme_sigmadi">Ekran yan yana iki panel için çok dar; bölüm tek panelde açıldı. Daha geniş görünüm için cihazı yan çevirin ya da ağacı kapatın.</string>
+    <string name="yonlendirmeyi_yok_say">Yönlendirmeyi yok say</string>
+    <string name="ayeti_tefsirde_gizle">Bu ayeti bu tefsirde gizle</string>
+    <string name="ayet_gizlemeyi_geri_al">Gizlemeyi geri al</string>
+    <string name="once_hedef_ayeti_ekle">İpucu: önce hedef ayeti ekleyin; gizlenen ayetin yerine onu okursunuz.</string>
 </resources>

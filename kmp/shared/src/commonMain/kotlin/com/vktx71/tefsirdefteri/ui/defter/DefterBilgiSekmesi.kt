@@ -98,7 +98,6 @@ import com.vktx71.tefsirdefteri.kaynaklar.supheli_atif
 import com.vktx71.tefsirdefteri.kaynaklar.tefsir_ekle
 import com.vktx71.tefsirdefteri.kaynaklar.tefsiri_cikar
 import com.vktx71.tefsirdefteri.kaynaklar.tefsirler_basligi
-import com.vktx71.tefsirdefteri.kaynaklar.yok_say_kisa
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_atif
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_bulunamadi
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_bulunan_yok_sayilanli
@@ -108,6 +107,11 @@ import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_durum_yok
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_durum_yok_sayildi
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_durum_supheli
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_ayeti_ekle
+import com.vktx71.tefsirdefteri.kaynaklar.yonlendirmeyi_yok_say
+import com.vktx71.tefsirdefteri.kaynaklar.ayeti_tefsirde_gizle
+import com.vktx71.tefsirdefteri.kaynaklar.ayet_gizlemeyi_geri_al
+import com.vktx71.tefsirdefteri.kaynaklar.once_hedef_ayeti_ekle
+import com.vktx71.tefsirdefteri.yonlendirme.kaynakAyetGizliMi
 import com.vktx71.tefsirdefteri.kaynaklar.yonlendirme_ayeti_kaldir
 import com.vktx71.tefsirdefteri.kaynaklar.yok_saymayi_geri_al
 import com.vktx71.tefsirdefteri.kaynaklar.yok_sayilanlari_goster
@@ -297,6 +301,8 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
                     yokSayildi = defter.yonlendirmeYokSayildiMi(r.kimlik),
                     onAyetiDegistir = { kapsam.launch { model.yonlendirmeAyetiniDegistir(r) } },
                     onYokSay = { kapsam.launch { model.yonlendirmeyiYokSay(r) } },
+                    ayetGizli = defter.kaynakAyetGizliMi(r),
+                    onAyetiGizle = { kapsam.launch { model.kaynakAyetGizlemeyiDegistir(r) } },
                 )
             }
             item(key = "son") { Box(Modifier.padding(bottom = MaterialTheme.bosluk.xxl)) }
@@ -533,11 +539,16 @@ private fun YonlendirmeSatiri(
     yokSayildi: Boolean,
     onAyetiDegistir: () -> Unit,
     onYokSay: () -> Unit,
+    ayetGizli: Boolean,
+    onAyetiGizle: () -> Unit,
 ) {
     val sure = DefterAgaci.sureAdi(r.sure)
     val baslik = stringResource(Res.string.yonlendirme_atif, tefsirAdi, sure, r.ayet, r.hedefAyet)
     val ayetEtiketi = stringResource(if (defterde) Res.string.yonlendirme_ayeti_kaldir else Res.string.yonlendirme_ayeti_ekle)
-    val yokSayEtiketi = stringResource(if (yokSayildi) Res.string.yok_saymayi_geri_al else Res.string.yok_say_kisa)
+    val yokSayEtiketi = stringResource(if (yokSayildi) Res.string.yok_saymayi_geri_al else Res.string.yonlendirmeyi_yok_say)
+    val gizleEtiketi = stringResource(if (ayetGizli) Res.string.ayet_gizlemeyi_geri_al else Res.string.ayeti_tefsirde_gizle)
+    // İçeriği yalnız bu yönlendirmeden ibaret ayette gizleme asıl iştir: öne çıkar
+    val gizleOnde = r.tamYonlendirme && !r.supheli
     // Durum kolonu (masaüstü crossref_status_text): yok sayma önce gelir, şüphe işareti korunur
     val temel = stringResource(
         when {
@@ -568,10 +579,12 @@ private fun YonlendirmeSatiri(
     Column(
         Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.bosluk.ekranKenari, vertical = MaterialTheme.bosluk.s)
             .semantics(mergeDescendants = true) {
-                customActions = listOf(
-                    CustomAccessibilityAction(ayetEtiketi) { onAyetiDegistir(); true },
-                    CustomAccessibilityAction(yokSayEtiketi) { onYokSay(); true },
-                )
+                customActions = run {
+                    val ayet = CustomAccessibilityAction(ayetEtiketi) { onAyetiDegistir(); true }
+                    val gizle = CustomAccessibilityAction(gizleEtiketi) { onAyetiGizle(); true }
+                    val yokSay = CustomAccessibilityAction(yokSayEtiketi) { onYokSay(); true }
+                    if (gizleOnde) listOf(gizle, ayet, yokSay) else listOf(ayet, gizle, yokSay)
+                }
             },
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.xs),
     ) {
@@ -580,6 +593,9 @@ private fun YonlendirmeSatiri(
         supheli?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary) }
         if (r.tamYonlendirme && !r.supheli) {
             Text(stringResource(Res.string.tam_yonlendirme_isaret), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!defterde) {
+            Text(stringResource(Res.string.once_hedef_ayeti_ekle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (r.parca.isNotBlank() && !baglamAcik) Text(r.parca, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Geniş bağlam (iki yandan 300 karakter): atfın künye mi gerçek yönlendirme mi olduğu buradan anlaşılır
@@ -596,7 +612,13 @@ private fun YonlendirmeSatiri(
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.bosluk.s)) {
-            FilledTonalButton(onClick = onAyetiDegistir) { Text(ayetEtiketi) }
+            if (gizleOnde) {
+                Button(onClick = onAyetiGizle) { Text(gizleEtiketi) }
+                FilledTonalButton(onClick = onAyetiDegistir) { Text(ayetEtiketi) }
+            } else {
+                FilledTonalButton(onClick = onAyetiDegistir) { Text(ayetEtiketi) }
+                OutlinedButton(onClick = onAyetiGizle) { Text(gizleEtiketi) }
+            }
             TextButton(onClick = onYokSay) { Text(yokSayEtiketi) }
             if (r.baglam.isNotBlank()) {
                 TextButton(onClick = { baglamAcik = !baglamAcik }) {

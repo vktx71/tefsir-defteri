@@ -180,3 +180,15 @@ private fun Defter.tamYonlendirmeAdaylari(atiflar: List<BulunanYonlendirme>): Li
     .filter { it.tamYonlendirme && !it.supheli && !yonlendirmeYokSayildiMi(it.kimlik) }
     .filter { it.kaynakAyet in ayetler && !yokSayildiMi(it.tefsir, it.sure, it.ayet) }
     .distinctBy { Triple(it.tefsir, it.sure, it.ayet) }
+
+/** Atfı veren ayet, atfı veren tefsirde gizli (yok sayılmış) mı? */
+fun Defter.kaynakAyetGizliMi(r: BulunanYonlendirme): Boolean = yokSayildiMi(r.tefsir, r.sure, r.ayet)
+
+/**
+ * "Bu ayeti bu tefsirde gizle / Gizlemeyi geri al": kaynak ayeti yalnız
+ * atfı veren tefsirde yok sayar ya da geri alır. Hedef ayetin defterde
+ * olup olmadığına bakmaz.
+ */
+fun Defter.kaynakAyetGizlemeyiDegistir(r: BulunanYonlendirme): Defter =
+    if (kaynakAyetGizliMi(r)) yokSaymayiKaldir(r.tefsir, r.sure, listOf(r.ayet))
+    else yokSay(r.tefsir, r.sure, listOf(r.ayet))

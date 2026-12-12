@@ -129,7 +129,7 @@
     <string name="tefsir_yukari">Move %1$s up</string>
     <string name="tefsir_asagi">Move %1$s down</string>
     <string name="tefsir_sira_durumu">Position %1$d of %2$d</string>
-    <string name="tam_yonlendirmeleri_yok_say">Ignore verses that only redirect (%1$d)</string>
+    <string name="tam_yonlendirmeleri_yok_say">Hide all verses that are only a redirect (%1$d)</string>
     <string name="tam_yonlendirme_aciklama">Verses whose content is only a pointer to another verse (for example "see verse 6" in verses explained together) are ignored at once in the tafsir that gives the reference. If the target verse is not in the notebook, it is added first (listed only in that tafsir) and downloaded in the background.</string>
     <string name="tam_yonlendirme_sonuc">%1$d verses ignored, %2$d skipped (the target verse is itself only a redirect).</string>
     <string name="tam_yonlendirme_isaret">This verse's content is only this redirect</string>
@@ -147,4 +147,8 @@
     <string name="pdf_yazi_boyutu">Font size: %1$d pt</string>
     <string name="okuma_bos_aciklama_dokunmatik">Tap a verse's tafsir in the tree, or start from the notebook's first verse. Tapping opens it in the current tab. For a second tab or panel, use the row's three-dot menu and choose “Open in new tab” or “Open in new panel”.</string>
     <string name="bolme_sigmadi">The screen is too narrow for two side-by-side panels; the section opened in a single panel. Rotate the device or close the tree for a wider view.</string>
+    <string name="yonlendirmeyi_yok_say">Ignore redirect</string>
+    <string name="ayeti_tefsirde_gizle">Hide this verse in this commentary</string>
+    <string name="ayet_gizlemeyi_geri_al">Unhide</string>
+    <string name="once_hedef_ayeti_ekle">Tip: add the target verse first; you will read it instead of the hidden verse.</string>
 </resources>

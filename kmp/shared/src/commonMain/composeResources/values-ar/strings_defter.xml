@@ -129,7 +129,7 @@
     <string name="tefsir_yukari">انقل %1$s إلى الأعلى</string>
     <string name="tefsir_asagi">انقل %1$s إلى الأسفل</string>
     <string name="tefsir_sira_durumu">الترتيب %1$d من %2$d</string>
-    <string name="tam_yonlendirmeleri_yok_say">تجاهل الآيات التي هي إحالة فقط (%1$d)</string>
+    <string name="tam_yonlendirmeleri_yok_say">إخفاء كل الآيات التي هي إحالة فقط (%1$d)</string>
     <string name="tam_yonlendirme_aciklama">الآيات التي ليس في محتواها إلا إحالة إلى آية أخرى (مثل «انظر الآية 6» في الآيات المفسَّرة معًا) تُتجاهَل دفعة واحدة في التفسير الذي أحال. إن لم تكن الآية المحال إليها في الدفتر أُضيفت أولًا (وتُدرج في ذلك التفسير وحده) ونُزّلت في الخلفية.</string>
     <string name="tam_yonlendirme_sonuc">تُجوهلت %1$d آية، وتُركت %2$d (الآية المحال إليها هي نفسها إحالة فقط).</string>
     <string name="tam_yonlendirme_isaret">محتوى هذه الآية هذه الإحالة فقط</string>
@@ -147,4 +147,8 @@
     <string name="pdf_yazi_boyutu">حجم الخط: %1$d نقطة</string>
     <string name="okuma_bos_aciklama_dokunmatik">المس تفسير آية في الشجرة أو ابدأ من الآية الأولى في الدفتر. اللمس يفتحه في التبويب الحالي. لفتح تبويب ثانٍ أو لوحة أخرى استخدم قائمة النقاط الثلاث في الصف واختر «فتح في تبويب جديد» أو «فتح في لوحة جديدة».</string>
     <string name="bolme_sigmadi">الشاشة أضيق من أن تتسع للوحتين متجاورتين؛ فُتح القسم في لوحة واحدة. أدِر الجهاز أو أغلق الشجرة لعرض أوسع.</string>
+    <string name="yonlendirmeyi_yok_say">تجاهل الإحالة</string>
+    <string name="ayeti_tefsirde_gizle">إخفاء هذه الآية في هذا التفسير</string>
+    <string name="ayet_gizlemeyi_geri_al">إلغاء الإخفاء</string>
+    <string name="once_hedef_ayeti_ekle">تلميح: أضف الآية المحال إليها أولاً لتقرأها بدل الآية المخفية.</string>
 </resources>
