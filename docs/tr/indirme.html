@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="tr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İndirme ve durum · Tefsir Defteri</title>
+<meta name="description" content="Tefsirler arka planda nasıl iner, indirme şeridi, durum simgeleri, eksikleri indirme ve toplu indirme.">
+<link rel="stylesheet" href="../assets/stil.css">
+<link rel="alternate" hreflang="tr" href="../tr/indirme.html">
+</head>
+<body>
+<a class="atla" href="#icerik">İçeriğe atla</a>
+<header class="ust"><div class="ust-ic">
+<a class="marka" href="index.html">Tefsir Defteri</a>
+<nav class="dil-secici" aria-label="Dil"><ul><li><a href="indirme.html" lang="tr" aria-current="page">Türkçe</a></li></ul></nav>
+</div></header>
+<div class="govde">
+<nav class="menu" aria-label="Belge menüsü"><details open><summary>Menü</summary>
+<h2>Başlarken</h2><ul>
+<li><a href="index.html">Ana sayfa</a></li>
+<li><a href="indir.html">İndirme ve kurulum</a></li>
+<li><a href="ilk-adimlar.html">İlk adımlar</a></li>
+<li><a href="sihirbaz.html">Yeni defter sihirbazı</a></li>
+</ul>
+<h2>Okuma</h2><ul>
+<li><a href="indirme.html" aria-current="page">İndirme ve durum</a></li>
+<li><a href="okuma.html">Okuma ekranı</a></li>
+<li><a href="coklu-okuma.html">Çoklu okuma</a></li>
+<li><a href="agac.html">Ağaç ve menüler</a></li>
+</ul>
+<h2>Defter</h2><ul>
+<li><a href="tefsirler.html">Tefsirler</a></li>
+<li><a href="yonlendirme.html">Yönlendirmeler</a></li>
+<li><a href="disa-aktarma.html">Dışa aktarma</a></li>
+<li><a href="hizli-belge.html">Hızlı Belge</a></li>
+</ul>
+<h2>Uygulama</h2><ul>
+<li><a href="ayarlar.html">Ayarlar</a></li>
+<li><a href="masaustu.html">Masaüstü</a></li>
+<li><a href="android.html">Android</a></li>
+<li><a href="kisayollar.html">Klavye kısayolları</a></li>
+<li><a href="komut-satiri.html">Komut satırı</a></li>
+<li><a href="gecis.html">Python sürümünden geçiş</a></li>
+</ul>
+<h2>Yardım</h2><ul>
+<li><a href="sss.html">Sık sorulan sorular</a></li>
+<li><a href="gizlilik.html">Gizlilik</a></li>
+</ul>
+</details></nav>
+<main id="icerik" tabindex="-1">
+<!-- Bu dosya docs/_araclar/uret.py ile üretilir; docs/_kaynak altındaki parçayı düzenleyin. -->
+<h1>İndirme ve durum göstergeleri</h1>
+<p class="ozet">Tefsir metinleri arka planda iner. Siz bu sırada okumaya devam edebilirsiniz. İnen her bölüm önbellekte kalır; aynı bölüm bir daha indirilmez.</p>
+
+<h2 id="serit">İndirme şeridi</h2>
+<p>İndirme sürerken defter ekranının üstünde bir şerit çıkar. Şeritte "Eksik ayetler indiriliyor: 20 / 30" gibi bir sayaç ve ilerleme çubuğu vardır. İki düğmesi vardır:</p>
+<ul>
+  <li><strong>İptal</strong>: süren ayet bitince indirmeyi durdurur. İnenler saklanır.</li>
+  <li><strong>Ayrıntılar</strong>: indirme penceresini açar.</li>
+</ul>
+<p>İndirme bitince şerit "İndirme tamamlandı: 30 bölüm hazır." der. Sorun çıktıysa kaç bölümün kaynakta olmadığını, kaçında hata olduğunu yazar.</p>
+<figure>
+<img src="../img/masaustu/indirme-seridi.png" width="1600" height="900" alt="Defter yeni açılmış. Üstte sarı şeritte 'Eksik ayetler indiriliyor: 0 / 30', İptal ve Ayrıntılar düğmeleri ve 'Ayetler arka planda indiriliyor; okumayı sürdürebilirsiniz' notu var. Soldaki ağaçta Kehf 1'in yanında dönen simge ve 'İndiriliyor', Kehf 2 ve 3'ün yanında saat simgesi ve 'Sırada' yazıyor.">
+<figcaption>İndirme şeridi ve ağaçtaki durum simgeleri.</figcaption>
+</figure>
+
+<h2 id="durumlar">Ağaçtaki durumlar</h2>
+<p>Ağaçta her ayet satırı kendi durumunu gösterir. Ekran okuyucu bu durumu satırın adıyla birlikte okur.</p>
+<ul>
+  <li><strong>Hazır</strong>: metin cihazda. Simge gösterilmez.</li>
+  <li><strong>İndiriliyor</strong>: dönen simge.</li>
+  <li><strong>Sırada</strong>: saat simgesi.</li>
+  <li><strong>İndirilmedi</strong>: henüz inmemiş.</li>
+  <li><strong>İndirme hatası</strong>: bağlantı ya da sunucu sorunu. Yeniden denenebilir.</li>
+  <li><strong>Mevcut değil</strong>: o tefsirde bu ayetin metni yok. Yeniden denemek bunu değiştirmez.</li>
+</ul>
+
+<h2 id="ayrintilar">İndirme ayrıntıları</h2>
+<p>Ayrıntılar penceresinde üç liste vardır: Hazır, Kaynakta yok ve Hatalar. Hata satırında sebep yazar: internet bağlantısı yok, sunucuya ulaşılamadı, sunucu zamanında yanıt vermedi, SSL hatası gibi. "Hata alan ayetleri yeniden dene" düğmesi yalnız hatalı olanları yeniden indirir.</p>
+<figure>
+<img src="../img/masaustu/indirme-ayrintilari.png" width="1600" height="900" alt="İndirme ayrıntıları penceresi. Üstte '12 / 48 tamamlandı' ve ilerleme çubuğu, 'Son: Camiu'l-Beyan (Taberi) — Kehf 17'. Hazır (12), Kaynakta yok (0), Hatalar (0) sekmeleri. Hazır listesinde Kehf 11, 12 ve 13 için Taberi ve Beydavi satırları. Altta İptal ve Kapat düğmeleri.">
+<figcaption>Ayrıntılar: hazır, kaynakta olmayan ve hatalı bölümler.</figcaption>
+</figure>
+
+<h2 id="eksikler">Eksikleri indirme</h2>
+<p>İnmemiş bölüm kalırsa Dışa Aktar ekranı uyarır: "30 bölümden 4 tanesi henüz indirilmedi." <strong>Eksikleri indir</strong> düğmesi yalnız eksik olanları indirir. Dışa aktarmaya basarken eksik varsa uygulama sorar: önce eksikleri indirip sonra dışa aktarmak ya da eksikleri atlayıp devam etmek. İlkini seçerseniz dışa aktarma indirme bitince kendiliğinden başlar.</p>
+<p>Defter sekmesinin "İndirme durumu" bölümü kaç ayetin cihazda olduğunu söyler. Oradaki <strong>Defterdeki tüm ayet tefsirlerini yeniden indir</strong> bağlantısı bütün metinleri kaynaktan tazeler. Yenisi inmeyen bölümün eski metni korunur.</p>
+
+<h2 id="tek-ayet">Tek bir ayeti yeniden indirme</h2>
+<p>Ağaçta bir satırın menüsündeki <strong>Yeniden indir</strong> yalnız o satırı tazeler. Satır bir sure ya da tefsir düğümüyse altındaki bütün ayetler yeniden iner. Bkz. <a href="agac.html">Ağaç ve menüler</a>.</p>
+
+<h2 id="toplu">Toplu indirme</h2>
+<p>Ayarlar'daki <strong>Tefsirleri toplu indir</strong> düğmesi defter açmadan seçtiğiniz tefsirlerin 114 suresinin tamamını indirir. Böylece internet olmadan bütün Kur'an'ı okuyabilirsiniz. İndirme arka planda sürer; önbellekte olanlar atlanır.</p>
+
+<h2 id="cikis">Uygulamayı kapatırken</h2>
+<p>İndirme ya da dışa aktarma sürerken masaüstünde pencereyi kapatırsanız uygulama sorar. "Yine de çık" derseniz o ana kadar inenler önbellekte kalır.</p>
+<nav class="sayfa-gecis" aria-label="Önceki / Sonraki"><a href="sihirbaz.html" rel="prev">Önceki: Yeni defter sihirbazı</a><a href="okuma.html" rel="next">Sonraki: Okuma ekranı</a></nav>
+</main>
+</div>
+<footer class="alt"><p>Tefsir Defteri belgeleri. Uygulama GPL-3.0 lisanslıdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kodu</a></p></footer>
+</body>
+</html>

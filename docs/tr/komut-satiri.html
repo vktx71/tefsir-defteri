@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="tr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Komut satırı · Tefsir Defteri</title>
+<meta name="description" content="Tefsir Defteri komut satırı aracının kılavuzu: defter kurma, indirme, yönlendirme taraması, dışa aktarma, yerel kaynaklar ve JSON çıktıları.">
+<link rel="stylesheet" href="../assets/stil.css">
+<link rel="alternate" hreflang="tr" href="../tr/komut-satiri.html">
+</head>
+<body>
+<a class="atla" href="#icerik">İçeriğe atla</a>
+<header class="ust"><div class="ust-ic">
+<a class="marka" href="index.html">Tefsir Defteri</a>
+<nav class="dil-secici" aria-label="Dil"><ul><li><a href="komut-satiri.html" lang="tr" aria-current="page">Türkçe</a></li></ul></nav>
+</div></header>
+<div class="govde">
+<nav class="menu" aria-label="Belge menüsü"><details open><summary>Menü</summary>
+<h2>Başlarken</h2><ul>
+<li><a href="index.html">Ana sayfa</a></li>
+<li><a href="indir.html">İndirme ve kurulum</a></li>
+<li><a href="ilk-adimlar.html">İlk adımlar</a></li>
+<li><a href="sihirbaz.html">Yeni defter sihirbazı</a></li>
+</ul>
+<h2>Okuma</h2><ul>
+<li><a href="indirme.html">İndirme ve durum</a></li>
+<li><a href="okuma.html">Okuma ekranı</a></li>
+<li><a href="coklu-okuma.html">Çoklu okuma</a></li>
+<li><a href="agac.html">Ağaç ve menüler</a></li>
+</ul>
+<h2>Defter</h2><ul>
+<li><a href="tefsirler.html">Tefsirler</a></li>
+<li><a href="yonlendirme.html">Yönlendirmeler</a></li>
+<li><a href="disa-aktarma.html">Dışa aktarma</a></li>
+<li><a href="hizli-belge.html">Hızlı Belge</a></li>
+</ul>
+<h2>Uygulama</h2><ul>
+<li><a href="ayarlar.html">Ayarlar</a></li>
+<li><a href="masaustu.html">Masaüstü</a></li>
+<li><a href="android.html">Android</a></li>
+<li><a href="kisayollar.html">Klavye kısayolları</a></li>
+<li><a href="komut-satiri.html" aria-current="page">Komut satırı</a></li>
+<li><a href="gecis.html">Python sürümünden geçiş</a></li>
+</ul>
+<h2>Yardım</h2><ul>
+<li><a href="sss.html">Sık sorulan sorular</a></li>
+<li><a href="gizlilik.html">Gizlilik</a></li>
+</ul>
+</details></nav>
+<main id="icerik" tabindex="-1">
+<!-- Bu dosya docs/_araclar/uret.py ile üretilir; docs/_kaynak altındaki parçayı düzenleyin. -->
+<h1>Komut satırı kılavuzu</h1>
+<p class="ozet">Komut satırı aracı masaüstü kurulumuyla gelir. Betik yazanlar ve yapay zeka ajanları için okuma paneli dışındaki her işi yapar. Aşağıdaki metin uygulamanın içindeki kılavuzun aynısıdır; <code>tefsir-defteri manual</code> da aynı metni yazar.</p>
+
+<h2 id="komut-adi">Komut adı</h2>
+<ul>
+  <li>Linux, Flatpak: <code>flatpak run io.github.vktx71.TefsirDefteri --cli</code> ve ardından alt komut.</li>
+  <li>Linux, deb ya da AppImage: kurulum klasöründeki <code>lib/app/resources/tefsir-defteri-cli</code>. deb kurulumunda tam yol <code>/opt/tefsir-defteri/lib/app/resources/tefsir-defteri-cli</code>'dir.</li>
+  <li>Windows: kurulum klasöründeki <code>tefsir-defteri-cli.bat</code>.</li>
+</ul>
+<p>Kolaylık için bir takma ad tanımlayın; aşağıda kısaca <code>tefsir-defteri</code> yazılmıştır:</p>
+<pre><code>alias tefsir-defteri='flatpak run io.github.vktx71.TefsirDefteri --cli'</code></pre>
+<p>Kılavuzda "proje" geçen seçenek adları (<code>--project</code>, <code>project info</code>) defter demektir; "crossref" yönlendirme taramasıdır. Bu adlar eski sürümle uyum için korunmuştur.</p>
+
+<nav aria-label="Kılavuzun bölümleri"><h2 id="bolumler">Kılavuzun bölümleri</h2>
+<ul>
+  <li><a href="#ayet-belirtimi">Ayet belirtimi</a></li>
+  <li><a href="#kabukta-tirnaklama">Kabukta tırnaklama</a></li>
+  <li><a href="#project-degeri">--project değeri</a></li>
+  <li><a href="#komutlar">Komutlar</a></li>
+  <li><a href="#json-ciktilari">JSON çıktıları</a></li>
+  <li><a href="#ornek-ajan-is-akisi">Örnek: ajan iş akışı</a></li>
+  <li><a href="#cikis-kodlari">Çıkış kodları</a></li>
+</ul></nav>
+<!-- Aşağısı kmp/cli/src/main/resources/kilavuz.md dosyasından üretilir. -->
+<p>Komut satırı, masaüstü ve Android uygulamasıyla aynı çekirdeği kullanır. Defterler, önbellek ve ayarlar masaüstü uygulamasıyla aynı klasörlerdedir; komut satırında oluşturulan defter arayüzde de görünür.</p>
+<p>Klasörler:</p>
+<ul>
+  <li>Önbellek varsayılan olarak <code>Belgeler/Tefsir Defteri Kaynaklar</code>, defterler <code>Belgeler/Tefsir Defteri/Defterler</code> altındadır. Belgeler klasörü Linux'ta <code>XDG_DOCUMENTS_DIR</code> ya da <code>~/.config/user-dirs.dirs</code>, Windows'ta kayıt defterindeki Belgeler (OneDrive'a yönlenmiş olabilir) ile bulunur. Oraya yazılamazsa ya da önceki sürümün eski yerinde içerik varsa eski gizli klasörler kullanılır: Linux'ta <code>~/.cache/tefsir-defteri-kmp</code> ve <code>~/.local/share/tefsir-defteri-kmp</code>, Windows'ta <code>%LOCALAPPDATA%\TefsirDefteriKMP</code>.</li>
+  <li>Ayarlar Linux'ta <code>~/.config/tefsir-defteri-kmp</code>, Windows'ta <code>%APPDATA%\TefsirDefteriKMP</code> altındadır.</li>
+</ul>
+<p>Ortam değişkenleri:</p>
+<ul>
+  <li><code>TEFSIR_DEFTERI_KOK</code>: verilirse ayar, önbellek ve veri klasörlerinin hepsi bu klasörün altına kurulur (<code>ayarlar</code>, <code>onbellek</code>, <code>veri</code>). Taşınabilir kullanım ve testler içindir; Python ayarlarından göç yapılmaz.</li>
+  <li><code>TEFSIR_DEFTERI_VERI</code>: yalnız defter kökünü değiştirir (Flatpak gibi kum havuzlarında ev dizinindeki bir klasörü göstermek için).</li>
+  <li><code>XDG_CONFIG_HOME</code>, <code>XDG_CACHE_HOME</code>, <code>XDG_DATA_HOME</code>, <code>XDG_DOCUMENTS_DIR</code>: Linux'ta klasör seçimine uyulur.</li>
+</ul>
+<p>Python sürümü kuruluysa ilk çalıştırmada onun ayarları (tema, dil, sabit tefsirler, önbellek klasörü, son projeler, yerel kaynaklar) bir kez alınır.</p>
+<p>Hatalar standart hataya <code>HATA:</code> önekiyle, erişilemeyen yerel kaynaklar kataloğu yükleyen her komutta <code>UYARI:</code> önekiyle yazılır.</p>
+<h2 id="ayet-belirtimi">Ayet belirtimi</h2>
+<p><code>--ayahs</code> değeri:</p>
+<ul>
+  <li><code>1</code> ya da <code>Fatiha</code>: surenin tamamı</li>
+  <li><code>2:255</code>, <code>Bakara 255</code>, <code>2/255</code>: tek ayet</li>
+  <li><code>2:1-5</code>, <code>2:1-5,255</code>: aralık ve liste</li>
+  <li><code>1; 2:255; 112</code>: noktalı virgülle birden çok bölüm</li>
+  <li><code>*</code>, <code>tümü</code>, <code>hepsi</code>: 114 surenin tamamı (<code>new</code> için <code>--ayahs</code> varsayılanı olan <code>*</code> tek başına kabul edilmez; bir sure verin)</li>
+</ul>
+<p>Masaüstü arayüzündeki hızlı ayet girişinde başa <code>--</code> konursa (<code>--2:4-8</code>) o ayetler seçimden çıkarılır; <code>?</code> sözdizimi yardımını açar.</p>
+<h2 id="kabukta-tirnaklama">Kabukta tırnaklama</h2>
+<p>Ayet belirtimini, tefsir listesini ve boşluk içeren adları çift tırnakla verin. Noktalı virgül Linux kabuğunda komut ayırıcıdır; PowerShell tırnaksız virgüllü listeyi diziye çevirir.</p>
+<pre><code>tefsir-defteri new --name "Âyete'l-Kürsî" --ayahs "2:255;112" --tafsirs "001-001,001-006"</code></pre>
+<p>Windows kurulumunda komut PATH'e eklenmez; kurulum klasöründeki <code>tefsir-defteri-cli.bat</code> dosyasını (<code>tefsir-defteri.exe</code> ile aynı yerde) tam yoluyla çağırın. Satır sonundaki <code>\</code> Linux kabuğuna özgüdür; cmd'de <code>^</code>, PowerShell'de ters tırnak kullanılır.</p>
+<pre><code>set TD="%LOCALAPPDATA%\Programs\Tefsir Defteri\tefsir-defteri-cli.bat"
+%TD% tafsirs --language tr
+
+$td = "$env:LOCALAPPDATA\Programs\Tefsir Defteri\tefsir-defteri-cli.bat"
+&amp; $td new --name "Ayetel Kursi" --ayahs "2:255" --tafsirs "001-001,001-006"</code></pre>
+<p>Betik önce paketle gelen Java'yı, sonra <code>JAVA_HOME</code>, en son PATH'teki <code>java</code> komutunu kullanır.</p>
+<h2 id="project-degeri">--project değeri</h2>
+<p><code>--project</code> alan her komut şunlardan birini kabul eder: <code>.tdp</code> dosya yolu, içinde tek <code>.tdp</code> bulunan defter klasörü ya da varsayılan defter klasöründeki bir defterin adı.</p>
+<h2 id="komutlar">Komutlar</h2>
+<h3 id="new">new</h3>
+<p>Yeni defter oluşturur ve (<code>--no-download</code> verilmezse) eksik tefsirleri indirir.</p>
+<pre><code>tefsir-defteri new --name "Fatiha" --ayahs 1 --tafsirs 001-001,001-002</code></pre>
+<p>Seçenekler: <code>--name</code> (zorunlu), <code>--ayahs</code>, <code>--surah</code> (eski biçim), <code>--tafsirs</code> (boşsa sabit liste), <code>--description</code>, <code>--path</code> (defter kökü), <code>--grouping tefsir|ayet</code> (verilmezse Ayarlar'daki varsayılan gruplama), <code>--cover auto|yok|&lt;resim yolu&gt;</code>, <code>--no-download</code>. Flatpak içinde <code>/tmp</code> ve <code>/var/tmp</code> altına defter oluşturulmaz (süreç bitince silinirler).</p>
+<h3 id="recent-list-liste">recent (list, liste)</h3>
+<p>Defter klasöründeki defterleri listeler. <code>--json</code> destekler.</p>
+<h3 id="sources-tafsirs-surahs">sources, tafsirs, surahs</h3>
+<p>Kaynak, tefsir ve sure listeleri. <code>tafsirs</code> için <code>--source</code>, <code>--pinned</code>, <code>--language</code> süzgeçleri vardır. Hepsi <code>--json</code> destekler.</p>
+<h3 id="kaynak-listele-ekle-yerel-klasor-zip-sil-kimlik">kaynak listele | ekle --yerel &lt;klasör|zip&gt; | sil &lt;kimlik&gt;</h3>
+<p>Yerel kaynak depoları. <code>ekle</code> bir klasör verilirse onu <strong>yerinde bağlar</strong>: kopya alınmaz, klasörün yolu kaydedilir; klasör silinir ya da taşınırsa kaynağa erişilemez. ZIP verilirse arşiv uygulamanın klasörüne açılır ve asıl ZIP'e gerek kalmaz. <code>sil</code> yalnız uygulamanın açtığı kopyayı siler, yerinde bağlanan kullanıcı klasörüne dokunmaz.</p>
+<p>Depo, ayet ayet HTML dosyası tutar ve kökünde <code>tefsir-kunye.json</code> künyesi bulunur:</p>
+<pre><code>tefsir-deposu/tefsir-kunye.json
+tefsir-deposu/safvetut-tefasir/002/255.htm</code></pre>
+<p>Künye şeması:</p>
+<pre><code>{
+  "kaynak_adi": "Yerel Kitaplık",
+  "kodlama": "utf-8",
+  "capraz_atif": "bkz:",
+  "tefsirler": [
+    {"dizin": "safvetut-tefasir", "ad": "Safvetü't-tefâsîr",
+     "yazar": "Muhammed Ali es-Sâbûnî", "itikad": "Eş'ari",
+     "amel": "Şafii", "dil": "tr", "tam": true,
+     "dosya_kalibi": "{tefsir_dizin}/{sure_no:03d}/{ayet_no:03d}.htm"}
+  ]
+}</code></pre>
+<ul>
+  <li><code>kaynak_adi</code>: kaynağın görünen adı. <code>kodlama</code>: dosyaların karakter kodlaması (varsayılan <code>utf-8</code>). <code>capraz_atif</code>: yönlendirme taramasının arama kelimeleri (virgülle ayrılır).</li>
+  <li>Her tefsirde <code>dizin</code> ve <code>ad</code> zorunludur; <code>yazar</code>, <code>itikad</code>, <code>amel</code>, <code>dil</code> (<code>tr</code>, <code>ar</code>, <code>en</code>, <code>ur</code> ...) ve <code>tam</code> (bütün Kur'an'ı kapsıyor mu) isteğe bağlıdır. <code>dosya_kalibi</code> verilmezse yukarıdaki düzen geçerlidir.</li>
+</ul>
+<p>Kaynak kimlikleri 100'den başlar; tefsirler <code>100-001</code> biçiminde listelenir ve öteki komutlarda aynen kullanılır. Dosyası olmayan ayet hata değil "kaynakta yok" sayılır. Depo taşınmış ya da silinmişse uygulama çökmez, kaynağı devre dışı bırakıp <code>UYARI:</code> yazar. <code>sil</code> yalnız kaydı siler.</p>
+<h3 id="pin-list-add-kimlikler-remove-kimlikler">pin list | add &lt;kimlikler&gt; | remove &lt;kimlikler&gt;</h3>
+<p>Sabit tefsir listesi. <code>new</code> ve <code>add-tafsirs</code> komutlarında <code>--tafsirs</code> verilmezse bu liste kullanılır. Yalnız <code>pin</code> yazmak <code>pin list</code> demektir. <code>remove</code> bilinmeyen ya da sabit olmayan kimlikte 1 ile durur.</p>
+<h3 id="project">project</h3>
+<pre><code>tefsir-defteri project info --project Fatiha [--json]
+tefsir-defteri project set --project Fatiha --name "Yeni ad" --grouping ayet
+tefsir-defteri project add-ayahs --project Fatiha --ayahs "2:1-5" [--no-download]
+tefsir-defteri project remove-ayahs --project Fatiha --ayahs "2:3"
+tefsir-defteri project add-tafsirs --project Fatiha --tafsirs 001-003
+tefsir-defteri project remove-tafsirs --project Fatiha --tafsirs 001-003
+tefsir-defteri project order --project Fatiha --tafsirs 001-002,001-001
+tefsir-defteri project ignore --project Fatiha --tafsir 001-001 --ayahs "1:2-3"
+tefsir-defteri project unignore --project Fatiha --tafsir 001-001 --ayahs "1:2"
+tefsir-defteri project download --project Fatiha
+tefsir-defteri project delete --project Fatiha [--yes]</code></pre>
+<p><code>download</code> indirilemeyen öge kalırsa 2 koduyla çıkar. <code>remove-tafsirs</code> katalogda ya da defterde olmayan kimlikte 1 ile durur.</p>
+<h3 id="crossref">crossref</h3>
+<p>Tefsir metinlerindeki "bkz. ... ayet" gibi yönlendirmeleri tarar.</p>
+<pre><code>tefsir-defteri crossref --project Fatiha                 # listele
+tefsir-defteri crossref --project Fatiha --apply         # şüphesiz eksikleri ekle
+tefsir-defteri crossref --project Fatiha --apply --only 3,7-9
+tefsir-defteri crossref --project Fatiha --ignore "001-001/1:2-&gt;5#1"
+tefsir-defteri crossref --project Fatiha --unignore "001-001/1:2-&gt;5#1"
+tefsir-defteri crossref --project Fatiha --ignore-redirect-only
+tefsir-defteri crossref --project Fatiha --keyword "001=bkz:,için bak:"
+tefsir-defteri crossref --project Fatiha --reset-keyword 001</code></pre>
+<p>Eklenen ayet yalnız atıf veren tefsirlerde listelenir. Şüpheli atıflar (dipnot, kitap adı, cilt/sayfa) <code>--apply</code> ile eklenmez; <code>--only</code> ile tek tek eklenebilir. Yok sayılanlar <code>--include-ignored</code> verilmezse gizlenir. <code>--json</code> tam bağlamı verir.</p>
+<p><code>--ignore-redirect-only</code>, içeriği yalnız başka bir ayete yönlendirmeden ibaret olan ayetleri (birlikte tefsir edilen ayetlerde "6. ayete bakınız" gibi) atfı veren tefsirde tek seferde yok sayar. Hedef ayet o tefsirde görünmüyorsa, hedefin tefsiri kaynakta yoksa ya da hedef de yalnız yönlendirmeyse ayete dokunulmaz. Gönderme öncesinde açıklama cümlesi olan ayet ("... metni. Ayrıca bkz: 5.") yalnız yönlendirme sayılmaz. <code>--keyword KAYNAK=kelimeler</code> kaynağın arama kelimelerini bu defter için ayarlar (virgülle ayrılır; boş bırakılırsa kaynak taranmaz), <code>--reset-keyword KAYNAK</code> varsayılana döndürür.</p>
+<h3 id="cover">cover</h3>
+<pre><code>tefsir-defteri cover --project Fatiha --image kapak.png
+tefsir-defteri cover --project Fatiha          # otomatik kapağa dön</code></pre>
+<h3 id="export">export</h3>
+<pre><code>tefsir-defteri export --project Fatiha --format epub
+tefsir-defteri export --project Fatiha --format html --no-embed-font
+tefsir-defteri export --project Fatiha --format pdf --pdf-theme both --output ~/Fatiha.pdf</code></pre>
+<p>Çıktı varsayılan olarak defter klasöründeki <code>exports</code> klasörüne yazılır. <code>--pdf-theme light|dark|both</code> (Python adlarıyla <code>--pdf-tema acik|koyu|ikisi</code>) verilmezse uygulama ayarı geçerlidir; <code>both</code> iki dosya üretir, koyu olanın adına <code>-koyu</code> eklenir; tek koyu temada <code>--output</code> ile verilen ad olduğu gibi kullanılır. <code>--output</code> bir klasör, defterin kendi dosyası ya da defter klasöründeki başka türden bir dosya olamaz; bu durumda komut 1 ile durur. <code>--no-toc</code>, <code>--no-cover</code>, <code>--no-embed-font</code> yalnız bu çıktı için geçerlidir, deftere kaydedilmez. PDF harici araç gerektirmez. İndirilmemiş bölüm varsa kitap yine üretilir ve uyarı yazılır.</p>
+<h3 id="cache">cache</h3>
+<pre><code>tefsir-defteri cache --info
+tefsir-defteri cache --clear
+tefsir-defteri cache --tafsirs 001-001 --surahs 1,112-114
+tefsir-defteri cache --all --tafsirs 001-001
+tefsir-defteri cache --all                  # bütün katalog, bütün sureler</code></pre>
+<p><code>--all</code> ile <code>--tafsirs</code> verilmezse katalogdaki bütün tefsirler indirilir (Python sürümüyle aynı); bu çok uzun sürer. <code>--info</code> ve <code>--clear</code> kendi işlerini yapıp çıkar; yanlarına verilen indirme seçenekleri çalışmaz.</p>
+<p>İndirme yapan her komut her ögenin sonucunu ayrı satırda yazar:</p>
+<pre><code>  [12/240] indi : Fahreddin Razi - Bakara 5
+  [13/240] yok  : Fahreddin Razi - Bakara 6 - Kaynakta bu ayetin tefsiri yok
+  [14/240] HATA : Fahreddin Razi - Bakara 7 - Sunucu 503 yanıtı verdi</code></pre>
+<p><code>yok</code> kaynağın o ayet için tefsiri olmadığını söyler, yeniden denemek değiştirmez. <code>HATA</code> ağ ya da sunucu kaynaklıdır, yeniden denenebilir.</p>
+<h3 id="manual">manual</h3>
+<p>Bu kılavuzu gösterir. <code>manual | head</code> gibi borulanınca okuyan taraf kapanırsa komut sessizce 0 ile çıkar.</p>
+<h2 id="json-ciktilari">JSON çıktıları</h2>
+<p><code>--json</code> verilen komutlar yalnız JSON yazar (uyarılar standart hataya gider). Alanlar:</p>
+<ul>
+  <li><code>tafsirs</code>: tefsir kimliğine göre nesne; her değer <code>id</code>, <code>name</code>, <code>author</code>, <code>language</code>, <code>source_id</code>, <code>source_tefsir_id</code>, <code>itikad</code>, <code>amel</code>, <code>note</code>, <code>complete</code>, <code>pinned</code>.</li>
+  <li><code>sources</code>: kaynak kimliğine göre nesne; her değer <code>id</code>, <code>name</code>, <code>type</code>, <code>source_type</code>, <code>language</code>, <code>local</code>, <code>enabled</code>, <code>error</code>, <code>base_path</code>, <code>cross_ref_keyword</code>, <code>request_delay</code> (en az ve en çok bekleme, saniye); ağ kaynaklarında <code>url_pattern</code> da vardır.</li>
+  <li><code>surahs</code>: dizi; her öge <code>no</code>, <code>name</code>, <code>display_name</code>, <code>ayah_count</code>, <code>revelation</code>.</li>
+  <li><code>recent</code>: dizi; her öge <code>name</code>, <code>path</code>, <code>ayah_count</code>, <code>tafsir_count</code>, <code>updated</code>, <code>last_opened</code>.</li>
+  <li><code>kaynak listele</code>: kaynak kimliğine göre nesne; her değer <code>id</code>, <code>name</code>, <code>language</code>, <code>base_path</code>, <code>enabled</code>, <code>error</code>, <code>tefsirs</code> (tefsir kimlikleri).</li>
+  <li><code>pin list</code>: tefsir kimliklerinin dizisi.</li>
+  <li><code>project info</code>: nesne; <code>path</code>, <code>name</code>, <code>description</code>, <code>grouping_mode</code> (<code>tafsir_based</code> ya da <code>ayah_based</code>), <code>cover_settings</code> (<code>type</code>, <code>custom_path</code>), <code>ayah_count</code>, <code>ayahs</code> (<code>surah</code>, <code>ayah</code> nesneleri), <code>tafsirs</code> (okuma sırasıyla), <code>ignores</code> (tefsir -&gt; sure -&gt; ayet dizisi ya da tam sure için <code>"*"</code>), <code>crossref_ignored</code> (yok sayılan atıf kimlikleri).</li>
+  <li><code>crossref</code>: atıf dizisi; her öge <code>no</code> (1 tabanlı sıra), <code>id</code> ve <code>ref_id</code> (kararlı kimlik, örnek <code>001-001/4:28-&gt;2#1</code>), <code>ignored</code>, <code>tafsir_id</code>, <code>tafsir_name</code>, <code>surah</code>, <code>ayah</code> (atfın bulunduğu ayet), <code>ref_ayah</code> (yönlendirilen ayet), <code>in_project</code>, <code>suspicious</code>, <code>suspicion_reason</code> (<code>dipnot</code>, <code>kitap_adi</code>, <code>cilt_sayfa</code> ya da boş), <code>suspicion_note</code>, <code>snippet</code>, <code>context</code> (iki yandan 300 karakter), <code>redirect_only</code> (içerik yalnız bu yönlendirmeden ibaret), <code>target_not_in_source</code> (hedefin tefsiri kaynakta yok).</li>
+  <li><code>crossref --ignore-redirect-only --json</code>: nesne; <code>ignored</code> ve <code>skipped</code> atıf dizileri (alanlar yukarıdaki gibi).</li>
+</ul>
+<h2 id="ornek-ajan-is-akisi">Örnek: ajan iş akışı</h2>
+<p>Bir yapay zeka ajanının "Bakara 255'in Râzî ve Kurtubî tefsirlerinden bir e-kitap yap" isteğini işlemesi:</p>
+<pre><code># 1. Tefsir kimliklerini öğren
+tefsir-defteri tafsirs --language tr --json
+# 2. Defteri oluştur (eksik tefsirler hemen iner)
+tefsir-defteri new --name "Ayetel Kursi" --ayahs "2:255" --tafsirs "001-006,001-007"
+# 3. Yönlendirmeleri denetle; şüphesiz eksik hedefleri ekle
+tefsir-defteri crossref --project "Ayetel Kursi" --json
+tefsir-defteri crossref --project "Ayetel Kursi" --apply
+# 4. Yalnız yönlendirmeden ibaret ayetleri çıktıdan çıkar
+tefsir-defteri crossref --project "Ayetel Kursi" --ignore-redirect-only
+# 5. E-kitabı üret
+tefsir-defteri export --project "Ayetel Kursi" --format epub</code></pre>
+<p>Çıktı defter klasöründeki <code>exports/Ayetel Kursi.epub</code> dosyasıdır.</p>
+<h2 id="cikis-kodlari">Çıkış kodları</h2>
+<ul>
+  <li><code>0</code>: başarılı (borulanan çıktıyı okuyan taraf kapandıysa da).</li>
+  <li><code>1</code>: hata; ileti standart hataya <code>HATA:</code> önekiyle yazılır.</li>
+  <li><code>2</code>: kullanım hatası ya da indirme komutlarında ağ veya sunucu hatası yüzünden indirilemeyen öge kaldı. Kaynakta tefsiri olmayan ayet (<code>yok</code>) hata sayılmaz.</li>
+  <li><code>130</code>: Ctrl+C ile kesildi.</li>
+</ul>
+<nav class="sayfa-gecis" aria-label="Önceki / Sonraki"><a href="kisayollar.html" rel="prev">Önceki: Klavye kısayolları</a><a href="gecis.html" rel="next">Sonraki: Python sürümünden geçiş</a></nav>
+</main>
+</div>
+<footer class="alt"><p>Tefsir Defteri belgeleri. Uygulama GPL-3.0 lisanslıdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kodu</a></p></footer>
+</body>
+</html>

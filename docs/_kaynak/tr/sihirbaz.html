@@ -1,0 +1,55 @@
+<!-- baslik: Yeni defter sihirbazı | ozet: Üç adımda yeni defter: defter bilgisi, ayet seçimi ve tefsir seçimi. -->
+<h1>Yeni defter sihirbazı</h1>
+<p class="ozet">Sihirbazın üç adımı vardır: defter bilgisi, ayet seçimi ve tefsir seçimi. Üstteki çubuk hangi adımda olduğunuzu gösterir. Geri ve İleri düğmeleri alttadır.</p>
+
+<h2 id="adim-1">Adım 1: Defter bilgisi</h2>
+<ul>
+  <li><strong>Defter adı</strong> zorunludur. En çok 500 karakter olur.</li>
+  <li><strong>Açıklama</strong> isteğe bağlıdır. Kapakta adın altında görünür.</li>
+  <li><strong>Defterin konumu</strong>: masaüstünde varsayılan defter klasörü yerine başka bir klasör seçebilirsiniz.</li>
+  <li><strong>Gruplama</strong>: "Tefsire göre" her tefsiri kendi bölümünde, ayetleri sırayla verir. "Ayete göre" her ayetin altına bütün tefsirleri dizer.</li>
+  <li><strong>Yalnız başka ayete yönlendiren bölümleri çıkarma</strong>: işaretlerseniz indirmeden ve ilk taramadan sonra yalnız "6. ayete bakınız" gibi bir yönlendirmeden ibaret ayetler kendiliğinden yok sayılır. Ayrıntı: <a href="yonlendirme.html#tam-yonlendirme">Yönlendirmeler</a>.</li>
+  <li><strong>Kapak</strong>: otomatik kapak, elle yüklenen görsel ya da kapaksız.</li>
+</ul>
+<figure>
+<img src="../img/masaustu/sihirbaz-1-bilgi.png" width="1600" height="900" alt="Sihirbazın birinci adımı. Defter adı kutusunda 'Kehf Suresi 1-10' yazıyor. Altında açıklama kutusu, defterin konumu için Gözat düğmesi, Tefsire göre ve Ayete göre gruplama seçenekleri ve yönlendirme bölümlerini çıkarma onay kutusu var.">
+<figcaption>Adım 1: ad, açıklama, konum ve gruplama.</figcaption>
+</figure>
+
+<h2 id="adim-2">Adım 2: Ayet seçimi</h2>
+<p>Ayet eklemenin iki yolu vardır.</p>
+<h3 id="hizli-ayet">Hızlı ayet ekle</h3>
+<p>Kutuya yazıp Enter'a basın. Kabul edilen biçimler:</p>
+<ul>
+  <li><code>2:255</code> ya da <code>Bakara 255</code>: tek ayet.</li>
+  <li><code>2:1-5</code> ya da <code>2:1-5,255</code>: aralık ve liste.</li>
+  <li><code>2</code> ya da <code>Bakara</code>: surenin tamamı.</li>
+  <li><code>1; 2:255; 112</code>: noktalı virgülle birden çok parça.</li>
+  <li><code>tümü</code> ya da <code>*</code>: 114 surenin tamamı.</li>
+  <li>Başa iki tire koyarsanız çıkarır: <code>--2:4-8</code>, <code>--Bakara</code>.</li>
+  <li><code>?</code> yazıp Enter'a basmak bu yardımı açar.</li>
+</ul>
+<h3 id="sure-listesi">Sure listesi</h3>
+<p>Sure ara kutusuna ad ya da numara yazın. Bir sureye dokununca ayet penceresi açılır. Orada "Tüm sureyi ekle", ilk ve son ayetle aralık ekleme ya da ayet numaralarına tek tek dokunarak seçme vardır. Seçilen ayetler üstte "Kehf 1-10" gibi çipler olarak görünür.</p>
+<figure>
+<img src="../img/masaustu/sihirbaz-2-ayet-secimi.png" width="1600" height="900" alt="Kehf suresinin ayet penceresi. Üstte Tüm sureyi ekle ve Tüm sureyi çıkar düğmeleri, İlk ayet ve Son ayet kutuları, Aralığı ekle düğmesi. Altta 1'den 110'a kadar ayet numaraları; 1'den 10'a kadar olanlar seçili.">
+<figcaption>Adım 2: ayet numaralarına tek tek dokunarak seçim.</figcaption>
+</figure>
+
+<h2 id="adim-3">Adım 3: Tefsir seçimi</h2>
+<ul>
+  <li>Arama kutusu tefsir adında ve müellif adında arar.</li>
+  <li><strong>Dil</strong> süzgeci yalnız o dildeki tefsirleri gösterir.</li>
+  <li>Tefsirler kaynaklarına göre gruplanır. Her satırda müellif, mezhep, dil ve kaynak yazar.</li>
+  <li>Raptiye düğmesi tefsiri <strong>sabitler</strong>. Sabit tefsirler listenin başında durur ve yeni defterlerde kendiliğinden seçili gelir.</li>
+  <li>"Görünenlerin hepsini seç" süzgeçten geçen bütün tefsirleri seçer.</li>
+</ul>
+<figure>
+<img src="../img/masaustu/sihirbaz-dil-filtresi.png" width="1600" height="900" alt="Tefsir seçimi adımı. Arama kutusunda 'Taber' yazıyor, Dil süzgecinde Arapça seçili. Altında iki sonuç: Altafsir.com kaynağından Camiu'l-Beyan (Taberi) ve Quran.com kaynağından Taberi Tefsiri; ikisinin de satırında Ibn Cerir et-Taberi, Eseri, müstakil (Ceririyye), Arapça yazıyor.">
+<figcaption>Dil süzgeci ve arama birlikte.</figcaption>
+</figure>
+<figure>
+<img src="../img/masaustu/sihirbaz-3-tefsir-secimi.png" width="1600" height="900" alt="Tefsir seçimi. '3 tefsir seçili' yazıyor. Sabitlenen tefsirler başlığı altında Beydavi Tefsiri işaretli ve 'Sabitlendi' etiketi taşıyor. Tefsir Sitesi başlığı altında Celaleyn işaretli, Ebussuud, Ed-Durru'l-Mensur ve Zadu'l-Mesir işaretsiz. Sağ altta Oluştur ve indir düğmesi.">
+<figcaption>Sabitlenen tefsirler en üstte durur.</figcaption>
+</figure>
+<p><strong>Oluştur ve indir</strong> düğmesi defteri kurar ve indirmeyi arka planda başlatır. Çok büyük bir seçimde uygulama önce kaç bölüm ineceğini söyleyip onay ister.</p>

@@ -1,68 +1,13 @@
 <!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ayet ve tefsir seçme — Tefsir Defteri</title>
-  <link rel="stylesheet" href="../stil.css">
+<meta charset="utf-8">
+<title>Taşındı · Tefsir Defteri</title>
+<meta http-equiv="refresh" content="0; url=../tr/sihirbaz.html">
+<link rel="canonical" href="../tr/sihirbaz.html">
+<meta name="robots" content="noindex">
 </head>
 <body>
-  <a class="atla" href="#icerik">İçeriğe atla</a>
-  <header>
-    <p class="marka"><a href="../index.html">Tefsir Defteri</a></p>
-    <nav aria-label="Ana menü">
-    <ul>
-      <li><a href="../index.html">Ana sayfa</a></li>
-      <li><a href="../nasil/index.html">Nasıl yapılır</a></li>
-      <li><a href="../sss.html">Sık sorulan sorular</a></li>
-      <li><a href="../android.html">Android</a></li>
-      <li><a href="../ajanlar/index.html">Ajanlar için</a></li>
-      <li><a href="../gizlilik.html">Gizlilik</a></li>
-    </ul>
-    </nav>
-  </header>
-  <main id="icerik" tabindex="-1">
-<h1>Ayet ve tefsir seçme</h1>
-    <section aria-labelledby="ayet">
-      <h2 id="ayet">Ayet seçme</h2>
-      <p>Sihirbazın Ayet Seçimi adımında önce "Sure:" listesinden sureyi seçin. Ayetleri listede tek tek işaretleyebilir (odak listedeyken <kbd>Boşluk</kbd>) ya da "Ayet no gir" kutusuna numara yazabilirsiniz:</p>
-      <ul>
-        <li><code>5</code>: 5. ayet</li>
-        <li><code>1,3,5,7</code>: virgülle ayrılmış ayetler</li>
-        <li><code>4-8</code>: 4'ten 8'e kadar</li>
-        <li><code>1,3,5-10,15</code>: karışık</li>
-        <li><code>--4-8</code>: başına iki tire koyarsanız o ayetlerin seçimi kaldırılır</li>
-      </ul>
-      <p>Numarayı yazdıktan sonra kutunun yanındaki ✓ düğmesine basın ("Girilen ayet numaralarını uygula"; klavyeyle <kbd>Tab</kbd> ile düğmeye geçip <kbd>Boşluk</kbd>). Ayetler işaretlenir, seçilenler listesine eklenir ve kutu boşalır. Kutudayken <kbd>Enter</kbd> numarayı uygulamaz: Enter sihirbazın "Sonraki" düğmesine gider, henüz ayet seçilmediyse "Lütfen en az bir ayet seçin!" uyarısı çıkar. Geçersiz bir yazımda "Geçersiz aralık formatı!" uyarısı çıkar; surede olmayan numaralar sessizce atlanır.</p>
-      <p>Bu yazım yalnız o an seçili sure için geçerlidir. "Tümünü Seç" ve "Tümünü Kaldır" düğmeleri de vardır.</p>
-      <p>Açık bir projede Düzenle menüsündeki "Ayet Ekle/Çıkar..." penceresinde "Ayet no gir" kutusu yoktur: sureyi seçip ayetleri listede işaretleyin ya da "Tümünü Seç" ve "Tümünü Kaldır" düğmelerini kullanın. Aynı penceredeki "Listelenmeyenler" bölümünde tek bir tefsirde gizlediğiniz ayetleri seçip "Geri Al" ile yeniden listeye alabilirsiniz.</p>
-      <figure><img src="../img/ayet-secimi.png" alt="Ayet Seçimi adımı: sure listesi, ayet numarası kutusu ve seçilen ayetler" width="800" height="500"><figcaption>Ayet Seçimi adımı: sure listesi, ayet numarası kutusu ve seçilen ayetler</figcaption></figure>
-    </section>
-    <section aria-labelledby="tefsir">
-      <h2 id="tefsir">Tefsir seçme</h2>
-      <p>Tefsir listesini "Dil:" kutusuyla süzebilirsiniz. Tefsirlerin adını, kaynağını ve kimliğini <a href="../tefsirler.html">tefsir kataloğunda</a> dile göre bulursunuz.</p>
-    </section>
-    <section aria-labelledby="sabit">
-      <h2 id="sabit">Tefsir sabitleme</h2>
-      <p>Sık kullandığınız tefsirleri sabitlerseniz her yeni projede kendiliğinden seçili gelirler.</p>
-      <ol>
-        <li>Tefsir listesinde, sihirbazın Tefsir Seçimi adımında ya da Düzenle menüsündeki "Tefsir Ekle/Çıkar..." penceresinde, tefsir satırının başındaki iğne düğmesine basın. Düğmenin adı "Sabitle (varsayılan seçili): " ve ardından tefsirin adıdır.</li>
-        <li>Tefsir listenin en üstündeki "Sabit Tefsirler" bölümüne taşınır ve seçili olur. Düğmenin adı "Sabitlemeyi Kaldır" olur; sabitlemeyi kaldırmak için ona yeniden basın.</li>
-        <li>Sabit liste bütün projeler için ortaktır ve uygulama ayarlarına kaydedilir. Yeni proje açtığınızda sabit tefsirler işaretli gelir; istemediğinizi o projede işaretten kaldırabilirsiniz, sabitlemesi bozulmaz. "Tefsir Ekle/Çıkar..." penceresi açıldığında da sabit tefsirler seçili gelir; bu pencerede istemediğiniz sabit tefsirin işaretini kaldırmayı unutmayın.</li>
-      </ol>
-      <p>Komut satırında sabit liste <code>tefsir-defteri pin list</code>, <code>pin add</code> ve <code>pin remove</code> ile yönetilir; <code>--tafsirs</code> verilmeyen komutlar bu listeyi kullanır. Bkz. <a href="../cli-manual.html#pin-sabit-tefsir-listesi">komut satırı kılavuzu</a>.</p>
-      <p>Açık bir projede Düzenle menüsünden "Tefsir Ekle/Çıkar..." ile tefsir ekleyip çıkarabilir, "Yukarı" ve "Aşağı" düğmeleriyle sıralarını değiştirebilirsiniz. Bu sıra e-kitaptaki sıradır.</p>
-    </section>
-    <section aria-labelledby="kayit">
-      <h2 id="kayit">Değişiklik ne zaman kaydedilir</h2>
-      <p>"Ayet Ekle/Çıkar..." ve "Tefsir Ekle/Çıkar..." pencerelerindeki değişiklikler "Tamam" düğmesine basınca projeye uygulanır; "İptal" hepsini bırakır. Proje dosyası Dosya menüsündeki "Kaydet" (<kbd>Ctrl</kbd>+<kbd>S</kbd>) ile yazılır; kaydetmeyi unutursanız proje kapanırken ya da uygulamadan çıkarken kendiliğinden kaydedilir.</p>
-      <p>Yeni eklenen ayetlerin ve tefsirlerin eksik metinleri "Tamam"dan hemen sonra arka planda kendiliğinden indirilir; ilerleme durum çubuğunda görünür.</p>
-    </section>
-    <section aria-labelledby="listeleme">
-      <h2 id="listeleme">Bir ayeti yalnız bazı tefsirlerde göstermek</h2>
-      <p>Soldaki ağaçta bir ayete sağ tıklayın (ya da Menü tuşuna basın). "Bu ayeti listeleme" alt menüsünden ayeti belirli bir tefsirde gizleyebilirsiniz; "Bu ayeti projeden çıkar" ise ayeti tamamen çıkarır. Gizlenen ayetler "Ayet Ekle/Çıkar..." penceresindeki "Listelenmeyenler" bölümünde durur; "Geri Al" ile geri getirilir.</p>
-    </section>
-  </main>
-  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+<p>Bu sayfa taşındı. Yeni adres: <a href="../tr/sihirbaz.html">../tr/sihirbaz.html</a></p>
 </body>
 </html>

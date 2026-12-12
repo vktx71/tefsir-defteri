@@ -1,67 +1,13 @@
 <!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ajanlar için — Tefsir Defteri</title>
-  <link rel="stylesheet" href="../stil.css">
+<meta charset="utf-8">
+<title>Taşındı · Tefsir Defteri</title>
+<meta http-equiv="refresh" content="0; url=../tr/komut-satiri.html">
+<link rel="canonical" href="../tr/komut-satiri.html">
+<meta name="robots" content="noindex">
 </head>
 <body>
-  <a class="atla" href="#icerik">İçeriğe atla</a>
-  <header>
-    <p class="marka"><a href="../index.html">Tefsir Defteri</a></p>
-    <nav aria-label="Ana menü">
-    <ul>
-      <li><a href="../index.html">Ana sayfa</a></li>
-      <li><a href="../nasil/index.html">Nasıl yapılır</a></li>
-      <li><a href="../sss.html">Sık sorulan sorular</a></li>
-      <li><a href="../android.html">Android</a></li>
-      <li><a href="../ajanlar/index.html" aria-current="page">Ajanlar için</a></li>
-      <li><a href="../gizlilik.html">Gizlilik</a></li>
-    </ul>
-    </nav>
-  </header>
-  <main id="icerik" tabindex="-1">
-<h1>Tefsir Defteri: ajan kılavuzu</h1>
-<p class="not">Bu sayfa, yapay zeka ajanlarına verilecek genel beceri dosyasının okunabilir biçimidir. Ham dosya: <a href="SKILL.md">SKILL.md</a>. Komutların tam başvurusu: <a href="../cli-manual.html">komut satırı kılavuzu</a> (<a href="../cli-manual.md">ham Markdown</a>). Tefsir kimlikleri: <a href="../tefsirler.html">tefsir kataloğu</a>.</p>
-<p>Tefsir Defteri, tefsirleri çevrimiçi kaynaklardan indirip bir proje dosyasında (<code>.tdp</code>) düzenleyen ve e-kitap olarak dışa aktaran masaüstü uygulamasıdır. Ajan olarak komut satırını kullan; okuma paneli dışındaki her işlev oradadır. Tam başvuru: <code>tefsir-defteri manual</code>.</p>
-<h2>Komut adı</h2>
-<ul>
-<li>Linux (kaynaktan kurulum): <code>tefsir-defteri</code>
-<li>Linux (Flatpak): <code>flatpak run io.github.vktx71.TefsirDefteri</code> ardından alt komut. Flatpak içinde <code>/tmp</code> ve <code>/var/tmp</code> kum havuzuna özeldir; oraya yol verme.
-<li>Windows: kurulum dizinindeki <code>tefsir-defteri-cli.exe</code>
-</ul>
-<p>Aşağıda kısaca <code>tefsir-defteri</code> yazılmıştır.</p>
-<h2>Temel kavramlar</h2>
-<ul>
-<li><strong>Ayet belirtimi</strong>: sure grupları <code>;</code>, ayetler <code>,</code>, aralık <code>-</code>. <code>1</code> Fâtiha'nın tamamı, <code>2:255</code> tek ayet, <code>2:1-5,255</code>, <code>1;2:255;112</code>. Kabuk bozmasın diye tırnak içinde ver.
-<li><strong>Tefsir kimliği</strong>: <code>KAYNAK-SIRA</code>, örnek <code>001-006</code>. Kimliği tahmin etme; <code>tefsir-defteri tafsirs --json</code> ile öğren (<code>--language tr</code> gibi süzgeç var). <code>--tafsirs</code> boş bırakılırsa kullanıcının sabit listesi (<code>pin list</code>) kullanılır.
-<li><strong>Proje</strong>: <code>--project</code> dosya yolu, proje klasörü ya da son projelerdeki görünen ad olabilir. Klasör ve dosya adında Türkçe harfler düz harfe çevrilir.
-<li>Liste veren komutlar <code>--json</code> alır; ayrıştırmak için onu kullan.
-</ul>
-<h2>İş akışı</h2>
-<pre><code>tefsir-defteri tafsirs --json                       # 1. kimlikleri bul
-tefsir-defteri new --name &quot;Ayetel Kursi&quot; --ayahs &quot;2:255&quot; \
-    --tafsirs &quot;001-006,001-007&quot;                     # 2. oluştur ve indir
-tefsir-defteri crossref --project &quot;Ayetel Kursi&quot; --json   # 3. yönlendirmeleri incele
-tefsir-defteri crossref --project &quot;Ayetel Kursi&quot; --apply --only 3,7
-tefsir-defteri export --project &quot;Ayetel Kursi&quot; --format epub  # 4. dışa aktar</code></pre>
-<p>Çıktı proje klasöründeki <code>exports/</code> altına, proje adıyla yazılır; başka yer için <code>--output</code>.</p>
-<h2>Proje düzenleme</h2>
-<p><code>project info | set | add-ayahs | remove-ayahs | add-tafsirs | remove-tafsirs | order | ignore | unignore | download | delete</code>, hepsi <code>--project</code> ister. <code>order</code> projedeki tefsirlerin tamamını istenen sırayla ister. <code>ignore --tafsir ID --ayahs SPEC</code> ayeti yalnız o tefsirde gizler. <code>delete</code> geri alınamaz; kullanıcı açıkça istemedikçe <code>--yes</code> verme.</p>
-<h2>Yönlendirmeler (crossref)</h2>
-<p>Tefsirdeki "bkz. ayet" tarzı atıfları bulur. Kitap künyesi ve hadis numarası ayet atfından otomatik olarak güvenle ayrılamaz: <code>--json</code> çıktısında <code>context</code> alanını oku, <code>suspicious</code> işaretli kayıtları kullanıcıya sor ya da ekleme. Seçtiklerini <code>--apply --only</code> ile ekle; betikte sıra numarası yerine kararlı <code>id</code> alanını kullan.</p>
-<h2>Dışa aktarma seçenekleri</h2>
-<p><code>--format epub|pdf|html</code> zorunlu. <code>--no-toc</code>, <code>--no-cover</code>, <code>--no-embed-font</code> (yalnız HTML), <code>--birlestirme</code> (ardışık ayetlerde aynı metni birleştirme). PDF, sistemde Pango kütüphaneleri yoksa hata verir; o zaman EPUB ya da HTML öner.</p>
-<h2>İndirme sonuçlarını okuma</h2>
-<p>İndirme satırlarında <code>indi</code>, <code>yok</code> ve <code>HATA</code> görünür. <code>yok</code>: kaynakta o ayetin tefsiri yok, yeniden denemek işe yaramaz. <code>HATA</code>: ağ ya da sunucu sorunu, <code>project download</code> ile yeniden dene. Çıkış kodları: <code>0</code> başarı, <code>1</code> hata (<code>HATA:</code> önekiyle standart hataya), <code>2</code> en az bir öge ağ hatasıyla indirilemedi.</p>
-<h2>Kurallar</h2>
-<ul>
-<li>Dinî metni kendin üretme ya da düzeltme; yalnız uygulamanın indirdiğini kullan.
-<li>Uzun indirmeler (<code>cache --all</code> gibi) saatler sürebilir; başlatmadan önce sor.
-<li>Önbelleği silen (<code>cache --clear</code>) ve projeyi silen komutlar için onay al.
-<li>Kullanıcının dosya yollarını ve kişisel bilgilerini çıktıya ya da dış hizmetlere yazma.
-  </main>
-  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+<p>Bu sayfa taşındı. Yeni adres: <a href="../tr/komut-satiri.html">../tr/komut-satiri.html</a></p>
 </body>
 </html>

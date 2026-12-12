@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="tr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İndirme ve kurulum · Tefsir Defteri</title>
+<meta name="description" content="Tefsir Defteri&#x27;ni Android, Windows ve Linux&#x27;a kurma: APK, MSI, EXE, Flatpak, AppImage ve deb.">
+<link rel="stylesheet" href="../assets/stil.css">
+<link rel="alternate" hreflang="tr" href="../tr/indir.html">
+</head>
+<body>
+<a class="atla" href="#icerik">İçeriğe atla</a>
+<header class="ust"><div class="ust-ic">
+<a class="marka" href="index.html">Tefsir Defteri</a>
+<nav class="dil-secici" aria-label="Dil"><ul><li><a href="indir.html" lang="tr" aria-current="page">Türkçe</a></li></ul></nav>
+</div></header>
+<div class="govde">
+<nav class="menu" aria-label="Belge menüsü"><details open><summary>Menü</summary>
+<h2>Başlarken</h2><ul>
+<li><a href="index.html">Ana sayfa</a></li>
+<li><a href="indir.html" aria-current="page">İndirme ve kurulum</a></li>
+<li><a href="ilk-adimlar.html">İlk adımlar</a></li>
+<li><a href="sihirbaz.html">Yeni defter sihirbazı</a></li>
+</ul>
+<h2>Okuma</h2><ul>
+<li><a href="indirme.html">İndirme ve durum</a></li>
+<li><a href="okuma.html">Okuma ekranı</a></li>
+<li><a href="coklu-okuma.html">Çoklu okuma</a></li>
+<li><a href="agac.html">Ağaç ve menüler</a></li>
+</ul>
+<h2>Defter</h2><ul>
+<li><a href="tefsirler.html">Tefsirler</a></li>
+<li><a href="yonlendirme.html">Yönlendirmeler</a></li>
+<li><a href="disa-aktarma.html">Dışa aktarma</a></li>
+<li><a href="hizli-belge.html">Hızlı Belge</a></li>
+</ul>
+<h2>Uygulama</h2><ul>
+<li><a href="ayarlar.html">Ayarlar</a></li>
+<li><a href="masaustu.html">Masaüstü</a></li>
+<li><a href="android.html">Android</a></li>
+<li><a href="kisayollar.html">Klavye kısayolları</a></li>
+<li><a href="komut-satiri.html">Komut satırı</a></li>
+<li><a href="gecis.html">Python sürümünden geçiş</a></li>
+</ul>
+<h2>Yardım</h2><ul>
+<li><a href="sss.html">Sık sorulan sorular</a></li>
+<li><a href="gizlilik.html">Gizlilik</a></li>
+</ul>
+</details></nav>
+<main id="icerik" tabindex="-1">
+<!-- Bu dosya docs/_araclar/uret.py ile üretilir; docs/_kaynak altındaki parçayı düzenleyin. -->
+<h1>İndirme ve kurulum</h1>
+<p class="ozet">Bütün kurulum dosyaları GitHub'daki sürüm sayfasındadır. Linux için ayrıca imzalı bir Flatpak deposu vardır.</p>
+
+<p><a class="dugme" href="https://github.com/vktx71/tefsir-defteri/releases/latest">Son sürüm sayfası</a></p>
+
+<h2 id="android">Android</h2>
+<p>Android 8.0 ve üstü gerekir. Sürüm sayfasından <code>TefsirDefteri-android-SÜRÜM.apk</code> dosyasını indirin.</p>
+<ol>
+  <li>Dosyayı telefonda açın.</li>
+  <li>Android "bilinmeyen kaynaklardan yükleme" izni isterse tarayıcınıza ya da dosya yöneticinize bu izni verin.</li>
+  <li>Kur'a dokunun. Kurulumdan sonra izni geri alabilirsiniz.</li>
+</ol>
+<p>Yeni sürümü kurmak için aynı yolu izleyin. Defterleriniz silinmez. Ayrıntı: <a href="android.html">Android sayfası</a>.</p>
+
+<h2 id="windows">Windows</h2>
+<p>İki kurulum dosyası vardır. İkisi de aynı uygulamayı kurar.</p>
+<ul>
+  <li><code>TefsirDefteri-SÜRÜM.msi</code>: Windows Installer paketi. Kurumsal dağıtım ve sessiz kurulum için uygundur.</li>
+  <li><code>TefsirDefteri-SÜRÜM.exe</code>: adım adım kurulum sihirbazı.</li>
+</ul>
+<p>Uygulama kullanıcı klasörüne kurulur, yönetici izni istemez. Başlat menüsünde "Tefsir Defteri" adıyla görünür. Uygulama açılışta yeni sürümü denetler. Yeni sürüm varsa "İndir ve kur" der. Kurulum dosyası SHA-256 özetiyle doğrulanır, sonra kurulum başlar.</p>
+<p>Windows SmartScreen "tanınmayan uygulama" uyarısı verirse "Ek bilgi" ve "Yine de çalıştır" seçin.</p>
+
+<h2 id="linux">Linux</h2>
+<h3 id="flatpak">Flatpak (önerilen)</h3>
+<p>Depoyu bir kez ekleyin. Güncellemeler <code>flatpak update</code> ile gelir.</p>
+<pre><code>flatpak remote-add --if-not-exists flathub \
+    https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak remote-add --if-not-exists tefsir-defteri \
+    https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo
+flatpak install tefsir-defteri io.github.vktx71.TefsirDefteri
+flatpak run io.github.vktx71.TefsirDefteri</code></pre>
+<p>Depo GPG ile imzalıdır; ortak anahtar depo tanımının içindedir. Eski Python sürümünü bu depodan kurduysanız <code>flatpak update</code> sizi yeni sürüme geçirir. Ayarlarınız ilk açılışta taşınır.</p>
+
+<h3 id="appimage">AppImage</h3>
+<p>Sürüm sayfasında AppImage dosyası varsa indirin, çalıştırma izni verin ve açın:</p>
+<pre><code>chmod +x TefsirDefteri-*.AppImage
+./TefsirDefteri-*.AppImage</code></pre>
+
+<h3 id="deb">deb paketi (Debian, Ubuntu)</h3>
+<pre><code>sudo apt install ./tefsir-defteri_*.deb</code></pre>
+<p>Paket uygulamayı <code>/opt/tefsir-defteri</code> altına kurar ve menüye ekler.</p>
+
+<h2 id="gereksinim">Gereksinimler</h2>
+<ul>
+  <li>Masaüstü paketleri kendi Java çalışma ortamını içerir. Ayrıca Java kurmanız gerekmez.</li>
+  <li>PDF üretimi uygulamanın içindedir. Tarayıcı ya da harici araç gerekmez.</li>
+  <li>Tefsir indirmek için internet gerekir. İnen metinler cihazda kalır.</li>
+</ul>
+<p>Kurulumdan sonra: <a href="ilk-adimlar.html">İlk adımlar</a>.</p>
+<nav class="sayfa-gecis" aria-label="Önceki / Sonraki"><a href="index.html" rel="prev">Önceki: Ana sayfa</a><a href="ilk-adimlar.html" rel="next">Sonraki: İlk adımlar</a></nav>
+</main>
+</div>
+<footer class="alt"><p>Tefsir Defteri belgeleri. Uygulama GPL-3.0 lisanslıdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kodu</a></p></footer>
+</body>
+</html>

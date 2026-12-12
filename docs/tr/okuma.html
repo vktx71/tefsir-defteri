@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="tr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Okuma ekranı · Tefsir Defteri</title>
+<meta name="description" content="Okuma ekranı: ayet seçme, yazı boyutu, kontrast koruması, Arapça sağdan sola, çeviriyazı, metin içi arama, kopyalama, tam ekran.">
+<link rel="stylesheet" href="../assets/stil.css">
+<link rel="alternate" hreflang="tr" href="../tr/okuma.html">
+</head>
+<body>
+<a class="atla" href="#icerik">İçeriğe atla</a>
+<header class="ust"><div class="ust-ic">
+<a class="marka" href="index.html">Tefsir Defteri</a>
+<nav class="dil-secici" aria-label="Dil"><ul><li><a href="okuma.html" lang="tr" aria-current="page">Türkçe</a></li></ul></nav>
+</div></header>
+<div class="govde">
+<nav class="menu" aria-label="Belge menüsü"><details open><summary>Menü</summary>
+<h2>Başlarken</h2><ul>
+<li><a href="index.html">Ana sayfa</a></li>
+<li><a href="indir.html">İndirme ve kurulum</a></li>
+<li><a href="ilk-adimlar.html">İlk adımlar</a></li>
+<li><a href="sihirbaz.html">Yeni defter sihirbazı</a></li>
+</ul>
+<h2>Okuma</h2><ul>
+<li><a href="indirme.html">İndirme ve durum</a></li>
+<li><a href="okuma.html" aria-current="page">Okuma ekranı</a></li>
+<li><a href="coklu-okuma.html">Çoklu okuma</a></li>
+<li><a href="agac.html">Ağaç ve menüler</a></li>
+</ul>
+<h2>Defter</h2><ul>
+<li><a href="tefsirler.html">Tefsirler</a></li>
+<li><a href="yonlendirme.html">Yönlendirmeler</a></li>
+<li><a href="disa-aktarma.html">Dışa aktarma</a></li>
+<li><a href="hizli-belge.html">Hızlı Belge</a></li>
+</ul>
+<h2>Uygulama</h2><ul>
+<li><a href="ayarlar.html">Ayarlar</a></li>
+<li><a href="masaustu.html">Masaüstü</a></li>
+<li><a href="android.html">Android</a></li>
+<li><a href="kisayollar.html">Klavye kısayolları</a></li>
+<li><a href="komut-satiri.html">Komut satırı</a></li>
+<li><a href="gecis.html">Python sürümünden geçiş</a></li>
+</ul>
+<h2>Yardım</h2><ul>
+<li><a href="sss.html">Sık sorulan sorular</a></li>
+<li><a href="gizlilik.html">Gizlilik</a></li>
+</ul>
+</details></nav>
+<main id="icerik" tabindex="-1">
+<!-- Bu dosya docs/_araclar/uret.py ile üretilir; docs/_kaynak altındaki parçayı düzenleyin. -->
+<h1>Okuma ekranı</h1>
+<p class="ozet">Okuma sekmesinde solda ağaç, sağda okuma paneli vardır. Ağaçta bir tefsir satırına tıklayınca metin panelde açılır.</p>
+
+<figure>
+<img src="../img/masaustu/okuma.png" width="1600" height="900" alt="Okuma ekranı. Solda ağaçta Beydavi Tefsiri altında Kehf ve Kehf 1, 2, 3, 4 satırları; Kehf 1 seçili. Sağda 'Panel 1' başlıklı panelde 'Kehf 1 · Beydavi Tefsiri' sekmesi açık. Panelin araç çubuğunda önceki, sonraki, yazıyı küçült, yüzde 115, yazıyı büyüt ve yok say düğmeleri. Altında Beydavi'nin Kehf 1 tefsiri; ayet mealinin bazı kısımları renkli.">
+<figcaption>Okuma ekranı: solda ağaç, sağda panel.</figcaption>
+</figure>
+
+<h2 id="baslamak">Okumaya başlamak</h2>
+<ul>
+  <li>Ağaçta bir ayetin tefsir satırına tıklayın. Metin etkin paneldeki açık sekmede açılır.</li>
+  <li>Panel boşsa <strong>İlk ayetten başla</strong> düğmesi defterin ilk ayetini açar.</li>
+  <li>Panelin araç çubuğundaki <strong>Önceki</strong> ve <strong>Sonraki</strong> düğmeleri sırayla bir önceki ya da bir sonraki bölüme geçer. Masaüstünde <kbd>Alt</kbd>+<kbd>Sol</kbd> ve <kbd>Alt</kbd>+<kbd>Sağ</kbd> da olur.</li>
+</ul>
+
+<h2 id="yazi-boyutu">Yazı boyutu</h2>
+<p>Panelin <strong>A−</strong> ve <strong>A+</strong> düğmeleri yalnız o panelin yazısını küçültür ya da büyütür. Aradaki yüzde değeri o anki boyuttur. Masaüstünde <kbd>Ctrl</kbd>+<kbd>artı</kbd> ve <kbd>Ctrl</kbd>+<kbd>eksi</kbd> etkin paneli büyütür ya da küçültür. Bütün panellerin başlangıç boyutu Ayarlar'daki "Okuma yazı boyutu"dur.</p>
+
+<h2 id="kontrast">Kontrast koruması</h2>
+<p>Kaynak sitelerin metinlerinde renkli yazılar vardır: ayet mealleri kırmızı, açıklamalar mavi gibi. Bu renkler koyu temada okunmaz hale gelebilir. Uygulama koyu temada renkleri kendiliğinden düzeltir: koyu yazıları açar, açık zeminleri koyulaştırır. Renklerin anlamı korunur, okunabilirlik artar. Ayarlar'daki "Yüksek kontrast" seçeneği arayüz renklerini daha da belirginleştirir.</p>
+
+<h2 id="arapca">Arapça ve sağdan sola</h2>
+<p>Arapça tefsirler sağdan sola dizilir ve Amiri yazı tipiyle gösterilir. Aynı metinde Türkçe ve Arapça karışıksa her parça kendi yönünde akar. Yazı tipini Ayarlar'daki "Okuma yazı tipi"nden değiştirebilirsiniz.</p>
+<figure>
+<img src="../img/masaustu/iki-panel-arapca.png" width="1600" height="900" alt="İki panel yan yana. Solda Panel 1'de Beydavi'nin Türkçe Kehf 1 tefsiri soldan sağa. Sağda Panel 2'de Camiu'l-Beyan (Taberi) Arapça metni sağdan sola, harekeli ayet parçaları süslü parantez içinde.">
+<figcaption>Türkçe ve Arapça tefsir yan yana.</figcaption>
+</figure>
+
+<h2 id="ceviriyazi">Çeviriyazı</h2>
+<p>Bazı Türkçe tefsirlerde Arapça ibarelerin Latin harfli okunuşu (çeviriyazı) da yer alır. Uygulama bu parçaları ayrı tanır. Metin içi aramada çeviriyazı parçaları atlanır; böylece Arapça bir ibareyi ararken okunuşla karışmaz.</p>
+
+<h2 id="metinde-ara">Metin içi arama (Ctrl+F)</h2>
+<p>Okuma panelindeyken <kbd>Ctrl</kbd>+<kbd>F</kbd> panelin üstünde arama kutusu açar. Android'de panelin büyüteç düğmesi aynı işi yapar.</p>
+<ul>
+  <li>Eşleşmeler vurgulanır. "1 / 2 eşleşme" sayacı nerede olduğunuzu söyler.</li>
+  <li><kbd>Enter</kbd> ya da <kbd>F3</kbd> sonraki, <kbd>Shift</kbd>+<kbd>Enter</kbd> ya da <kbd>Shift</kbd>+<kbd>F3</kbd> önceki eşleşmeye gider.</li>
+  <li><kbd>Esc</kbd> aramayı kapatır.</li>
+  <li>Ağaçtayken <kbd>Ctrl</kbd>+<kbd>F</kbd> ağaçta arar. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> her zaman ağaçta arar.</li>
+</ul>
+<figure>
+<img src="../img/masaustu/metinde-ara.png" width="1600" height="900" alt="Panel 1'de metin içi arama açık. Arama kutusunda 'kitab' yazıyor, altında '1 / 2 eşleşme' sayacı, yukarı ve aşağı oklar ve kapat düğmesi. Metinde 'kitabın' kelimesindeki 'kitab' kısmı vurgulu.">
+<figcaption>Ctrl+F ile panel içinde arama.</figcaption>
+</figure>
+
+<h2 id="kopyalama">Seçme ve kopyalama</h2>
+<p>Metni fareyle ya da parmakla seçip kopyalayabilirsiniz. Sağ tık menüsündeki "Tümünü seç" ve "Tümünü kopyala" bölümün tamamını panoya alır. Android'de panelin kopyala düğmesi aynı işi yapar.</p>
+
+<h2 id="yok-say">Bu ayeti yok say</h2>
+<p>Panelin göz simgeli düğmesi açık bölümü yok sayar. Yok sayılan bölüm okunabilir ama dışa aktarılan kitaba girmez. Aynı düğme yok saymayı geri alır.</p>
+
+<h2 id="tam-ekran">Tam ekran okuma</h2>
+<p>Masaüstünde <kbd>F11</kbd> ağacı, menüyü ve çubukları gizler; yalnız paneller kalır. <kbd>Esc</kbd> ya da <kbd>F11</kbd> çıkar. Android'de sağ üstteki tam ekran düğmesi aynı işi yapar.</p>
+<nav class="sayfa-gecis" aria-label="Önceki / Sonraki"><a href="indirme.html" rel="prev">Önceki: İndirme ve durum</a><a href="coklu-okuma.html" rel="next">Sonraki: Çoklu okuma</a></nav>
+</main>
+</div>
+<footer class="alt"><p>Tefsir Defteri belgeleri. Uygulama GPL-3.0 lisanslıdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kodu</a></p></footer>
+</body>
+</html>

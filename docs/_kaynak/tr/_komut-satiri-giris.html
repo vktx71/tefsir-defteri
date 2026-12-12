@@ -1,0 +1,13 @@
+<!-- baslik: Komut satırı | ozet: Tefsir Defteri komut satırı aracının kılavuzu: defter kurma, indirme, yönlendirme taraması, dışa aktarma, yerel kaynaklar ve JSON çıktıları. -->
+<h1>Komut satırı kılavuzu</h1>
+<p class="ozet">Komut satırı aracı masaüstü kurulumuyla gelir. Betik yazanlar ve yapay zeka ajanları için okuma paneli dışındaki her işi yapar. Aşağıdaki metin uygulamanın içindeki kılavuzun aynısıdır; <code>tefsir-defteri manual</code> da aynı metni yazar.</p>
+
+<h2 id="komut-adi">Komut adı</h2>
+<ul>
+  <li>Linux, Flatpak: <code>flatpak run io.github.vktx71.TefsirDefteri --cli</code> ve ardından alt komut.</li>
+  <li>Linux, deb ya da AppImage: kurulum klasöründeki <code>lib/app/resources/tefsir-defteri-cli</code>. deb kurulumunda tam yol <code>/opt/tefsir-defteri/lib/app/resources/tefsir-defteri-cli</code>'dir.</li>
+  <li>Windows: kurulum klasöründeki <code>tefsir-defteri-cli.bat</code>.</li>
+</ul>
+<p>Kolaylık için bir takma ad tanımlayın; aşağıda kısaca <code>tefsir-defteri</code> yazılmıştır:</p>
+<pre><code>alias tefsir-defteri='flatpak run io.github.vktx71.TefsirDefteri --cli'</code></pre>
+<p>Kılavuzda "proje" geçen seçenek adları (<code>--project</code>, <code>project info</code>) defter demektir; "crossref" yönlendirme taramasıdır. Bu adlar eski sürümle uyum için korunmuştur.</p>

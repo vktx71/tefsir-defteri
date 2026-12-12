@@ -1,0 +1,37 @@
+<!-- baslik: Yönlendirmeler | ozet: Tefsirlerdeki "şu ayete bakınız" atıflarını tarama, eksik ayetleri ekleme, şüpheli atıflar, yok sayma ve yalnız yönlendirme olan ayetleri otomatik yok sayma. -->
+<h1>Yönlendirmeler</h1>
+<p class="ozet">Klasik tefsirler bazen bir ayeti açıklamaz, "bkz: 6. ayet" diyerek başka bir ayete yönlendirir. Yönlendirme taraması bu atıfları bulur. Hedef ayet defterde yoksa tek dokunuşla eklersiniz.</p>
+
+<h2 id="tarama">Tarama</h2>
+<p>Tarama indirme bitince kendiliğinden yapılır. Elle başlatmak için Defter sekmesindeki <strong>Yönlendirme taraması yap</strong> düğmesine basın. Masaüstünde Araçlar menüsündeki "Yönlendirme taraması" ya da <kbd>Ctrl</kbd>+<kbd>I</kbd> da Defter sekmesini açar.</p>
+<p>Okuma ekranının sağ altındaki sayaç çözülmemiş yönlendirme sayısını gösterir: "Çözülmemiş yönlendirme: 3". Sayaca tıklayınca liste açılır. İndirme sürerken sayaç "indirme bitince taranacak" der.</p>
+<figure>
+<img src="../img/masaustu/yonlendirme-taramasi.png" width="1600" height="900" alt="Defter sekmesinin Yönlendirme taraması bölümü. 'Yönlendirme bulunamadı.' yazıyor. Altında Genişletilmiş yönlendirme taraması anahtarı ve açıklaması, Yönlendirme taraması yap düğmesi, 'Yalnız yönlendirme olan ayetleri yok say (0)' düğmesi ve bu düğmenin açıklaması, en altta Kaynak başına arama kelimelerini göster bağlantısı.">
+<figcaption>Yönlendirme taraması bölümü. Bu defterde atıf bulunmadı.</figcaption>
+</figure>
+
+<h2 id="liste">Yönlendirme listesi</h2>
+<p>Bulunan her atıf bir satırdır: "Beydavi, Kehf 4 → 6. ayet" gibi. Satırda durum yazar:</p>
+<ul>
+  <li><strong>Defterde mevcut</strong>: hedef ayet zaten defterde.</li>
+  <li><strong>Defterde yok</strong>: <strong>Ayeti ekle</strong> düğmesi hedefi deftere ekler ve arka planda indirir. Eklenen ayet yalnız atfı veren tefsirde listelenir.</li>
+  <li><strong>Şüpheli</strong>: atıf bir dipnotta geçiyor, sayıdan önce tırnak içinde kitap adı var ya da sayıdan sonra "cilt/sayfa" ayracı var. Bunlar büyük olasılıkla ayet atfı değildir; uygulama sebebini yazar.</li>
+  <li><strong>Yok sayıldı</strong>: listeden çıkarılmış atıf. "Yok sayılanları göster" ile görünür.</li>
+</ul>
+<p><strong>Bağlamı göster</strong> atfın geçtiği cümleyi iki yanıyla açar. Karar vermeden önce okuyun.</p>
+
+<h2 id="genis">Genişletilmiş tarama</h2>
+<p>Varsayılan tarama yalnız kısa içerikli ayetlere bakar; çünkü yönlendiren ayetler genelde kısadır. <strong>Genişletilmiş yönlendirme taraması</strong> açılırsa bütün ayetler taranır. Daha çok atıf bulur, daha çok şüpheli satır da çıkarır.</p>
+
+<h2 id="kelimeler">Arama kelimeleri</h2>
+<p>Tarama her kaynak için belirli kelimeleri arar. Örneğin Tefsir Sitesi için <code>bkz:</code> ve <code>için bak:</code>, Altafsir.com için <code>انظر</code>. Kelimeleri "Kaynak başına arama kelimelerini göster" bağlantısıyla değiştirebilirsiniz. Virgülle ayırın. Boş bırakılan kaynak taranmaz. "Varsayılana dön" eski hale getirir.</p>
+<p>Burada yapılan değişiklik yalnız bu deftere aittir. Bütün defterler için Ayarlar'daki "Yönlendirme arama kelimelerini göster" bölümünü kullanın.</p>
+<figure>
+<img src="../img/masaustu/yonlendirme-kelimeleri.png" width="1600" height="900" alt="Arama kelimeleri açık. Tefsir Sitesi arama kelimeleri kutusunda 'bkz:, için bak:' yazıyor, altında 'Varsayılan: bkz:, için bak:. Boş bırakılırsa bu kaynak taranmaz.' notu ve Kaydet düğmesi. Altafsir.com (Arapça) kutusunda Arapça 'انظر' kelimesi.">
+<figcaption>Kaynak başına arama kelimeleri.</figcaption>
+</figure>
+
+<h2 id="tam-yonlendirme">Yalnız yönlendirme olan ayetler</h2>
+<p>Birlikte tefsir edilen ayetlerde kaynak her ayet için ayrı sayfa verir; ama asıl açıklama tek ayettedir. Ötekilerde yalnız "6. ayete bakınız" yazar. Bu sayfalar kitapta boş bölüm gibi durur.</p>
+<p><strong>Yalnız yönlendirme olan ayetleri yok say</strong> düğmesi bu ayetleri atfı veren tefsirde tek seferde yok sayar. Hedef ayet defterde yoksa önce eklenir ve indirilir. Hedef de yalnız yönlendirmeyse ayete dokunulmaz. Açıklama cümlesi olan ayet ("... metni. Ayrıca bkz: 5.") yalnız yönlendirme sayılmaz.</p>
+<p>Bu işi kendiliğinden yaptırmak için sihirbazın ilk adımında "Yalnız başka ayete yönlendiren bölümleri çıkarma" kutusunu işaretleyin. Dışa Aktar ekranında aynı adlı seçenek de vardır: defteri değiştirmeden yalnız o çıktıda bu bölümleri atlar.</p>

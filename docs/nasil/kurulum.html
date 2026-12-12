@@ -1,66 +1,13 @@
 <!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kurulum ve güncelleme — Tefsir Defteri</title>
-  <link rel="stylesheet" href="../stil.css">
+<meta charset="utf-8">
+<title>Taşındı · Tefsir Defteri</title>
+<meta http-equiv="refresh" content="0; url=../tr/indir.html">
+<link rel="canonical" href="../tr/indir.html">
+<meta name="robots" content="noindex">
 </head>
 <body>
-  <a class="atla" href="#icerik">İçeriğe atla</a>
-  <header>
-    <p class="marka"><a href="../index.html">Tefsir Defteri</a></p>
-    <nav aria-label="Ana menü">
-    <ul>
-      <li><a href="../index.html">Ana sayfa</a></li>
-      <li><a href="../nasil/index.html">Nasıl yapılır</a></li>
-      <li><a href="../sss.html">Sık sorulan sorular</a></li>
-      <li><a href="../android.html">Android</a></li>
-      <li><a href="../ajanlar/index.html">Ajanlar için</a></li>
-      <li><a href="../gizlilik.html">Gizlilik</a></li>
-    </ul>
-    </nav>
-  </header>
-  <main id="icerik" tabindex="-1">
-<h1>Kurulum ve güncelleme</h1>
-    <section aria-labelledby="win">
-      <h2 id="win">Windows</h2>
-      <ol>
-        <li><a href="https://github.com/vktx71/tefsir-defteri/releases/latest">Sürüm sayfasından</a> <code>TefsirDefteri-&lt;sürüm&gt;-Kurulum.exe</code> dosyasını indirin.</li>
-        <li>Dosyayı çalıştırın. Kurulum yalnız sizin kullanıcı hesabınıza yapılır, yönetici izni istemez. Eski sürüm varsa üstüne yazar.</li>
-        <li>Windows SmartScreen uyarı gösterirse "Ek bilgi", ardından "Yine de çalıştır" seçin. Kurulum dosyası imzalı olmadığı için bu uyarı çıkabilir.</li>
-        <li>Kurulum dilini seçin, ardından lisans anlaşması ekranında "Anlaşmayı kabul ediyorum" seçeneğini seçip "Sonraki" düğmesine basın.</li>
-        <li>Hedef klasör ekranında önerilen klasörü değiştirmeden "Sonraki" deyin.</li>
-        <li>Ek görevler ekranında isterseniz "Masaüstü simgesi oluştur" kutusunu işaretleyin; varsayılan olarak işaretsizdir.</li>
-        <li>Kuruluma hazır ekranında "Kur" düğmesine basın. Uygulama açıksa kurulum onu kapatmayı önerir.</li>
-        <li>Son ekranda "Tefsir Defteri uygulamasını çalıştır" kutusu işaretli gelir; "Bitir" ile kurulum kapanır ve uygulama açılır.</li>
-      </ol>
-      <p>Kurulum ekranlarının adları ve sırası Windows kurulum yardımcısının (Inno Setup) Türkçe metinleridir; sürüme göre küçük farklar olabilir.</p>
-      <p>Uygulama <code>%LOCALAPPDATA%\Programs\Tefsir Defteri</code> klasörüne kurulur. Başlat menüsünde "Tefsir Defteri" adıyla görünür; masaüstü kısayolu kurulumda isteğe bağlı bir seçenektir. Projeleriniz ve ayarlarınız bu klasörde değil, Belgeler ve kullanıcı ayarları altında durur; kaldırma ya da yeniden kurma onlara dokunmaz.</p>
-      <p>Komut satırı aracı aynı klasördeki <code>tefsir-defteri-cli.exe</code> dosyasıdır. Kurulum bu klasörü PATH'e eklemez; komutu tam yoluyla çalıştırın ya da klasörü PATH'e kendiniz ekleyin:</p>
-      <pre><code>"%LOCALAPPDATA%\Programs\Tefsir Defteri\tefsir-defteri-cli.exe" manual</code></pre>
-      <h3 id="kaldir">Kaldırma</h3>
-      <p>Windows Ayarları'nda Uygulamalar, Yüklü uygulamalar bölümünde "Tefsir Defteri"ni bulup "Kaldır" deyin; ya da Başlat menüsündeki "Tefsir Defteri" klasöründe "Tefsir Defteri programını kaldır" kısayolunu kullanın. Kaldırma uygulama klasörünü siler. Projeleriniz (<code>Belgeler\Tefsir Defteri Projeleri</code>), indirilen tefsirler (<code>Belgeler\Tefsir Defteri Kaynaklar</code>) ve ayarlarınız (<code>%APPDATA%\tefsir-defteri</code>) yerinde kalır; bunları istemiyorsanız elle silin.</p>
-      <p>Microsoft Store sürümü henüz yayında değildir; şimdilik yalnız sürüm sayfasındaki kurulum dosyası kullanılır.</p>
-      <figure><img src="../img/kurulum-windows.png" alt="Tefsir Defteri kurulum yardımcısı, lisans anlaşması ekranı: GPL sürüm 3 metni, altında Anlaşmayı kabul ediyorum ve Anlaşmayı kabul etmiyorum seçenekleri, Sonraki ve İptal düğmeleri" width="612" height="471"><figcaption>Kurulum yardımcısı: dil seçiminden sonra açılan lisans anlaşması ekranı. Devam etmek için Anlaşmayı kabul ediyorum seçeneğini seçip Sonraki düğmesine basın.</figcaption></figure>
-    </section>
-    <section aria-labelledby="linux">
-      <h2 id="linux">Linux</h2>
-      <p>Uygulama Flatpak olarak dağıtılır. Depoyu bir kez ekleyip kurun:</p>
-      <pre><code>flatpak remote-add --if-not-exists tefsir-defteri \
-    https://vktx71.github.io/tefsir-defteri-depo/tefsir-defteri.flatpakrepo
-flatpak install tefsir-defteri io.github.vktx71.TefsirDefteri</code></pre>
-      <p>Uygulama KDE çalışma zamanını kullanır; bu çalışma zamanı Flathub'dan gelir. Sisteminizde Flathub ekli değilse önce ekleyin:</p>
-      <pre><code>flatpak remote-add --if-not-exists flathub \
-    https://dl.flathub.org/repo/flathub.flatpakrepo</code></pre>
-    </section>
-    <section aria-labelledby="guncelle">
-      <h2 id="guncelle">Güncelleme</h2>
-      <p class="not">Windows'ta uygulama açılışta yeni sürüm olup olmadığını denetler. Yeni sürüm varsa sorar; onaylarsanız indirir, kurar ve kendini yeniden başlatır. Kurulum başlarken uygulama kapanır; açık proje bu sırada, normal kapanıştaki gibi kendiliğinden kaydedilir. Uygulama yeni sürümle açıldığında proje kendiliğinden açılmaz; karşılama ekranındaki son projeler listesinden ya da Dosya menüsünden yeniden açın. Elle denetlemek için Yardım menüsünde "Güncellemeleri Denetle..." seçin. Açılıştaki denetimi Araçlar menüsünden "Uygulama Ayarları..." penceresinde kapatabilirsiniz.</p>
-      <p class="not">Güncelleme "Güncelleme yapılamadı: …" ya da "Güncelleme denetlenemedi: …" iletisiyle başarısız olursa uygulama eski sürümle çalışmayı sürdürür; projeleriniz etkilenmez. İnternet bağlantısını denetleyip yeniden deneyin. Yine olmazsa <a href="https://github.com/vktx71/tefsir-defteri/releases/latest">sürüm sayfasından</a> yeni kurulum dosyasını indirip eski sürümün üstüne kurun.</p>
-      <p class="not">Linux'ta (Flatpak) güncelleme <code>flatpak update</code> komutuyla gelir; uygulama açıkken güncellediyseniz yeni sürüm uygulamayı kapatıp açınca devreye girer. Kaldırmak için <code>flatpak uninstall io.github.vktx71.TefsirDefteri</code>; projeler ve indirilen tefsirler Belgeler klasöründe kalır. Uygulama yeni sürüm bulursa kendini güncelleyemeyeceğini söyler ve sürüm sayfasını açmayı önerir.</p>
-    </section>
-  </main>
-  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+<p>Bu sayfa taşındı. Yeni adres: <a href="../tr/indir.html">../tr/indir.html</a></p>
 </body>
 </html>

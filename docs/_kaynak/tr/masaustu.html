@@ -1,0 +1,48 @@
+<!-- baslik: Masaüstü | ozet: Windows ve Linux masaüstü uygulaması: menüler, araç çubuğu, durum çubuğu, defter dosyası açma, tam ekran ve pencere davranışı. -->
+<h1>Masaüstü (Windows ve Linux)</h1>
+<p class="ozet">Masaüstü uygulaması Android'le aynı çekirdeği kullanır. Üstüne menü çubuğu, çoklu panel, sürükle bırak ve geniş klavye desteği ekler.</p>
+
+<h2 id="menuler">Menüler</h2>
+<p><kbd>Alt</kbd> menü çubuğunu açar. <kbd>Alt</kbd> ile birlikte altı çizili harf o menüyü açar. Açık menüde sol ve sağ oklar yan menüye geçer.</p>
+<ul>
+  <li><strong>Dosya</strong> (<kbd>Alt</kbd>+<kbd>D</kbd>): Yeni defter, Defter aç, Kaydet, Defteri kapat, Ayarlar, Çıkış.</li>
+  <li><strong>Düzenle</strong>: Ayet ekle, Tefsir ekle, Defter bilgisi.</li>
+  <li><strong>Görünüm</strong> (<kbd>Alt</kbd>+<kbd>G</kbd>): yeni okuma paneli, paneli ve etkin sekmeyi kapatma, panel sayısı, yan yana ya da alt alta diziliş, tema, yazı boyutu, ağacı göster ya da gizle, tam ekran.</li>
+  <li><strong>Git</strong>: sonraki ve önceki panel, sonraki ve önceki sekme, önceki ve sonraki tefsir bölümü, metinde ara, ağaçta ara.</li>
+  <li><strong>Araçlar</strong> (<kbd>Alt</kbd>+<kbd>R</kbd>): Dışa Aktar, E-kitap oluştur (EPUB), PDF oluştur, HTML olarak dışa aktar, Yönlendirme taraması, Defter bilgisi, Defterdeki tüm ayet tefsirlerini yeniden indir, Ayarlar.</li>
+  <li><strong>Yardım</strong> (<kbd>Alt</kbd>+<kbd>Y</kbd>): Klavye kısayolları, Güncellemeleri denetle, Hakkında.</li>
+</ul>
+<p>Menü çubuğunun sağındaki araç çubuğu: yeni defter, defter aç, kaydet, dışa aktar ve yönlendirme taraması. Defter aç düğmesinin yanında son defterler listesi de vardır.</p>
+
+<h2 id="durum-cubugu">Durum çubuğu</h2>
+<p>Pencerenin altında solda etkin panel ve sekme yazar: "Panel 1 etkin: Kehf 1 · Beydavi Tefsiri". Ağaç etkinse "Ağaç etkin" yazar. Sağda çözülmemiş yönlendirme sayacı vardır. Ekran okuyucu etkin paneldeki değişikliği duyurur.</p>
+
+<h2 id="defter-ac">Defter dosyası açma</h2>
+<p>Defterler <code>.tdp</code> uzantılı dosyalardır. Başka bir klasördeki ya da size gönderilen bir defteri açmak için Dosya menüsündeki <strong>Defter aç</strong>'ı ya da <kbd>Ctrl</kbd>+<kbd>O</kbd>'yu kullanın. Açılan defter listede "Konum: ..." bilgisiyle görünür. Listeden kaldırmak dosyayı silmez.</p>
+<p>Kurulum <code>.tdp</code> dosyalarını uygulamayla ilişkilendirir. Dosya yöneticisinde bir defter dosyasına çift tıklamak onu açar.</p>
+<p>Defter kaydı kendiliğinden yapılır. <kbd>Ctrl</kbd>+<kbd>S</kbd> defter adı ve açıklaması dahil hemen kaydeder. Aynı defter başka bir yerde değiştirildiyse uygulama üzerine yazmaz, sizi uyarır.</p>
+
+<h2 id="tam-ekran">Tam ekran ve pencere</h2>
+<ul>
+  <li><kbd>F11</kbd> tam ekran okuma moduna geçer: ağaç, menü ve çubuklar gizlenir. <kbd>Esc</kbd> ya da <kbd>F11</kbd> çıkar ve pencere eski boyut ve konumuna döner.</li>
+  <li>Uygulama pencere boyutunu, konumunu ve panel düzenini hatırlar.</li>
+  <li>İndirme ya da dışa aktarma sürerken pencereyi kapatırsanız onay ister.</li>
+</ul>
+
+<h2 id="windows">Windows'a özel</h2>
+<ul>
+  <li>Kurulum kullanıcı klasörüne yapılır: <code>%LOCALAPPDATA%\Programs\Tefsir Defteri</code>.</li>
+  <li>Ayarlar <code>%APPDATA%\TefsirDefteriKMP</code> altındadır.</li>
+  <li>Belgeler klasörü OneDrive'a yönlendirilmişse defterler oraya yazılır.</li>
+  <li>Komut satırı aracı kurulum klasöründeki <code>tefsir-defteri-cli.bat</code> dosyasıdır. Bkz. <a href="komut-satiri.html">Komut satırı</a>.</li>
+</ul>
+
+<h2 id="linux">Linux'a özel</h2>
+<ul>
+  <li>Ayarlar <code>~/.config/tefsir-defteri-kmp</code> altındadır. Belgeler klasörü <code>XDG_DOCUMENTS_DIR</code> ile bulunur.</li>
+  <li>Flatpak sürümü yalnız ev dizininize yazar. Defter klasörünü <code>/tmp</code> altına koymayın; Flatpak'ta orası uygulama kapanınca silinir.</li>
+  <li>Komut satırı: Flatpak'ta <code>flatpak run io.github.vktx71.TefsirDefteri --cli</code>, deb kurulumunda <code>/opt/tefsir-defteri/lib/app/resources/tefsir-defteri-cli</code>.</li>
+</ul>
+
+<h2 id="hata">Beklenmeyen hata</h2>
+<p>Uygulama beklenmedik bir hatayla karşılaşırsa bir pencere açar ve ayrıntıların yazıldığı günlük dosyasının yolunu verir. Bir sonraki açılışta da önceki kapanmanın günlüğünü hatırlatır. Hata bildirirken bu dosyayı ekleyin. Kaydedilmiş defterleriniz yerinde durur.</p>

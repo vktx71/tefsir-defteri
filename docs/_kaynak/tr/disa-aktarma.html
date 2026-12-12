@@ -1,0 +1,76 @@
+<!-- baslik: Dışa aktarma | ozet: Defteri EPUB, HTML ya da açık, koyu veya iki temalı PDF olarak dışa aktarma; gruplama, kapak, içindekiler, güncel belgeler ve paylaşma. -->
+<h1>Dışa aktarma</h1>
+<p class="ozet">Dışa Aktar sekmesi defteri kitap yapar. EPUB, PDF ve HTML'den bir ya da birkaçını seçin, <strong>Dışa aktar</strong> düğmesine basın. Masaüstünde kısayol <kbd>Ctrl</kbd>+<kbd>E</kbd>'dir.</p>
+
+<figure>
+<img src="../img/masaustu/disa-aktar.png" width="1600" height="900" alt="Dışa Aktar sekmesi. Biçim başlığı altında EPUB e-kitap işaretli, PDF belgesi ve HTML sayfası işaretsiz. Gruplama başlığı altında Tefsire göre ve seçili Ayete göre. 'Ardışık ayetlerde aynı tefsir metnini tek bölümde birleştir' işaretli, 'Yalnız başka ayete yönlendiren bölümleri çıkarma' işaretsiz. Altta geniş Dışa aktar düğmesi.">
+<figcaption>Dışa Aktar sekmesi.</figcaption>
+</figure>
+
+<h2 id="bicim">Biçimler</h2>
+<ul>
+  <li><strong>EPUB</strong>: e-kitap okuyucular için. İçindekiler ve kapak içerir.</li>
+  <li><strong>PDF</strong>: yazdırmak ve her cihazda aynı görünmek için. Yazı boyutu 8 ile 24 punto arasında seçilir.</li>
+  <li><strong>HTML</strong>: tek dosyalık web sayfası. Tarayıcıda açılır.</li>
+</ul>
+<p>En az bir biçim seçili kalmalıdır.</p>
+
+<h2 id="pdf-tema">PDF teması</h2>
+<p>PDF için üç seçenek vardır: <strong>Açık</strong>, <strong>Koyu</strong> ve <strong>İkisi birden</strong>. "İkisi birden" iki ayrı dosya üretir; koyu olanın adının sonuna <code>-koyu</code> eklenir. Koyu PDF karanlıkta ve ekranda okumak için uygundur.</p>
+<figure>
+<img src="../img/masaustu/disa-aktar-pdf-temasi.png" width="1600" height="900" alt="PDF teması başlığı altında Açık, Koyu ve seçili İkisi birden (iki ayrı dosya) seçenekleri. Altında PDF belgesi ayarları: İçindekiler ekle işaretli, Yazı boyutu 12 punto kaydırıcısı. En altta HTML sayfası ayarları başlığı.">
+<figcaption>PDF teması ve PDF ayarları.</figcaption>
+</figure>
+
+<h2 id="gruplama">Gruplama</h2>
+<ul>
+  <li><strong>Tefsire göre</strong>: her tefsir kendi bölümünde, ayetler sırayla.</li>
+  <li><strong>Ayete göre</strong>: her ayetin altında bütün tefsirler. Karşılaştırmalı okuma için.</li>
+</ul>
+<p><strong>Ardışık ayetlerde aynı tefsir metnini tek bölümde birleştir</strong>: klasik tefsirler ayetleri gruplayarak yorumlar; kaynak aynı metni gruptaki her ayete verir. Bu seçenek açıkken metin bir kez basılır ve başlık "Ayet 38-40" gibi aralığı gösterir.</p>
+
+<h2 id="secenekler">Biçime özel seçenekler</h2>
+<ul>
+  <li><strong>Kapak ekle</strong> ve <strong>İçindekiler ekle</strong>.</li>
+  <li><strong>Arapça yazı tipini göm</strong>: Amiri yazı tipi dosyaya gömülür. Dosya büyür ama her cihazda aynı görünür.</li>
+  <li>PDF'te içindekiler aynı zamanda PDF yer imleri olarak eklenir; okuyucunun yan çubuğundan bölümlere atlarsınız.</li>
+</ul>
+
+<h2 id="kapak">Kapak</h2>
+<ul>
+  <li><strong>Otomatik kapak</strong>: defter adı ve açıklamasıyla süslü bir kapak hazırlanır.</li>
+  <li><strong>Özel görsel</strong>: kendi PNG ya da JPEG görselinizi seçin. Görsel 25 MB'tan küçük olmalı.</li>
+  <li><strong>Kapaksız</strong>.</li>
+</ul>
+<figure>
+<img src="../img/masaustu/kapak.png" width="1600" height="900" alt="Kapak bölümü. Otomatik kapak seçili, 'Defter adı ve açıklamasıyla hazırlanır' notu. Özel görsel ve Kapaksız seçenekleri. Altında lacivert ve altın süslemeli otomatik kapak önizlemesi ve dosyaların yazılacağı klasörün yolu.">
+<figcaption>Kapak seçenekleri ve önizleme.</figcaption>
+</figure>
+
+<h2 id="eksik">İndirilmemiş bölümler</h2>
+<p>Bazı bölümler inmemişse uygulama sorar: önce eksikleri indirip sonra dışa aktarmak ya da eksikleri atlayarak devam etmek. İndirme sürerken <strong>İndirme bitince dışa aktar</strong> düğmesi dışa aktarmayı sıraya alır. Bkz. <a href="indirme.html#eksikler">Eksikleri indirme</a>.</p>
+
+<h2 id="sonuc">Dosyalar hazır</h2>
+<p>Üretim bitince "Dosyalar hazır" kartı çıkar. Her dosya adına basınca dosya açılır. <strong>Paylaş</strong> düğmesi dosyaları başka bir uygulamaya gönderir. Dosyalar defter klasöründeki <code>exports</code> klasörüne yazılır; ekranın altında tam yol yazar.</p>
+<p>Aynı adlı dosya başka bir programda açıksa uygulama kapatıp yeniden denemenizi söyler. Android'de üretim bittiğinde uygulama arka plandaysa "Defter adı hazır" bildirimi gelir. Bildirimin <strong>Aç</strong> ve <strong>Paylaş</strong> düğmeleri vardır; bildirime dokunmak uygulamayı açar.</p>
+<figure>
+<img src="../img/masaustu/dosyalar-hazir.png" width="1600" height="900" alt="Dosyalar hazır kartı. Dört dosya düğmesi: Kehf Suresi 1-10.epub, Kehf Suresi 1-10.pdf, Kehf Suresi 1-10-koyu.pdf, Kehf Suresi 1-10.html. Altta Paylaş ve Kapat düğmeleri.">
+<figcaption>Üretim bitti: EPUB, açık PDF, koyu PDF ve HTML.</figcaption>
+</figure>
+
+<h2 id="guncel">Güncel belgeler hazır</h2>
+<p>Defter son üretimden beri değişmediyse Dışa Aktar sekmesinin başında <strong>Güncel belgeler hazır</strong> kartı çıkar. Kartta her belgenin adı, biçimi, boyutu ve tarihi, <strong>Aç</strong> ve <strong>Paylaş</strong> düğmeleri vardır. Aynı kitabı yeniden üretmenize gerek kalmaz.</p>
+<figure>
+<img src="../img/masaustu/guncel-belgeler.png" width="1600" height="900" alt="Güncel belgeler hazır kartı: 'Defter son üretimden beri değişmedi; bu belgeler günceldir.' Altında dört satır: epub 1,1 MB, koyu pdf 1012 KB, pdf 1004 KB, html 2,2 MB; hepsi 12 Aralık 2026 tarihli ve her birinde Aç ve Paylaş düğmeleri.">
+<figcaption>Güncel belgeler kartı.</figcaption>
+</figure>
+
+<h2 id="uretilenler">Üretilen belgeler</h2>
+<p>Sayfanın sonundaki <strong>Üretilen belgeler</strong> listesi bu defter için üretilmiş bütün dosyaları gösterir. Her satırda Aç, Paylaş ve Sil düğmeleri vardır. Sil, onay aldıktan sonra dosyayı kalıcı olarak siler.</p>
+<figure>
+<img src="../img/masaustu/uretilen-belgeler.png" width="1600" height="900" alt="Üretilen belgeler listesi. Dört kart: html, koyu pdf, pdf ve epub; her birinde biçim, boyut, tarih ve Aç, Paylaş, Sil düğmeleri.">
+<figcaption>Üretilen belgeler listesi.</figcaption>
+</figure>
+
+<h2 id="hizli-disa">Hızlı dışa aktarma</h2>
+<p>Defterler ekranında kartın menüsündeki <strong>Hızlı dışa aktar</strong> defteri açmadan son ayarlarla kitap üretir. Masaüstünde Araçlar menüsündeki "E-kitap oluştur (EPUB)", "PDF oluştur" ve "HTML olarak dışa aktar" komutları da tek biçimle hemen üretir.</p>

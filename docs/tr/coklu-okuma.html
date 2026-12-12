@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="tr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çoklu okuma · Tefsir Defteri</title>
+<meta name="description" content="Birden çok okuma paneli ve sekme: yan yana karşılaştırma, sekme taşıma, yeni panelde açma, F6 ile panel geçişi, tablette iki panel.">
+<link rel="stylesheet" href="../assets/stil.css">
+<link rel="alternate" hreflang="tr" href="../tr/coklu-okuma.html">
+</head>
+<body>
+<a class="atla" href="#icerik">İçeriğe atla</a>
+<header class="ust"><div class="ust-ic">
+<a class="marka" href="index.html">Tefsir Defteri</a>
+<nav class="dil-secici" aria-label="Dil"><ul><li><a href="coklu-okuma.html" lang="tr" aria-current="page">Türkçe</a></li></ul></nav>
+</div></header>
+<div class="govde">
+<nav class="menu" aria-label="Belge menüsü"><details open><summary>Menü</summary>
+<h2>Başlarken</h2><ul>
+<li><a href="index.html">Ana sayfa</a></li>
+<li><a href="indir.html">İndirme ve kurulum</a></li>
+<li><a href="ilk-adimlar.html">İlk adımlar</a></li>
+<li><a href="sihirbaz.html">Yeni defter sihirbazı</a></li>
+</ul>
+<h2>Okuma</h2><ul>
+<li><a href="indirme.html">İndirme ve durum</a></li>
+<li><a href="okuma.html">Okuma ekranı</a></li>
+<li><a href="coklu-okuma.html" aria-current="page">Çoklu okuma</a></li>
+<li><a href="agac.html">Ağaç ve menüler</a></li>
+</ul>
+<h2>Defter</h2><ul>
+<li><a href="tefsirler.html">Tefsirler</a></li>
+<li><a href="yonlendirme.html">Yönlendirmeler</a></li>
+<li><a href="disa-aktarma.html">Dışa aktarma</a></li>
+<li><a href="hizli-belge.html">Hızlı Belge</a></li>
+</ul>
+<h2>Uygulama</h2><ul>
+<li><a href="ayarlar.html">Ayarlar</a></li>
+<li><a href="masaustu.html">Masaüstü</a></li>
+<li><a href="android.html">Android</a></li>
+<li><a href="kisayollar.html">Klavye kısayolları</a></li>
+<li><a href="komut-satiri.html">Komut satırı</a></li>
+<li><a href="gecis.html">Python sürümünden geçiş</a></li>
+</ul>
+<h2>Yardım</h2><ul>
+<li><a href="sss.html">Sık sorulan sorular</a></li>
+<li><a href="gizlilik.html">Gizlilik</a></li>
+</ul>
+</details></nav>
+<main id="icerik" tabindex="-1">
+<!-- Bu dosya docs/_araclar/uret.py ile üretilir; docs/_kaynak altındaki parçayı düzenleyin. -->
+<h1>Çoklu okuma: paneller ve sekmeler</h1>
+<p class="ozet">Tefsirleri karşılaştırmak için birden çok okuma paneli açabilirsiniz. Her panelde birden çok sekme durur. Masaüstünde en çok dört panel, tablette iki panel yan yana açılır.</p>
+
+<figure>
+<img src="../img/masaustu/uc-panel-sekmeler.png" width="1600" height="900" alt="Ağaç gizlenmiş, üç panel ekranı kaplıyor. Her panelin başlığında panel adı, '2/2' sekme sayacı ve iki sekme var. Panel 1'de Kehf 2 Beydavi, Panel 2'de Kehf 2 Camiu'l-Beyan Arapça, Panel 3'te Kehf 2 Celaleyn açık.">
+<figcaption>Üç panel, her panelde iki sekme. Ağaç Ctrl+B ile gizlendi.</figcaption>
+</figure>
+
+<h2 id="panel">Panel açma ve kapatma</h2>
+<ul>
+  <li>Ağaçta bir satırın sağ tık ya da üç nokta menüsünden <strong>Yeni panelde aç</strong>: metni yeni bir panelde açar.</li>
+  <li>Görünüm menüsünden <strong>Yeni okuma paneli</strong> ya da <kbd>Ctrl</kbd>+<kbd>T</kbd>: boş panel ekler.</li>
+  <li>Görünüm menüsündeki <strong>Panel sayısı</strong>: 1, 2, 3 ya da 4 panel seçer.</li>
+  <li><strong>Panelleri yan yana diz</strong> ya da <strong>alt alta diz</strong>: dizilişi değiştirir.</li>
+  <li>Panel başlığındaki çarpı ya da <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd>: paneli kapatır.</li>
+  <li>Paneller arasındaki bölücüyü sürükleyerek genişlikleri ayarlayın. Bölücü klavyeyle de genişletilip daraltılabilir.</li>
+</ul>
+<figure>
+<img src="../img/masaustu/menu-gorunum.png" width="1600" height="900" alt="Görünüm menüsü açık. Yeni okuma paneli Ctrl+T, Okuma panelini kapat Ctrl+Shift+W, Etkin sekmeyi kapat Ctrl+W. Panel sayısı başlığı altında 1, 2, 3, 4 panel; 3 panel işaretli. Panelleri yan yana diz işaretli, Panelleri alt alta diz. Tema başlığı altında Açık, Koyu işaretli, Sisteme göre. Yazıyı büyüt, Yazıyı küçült, Ağacı göster ya da gizle Ctrl+B, Tam ekran okuma modu F11.">
+<figcaption>Görünüm menüsü: panel sayısı, diziliş ve tema.</figcaption>
+</figure>
+
+<h2 id="etkin-panel">Etkin panel</h2>
+<p>Bir anda tek panel etkindir. Etkin panelin başlığı vurgulu renktedir. Ağaçta normal tıklama metni etkin paneldeki açık sekmede açar. Pencerenin altındaki durum çubuğu "Panel 1 etkin: Kehf 2 · Beydavi Tefsiri" gibi neyin etkin olduğunu yazar; ekran okuyucu bunu duyurur.</p>
+<ul>
+  <li><kbd>F6</kbd>: ağaç ve paneller arasında sırayla ileri geçer.</li>
+  <li><kbd>Shift</kbd>+<kbd>F6</kbd>: geri geçer.</li>
+  <li>Git menüsündeki "Sonraki panel" ve "Önceki panel" aynı işi yapar.</li>
+</ul>
+
+<h2 id="sekme">Sekmeler</h2>
+<ul>
+  <li>Ağaç menüsünden <strong>Yeni sekmede aç</strong>: metni etkin panelde yeni sekmede açar.</li>
+  <li><kbd>Ctrl</kbd>+<kbd>Tab</kbd> ve <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> ya da <kbd>Ctrl</kbd>+<kbd>PageDown</kbd> ve <kbd>Ctrl</kbd>+<kbd>PageUp</kbd>: etkin paneldeki sekmeler arasında geçer.</li>
+  <li><kbd>Ctrl</kbd>+<kbd>W</kbd>: etkin sekmeyi kapatır. Sekmenin sağ tık menüsünde "Diğer sekmeleri kapat" da vardır.</li>
+  <li>Panel başlığındaki "2/2" sayacı sekme listesini açar. Panel dar olduğunda sekmelere buradan geçersiniz.</li>
+</ul>
+<figure>
+<img src="../img/masaustu/sekme-listesi.png" width="1600" height="900" alt="Panel 1'in sekme sayacına tıklanmış. Açılan listede iki sekme: Kehf 1 · Beydavi Tefsiri ve işaretli olan Kehf 2 · Beydavi Tefsiri.">
+<figcaption>Sekme sayacı açık sekmeleri listeler.</figcaption>
+</figure>
+
+<h2 id="tasima">Sekme taşıma ve sürükleme</h2>
+<ul>
+  <li>Bir sekmeyi fareyle tutup aynı panelde sola ya da sağa sürükleyerek sırasını değiştirin.</li>
+  <li>Sekmeyi başka bir panelin başlığına bırakırsanız o panele taşınır.</li>
+  <li>Klavyeyle: sekmenin menüsündeki <strong>Sekmeyi sola taşı</strong>, <strong>sağa taşı</strong>, <strong>sonraki panele taşı</strong> ve <strong>önceki panele taşı</strong>.</li>
+</ul>
+
+<figure>
+<img src="../img/masaustu/uc-panel.png" width="1600" height="900" alt="Ağaç açık, üç panel yan yana. Panel 1 Beydavi Türkçe, Panel 2 Taberi Arapça, Panel 3 Celaleyn Türkçe. Her panelin kendi yazı boyutu düğmeleri var.">
+<figcaption>Ağaç açıkken üç panel.</figcaption>
+</figure>
+
+<h2 id="tablet">Tablette iki panel</h2>
+<p>Android tablette ya da yatay tutulan geniş ekranlı telefonda iki panel yan yana açılır. Ağaçta satırın üç nokta menüsünden <strong>Yeni panelde aç</strong> seçin. Sol panel "Ana okuma paneli", sağ panel "Karşılaştırma paneli" olarak adlanır. Ekran iki panele dar gelirse uygulama bölümü tek panelde açar ve cihazı yan çevirmenizi ya da ağacı kapatmanızı önerir.</p>
+<figure>
+<img src="../img/android/tablet-iki-panel.png" width="1200" height="1000" alt="Android tablet yatay. Solda ağaç: Kehf 1 altında Beydavi, Celaleyn ve Camiu'l-Beyan. Sağda iki panel: Ana okuma panelinde Beydavi Türkçe, Karşılaştırma panelinde Taberi Arapça. Üstte iki sekme başlığı.">
+<figcaption>Tablette Beydavi ve Taberi yan yana.</figcaption>
+</figure>
+<p>Telefonda tek panel vardır; sekmeler panelin üstünde durur. Ayrıntı: <a href="android.html">Android</a>.</p>
+<nav class="sayfa-gecis" aria-label="Önceki / Sonraki"><a href="okuma.html" rel="prev">Önceki: Okuma ekranı</a><a href="agac.html" rel="next">Sonraki: Ağaç ve menüler</a></nav>
+</main>
+</div>
+<footer class="alt"><p>Tefsir Defteri belgeleri. Uygulama GPL-3.0 lisanslıdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kodu</a></p></footer>
+</body>
+</html>

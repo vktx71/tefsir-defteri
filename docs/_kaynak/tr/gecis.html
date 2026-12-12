@@ -1,0 +1,46 @@
+<!-- baslik: Python sürümünden geçiş | ozet: Eski Python sürümünden yeni sürüme geçerken ayarların ve defterlerin taşınması, değişen adlar ve dikkat edilecekler. -->
+<h1>Python sürümünden geçiş</h1>
+<p class="ozet">Eski Tefsir Defteri Python ile yazılmıştı. Yeni sürüm Kotlin Multiplatform ile baştan yazıldı ve Android'e de geldi. Python sürümü artık geliştirilmiyor. Geçiş kendiliğinden olur; çoğu kullanıcının bir şey yapması gerekmez.</p>
+
+<h2 id="ayarlar">Ayarlar kendiliğinden alınır</h2>
+<p>Yeni sürüm ilk açılışta Python sürümünün ayarlarını bir kez okur. Python dosyalarına dokunmaz; eski sürüm de çalışmaya devam eder. Alınanlar:</p>
+<ul>
+  <li>tema ve PDF teması,</li>
+  <li>açılışta güncelleme denetimi,</li>
+  <li>önbellek klasörü ve proje klasörü (içinde defter varsa),</li>
+  <li>sabit tefsirler ve yönlendirme arama kelimeleri,</li>
+  <li>pencere konumu,</li>
+  <li>son projeler: açılma zamanlarıyla birlikte dış defter olarak listeye girer,</li>
+  <li>yerel kaynak kayıtları. Kopyalanamazsa sonraki açılışta yeniden denenir.</li>
+</ul>
+<p>Python sürümü yalnız Türkçe olduğu için arayüz dili ancak İngilizce ya da Arapça seçilmişse alınır; yoksa sistem dili kullanılır.</p>
+<p>Python ayarlarının yeri: Linux'ta <code>~/.config/tefsir-defteri</code>, Windows'ta <code>%APPDATA%\tefsir-defteri</code>. Yeni sürümün ayarları ayrı yerdedir: Linux'ta <code>~/.config/tefsir-defteri-kmp</code>, Windows'ta <code>%APPDATA%\TefsirDefteriKMP</code>.</p>
+
+<h2 id="defterler">Defterler (eski projeler)</h2>
+<p>Python sürümündeki "proje", yeni sürümde "defter"dir. Dosya biçimi aynıdır: <code>.tdp</code>. Eski projeleriniz yeni sürümde açılır. Proje klasörünüz göç ettiyse defterler doğrudan Defterler ekranında görünür. Başka yerdeki bir projeyi <a href="masaustu.html#defter-ac">Defter aç</a> ile açın.</p>
+<p>İndirilmiş tefsirler de kullanılır; önbellek klasörü alındığı için metinler yeniden inmez.</p>
+
+<h2 id="flatpak">Flatpak kullanıcıları</h2>
+<p>Python sürümünü Flatpak deposundan kurduysanız <code>flatpak update</code> sizi yeni sürüme geçirir. Uygulama kimliği aynıdır (<code>io.github.vktx71.TefsirDefteri</code>), bu yüzden ayarlar aynı kum havuzundan ilk açılışta alınır.</p>
+
+<h2 id="adlar">Değişen adlar</h2>
+<ul>
+  <li>Proje → <strong>Defter</strong></li>
+  <li>Çapraz referans → <strong>Yönlendirme</strong></li>
+  <li>Bölüm (ayet anlamında) → <strong>Ayet</strong></li>
+  <li>Okuma paneli tek ve iki bölmeliydi → birden çok <strong>panel</strong> ve her panelde <strong>sekmeler</strong></li>
+</ul>
+<p>Komut satırı alt komutları ve seçenekleri büyük ölçüde aynı kaldı. <code>--pdf-tema acik|koyu|ikisi</code> gibi Python adları da kabul edilir. Ayrıntı: <a href="komut-satiri.html">Komut satırı</a>.</p>
+
+<h2 id="yeni">Yeni gelenler</h2>
+<ul>
+  <li>Android uygulaması, tablette iki panel.</li>
+  <li>Masaüstünde dörde kadar panel, sekmeler, sekme sürükleme.</li>
+  <li>Arka planda indirme ve indirme ayrıntıları.</li>
+  <li>Hızlı Belge, Güncel belgeler kartı, üretilen belgeler listesi.</li>
+  <li>Uygulamanın içinde PDF üretimi; WeasyPrint ya da tarayıcı gerekmez.</li>
+  <li>İngilizce ve Arapça arayüz, sağdan sola düzen.</li>
+</ul>
+
+<h2 id="sorun">Bir şey taşınmadıysa</h2>
+<p>Göç yalnız yeni sürümün ayar dosyası hiç yokken çalışır. Yeni sürümü daha önce açtıysanız göç bir daha yapılmaz. Bu durumda klasörleri Ayarlar'dan elle seçin ve eski projeleri Defter aç ile açın. Taşınabilir kullanımda (<code>TEFSIR_DEFTERI_KOK</code> ortam değişkeni verildiğinde) göç yapılmaz.</p>

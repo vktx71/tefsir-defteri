@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ağaç ve menüler · Tefsir Defteri</title>
+<meta name="description" content="Sure, ayet ve tefsir ağacı; sağ tık ve üç nokta menüsü: yeni sekmede ve panelde açma, yeniden indirme, tarayıcıda açma, yok sayma, defterden çıkarma.">
+<link rel="stylesheet" href="../assets/stil.css">
+<link rel="alternate" hreflang="tr" href="../tr/agac.html">
+</head>
+<body>
+<a class="atla" href="#icerik">İçeriğe atla</a>
+<header class="ust"><div class="ust-ic">
+<a class="marka" href="index.html">Tefsir Defteri</a>
+<nav class="dil-secici" aria-label="Dil"><ul><li><a href="agac.html" lang="tr" aria-current="page">Türkçe</a></li></ul></nav>
+</div></header>
+<div class="govde">
+<nav class="menu" aria-label="Belge menüsü"><details open><summary>Menü</summary>
+<h2>Başlarken</h2><ul>
+<li><a href="index.html">Ana sayfa</a></li>
+<li><a href="indir.html">İndirme ve kurulum</a></li>
+<li><a href="ilk-adimlar.html">İlk adımlar</a></li>
+<li><a href="sihirbaz.html">Yeni defter sihirbazı</a></li>
+</ul>
+<h2>Okuma</h2><ul>
+<li><a href="indirme.html">İndirme ve durum</a></li>
+<li><a href="okuma.html">Okuma ekranı</a></li>
+<li><a href="coklu-okuma.html">Çoklu okuma</a></li>
+<li><a href="agac.html" aria-current="page">Ağaç ve menüler</a></li>
+</ul>
+<h2>Defter</h2><ul>
+<li><a href="tefsirler.html">Tefsirler</a></li>
+<li><a href="yonlendirme.html">Yönlendirmeler</a></li>
+<li><a href="disa-aktarma.html">Dışa aktarma</a></li>
+<li><a href="hizli-belge.html">Hızlı Belge</a></li>
+</ul>
+<h2>Uygulama</h2><ul>
+<li><a href="ayarlar.html">Ayarlar</a></li>
+<li><a href="masaustu.html">Masaüstü</a></li>
+<li><a href="android.html">Android</a></li>
+<li><a href="kisayollar.html">Klavye kısayolları</a></li>
+<li><a href="komut-satiri.html">Komut satırı</a></li>
+<li><a href="gecis.html">Python sürümünden geçiş</a></li>
+</ul>
+<h2>Yardım</h2><ul>
+<li><a href="sss.html">Sık sorulan sorular</a></li>
+<li><a href="gizlilik.html">Gizlilik</a></li>
+</ul>
+</details></nav>
+<main id="icerik" tabindex="-1">
+<!-- Bu dosya docs/_araclar/uret.py ile üretilir; docs/_kaynak altındaki parçayı düzenleyin. -->
+<h1>Ağaç ve menüler</h1>
+<p class="ozet">Ağaç defterdeki bütün sureleri, ayetleri ve tefsirleri gösterir. Masaüstünde okuma ekranının solundadır. Telefonda üstteki menü düğmesiyle açılan çekmecededir.</p>
+
+<h2 id="gorunum">İki görünüm</h2>
+<ul>
+  <li><strong>Ayete göre</strong>: Sure, altında ayetler, her ayetin altında tefsirler.</li>
+  <li><strong>Tefsire göre</strong>: Tefsir, altında sure, altında ayetler.</li>
+</ul>
+<p>Üstteki <strong>Ağaçta ara</strong> kutusu sure adına, ayet numarasına ve tefsir adına göre süzer. Ağacın üstündeki düğmeler: ayet ekle, tefsir ekle ve yok sayılanları göster ya da gizle.</p>
+<p>Her dalın başındaki ok dalı açar ya da kapatır; ekran okuyucu dalın açık mı kapalı mı olduğunu ve altında kaç öge bulunduğunu söyler. <kbd>Ctrl</kbd>+<kbd>B</kbd> ağacı gizler ya da gösterir, <kbd>F6</kbd> ağaçla paneller arasında geçer.</p>
+
+<h2 id="menu">Sağ tık ve üç nokta menüsü</h2>
+<p>Her satırın sağında üç nokta düğmesi vardır. Masaüstünde satıra sağ tıklamak aynı menüyü açar. Menüde satırın türüne göre şunlar çıkar:</p>
+<ul>
+  <li><strong>Yeni sekmede aç</strong>: etkin panelde yeni sekme.</li>
+  <li><strong>Yeni panelde aç</strong>: yeni okuma paneli. Masaüstünde ve tablette.</li>
+  <li><strong>Yeniden indir</strong>: o satırın metnini kaynaktan tazeler. Sure ya da tefsir satırında altındaki bütün ayetleri tazeler. İnemeyenin eski metni korunur.</li>
+  <li><strong>Kaynak sayfayı tarayıcıda aç</strong>: tefsirin alındığı sayfayı tarayıcıda açar.</li>
+  <li><strong>… tefsirinde yok say</strong>: bu ayeti yalnız bu tefsirde kitaptan çıkarır.</li>
+  <li><strong>Diğer tefsirlerde yok say</strong>: bu ayeti bu tefsir dışındaki bütün tefsirlerde yok sayar.</li>
+  <li><strong>Sureyi bu tefsirde yok say</strong>: surenin tamamını bu tefsirde yok sayar.</li>
+  <li><strong>Bu ayeti listeleme</strong>: ayeti ağaçtan gizler.</li>
+  <li><strong>Ayeti defterden çıkar</strong>, <strong>Sureyi defterden çıkar</strong>, <strong>Tefsiri defterden çıkar</strong>: deftere ait seçimi siler. Uygulama onay ister. İndirilmiş metinler cihazda kalır; geri eklerseniz yeniden inmez.</li>
+</ul>
+<p>Yok saymanın her biri aynı menüden "yok saymayı geri al" ile geri alınır.</p>
+<figure>
+<img src="../img/masaustu/sag-tik-menusu.png" width="1600" height="900" alt="Ağaçta Kehf 1 altındaki Camiu'l-Beyan satırına sağ tıklanmış. Açılan menüde: Yeni sekmede aç, Yeni panelde aç, Yeniden indir, Kaynak sayfayı tarayıcıda aç, Camiu'l-Beyan tefsirinde yok say, Diğer tefsirlerde yok say, Sureyi bu tefsirde yok say, Tefsiri defterden çıkar.">
+<figcaption>Masaüstünde sağ tık menüsü.</figcaption>
+</figure>
+<figure class="telefon">
+<img src="../img/android/telefon-uc-nokta.png" width="540" height="960" alt="Android telefonda çekmecede Kehf 1 satırının üç nokta menüsü açık: Yeni sekmede aç, Yeniden indir, Kaynak sayfayı tarayıcıda aç, Beydavi Tefsiri tefsirinde yok say, Diğer tefsirlerde yok say, Ayeti defterden çıkar.">
+<figcaption>Telefonda üç nokta menüsü.</figcaption>
+</figure>
+
+<h2 id="yok-sayilanlar">Yok sayılanlar ve listelenmeyenler</h2>
+<p>Yok sayılan satırlar ağaçta soluk görünür ya da gizlenir. Göz düğmesi bunları gösterir. Defter sekmesindeki <strong>Listelenmeyenler</strong> bölümü yok sayılan bütün ayetleri ve sureleri bir arada listeler. Oradan birkaçını seçip "Seçilenleri geri al" diyebilirsiniz.</p>
+
+<h2 id="ekleme">Ayet ve tefsir ekleme</h2>
+<p>Ağacın üstündeki ayet ekle düğmesi "Ayetleri yönet" penceresini açar. Sihirbazdaki ayet seçimiyle aynıdır. Yeni ayetler hemen arka planda indirilir. Tefsir ekle düğmesi tefsir seçim penceresini açar. Tefsirlerin sırasını Defter sekmesinde değiştirirsiniz: bkz. <a href="tefsirler.html#siralama">Tefsirler</a>.</p>
+<nav class="sayfa-gecis" aria-label="Önceki / Sonraki"><a href="coklu-okuma.html" rel="prev">Önceki: Çoklu okuma</a><a href="tefsirler.html" rel="next">Sonraki: Tefsirler</a></nav>
+</main>
+</div>
+<footer class="alt"><p>Tefsir Defteri belgeleri. Uygulama GPL-3.0 lisanslıdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kodu</a></p></footer>
+</body>
+</html>

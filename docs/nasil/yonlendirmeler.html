@@ -1,67 +1,13 @@
 <!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Yönlendirmeleri bulma, ekleme, yok sayma — Tefsir Defteri</title>
-  <link rel="stylesheet" href="../stil.css">
+<meta charset="utf-8">
+<title>Taşındı · Tefsir Defteri</title>
+<meta http-equiv="refresh" content="0; url=../tr/yonlendirme.html">
+<link rel="canonical" href="../tr/yonlendirme.html">
+<meta name="robots" content="noindex">
 </head>
 <body>
-  <a class="atla" href="#icerik">İçeriğe atla</a>
-  <header>
-    <p class="marka"><a href="../index.html">Tefsir Defteri</a></p>
-    <nav aria-label="Ana menü">
-    <ul>
-      <li><a href="../index.html">Ana sayfa</a></li>
-      <li><a href="../nasil/index.html">Nasıl yapılır</a></li>
-      <li><a href="../sss.html">Sık sorulan sorular</a></li>
-      <li><a href="../android.html">Android</a></li>
-      <li><a href="../ajanlar/index.html">Ajanlar için</a></li>
-      <li><a href="../gizlilik.html">Gizlilik</a></li>
-    </ul>
-    </nav>
-  </header>
-  <main id="icerik" tabindex="-1">
-<h1>Yönlendirmeleri bulma, ekleme, yok sayma</h1>
-    <p>Tefsirler sık sık başka bir ayete yönlendirir ("bkz. ..." gibi). Yönlendirilen ayet projede yoksa e-kitapta eksik kalır. Uygulama bu yönlendirmeleri sizin için arar.</p>
-    <section aria-labelledby="simge">
-      <h2 id="simge">Durum çubuğu simgesi</h2>
-      <p>Proje açıkken uygulama yönlendirmeleri arka planda tarar. İndirme sürüyorsa tarama indirme bitince yapılır. Bulunan ve çözülmemiş yönlendirmelerin sayısı durum çubuğundaki simgede görünür; simgenin ipucu "Çözülmemiş yönlendirme: …" biçimindedir. Simgeye tıklayın ya da odaklanıp Enter veya Boşluk tuşuna basın; "Yönlendirme Taraması" penceresi açılır. Aynı pencere Araçlar menüsündeki "Yönlendirme Taraması..." ile de açılır.</p>
-      <figure><img src="../img/yonlendirme-simgesi.png" alt="Durum çubuğunda çözülmemiş yönlendirme sayısını gösteren simge" width="800" height="500"><figcaption>Durum çubuğunda çözülmemiş yönlendirme sayısını gösteren simge</figcaption></figure>
-    </section>
-    <section aria-labelledby="pencere">
-      <h2 id="pencere">Yönlendirme Taraması penceresi</h2>
-      <ol>
-        <li>Her kaynak için bir "Arama kelimesi" kutusu vardır. Birden fazla kelimeyi virgülle ayırın. Kutu boş bırakılırsa o kaynak taranmaz. Buradaki değişiklik bu projeye kaydedilir.</li>
-        <li>"Genişletilmiş yönlendirme taraması" işaretlenirse tüm ayetlerde arama yapılır. İşaretsizse yalnız kısa içerikli ayetler, yani başka ayete yönlendiren ayetler taranır.</li>
-        <li>"Tara" düğmesine basın. Sonuçlarda Konum, Yönlendirme ve Durum sütunları vardır. Durum "Projede mevcut", "Projede yok" ya da "Yok sayıldı" olur.</li>
-        <li>Bir sonucu seçince "Eşleşen metin" ve "Bağlam" görünür. Kitap künyesi ya da dipnot gibi görünen sonuçlar "şüpheli" diye işaretlenir; kararı siz verirsiniz.</li>
-        <li>Projede olmayan ayet için "Ayeti Ekle", eklediğinizi geri almak için "Ayeti Kaldır" düğmesini kullanın. Birden çok sonucu seçip "Seçilenleri Projeye Ekle" ile birlikte de ekleyebilirsiniz.</li>
-        <li>Yanlış eşleşmeler için "Yok Say" düğmesine basın. Yok sayılan sonuç sayıya katılmaz ve bu projede kalıcı olarak yok sayılır. "Yok sayılanları göster" işaretlenince yeniden görünür; "Yok Saymayı Geri Al" ile geri alınır.</li>
-      </ol>
-      <figure><img src="../img/yonlendirme-penceresi.png" alt="Yönlendirme Taraması penceresi: arama kelimeleri, sonuç tablosu ve bağlam" width="800" height="500"><figcaption>Yönlendirme Taraması penceresi: arama kelimeleri, sonuç tablosu ve bağlam</figcaption></figure>
-    </section>
-    <section aria-labelledby="eslesme">
-      <h2 id="eslesme">Eşleşme nasıl yapılır</h2>
-      <p>Uygulama arama kelimesinden sonra gelen ilk sayıyı ayet numarası sayar; arada en çok iki kelime olabilir. Sure adına bakılmaz: atıfta sure adı geçse de geçmese de atıf her zaman okunan ayetin suresine bağlanır. Surede olmayan bir numara (surenin ayet sayısından büyük) hiç listelenmez.</p>
-      <p>Aynı tefsirin aynı ayetinde aynı numaraya giden birden çok atıf varsa her biri ayrı satır olur. Her satırın kendi kimliği vardır; birini yok saymak ötekini etkilemez.</p>
-    </section>
-    <section aria-labelledby="ornek">
-      <h2 id="ornek">Örnek: üç durum</h2>
-      <p>Okunan ayet Bakara 10, tefsirde üç atıf geçiyor ve Bakara 15 projede yok. Sonuç listesinde üçü de "Bakara 15, Projede yok" olarak, üç ayrı satırda görünür:</p>
-      <ol>
-        <li><strong>Aynı sure:</strong> "Bkz. Ayet 15". Gerçekten Bakara 15'i gösteriyor. "Ayeti Ekle" ile ekleyin.</li>
-        <li><strong>Başka sure:</strong> "Bkz. Âl-i İmrân, ayet 15". Uygulama sure adını okumaz, bunu da Bakara 15 sanır. Bu satırı "Yok Say" ile geçin, Âl-i İmrân 15'i Düzenle menüsündeki "Ayet Ekle/Çıkar..." penceresinden elle ekleyin.</li>
-        <li><strong>Hadis numarası:</strong> "Bkz. Buhârî, hadis 15". Ayet değildir ama Bakara 15'e yönlendirme gibi görünür ve şüpheli diye işaretlenmeyebilir. "Bağlam" alanını okuyup "Yok Say" ile geçin.</li>
-      </ol>
-      <p>2. ve 3. satırı yok saymanız 1. satırı etkilemez; o satır listede kalır, ekleyebilirsiniz. Tersi de geçerlidir: 1. satırdan ayeti eklemek ötekileri "Yok sayıldı" yapmaz, onlar "Projede mevcut" görünür.</p>
-      <p>Komut satırında bu üç satırın kimliği sırayla <code>001-001/2:10-&gt;15#1</code>, <code>#2</code> ve <code>#3</code> ile biter (<code>001-001</code> tefsirin kimliğidir). Biri <code>crossref --ignore</code> ile yok sayılır, öteki <code>crossref --apply --only</code> ile eklenir. Numaralar atıfların metindeki sırasına göredir. Bkz. <a href="../cli-manual.html#crossref-capraz-referans-tarama">komut satırı kılavuzu</a>.</p>
-    </section>
-    <section aria-labelledby="kelime">
-      <h2 id="kelime">Varsayılan arama kelimeleri</h2>
-      <p>Her kaynağın varsayılan arama kelimesi Araçlar menüsündeki "Uygulama Ayarları..." penceresinde, "Yönlendirme arama kelimeleri" bölümünde değiştirilir. Projede ayrıca kelime kaydedilmişse o projede onun geçerli olduğunu unutmayın.</p>
-    </section>
-  </main>
-  <footer><p>Tefsir Defteri, GPL-3.0 lisanslı özgür yazılımdır. <a href="https://github.com/vktx71/tefsir-defteri">Kaynak kod</a></p></footer>
+<p>Bu sayfa taşındı. Yeni adres: <a href="../tr/yonlendirme.html">../tr/yonlendirme.html</a></p>
 </body>
 </html>
