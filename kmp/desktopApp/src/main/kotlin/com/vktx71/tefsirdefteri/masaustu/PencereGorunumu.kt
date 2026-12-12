@@ -105,14 +105,30 @@ internal object WindowsTamEkran {
     /** Tam ekran biçemi: başlık ve boyutlandırma kenarı çıkarılır (saf, test edilir). */
     internal fun tamEkranBicemi(bicem: Int): Int = bicem and (WS_CAPTION or WS_THICKFRAME).inv()
 
+    /** HWND_NOTOPMOST: tam ekranda kalmış olası "en üstte" durumu çıkışta kaldırılır. */
+    private val HWND_NOTOPMOST = Pointer(-2L)
+
+    /**
+     * Biçem, tam ekran yerleşimi uygulanmadan ÖNCE saklanır. Eskiden biçem AWT
+     * tam ekran geçişinden sonra okunuyordu; o anda başlık zaten kaldırılmış
+     * olabildiğinden çıkışta çerçevesiz biçem "geri" veriliyordu.
+     */
+    fun bicemiKaydet(pencere: Window) {
+        if (!windowsMu || !pencere.isDisplayable) return
+        runCatching {
+            val u = user32 ?: return
+            val hwnd = Native.getWindowPointer(pencere) ?: return
+            eskiBicem.putIfAbsent(pencere, u.GetWindowLongW(hwnd, GWL_STYLE))
+        }
+    }
+
     fun uygula(pencere: Window, tamEkran: Boolean) {
         if (!windowsMu || !pencere.isDisplayable) return
         runCatching {
             val u = user32 ?: return
             val hwnd = Native.getWindowPointer(pencere) ?: return
             if (tamEkran) {
-                val bicem = u.GetWindowLongW(hwnd, GWL_STYLE)
-                eskiBicem.putIfAbsent(pencere, bicem)
+                val bicem = eskiBicem.getOrPut(pencere) { u.GetWindowLongW(hwnd, GWL_STYLE) }
                 u.SetWindowLongW(hwnd, GWL_STYLE, tamEkranBicemi(bicem))
                 val ekran = u.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) ?: return
                 // MONITORINFO: cbSize, rcMonitor (4), rcWork (4), dwFlags = 10 int
@@ -123,9 +139,11 @@ internal object WindowsTamEkran {
                     SWP_FRAMECHANGED or SWP_NOOWNERZORDER or SWP_SHOWWINDOW,
                 )
             } else {
-                val bicem = eskiBicem.remove(pencere) ?: return
+                val kayitli = eskiBicem.remove(pencere)
+                // Kayıt yoksa bile başlık ve kenar zorla geri eklenir: pencere çerçevesiz kalmaz
+                val bicem = (kayitli ?: u.GetWindowLongW(hwnd, GWL_STYLE)) or WS_CAPTION or WS_THICKFRAME
                 u.SetWindowLongW(hwnd, GWL_STYLE, bicem)
-                u.SetWindowPos(hwnd, null, 0, 0, 0, 0, SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_FRAMECHANGED or SWP_SHOWWINDOW)
+                u.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE or SWP_NOSIZE or SWP_FRAMECHANGED or SWP_SHOWWINDOW)
             }
         }
     }
@@ -139,6 +157,32 @@ internal object WindowsTamEkran {
  * gerçek bir boyut olayıyla yeniler.
  */
 internal object PencereYenileme {
+    /**
+     * Tam ekrandan çıkışta AWT durumunu sırayla geri koyar: önce tam ekran
+     * penceresi bırakılır, sonra (biçem geri verildikten sonra) büyütülmüşse
+     * MAXIMIZED_BOTH, değilse NORMAL ve saklanan sınırlar uygulanır.
+     */
+    fun tamEkrandanDon(pencere: Window, onceki: OncekiPencere) {
+        if (!pencere.isDisplayable) return
+        runCatching {
+            val aygit = pencere.graphicsConfiguration?.device
+            if (aygit?.fullScreenWindow === pencere) aygit.fullScreenWindow = null
+            pencere.isAlwaysOnTop = false
+            val cerceve = pencere as? java.awt.Frame ?: return
+            if (onceki.yerlesim == androidx.compose.ui.window.WindowPlacement.Maximized) {
+                cerceve.extendedState = java.awt.Frame.MAXIMIZED_BOTH
+            } else {
+                cerceve.extendedState = java.awt.Frame.NORMAL
+                val k = onceki.konum
+                if (k is androidx.compose.ui.window.WindowPosition.Absolute) {
+                    cerceve.setBounds(k.x.value.toInt(), k.y.value.toInt(), onceki.boyut.width.value.toInt(), onceki.boyut.height.value.toInt())
+                } else {
+                    cerceve.setSize(onceki.boyut.width.value.toInt(), onceki.boyut.height.value.toInt())
+                }
+            }
+        }
+    }
+
     fun yenile(pencere: Window, boyutuDurt: Boolean = false) {
         if (!pencere.isDisplayable) return
         runCatching {

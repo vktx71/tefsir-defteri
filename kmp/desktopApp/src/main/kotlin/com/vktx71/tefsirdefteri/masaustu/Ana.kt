@@ -160,10 +160,11 @@ fun main(args: Array<String>) {
             }
         }
         val yonlendirici = remember { KomutYonlendirici() }
-        var oncekiYerlesim by remember { mutableStateOf(WindowPlacement.Floating) }
-        // Tam ekrandan önceki konum ve boyut: çıkışta pencere bunlara açıkça geri konur
-        var oncekiKonum by remember { mutableStateOf<androidx.compose.ui.window.WindowPosition?>(null) }
-        var oncekiBoyut by remember { mutableStateOf<androidx.compose.ui.unit.DpSize?>(null) }
+        // Tam ekrandan önceki yerleşim, konum ve boyut (F11 ve Esc aynı makineyi kullanır)
+        val tamEkranDurumu = remember { TamEkranDurumu() }
+        // Çıkışta AWT tarafında geri konacak durum; LaunchedEffect biçemi geri verdikten sonra uygular
+        var donulecek by remember { mutableStateOf<OncekiPencere?>(null) }
+        var awtPencere by remember { mutableStateOf<androidx.compose.ui.awt.ComposeWindow?>(null) }
         val kapanisKapsami = rememberCoroutineScope()
         var kapaniyor by remember { mutableStateOf(false) }
         // Çıkışta okuma düzeni gecikmeyi beklemeden yazılır; disk takılırsa çıkış en çok birkaç saniye bekler
@@ -191,17 +192,22 @@ fun main(args: Array<String>) {
             }
         }
         fun tamEkranaGec(ac: Boolean) {
-            val tamMi = pencereDurumu.placement == WindowPlacement.Fullscreen
-            if (ac && !tamMi) {
-                oncekiYerlesim = pencereDurumu.placement
-                oncekiKonum = pencereDurumu.position
-                oncekiBoyut = pencereDurumu.size
-                pencereDurumu.placement = WindowPlacement.Fullscreen
-            } else if (!ac && tamMi) {
-                pencereDurumu.placement = oncekiYerlesim
-                if (oncekiYerlesim == WindowPlacement.Floating) {
-                    oncekiBoyut?.let { pencereDurumu.size = it }
-                    oncekiKonum?.let { pencereDurumu.position = it }
+            if (ac) {
+                val simdiki = OncekiPencere(pencereDurumu.placement, pencereDurumu.position, pencereDurumu.size)
+                if (tamEkranDurumu.gir(simdiki)) {
+                    // Win32 biçemi tam ekran uygulanmadan önce saklanır
+                    awtPencere?.let(WindowsTamEkran::bicemiKaydet)
+                    pencereDurumu.placement = WindowPlacement.Fullscreen
+                }
+            } else {
+                val onceki = tamEkranDurumu.cik()
+                if (onceki != null) {
+                    donulecek = onceki
+                    if (onceki.yerlesim == WindowPlacement.Floating) {
+                        pencereDurumu.size = onceki.boyut
+                        pencereDurumu.position = onceki.konum
+                    }
+                    pencereDurumu.placement = onceki.yerlesim
                 }
             }
             yonlendirici.tamEkran = ac
@@ -276,6 +282,7 @@ fun main(args: Array<String>) {
             },
         ) {
             PencereBaglantilari(platform)
+            awtPencere = window
             // Windows'ta F11 tam ekranı başlık çubuğu olmadan bütün ekranı kaplar
             LaunchedEffect(pencereDurumu.placement) {
                 val tam = pencereDurumu.placement == WindowPlacement.Fullscreen
@@ -283,6 +290,10 @@ fun main(args: Array<String>) {
                 // AWT tam ekran geçişini bitirsin; çerçeve ondan sonra kaldırılır
                 if (tam) delay(120)
                 WindowsTamEkran.uygula(window, tam)
+                // Sıra: tam ekran penceresi bırakılır, biçem geri verilir (yukarıda), sonra eski sınırlar/büyütme
+                // Tam ekran dışarıdan bittiyse makine de kapanır; sonraki F11 girişi engellenmez
+                if (!tam) tamEkranDurumu.cik()?.let { if (donulecek == null) donulecek = it }
+                if (!tam) donulecek?.let { PencereYenileme.tamEkrandanDon(window, it); donulecek = null }
                 // Biçem değişince çerçeve yeniden boyanır; kenarda eski zemin kalmasın.
                 // Çıkışta AWT kenar payları (başlık çubuğu) ancak bir sonraki olay turunda
                 // güncellenir; yerleşim iki kez (hemen ve kısa bir beklemeyle) yeniden kurulur
