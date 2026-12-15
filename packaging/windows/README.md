@@ -75,9 +75,12 @@ olarak üretilir: örneğin uygulama `0.14.3` iken paket `1.14.3.0` olur.
 Bu eşleme sonraki sürümlerde de korunmalıdır; Store ilk bileşenin sıfır
 olmamasını ve son bileşenin sıfır olmasını ister.
 
-Paket x64 ve en az Windows 10 1809 içindir. `Assets/` altındaki 44, 50
-ve 150 piksel PNG dosyaları `resources/tefsir-defteri.ico` ikonundan
-üretilmiştir. Windows SDK içindeki en yeni x64 `makeappx.exe` bulunur;
+Paket x64 ve en az Windows 10 1809 içindir. `Assets/` altındaki bütün PNG
+dosyaları (44, 50, 71, 150, 310 kare, 310x150 geniş; scale-100..400,
+targetsize-16..256 ve altform-unplated) `resources/io.github.vktx71.TefsirDefteri.svg`
+kaynağından `python3 scripts/simgeleri_uret.py` ile üretilir; elle düzenlenmez.
+Nitelendirilmiş varyantların seçilmesi için paketlemede `makepri` ile
+`resources.pri` üretilmelidir; üretilmezse nitelendirilmemiş dosyalar kullanılır. Windows SDK içindeki en yeni x64 `makeappx.exe` bulunur;
 varsayılan manifest doğrulaması kapatılmaz. EXE ve MSIX dosyaları,
 yanlarındaki SHA-256 özetleriyle GitHub Release'e eklenir.
 

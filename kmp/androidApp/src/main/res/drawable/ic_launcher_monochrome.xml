@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ÜRETİLMİŞ DOSYA: scripts/simgeleri_uret.py, kaynak resources/io.github.vktx71.TefsirDefteri.svg.
+     Elle düzenlemeyin. Uyarlanabilir simge temalı simge (Android 13+), yalnız alfa kullanılır. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="13.873"
+        android:translateY="14.399"
+        android:scaleX="0.5780"
+        android:scaleY="0.5780">
+        <path
+            android:pathData="M24 40 C36 34 52 34 62 40 L62 94 C52 88 36 88 24 94 Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M104 40 C92 34 76 34 66 40 L66 94 C76 88 92 88 104 94 Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M33,50 L56,50"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M38,59 L56,59"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M31,68 L56,68"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M41,77 L56,77"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M72,50 L95,50"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M72,59 L90,59"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M72,68 L97,68"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M72,77 L87,77"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <group android:rotation="38" android:pivotX="92" android:pivotY="92">
+            <path
+                android:pathData="M90.5,60h3a2.5,2.5 0 0 1 2.5,2.5v29a2.5,2.5 0 0 1 -2.5,2.5h-3a2.5,2.5 0 0 1 -2.5,-2.5v-29a2.5,2.5 0 0 1 2.5,-2.5z"
+                android:fillColor="#FFFFFFFF" />
+            <path
+                android:pathData="M90.5,60h3a2.5,2.5 0 0 1 2.5,2.5v29a2.5,2.5 0 0 1 -2.5,2.5h-3a2.5,2.5 0 0 1 -2.5,-2.5v-29a2.5,2.5 0 0 1 2.5,-2.5z"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeWidth="0.8"
+                android:strokeLineCap="round" />
+            <path
+                android:pathData="M88 94 L96 94 L92 106 Z"
+                android:fillColor="#FFFFFFFF" />
+            <path
+                android:pathData="M91.2 100 L92.8 100 L92 106 Z"
+                android:fillColor="#FFFFFFFF" />
+        </group>
+    </group>
+</vector>
