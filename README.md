@@ -1,6 +1,6 @@
 # Tefsir Defteri
 
-Kur'an tefsirlerinden kendi kitabınızı derleyen uygulama. Ayetleri ve
+Kur'an tefsirlerinden kendi derlemenizi oluşturan uygulama. Ayetleri ve
 tefsirleri seçersiniz; uygulama metinleri kaynak sitelerden indirir,
 cihazda saklar ve okuma panellerinde gösterir. Tefsirleri yan yana
 karşılaştırır, sonra EPUB, PDF ya da HTML olarak dışa aktarırsınız.

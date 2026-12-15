@@ -71,7 +71,7 @@
     <string name="dil_secenek_ar">العربية (Arapça)</string>
     <string name="dil_notu">Dil hemen değişir; Arapça seçildiğinde arayüz sağdan sola döner. Tefsir metinleri kendi dillerinde kalır.</string>
     <string name="surum">Sürüm %1$s</string>
-    <string name="uygulama_aciklamasi">Tefsirlerden kendi kitabınızı derleyin: ayetleri ve tefsirleri seçin, okuyun, EPUB, PDF ya da HTML olarak dışa aktarın.</string>
+    <string name="uygulama_aciklamasi">Tefsirlerden kendi derlemenizi oluşturun: ayetleri ve tefsirleri seçin, okuyun, EPUB, PDF ya da HTML olarak dışa aktarın.</string>
     <string name="klasor_defter">Defter klasörü</string>
     <string name="klasor_onbellek">Önbellek klasörü</string>
     <string name="klasor_degistir">Değiştir</string>

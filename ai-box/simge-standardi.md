@@ -16,7 +16,7 @@ Betik ürettiği dosyaların üzerine yazar; bu dosyalar elle düzenlenmez.
 | `Wide310x150Logo[.scale-*].png` | Simge, saydam geniş tuvalin ortasında |
 | `docs/magaza/microsoft/simge-300.png` | Tam kare türev (aşağıda), opak |
 | `docs/magaza/play/simge-512.png` | Tam kare türev: yuvarlatılmış zemin ve kenar çizgisi kaldırılır, viewBox 8..120 olur, zemin geçişi kenara kadar uzar. 512x512, RGBA (32 bit), tamamen opak |
-| `docs/magaza/play/tanitim-1024x500.png` | Yeşil geçiş zemin, solda simge, sağda DejaVu Sans Bold "Tefsir Defteri" ve "Tefsirlerden kendi kitabını oluştur". Opak, 32 bit |
+| `docs/magaza/play/tanitim-1024x500.png` | Yeşil geçiş zemin, solda simge, sağda DejaVu Sans Bold "Tefsir Defteri" ve "Tefsirlerden kendi derlemeni oluştur". Opak, 32 bit |
 | `kmp/androidApp/src/main/res/drawable/ic_launcher_foreground.xml` | Betikteki küçük SVG→VectorDrawable dönüştürücüsü (path, rect, line, rotate grubu, doğrusal geçişler). Zemin dikdörtgenleri atlanır; içerik ortalanır ve en uzak noktası 31dp yarıçapa ölçeklenir (güvenli alan 33dp). Ölçek denetimi betikte yapılır: 33dp aşılırsa betik hata verir |
 | `.../drawable/ic_launcher_background.xml` | SVG'deki `zemin` geçişi (#1d6b52 → #0d3b2c), 108dp tam kare |
 | `.../drawable/ic_launcher_monochrome.xml` | Aynı geometri, tek renk: sayfalar kontur, satırlar ve kalem dolu |

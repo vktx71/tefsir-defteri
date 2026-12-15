@@ -167,7 +167,7 @@ TANITIM_SABLON = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://
         fill="#fbf6ea">Tefsir Defteri</text>
   <rect x="452" y="266" width="120" height="5" rx="2.5" fill="#f0cd77"/>
   <text x="452" y="328" font-family="DejaVu Sans" font-size="30"
-        fill="#efe6d2">Tefsirlerden kendi kitabını oluştur</text>
+        fill="#efe6d2">Tefsirlerden kendi derlemeni oluştur</text>
 </svg>
 """
 
