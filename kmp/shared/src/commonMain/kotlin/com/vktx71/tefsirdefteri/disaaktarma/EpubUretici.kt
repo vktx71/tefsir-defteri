@@ -103,6 +103,8 @@ class EpubUretici(
             iptalDenetimi()
             val icerik = if (o.icerikVar) o.icerik else metinler.yerTutucuHtml(o)
             val baslik = metinler.baslik(o)
+            // Gövde boyutu bölünmeden önce bütün içerikten bulunur; parçalar aynı ölçüyü kullanır
+            val govdePt = EpubBicimi.govdeBoyutuPt(Html.ayristir(icerik).body())
             val parcalar = HtmlIsleyici.buyukHtmliBol(icerik)
             for ((pi, parca) in parcalar.withIndex()) {
                 sayac++
@@ -110,7 +112,7 @@ class EpubUretici(
                 val duzeltilmis = HtmlIsleyici.dileGoreKodlamaDuzelt(parca, o.dil)
                 var temiz = HtmlIsleyici.ayetIsaretleriniTemizle(duzeltilmis)
                 temiz = ArapcaCeviriYazi.cevir(temiz)
-                temiz = HtmlIsleyici.epubIcinTemizle(temiz)
+                temiz = HtmlIsleyici.epubIcinTemizle(temiz, govdePt)
                 // Başlık belgenin dilindedir; kaynağın dil ve yönü yalnız içeriği sarar
                 val oz = DilBilgisi.bolumOznitelikleri(o.dil, dil)
                 val icGovde = if (oz.isNotEmpty()) "<div$oz>$temiz</div>" else temiz
@@ -205,7 +207,7 @@ class EpubUretici(
         val acik = if (aciklama.isNotEmpty()) "<p dir=\"auto\">${kacis(aciklama)}</p>" else ""
         val stil = "<style>\nbody { margin: 2em; text-align: center; }\n" +
             "h1 { font-size: 1.8em; margin-top: 3em; margin-bottom: 1em; }\n" +
-            "p { font-size: 1.1em; line-height: 1.6; text-align: center; color: #444; }\n</style>"
+            "p { font-size: 1.1em; line-height: 1.6; text-align: center; color: #767676; }\n</style>"
         return xhtmlBelge(ad, "<h1 dir=\"auto\">${kacis(ad)}</h1>\n$acik", dil, stil = false, ekBas = stil)
     }
 
@@ -243,7 +245,7 @@ body {
 h2 {
     font-size: 1.2em;
     margin-bottom: 0.5em;
-    border-bottom: 1px solid #ccc;
+    border-bottom: 1px solid #767676;
     padding-bottom: 0.3em;
 }
 

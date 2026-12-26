@@ -317,12 +317,15 @@ object HtmlIsleyici {
     /**
      * EPUB doğrulaması için temizlik: tehlikeli etiketler, sunum etiketleri,
      * bağlantılar, görseller, liste içi geçersiz çocuklar, yasak öznitelikler,
-     * id ve stil içindeki adresler.
+     * id ve stil içindeki adresler. Ardından satır içi biçim okuyuculara
+     * uyarlanır ([EpubBicimi]); [govdeBoyutuPt] verilmezse bu parçadan bulunur.
      */
-    fun epubIcinTemizle(html: String): String {
+    fun epubIcinTemizle(html: String, govdeBoyutuPt: Double? = null): String {
         if (html.isEmpty()) return ""
         val belge = Html.ayristir(html)
         ogeler(belge, EPUB_SILINEN).forEach { it.remove() }
+        val govdePt = govdeBoyutuPt ?: EpubBicimi.govdeBoyutuPt(belge.body())
+        EpubBicimi.eskiBicimiCevir(belge.body())
         ogeler(belge, EPUB_SARMALAYICI).forEach { it.unwrap() }
         ogeler(belge, setOf("a")).forEach { it.unwrap() }
         ogeler(belge, setOf("img")).forEach { it.remove() }
@@ -351,6 +354,7 @@ object HtmlIsleyici {
                 }
             }
         }
+        EpubBicimi.stilleriDuzenle(belge.body(), govdePt)
         return Html.govde(belge)
     }
 

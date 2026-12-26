@@ -35,6 +35,25 @@ class EpubUreticiTest {
         secenekler: EpubSecenekleri = EpubSecenekleri(),
     ) = ac(EpubUretici(degistirilme = "2026-12-02T00:00:00Z").uret("Fatiha <Defteri>", "Açıklama & not", ogeler, kapak, yaziTipleri, secenekler))
 
+    @Test fun kaynakBicimiOkuyucuyaUyarlanirBolumlerIyiBicimli() {
+        val paragraf = """<p style="line-height: 19pt; font-size: 10pt; font-family: Verdana; margin: 7pt; text-indent: 33pt">""" +
+            """Metin <span style="color: blue">mavi</span> <font color="black">siyah</font> <span style="font-size: 14pt">büyük</span></p>"""
+        // Bölmeye uğrayacak kadar uzun içerik; gövde boyutu bütün içerikten bulunur
+        val o = Ornek.ogeler().first().copy(icerik = paragraf.repeat(400))
+        val g = uret(listOf(o))
+        val bolumler = g.filter { it.ad.startsWith("EPUB/chapter_") }
+        assertTrue(bolumler.size > 1)
+        val f = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        for (b in bolumler) {
+            f.newDocumentBuilder().parse(ByteArrayInputStream(b.veri))
+            val m = b.veri.decodeToString()
+            assertFalse(Regex("(line-height|font-size): [0-9.]+(pt|px)").containsMatchIn(m), m.take(500))
+            assertFalse("font-family" in m || "black" in m || "color: blue" in m, m.take(500))
+            assertTrue("font-size: 1.4em" in m && "margin: 0.7em" in m, m.take(500))
+        }
+        assertTrue("1px solid #767676" in g.metin("EPUB/style/default.css"))
+    }
+
     @Test fun mimetypeIlkVeSikistirmasiz() {
         val g = uret()
         assertEquals("mimetype", g.first().ad)

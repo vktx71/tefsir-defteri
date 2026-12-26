@@ -143,6 +143,18 @@ class PdfHtmlUreticiTest {
         assertTrue("font-size: 12pt" in html)
     }
 
+    @Test fun epubBicimDuzeltmesiHtmlVePdfeDokunmaz() {
+        val icerik = """<p style="line-height: 19pt; font-size: 10pt; font-family: Verdana; color: blue; margin: 7pt">Hamd</p>"""
+        val o = Ornek.ogeler().first().copy(icerik = icerik)
+        val html = HtmlUretici().uret("A", "", listOf(o))
+        assertTrue("line-height: 19pt" in html && "font-size: 10pt" in html && "Verdana" in html && "color: blue" in html && "margin: 7pt" in html, html)
+        val pdf = PdfHtmlUretici(koyuRenkDuzelt = { it }).uret("A", "", listOf(o), PdfTema.ACIK)
+        assertTrue("line-height: 19pt" in pdf && "color: blue" in pdf, pdf)
+        // Aynı içerik EPUB temizliğinde uyarlanır
+        val epub = HtmlIsleyici.epubIcinTemizle(icerik)
+        assertFalse("19pt" in epub || "10pt" in epub || "Verdana" in epub || "blue" in epub || "7pt" in epub, epub)
+    }
+
     @Test fun koyuTemaZeminVeDuzeltme() {
         var cagri = 0
         val u = PdfHtmlUretici(koyuRenkDuzelt = { cagri++; it.replace("Hamd", "HAMD") })
