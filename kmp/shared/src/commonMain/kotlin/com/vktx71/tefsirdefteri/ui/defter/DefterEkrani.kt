@@ -265,7 +265,7 @@ fun DefterEkrani(k: UygulamaKapsayici, model: DefterModeli, onGeri: () -> Unit) 
 
     // Açılışta ve defter ya da indirme durumu değişince eksik bölümleri denetle
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
-    LaunchedEffect(defter.ayetler, defter.tefsirler, indirmeBitti) { model.eksikleriDenetle() }
+    LaunchedEffect(defter.ayetler, defter.tefsirler, defter.yokSayilanlar, indirmeBitti) { model.eksikleriDenetle() }
     // Yönlendirme taraması arka planda (masaüstüyle aynı): açılışta ve her
     // indirme bitince; indirme sürerken istek bekletilir. Tarama ekran
     // kapsamında koşar ki sekme değişince yarıda kalmasın.

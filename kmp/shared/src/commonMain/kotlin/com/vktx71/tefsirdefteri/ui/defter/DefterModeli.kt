@@ -370,9 +370,14 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
      * yeniden sayılır ve açık okuma sekmeleri tazelenir.
      */
     suspend fun yenidenIndir(ayetler: List<AyetRef>, tefsirler: List<String>): IndirmeOzeti? {
+        // Tek satırda bilerek istenen yeniden indirme yok sayılmış olsa da iner;
+        // birden çok bölümü kapsayan istekte (sure, tefsir, tümü) yok sayılanlar atlanır.
+        val d = defter
+        val liste = if (d == null || ayetler.size * tefsirler.size <= 1) k.kaynaklar.indirmeListesi(ayetler, tefsirler)
+        else k.kaynaklar.indirmeListesi(d, ayetler, tefsirler)
         val ozet = try {
             yenidenIndiriliyor = true
-            indirme.yenidenIndir(k.kaynaklar.indirmeListesi(ayetler, tefsirler))
+            indirme.yenidenIndir(liste)
         } finally {
             yenidenIndiriliyor = false
         }
@@ -513,7 +518,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
      */
     suspend fun otomatikIndir(ayetler: List<AyetRef>? = null, tefsirler: List<String>? = null): IndirmeOzeti? {
         val d = defter ?: return null
-        val liste = k.kaynaklar.indirmeListesi(ayetler ?: d.ayetler, tefsirler ?: d.tefsirler)
+        val liste = k.kaynaklar.indirmeListesi(d, ayetler ?: d.ayetler, tefsirler ?: d.tefsirler)
         if (liste.isEmpty()) return null
         if (liste.size > BUYUK_INDIRME_SINIRI) {
             buyukIndirmeOnayi = BuyukIndirme((ayetler ?: d.ayetler).size, (tefsirler ?: d.tefsirler).size, liste)
@@ -600,7 +605,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     /** Defterdeki bütün ayet ve tefsirlerin önbellekte olup olmadığını sayar. */
     suspend fun indirmeSayilari(): Pair<Int, Int> = withContext(Dispatchers.IO) {
         val d = defter ?: return@withContext 0 to 0
-        val liste = k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler)
+        val liste = k.kaynaklar.indirmeListesi(d)
         val eksik = liste.filter { !k.kaynaklar.onbellek.varMi(it.anahtar) }.map { it.anahtar }.toSet()
         eksikAnahtarlar = eksik
         // Kaynakta bulunamadı işaretli bölümler ağaçta "mevcut değil" görünür (Madde 37)
@@ -708,7 +713,7 @@ class DefterModeli(private val k: UygulamaKapsayici, val yol: Path) {
     suspend fun eksikleriIndir(): IndirmeOzeti? {
         val d = defter ?: return null
         indirmeSorunuKapatildi = false
-        val ozet = indirme.indir(k.kaynaklar.indirmeListesi(d.ayetler, d.tefsirler))
+        val ozet = indirme.indir(k.kaynaklar.indirmeListesi(d))
         eksikleriDenetle()
         return ozet
     }

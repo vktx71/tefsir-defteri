@@ -155,7 +155,7 @@ fun DefterBilgiSekmesiRotasi(k: UygulamaKapsayici, model: DefterModeli, ekranKap
     val aciklama = model.taslakAciklama ?: defter.aciklama
     var ayetlerAcik by rememberSaveable { mutableStateOf(false) }
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
-    val sayilar by produceState<Pair<Int, Int>?>(null, defter.ayetler, defter.tefsirler, indirmeBitti) { value = model.indirmeSayilari() }
+    val sayilar by produceState<Pair<Int, Int>?>(null, defter.ayetler, defter.tefsirler, defter.yokSayilanlar, indirmeBitti) { value = model.indirmeSayilari() }
 
     IcerikSutunu {
         LazyColumn(Modifier.fillMaxSize()) {

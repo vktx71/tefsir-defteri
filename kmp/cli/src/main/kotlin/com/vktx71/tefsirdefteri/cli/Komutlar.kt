@@ -208,9 +208,10 @@ class Komutlar(
      * Eksik içerikleri indirir (Python download_items). Her ögenin
      * sonucu ve sonda bulunamayan ile hata alanların dökümü yazılır.
      */
-    fun indir(ayetler: List<AyetRef>, tefsirler: List<String>, sessiz: Boolean = false): IndirmeOzeti? {
+    fun indir(ayetler: List<AyetRef>, tefsirler: List<String>, sessiz: Boolean = false, defter: Defter? = null): IndirmeOzeti? {
         val k = ortam.kaynaklar
-        val liste = k.indirmeListesi(ayetler, tefsirler)
+        // Proje indirmelerinde yok sayılan bölümler kitaba girmediği için inmez
+        val liste = if (defter != null) k.indirmeListesi(defter, ayetler, tefsirler) else k.indirmeListesi(ayetler, tefsirler)
         if (liste.isEmpty()) {
             if (!sessiz) yaz("İndirilecek öge yok.")
             return null
@@ -296,7 +297,7 @@ class Komutlar(
         if (kapakArg != "auto" && kapakArg != "yok") dosya = ozelKapak(depo, dosya, kapakArg)
         if (kapakArg == "auto") otomatikKapakYaz(dosya)
         if (a.bayrak("--no-download")) return 0
-        return indirmeCikisKodu(indir(dosya.defter.ayetler, dosya.defter.sira, sessiz = true))
+        return indirmeCikisKodu(indir(dosya.defter.ayetler, dosya.defter.sira, sessiz = true, defter = dosya.defter))
     }
 
     // --- recent ---
@@ -577,7 +578,7 @@ class Komutlar(
                 val ayetler = ayetleriCoz(a.gerekli("--ayahs"))
                 kaydet(d.ayetEkle(ayetler))
                 yaz("${ayetler.size} ayet eklendi.")
-                if (!a.bayrak("--no-download")) return indirmeCikisKodu(indir(ayetler, d.sira, sessiz = true))
+                if (!a.bayrak("--no-download")) return indirmeCikisKodu(indir(ayetler, d.sira, sessiz = true, defter = d))
             }
             "remove-ayahs" -> {
                 val ayetler = ayetleriCoz(a.gerekli("--ayahs"))
@@ -593,7 +594,7 @@ class Komutlar(
                 val ids = tefsirKimlikleri(a.deger("--tafsirs"))
                 val yeni = kaydet(d.tefsirEkle(ids)).defter
                 yaz("Eklendi: ${ids.joinToString(", ")}")
-                if (!a.bayrak("--no-download")) return indirmeCikisKodu(indir(yeni.ayetler, ids, sessiz = true))
+                if (!a.bayrak("--no-download")) return indirmeCikisKodu(indir(yeni.ayetler, ids, sessiz = true, defter = yeni))
             }
             "remove-tafsirs" -> {
                 // Katalogda olmayan kimlik hata verir; defterde olmayan kimlik de bildirilir (Python resolve_tafsir_ids)
@@ -625,7 +626,7 @@ class Komutlar(
                 val eylem = if (a.yol[1] == "ignore") "listeleme dışı bırakıldı" else "tekrar listelenecek"
                 yaz("${ayetler.size} ayet $tefsir için $eylem.")
             }
-            "download" -> return indirmeCikisKodu(indir(d.ayetler, d.sira))
+            "download" -> return indirmeCikisKodu(indir(d.ayetler, d.sira, defter = d))
         }
         return 0
     }
@@ -940,7 +941,7 @@ class Komutlar(
         for ((verenler, ayetler) in tefsireGore) {
             val tefsirler = sonuc.defter.sira.filter { it in verenler }
             if (tefsirler.isEmpty()) continue
-            kod = maxOf(kod, indirmeCikisKodu(indir(ayetler, tefsirler, sessiz = true)))
+            kod = maxOf(kod, indirmeCikisKodu(indir(ayetler, tefsirler, sessiz = true, defter = sonuc.defter)))
         }
         return kod
     }

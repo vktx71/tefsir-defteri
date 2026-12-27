@@ -182,7 +182,7 @@ fun MasaustuDefterEkrani(k: UygulamaKapsayici, y: KomutYonlendirici, oturum: Def
         onDispose { kapsam.launch { oturum.kaydet() } }
     }
     val indirmeBitti = model.indirme.durum is IndirmeDurumu.Bitti
-    LaunchedEffect(defter.ayetler, defter.tefsirler, indirmeBitti) { model.eksikleriDenetle() }
+    LaunchedEffect(defter.ayetler, defter.tefsirler, defter.yokSayilanlar, indirmeBitti) { model.eksikleriDenetle() }
     val indirmeSuruyor = model.indirme.suruyor
     LaunchedEffect(indirmeSuruyor, model.kapsamSurumu, defter.ayetler, defter.tefsirler, k.katalogSurumu) {
         kapsam.launch { model.taramaKapsamiDegisti() }

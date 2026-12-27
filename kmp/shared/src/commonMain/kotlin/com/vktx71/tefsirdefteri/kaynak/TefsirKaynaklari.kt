@@ -1,5 +1,6 @@
 package com.vktx71.tefsirdefteri.kaynak
 
+import com.vktx71.tefsirdefteri.cekirdek.Defter
 import com.vktx71.tefsirdefteri.cekirdek.AyetRef
 import com.vktx71.tefsirdefteri.cekirdek.DosyaAdi
 import com.vktx71.tefsirdefteri.cekirdek.IcerikOkuyucu
@@ -101,12 +102,28 @@ class TefsirKaynaklari(
     // --- İndirme ---
 
     /** Defterin ayet ve tefsirlerinden indirme listesi (prepare_download_list). */
-    fun indirmeListesi(ayetler: List<AyetRef>, tefsirKimlikleri: List<String>): List<IndirmeOgesi> =
+    fun indirmeListesi(
+        ayetler: List<AyetRef>,
+        tefsirKimlikleri: List<String>,
+        atla: (tefsir: String, ayet: AyetRef) -> Boolean = { _, _ -> false },
+    ): List<IndirmeOgesi> =
         tefsirKimlikleri.flatMap { tid ->
             val t = katalog.tefsir(tid) ?: return@flatMap emptyList()
             if (!DosyaAdi.kimlikGuvenliMi(t.kaynak) || !DosyaAdi.kimlikGuvenliMi(t.kaynakTefsirKimligi)) return@flatMap emptyList()
-            ayetler.filter { it.gecerli }.map { IndirmeOgesi(t.kaynak, t.kaynakTefsirKimligi, it, t.ad) }
+            ayetler.filter { it.gecerli && !atla(tid, it) }.map { IndirmeOgesi(t.kaynak, t.kaynakTefsirKimligi, it, t.ad) }
         }
+
+    /**
+     * Defterin kitaba girecek bölümleri: yok sayılan (tefsir, ayet) çiftleri
+     * listeye girmez; kitap çıktısı da onları atlar (IcerikDuzenleyici).
+     * Eksik sayımı, eksik indirme ve kendiliğinden indirme bunu kullanır.
+     */
+    fun indirmeListesi(
+        defter: Defter,
+        ayetler: List<AyetRef> = defter.ayetler,
+        tefsirKimlikleri: List<String> = defter.tefsirler,
+    ): List<IndirmeOgesi> =
+        indirmeListesi(ayetler, tefsirKimlikleri) { tid, a -> defter.yokSayildiMi(tid, a.sure, a.ayet) }
 
     // --- Okuma ---
 
